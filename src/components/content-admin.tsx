@@ -375,7 +375,7 @@ export function Plan90SeedButton({ missing }: { missing: number }) {
         onClick={() =>
           run(async () => {
             const r = await post({ action: "plan90-seed" });
-            setDone(`${r.added} publication${r.added > 1 ? "s" : ""} ajoutée${r.added > 1 ? "s" : ""} au calendrier.`);
+            setDone(`${r.added} ajoutée${r.added > 1 ? "s" : ""}, ${r.updated ?? 0} mise${(r.updated ?? 0) > 1 ? "s" : ""} à jour, ${r.removed ?? 0} retirée${(r.removed ?? 0) > 1 ? "s" : ""}.`);
           })
         }
       >

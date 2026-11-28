@@ -331,43 +331,74 @@ export async function getCalendarItems(from: string, to: string): Promise<Calend
   return [...planned, ...done];
 }
 
-/** Calendrier de contenu de l'académie sur 90 jours (P3.2.25) : ajoute les publications du plan qui manquent
- *  (même jour, même titre), sans toucher à celles qui existent déjà, ni aux vidéos JP Coach. Le jour 1 (27 nov.)
- *  est préparé à part (série « tournage-27-nov »), il n'est pas ajouté ici. */
-export async function seedPlan90(): Promise<{ added: number; total: number }> {
+/** Calendrier de contenu de l'académie sur 90 jours (P3.2.25) : met la série « plan-90 » au diapason du plan, sans
+ *  perdre ni doubler une publication. Chaque ligne est retrouvée par son jour et sa version (A, B, C) : elle est mise à
+ *  jour en place (crochet, titre, jour de tournage) ; ce qui manque est ajouté ; une ligne « idée » qui n'est plus dans
+ *  le plan (jours d'avant le jour 1 ou d'après le jour 90) est retirée. Une ligne déjà planifiée, tournée ou publiée
+ *  n'est jamais touchée. Le jour 1 (lundi 30 nov.) se publie avec la série « tournage-27-nov », pas ajouté ici. */
+export async function seedPlan90(): Promise<{ added: number; updated: number; removed: number; kept: number; total: number }> {
   const { plan90ForSeed, PLAN90_CODE, PLAN90_SERIES } = await import("@/lib/content-plan-90");
   const { formatOf } = await import("@/lib/shooting-guide-core");
+  const { longDate } = await import("@/lib/content-format");
   const plan = plan90ForSeed();
-  const { data, error } = await db().from("jp_video_shoots").select("title, publish_on").eq("club_id", CLUB_ID).eq("series", PLAN90_SERIES);
+  const { data, error } = await db().from("jp_video_shoots").select("id, title, publish_on, status").eq("club_id", CLUB_ID).eq("series", PLAN90_SERIES);
   if (error) throw error;
-  const have = new Set(((data ?? []) as any[]).map((r) => `${String(r.publish_on).slice(0, 10)}|${r.title}`));
-  const rows = plan
-    .map((p, n) => ({ p, n }))
-    .filter(({ p }) => !have.has(`${p.date}|${p.title}`))
-    .map(({ p, n }) => ({
-      club_id: CLUB_ID,
-      account: "newvalkyria",
-      series: PLAN90_SERIES,
-      mandalart_code: PLAN90_CODE,
-      status: "idee",
+  const keyOf = (date: string, title: string) => `${date}|${/\(version ([ABC])/.exec(title)?.[1] ?? title}`;
+  const existing = new Map<string, { id: string; status: string }>();
+  const extra: { id: string; status: string }[] = [];
+  for (const r of (data ?? []) as any[]) {
+    const k = keyOf(String(r.publish_on).slice(0, 10), r.title);
+    if (existing.has(k)) extra.push({ id: r.id, status: r.status });
+    else existing.set(k, { id: r.id, status: r.status });
+  }
+  const now = new Date().toISOString();
+  const toInsert: Record<string, unknown>[] = [];
+  let updated = 0;
+  let kept = 0;
+  const used = new Set<string>();
+  for (const [n, p] of plan.entries()) {
+    const row = {
       title: p.title,
       publish_on: p.date,
+      shoot_on: p.shootOn,
       post_kind: p.postKind,
       angle: p.angle,
       networks: p.networks,
       hook: p.hook,
-      message: `${p.message}\nAppel à l'action : ${p.cta} (lien dans la bio).`,
+      message: `${p.message}\nTournage : ${longDate(p.shootOn)}.\nAppel à l'action : ${p.cta} (lien dans la bio).`,
       shots: p.shots,
       format: formatOf(p.format).label,
       funnel: p.funnel,
       content_family: p.family,
       sort_order: 1000 + n
-    }));
-  for (let i = 0; i < rows.length; i += 100) {
-    const { error: e } = await db().from("jp_video_shoots").insert(rows.slice(i, i + 100));
+    };
+    const k = keyOf(p.date, p.title);
+    const have = existing.get(k);
+    if (!have) {
+      toInsert.push({ club_id: CLUB_ID, account: "newvalkyria", series: PLAN90_SERIES, mandalart_code: PLAN90_CODE, status: "idee", ...row });
+      continue;
+    }
+    used.add(have.id);
+    if (have.status !== "idee") {
+      kept++;
+      continue;
+    }
+    const { error: e } = await db().from("jp_video_shoots").update({ ...row, updated_at: now }).eq("id", have.id);
+    if (e) throw e;
+    updated++;
+  }
+  const stale = [...[...existing.values()].filter((r) => !used.has(r.id)), ...extra];
+  const removable = stale.filter((r) => r.status === "idee").map((r) => r.id);
+  kept += stale.length - removable.length;
+  for (let i = 0; i < removable.length; i += 100) {
+    const { error: e } = await db().from("jp_video_shoots").delete().in("id", removable.slice(i, i + 100));
     if (e) throw e;
   }
-  return { added: rows.length, total: plan.length };
+  for (let i = 0; i < toInsert.length; i += 100) {
+    const { error: e } = await db().from("jp_video_shoots").insert(toInsert.slice(i, i + 100));
+    if (e) throw e;
+  }
+  return { added: toInsert.length, updated, removed: removable.length, kept, total: plan.length };
 }
 
 /** Combien de publications du plan sont dans le calendrier (pour le bouton « Ajouter ce qui manque »). */

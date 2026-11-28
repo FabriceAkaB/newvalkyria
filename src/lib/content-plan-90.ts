@@ -1,4 +1,5 @@
-/** Calendrier de contenu de l'académie, du vendredi 27 nov. 2026 (jour 1) au 28 févr. 2027 (Mandalart P3.2.25,
+/** Calendrier de contenu de l'académie, 90 jours du lundi 30 nov. 2026 (jour 1, JP 28 nov. 2026) au samedi 27 févr. 2027
+ *  (Mandalart P3.2.25,
  *  plan « machine d'acquisition 90 jours », section 6). Règles pures, testées.
  *  Volume Hormozi (JP, 26 nov. 2026, $100M Leads : « plus, mieux, nouveau », d'abord plus de volume) :
  *  - 3 publications par jour, 21 par semaine : 9 du haut, 9 du milieu, 3 du bas de l'entonnoir ;
@@ -12,12 +13,33 @@
 
 import { CTA, formatOf, type FormatId } from "@/lib/shooting-guide-core";
 
-export const PLAN90_START = "2026-11-27";
-export const PLAN90_END = "2027-02-28";
+export const PLAN90_START = "2026-11-30";
+export const PLAN90_END = "2027-02-27";
 export const PLAN90_SERIES = "plan-90";
 export const PLAN90_CODE = "P3.2.25";
-/** Jours du plan préparés à part (le tournage du jour 1 vit dans la série « tournage-27-nov ») : pas ajoutés par seedPlan90. */
-export const PLAN90_SEPARATE_DAYS = ["2026-11-27"];
+/** Jours du plan préparés à part : le jour 1 (lundi 30 nov.) se publie avec la matière tournée le 27 nov.
+ *  (série « tournage-27-nov ») ; il n'est pas ajouté par seedPlan90. */
+export const PLAN90_SEPARATE_DAYS = ["2026-11-30"];
+
+/** Deux jours de tournage par semaine (agenda de JP, 28 nov. 2026) : le lundi, 4 vidéos (publiées du mardi au
+ *  vendredi) ; le jeudi, 3 vidéos (publiées le samedi, le dimanche et le lundi). Chaque vidéo sort en 3 versions avec
+ *  3 crochets : 7 vidéos = 21 publications par semaine. */
+export const SHOOT_DAYS: { day: number; label: string; videos: number }[] = [
+  { day: 1, label: "Lundi", videos: 4 },
+  { day: 4, label: "Jeudi", videos: 3 }
+];
+
+/** Le jour 1 se publie avec la matière tournée le vendredi 27 nov. (série « tournage-27-nov »). */
+export const DAY1_SHOOT = "2026-11-27";
+
+/** Le jour de tournage d'une publication : le lundi de la semaine pour mardi à vendredi, sinon le jeudi d'avant. */
+export function shootDayFor(date: string): string {
+  if (date === PLAN90_START) return DAY1_SHOOT;
+  const d = new Date(`${date}T12:00:00Z`);
+  const day = d.getUTCDay();
+  const back = day >= 2 && day <= 5 ? day - 1 : (day - 4 + 7) % 7;
+  return new Date(d.getTime() - back * 86_400_000).toISOString().slice(0, 10);
+}
 
 export type Funnel = "haut" | "milieu" | "bas";
 export const FUNNELS: { id: Funnel; label: string; goal: string; perWeek: number }[] = [
@@ -174,7 +196,8 @@ const HOOKS_BY_FAMILY: Record<Family, string[]> = {
     "Son papa raconte le changement.",
     "Elle a 10 ans et elle veut devenir coach.",
     "Pourquoi elle arrive toujours la première.",
-    "Le jour où elle a osé."
+    "Le jour où elle a osé.",
+    "Pourquoi les parents choisissent New Valkyria."
   ],
   preuve: [
     "8,8 sur 10 de plaisir : ce sont nos familles qui le disent.",
@@ -203,7 +226,6 @@ const HOOKS_BY_FAMILY: Record<Family, string[]> = {
     "Des coachs formées, une méthode, des progrès filmés.",
     "Ta fille peut commencer en cours de saison.",
     "Réserve maintenant, essaie cette semaine.",
-    "Pourquoi les parents choisissent New Valkyria.",
     "Les inscriptions de l'été 2027 ouvrent bientôt."
   ]
 };
@@ -359,18 +381,15 @@ const TOPICS: Record<number, Topic[]> = {
     { title: "Valkyria Été 2027", hook: "L'été 2027 se prépare maintenant.", message: "Ce qui s'en vient pour l'été, et l'essai pour commencer dès maintenant." },
     { title: "Ce que ta fille reçoit à New Valkyria", hook: "Ce que ta fille reçoit à New Valkyria, en 20 secondes.", message: "Un ballon par fille, des coachs formées, un bulletin, des vidéos de progrès." },
     { title: "Une famille raconte en vidéo", hook: "On a laissé la parole à une famille.", message: "Un témoignage vidéo d'une famille de l'académie.", format: "reel30", angle: "Témoignage d'un parent" },
-    { title: "Merci pour ces 3 mois", hook: "3 mois, plus de 250 publications. Merci.", message: "Le bilan de l'hiver et la place pour essayer en mars." }
+    { title: "Merci pour ces 3 mois", hook: "90 jours, 270 publications. Merci.", message: "Le bilan de l'hiver et la place pour essayer en mars." }
   ]
 };
 
-/** Les sujets suivent leur jour de la semaine à partir du 1er déc. (fêtes et saisons à leur place) ; les 4 jours de
- *  lancement d'avant (27 au 30 nov.) ont leur sujet à eux. */
+/** Les sujets suivent leur jour de la semaine à partir du 1er déc. (fêtes et saisons à leur place) ; le jour 1
+ *  (lundi 30 nov.) a son sujet à lui, tourné le 27 nov. */
 const TOPIC_ORIGIN = "2026-12-01";
 const LAUNCH_TOPICS: Record<string, Topic> = {
-  "2026-11-27": { title: "Jour 1 : la semelle à la maison", hook: "Ta fille a 5 minutes ? Voici l'exercice.", message: "Un exercice du Valkyria Lab, à faire dans le salon dès ce soir." },
-  "2026-11-28": { title: "Le point de départ : les vidéos « avant » de nos filles", hook: "Voici le point de départ. Rendez-vous en février.", message: "Chaque fille est filmée sur le même geste : dans 3 mois, on compare.", format: "reel30" },
-  "2026-11-29": { title: "Pourquoi la première pratique est gratuite", hook: "Essayer avant de payer : voici pourquoi.", message: "On veut que ta fille essaie avant que tu décides : rien à prévoir sauf des espadrilles." },
-  "2026-11-30": { title: "Le premier geste qu'on apprend à toutes nos filles", hook: "Le premier geste qu'on apprend à toutes nos filles.", message: "La semelle et les petits touchers : la base de tout le reste." }
+  "2026-11-30": { title: "Jour 1 : la semelle à la maison", hook: "Ta fille a 5 minutes ? Voici l'exercice.", message: "Un exercice du Valkyria Lab, à faire dans le salon dès ce soir." }
 };
 
 /* ── Le volume : 3 publications par jour, tirées du même tournage ─────── */
@@ -381,8 +400,9 @@ export const POSTS_PER_WEEK = POSTS_PER_DAY * 7;
 export const MIN_TESTS_PER_WEEK = 15;
 /** Les jours où la version C reprend le crochet gagnant de la semaine passée (mardi, jeudi, samedi : le milieu). */
 const WINNER_DAYS = [2, 4, 6];
-/** Première reprise du gagnant : le jeudi 3 déc., une fois lus les tests des 6 premiers jours (27 nov. au 2 déc.). */
-export const WINNER_FROM = "2026-12-03";
+/** Première reprise du gagnant : le mardi 8 déc., une fois lus le lundi 7 déc. les tests de la semaine 1
+ *  (lundi 30 nov. au dimanche 6 déc.). */
+export const WINNER_FROM = "2026-12-08";
 export const WINNER_REUSES_PER_WEEK = WINNER_DAYS.length;
 export const WINNER_PREFIX = "Reprise du gagnant";
 export const WINNER_HOOK = "Le crochet gagnant de la semaine passée (à inscrire le lundi)";
@@ -408,6 +428,8 @@ export interface PlanPost {
   version: Version;
   /** Le tournage du jour dont la publication est tirée. */
   shoot: string;
+  /** Le jour où cette vidéo se tourne (lundi ou jeudi, shootDayFor). */
+  shootOn: string;
   title: string;
   hook: string;
   hookId?: string;
@@ -426,7 +448,7 @@ const addDays = (iso: string, n: number) => new Date(parse(iso) + n * DAY).toISO
 const dow = (iso: string) => new Date(parse(iso)).getUTCDay();
 const sundayOf = (iso: string) => addDays(iso, -dow(iso));
 
-/** Semaine du plan (0 = la semaine du 22 nov. 2026, qui n'a que les 27 et 28 nov. ; dimanche au samedi). */
+/** Semaine du plan, du dimanche au samedi (0 = la semaine du 29 nov. 2026, qui commence le lundi 30 nov.). */
 export const planWeek = (iso: string) => Math.round((parse(sundayOf(iso)) - parse(sundayOf(PLAN90_START))) / (7 * DAY));
 
 const shotsText = (format: FormatId) => {
@@ -464,7 +486,7 @@ export function buildPlan90(): PlanPost[] {
     const format = t.format ?? slot.format;
     const videoFormat: FormatId = format === "carrousel" ? "reel30" : format;
     const angle = t.angle ?? familyOf(family)!.angle;
-    const base = { date: d, week, funnel: slot.funnel, family, cta: CTA, angle, shoot: t.title };
+    const base = { date: d, week, funnel: slot.funnel, family, cta: CTA, angle, shoot: t.title, shootOn: shootDayFor(d) };
     const sunday = day === 0;
     out.push({
       ...base,

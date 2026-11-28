@@ -13,6 +13,8 @@ import {
   PLAN90_END,
   PLAN90_START,
   POSTS_PER_WEEK,
+  SHOOT_DAYS,
+  shootDayFor,
   WINNER_FROM,
   weekBalance
 } from "@/lib/content-plan-90";
@@ -24,26 +26,29 @@ const tests = plan.filter((p) => p.postKind === "essai");
 const days = [...new Set(plan.map((p) => p.date))];
 
 describe("calendrier de contenu 90 jours, volume Hormozi", () => {
-  it("3 publications par jour du vendredi 27 nov. 2026 au 28 févr. 2027", () => {
-    expect(PLAN90_START).toBe("2026-11-27");
-    expect(days).toHaveLength(94);
+  it("3 publications par jour pendant 90 jours, du lundi 30 nov. 2026 (jour 1) au samedi 27 févr. 2027 (jour 90)", () => {
+    expect(PLAN90_START).toBe("2026-11-30");
+    expect(PLAN90_END).toBe("2027-02-27");
+    expect(days).toHaveLength(90);
     expect(days[0]).toBe(PLAN90_START);
     expect(days.at(-1)).toBe(PLAN90_END);
-    expect(plan).toHaveLength(94 * 3);
+    expect(plan).toHaveLength(90 * 3);
     for (const d of days) expect(plan.filter((p) => p.date === d).map((p) => p.version)).toEqual(["A", "B", "C"]);
   });
 
   it("chaque semaine complète : 21 publications, 9 haut, 9 milieu, 3 bas, au moins 15 tests, 3 reprises du gagnant", () => {
     expect(planProblems(plan)).toEqual([]);
     expect(POSTS_PER_WEEK).toBe(21);
-    for (let w = 1; w <= 13; w++) {
+    for (let w = 1; w <= 12; w++) {
       const list = plan.filter((p) => p.week === w);
       const b = weekBalance(list);
       expect(list).toHaveLength(21);
       expect([b.haut, b.milieu, b.bas]).toEqual([9, 9, 3]);
       expect(b.essais).toBeGreaterThanOrEqual(MIN_TESTS_PER_WEEK);
-      expect(b.gagnants).toBe(w === 1 ? 2 : 3);
+      expect(b.gagnants).toBe(3);
     }
+    // Semaine 0 : du lundi 30 nov. au samedi 5 déc., que des tests (le gagnant revient à partir du 8 déc.).
+    expect(weekBalance(plan.filter((p) => p.week === 0)).gagnants).toBe(0);
   });
 
   it("les 3 publications d'un jour viennent du même tournage et restent dans la même place de l'entonnoir", () => {
@@ -56,21 +61,22 @@ describe("calendrier de contenu 90 jours, volume Hormozi", () => {
     }
   });
 
-  it("la règle du gagnant : la version C du mardi, du jeudi et du samedi, dès le 3 déc.", () => {
+  it("la règle du gagnant : la version C du mardi, du jeudi et du samedi, dès le mardi 8 déc.", () => {
+    expect(WINNER_FROM).toBe("2026-12-08");
     const winners = plan.filter((p) => p.winnerReuse);
     expect(winners.every((p) => p.date >= WINNER_FROM && [2, 4, 6].includes(new Date(`${p.date}T12:00:00Z`).getUTCDay()) && p.version === "C")).toBe(true);
     expect(winners.every((p) => isWinnerReuse(p.title) && p.postKind === "organique")).toBe(true);
     expect(plan.filter((p) => !p.winnerReuse).some((p) => isWinnerReuse(p.title))).toBe(false);
   });
 
-  it("la banque a 150 crochets différents, chacun testé une fois sur une vidéo de sa famille", () => {
+  it("la banque a 150 crochets différents, chacun testé au plus une fois sur une vidéo de sa famille (144 en 90 jours, 6 en réserve)", () => {
     expect(HOOK_BANK).toHaveLength(150);
     expect(new Set(HOOK_BANK.map((h) => h.text)).size).toBe(150);
     expect(new Set(HOOK_BANK.map((h) => h.id)).size).toBe(150);
     for (const f of FAMILIES) expect(HOOK_BANK.filter((h) => h.family === f.id).length).toBeGreaterThanOrEqual(10);
     const banked = tests.filter((t) => t.hookId);
-    expect(banked).toHaveLength(150);
-    expect(new Set(banked.map((t) => t.hookId)).size).toBe(150);
+    expect(banked).toHaveLength(144);
+    expect(new Set(banked.map((t) => t.hookId)).size).toBe(144);
     for (const t of banked) expect(HOOK_BANK.find((h) => h.id === t.hookId)!.family).toBe(t.family);
   });
 
@@ -94,18 +100,35 @@ describe("calendrier de contenu 90 jours, volume Hormozi", () => {
     expect(new Set(plan.map((p) => `${p.date}|${p.title}`)).size).toBe(plan.length);
   });
 
-  it("le jour 1 (27 nov.) est préparé à part : pas ajouté par le seed", () => {
+  it("le jour 1 (lundi 30 nov.) se publie avec le tournage du 27 nov. : pas ajouté par le seed", () => {
     const seed = plan90ForSeed();
-    expect(seed.some((p) => p.date === "2026-11-27")).toBe(false);
+    expect(seed.some((p) => p.date === "2026-11-30")).toBe(false);
     expect(seed).toHaveLength(plan.length - 3);
+    expect(plan.filter((p) => p.date === "2026-11-30").every((p) => p.shootOn === "2026-11-27")).toBe(true);
+  });
+
+  it("deux jours de tournage par semaine : lundi 4 vidéos (mardi à vendredi), jeudi 3 vidéos (samedi à lundi)", () => {
+    expect(SHOOT_DAYS.map((s) => [s.day, s.videos])).toEqual([[1, 4], [4, 3]]);
+    expect(shootDayFor("2026-12-01")).toBe("2026-11-30");
+    expect(shootDayFor("2026-12-04")).toBe("2026-11-30");
+    expect(shootDayFor("2026-12-05")).toBe("2026-12-03");
+    expect(shootDayFor("2026-12-06")).toBe("2026-12-03");
+    expect(shootDayFor("2026-12-07")).toBe("2026-12-03");
+    for (let w = 1; w <= 12; w++) {
+      const shoots = new Map<string, Set<string>>();
+      for (const p of plan.filter((x) => x.week === w)) shoots.set(p.shootOn, (shoots.get(p.shootOn) ?? new Set()).add(p.shoot + p.date));
+      for (const [d] of shoots) expect([1, 4]).toContain(new Date(`${d}T12:00:00Z`).getUTCDay());
+    }
+    const videos = (shootOn: string) => new Set(plan.filter((p) => p.shootOn === shootOn).map((p) => p.date)).size;
+    expect(videos("2026-12-07")).toBe(4);
+    expect(videos("2026-12-10")).toBe(3);
   });
 
   it("les semaines vont du dimanche au samedi", () => {
-    expect(planWeek("2026-11-27")).toBe(0);
-    expect(planWeek("2026-11-28")).toBe(0);
-    expect(planWeek("2026-11-29")).toBe(1);
-    expect(planWeek("2026-12-05")).toBe(1);
-    expect(planWeek("2027-02-28")).toBe(14);
+    expect(planWeek("2026-11-30")).toBe(0);
+    expect(planWeek("2026-12-05")).toBe(0);
+    expect(planWeek("2026-12-06")).toBe(1);
+    expect(planWeek("2027-02-27")).toBe(12);
   });
 
   it("aucun tiret cadratin, aucune mention de JP Coach ni des garçons", () => {

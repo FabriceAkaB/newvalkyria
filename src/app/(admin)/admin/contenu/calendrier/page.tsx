@@ -5,7 +5,7 @@ import { ShootForm } from "@/components/jp-shoots";
 import { requireAdmin } from "@/lib/admin-auth";
 import { addDaysIso, ANGLES, calendarWeeks, filterAccount, NETWORK_LINKS, POST_KINDS, postKindLabel, weekStart, type CalendarAccount, type CalendarItem } from "@/lib/content-core";
 import { shortDate } from "@/lib/content-format";
-import { buildPlan90, FAMILIES, familyOf, FUNNELS, funnelLabel, HOOK_BANK, hooksOf, MIN_TESTS_PER_WEEK, plan90ForSeed, PLAN90_END, PLAN90_START, POSTS_PER_DAY, POSTS_PER_WEEK, weekBalance, WINNER_REUSES_PER_WEEK, WINNER_RULE } from "@/lib/content-plan-90";
+import { buildPlan90, FAMILIES, familyOf, FUNNELS, funnelLabel, HOOK_BANK, hooksOf, MIN_TESTS_PER_WEEK, plan90ForSeed, PLAN90_END, PLAN90_START, POSTS_PER_DAY, POSTS_PER_WEEK, SHOOT_DAYS, weekBalance, WINNER_REUSES_PER_WEEK, WINNER_RULE } from "@/lib/content-plan-90";
 import { getCalendarItems, plan90Count } from "@/lib/content-repo";
 import { fmtInt, networkLabel } from "@/lib/marketing-posts-core";
 import { CTA } from "@/lib/shooting-guide-core";
@@ -62,7 +62,7 @@ export default async function CalendrierPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const today = todayIso();
   const account: CalendarAccount = ACCOUNTS.some((a) => a.id === sp.compte) ? (sp.compte as CalendarAccount) : "newvalkyria";
-  const nWeeks = sp.semaines === "13" ? 14 : 4;
+  const nWeeks = sp.semaines === "13" ? 13 : 4;
   const from = weekStart(/^\d{4}-\d{2}-\d{2}$/.test(sp.depuis ?? "") ? sp.depuis! : addDaysIso(today, -7));
   const [items, inCalendar] = await Promise.all([getCalendarItems(from, addDaysIso(from, nWeeks * 7 - 1)), plan90Count()]);
   const weeks = calendarWeeks(filterAccount(items, account), from, nWeeks);
@@ -98,9 +98,9 @@ export default async function CalendrierPage({ searchParams }: { searchParams: P
               <h2 className="mda-h2" style={{ marginTop: 0 }}>Le plan des 90 jours de l&apos;académie</h2>
               <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--adm-text-2)", lineHeight: 1.5 }}>
                 Du {shortDate(PLAN90_START)} 2026 (jour 1) au {shortDate(PLAN90_END)} 2027, en volume : {POSTS_PER_DAY} publications par jour, soit {POSTS_PER_WEEK} par semaine (
-                {FUNNELS.map((f) => `${f.perWeek} ${f.label.toLowerCase()}`).join(", ")}). Un tournage par jour : la même vidéo sort en 3 versions avec 3 crochets différents
-                (le test de crochet, au moins {MIN_TESTS_PER_WEEK} par semaine), plus le carrousel du dimanche et une story chaque jour tirés du même tournage. Diffusion sur
-                Instagram, Facebook, TikTok et YouTube Shorts.
+                {FUNNELS.map((f) => `${f.perWeek} ${f.label.toLowerCase()}`).join(", ")}). Deux jours de tournage par semaine ({SHOOT_DAYS.map((d) => `${d.label.toLowerCase()} : ${d.videos} vidéos`).join(", ")}) ;
+                chaque vidéo sort en 3 versions avec 3 crochets différents (le test de crochet, au moins {MIN_TESTS_PER_WEEK} par semaine), plus le carrousel du dimanche et une
+                story chaque jour. Le jour 1 se publie avec le tournage du 27 nov. Diffusion sur Instagram, Facebook, TikTok et YouTube Shorts.
               </p>
               <p style={{ margin: "8px 0 0", fontSize: "0.88rem", color: "var(--adm-text)", lineHeight: 1.5 }}>
                 {WINNER_RULE} Dans le calendrier, ces {WINNER_REUSES_PER_WEEK} publications s&apos;appellent « Reprise du gagnant ».
