@@ -1,6 +1,7 @@
 import { AdminTopbar } from "@/components/admin-topbar";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getKioskPractices } from "@/lib/kiosk-practice-repo";
+import { getKioskMatches } from "@/lib/match-game-repo";
 import { kioskPath } from "@/lib/survey-kiosk";
 
 export const metadata = { title: "Borne du terrain", robots: "noindex" };
@@ -13,7 +14,7 @@ const openHref = (p: { key: string; activityId: string | null }, vue: "pratique"
  *  pratique avec du réseau ; ensuite elle reste lisible hors réseau tant que la page reste ouverte. */
 export default async function KioskHome() {
   await requireAdmin({ roles: ["admin", "gerante", "borne"] });
-  const practices = await getKioskPractices();
+  const [practices, matches] = await Promise.all([getKioskPractices(), getKioskMatches().catch(() => [])]);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const dayLabel = (iso: string) => (iso === today ? "Aujourd'hui" : new Date(`${iso}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" }));
 
@@ -27,7 +28,31 @@ export default async function KioskHome() {
             <h1 className="mda-h1">Pratiques du jour</h1>
             <p className="mda-lead">Ouvre la pratique pendant que tu as du réseau. Ensuite, le plan, les diapos, le sondage des filles et le tournoi restent dans la page, même hors réseau : ne la ferme pas.</p>
           </header>
-          {practices.length === 0 ? (
+          {matches.length > 0 && (
+            <div style={{ display: "grid", gap: 12, marginBottom: 20 }}>
+              <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 600, color: "var(--adm-text)" }}>Match du jour</h2>
+              {matches.map((m) => (
+                <div key={m.activityId} className="admin-stat-card" style={{ display: "grid", gap: 12 }}>
+                  <div>
+                    <p style={{ margin: 0, fontSize: "1.15rem", fontWeight: 600, color: "var(--adm-text)" }}>
+                      {m.start.replace(":", " h ")}{m.end ? ` à ${m.end.replace(":", " h ")}` : ""} · {m.team}{m.opponent ? ` contre ${m.opponent}` : ""}
+                    </p>
+                    <p style={{ margin: "2px 0 0", color: "var(--adm-text-2)" }}>{m.location || "Lieu à confirmer"}</p>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <a href={`${kioskPath(m.activityId)}&vue=gestion`} className="admin-btn-primary" style={{ textDecoration: "none", minHeight: 44, display: "inline-flex", alignItems: "center" }}>
+                      Gestion du match
+                    </a>
+                    <a href={`${kioskPath(m.activityId)}&vue=evaluation`} className="admin-btn-ghost" style={{ textDecoration: "none", minHeight: 44, display: "inline-flex", alignItems: "center" }}>
+                      Évaluation du match
+                    </a>
+                  </div>
+                </div>
+              ))}
+              {practices.length > 0 && <h2 style={{ margin: "8px 0 0", fontSize: "1.05rem", fontWeight: 600, color: "var(--adm-text)" }}>Pratiques</h2>}
+            </div>
+          )}
+          {practices.length === 0 && matches.length > 0 ? null : practices.length === 0 ? (
             <div className="admin-stat-card"><p style={{ margin: 0 }}>Aucune pratique de l&apos;Académie aujourd&apos;hui ni dans les 3 prochains jours.</p></div>
           ) : (
             <div style={{ display: "grid", gap: 12 }}>

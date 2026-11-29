@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Avatar } from "@/components/admin-avatar";
 import { dequeue, enqueue, sendOutcome } from "@/lib/kiosk-queue";
@@ -38,7 +38,33 @@ const PRESENCE_LABEL: Record<PresenceState, string> = { presente: "Présentes", 
 
 /** « Évaluer le match » : une fiche en 10 points par joueuse présente, remplie même sans réseau
  *  (gardée sur l'appareil, envoyée dès que le réseau revient), comme la borne de sondage. */
-export function MatchEvaluationSheet({ activityId, title, subtitle, players }: { activityId: string; title: string; subtitle: string; players: SheetPlayer[] }) {
+export function MatchEvaluationSheet({
+  activityId,
+  title,
+  subtitle,
+  players,
+  endpoint,
+  extraBody,
+  storageKey,
+  backHref = `/entraineur/activites/${activityId}`,
+  header,
+  openRequest = null
+}: {
+  activityId: string;
+  title: string;
+  subtitle: string;
+  players: SheetPlayer[];
+  /** La borne (JP, 29 nov. 2026) envoie ailleurs que le portail, avec la clé du match et l'éducateur choisi. */
+  endpoint?: string;
+  extraBody?: Record<string, unknown>;
+  /** Une file par éducateur sur un appareil partagé (la borne). */
+  storageKey?: string;
+  backHref?: string | null;
+  header?: ReactNode;
+  /** Ouvrir la fiche d'une joueuse touchée ailleurs (le terrain de la borne). */
+  openRequest?: { id: string; n: number } | null;
+}) {
+  const queueStorageKey = storageKey ?? sheetQueueKey(activityId);
   const [queue, setQueue] = useState<QueuedSheet[]>([]);
   const queueRef = useRef<QueuedSheet[]>([]);
   const flushing = useRef(false);
@@ -46,18 +72,21 @@ export function MatchEvaluationSheet({ activityId, title, subtitle, players }: {
   const [sentNow, setSentNow] = useState<Record<string, QueuedSheet>>({});
   const [rejected, setRejected] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => {
+    if (openRequest) setOpenId(openRequest.id);
+  }, [openRequest]);
 
   const persist = useCallback(
     (q: QueuedSheet[]) => {
       queueRef.current = q;
       setQueue(q);
       try {
-        localStorage.setItem(sheetQueueKey(activityId), JSON.stringify(q));
+        localStorage.setItem(queueStorageKey, JSON.stringify(q));
       } catch {
         /* stockage indisponible : la fiche reste en mémoire tant que la page est ouverte */
       }
     },
-    [activityId]
+    [queueStorageKey]
   );
 
   const flush = useCallback(async () => {
@@ -65,10 +94,10 @@ export function MatchEvaluationSheet({ activityId, title, subtitle, players }: {
     flushing.current = true;
     try {
       for (const item of [...queueRef.current]) {
-        const res = await fetch(`/api/coach/activities/${activityId}/match/evaluations`, {
+        const res = await fetch(endpoint ?? `/api/coach/activities/${activityId}/match/evaluations`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sheet: true, ...item })
+          body: JSON.stringify({ sheet: true, ...extraBody, ...item })
         }).catch(() => null);
         const outcome = sendOutcome(res ? res.status : null);
         if (outcome === "retry") break;
@@ -85,12 +114,12 @@ export function MatchEvaluationSheet({ activityId, title, subtitle, players }: {
     } finally {
       flushing.current = false;
     }
-  }, [activityId, players, persist]);
+  }, [activityId, players, persist, endpoint, extraBody]);
 
   useEffect(() => {
     let saved: QueuedSheet[] = [];
     try {
-      saved = parseSheetQueue(localStorage.getItem(sheetQueueKey(activityId)));
+      saved = parseSheetQueue(localStorage.getItem(queueStorageKey));
     } catch {
       saved = [];
     }
@@ -110,7 +139,7 @@ export function MatchEvaluationSheet({ activityId, title, subtitle, players }: {
       window.removeEventListener("offline", down);
       window.clearInterval(timer);
     };
-  }, [activityId, persist, flush]);
+  }, [queueStorageKey, persist, flush]);
 
   /** La fiche la plus récente d'une joueuse : en attente d'envoi, envoyée à l'instant, ou celle du serveur. */
   const current = useCallback(
@@ -165,9 +194,12 @@ export function MatchEvaluationSheet({ activityId, title, subtitle, players }: {
 
   return (
     <div>
-      <Link href={`/entraineur/activites/${activityId}`} className="admin-btn-ghost" style={{ textDecoration: "none", display: "inline-block", marginBottom: 16 }}>
-        ← Retour au match
-      </Link>
+      {backHref ? (
+        <Link href={backHref} className="admin-btn-ghost" style={{ textDecoration: "none", display: "inline-block", marginBottom: 16 }}>
+          ← Retour au match
+        </Link>
+      ) : null}
+      {header}
       <p className="coach-eyebrow">{subtitle}</p>
       <h1 className="coach-title">Évaluer le match</h1>
       <p className="coach-sub">{title}</p>

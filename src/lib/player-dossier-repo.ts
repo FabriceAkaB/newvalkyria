@@ -1,6 +1,8 @@
 import { getBulletinReport, type BulletinReportData } from "@/lib/bulletin-repo";
 import { getPlayerAttendanceHistory, getPlayerObjectives, getPlayerProfile, getPlayerRoutines, getCoachPlayers, type PlayerObjective, type PlayerRoutine } from "@/lib/coach-portal-repo";
 import { getFamilyParcours, type FamilyParcours } from "@/lib/family-passport-repo";
+import type { BulletinMatch } from "@/lib/match-game";
+import { getPlayerMatches } from "@/lib/match-game-repo";
 import { canWatch } from "@/lib/match-videos-core";
 import { listMatchVideos, posterOf } from "@/lib/match-videos";
 import { loadExpectedPlayers } from "@/lib/mcs-robot-runner";
@@ -160,6 +162,8 @@ export interface PlayerDossier {
   /** Les fois où une autre fille l'a nommée au sondage (« Quelqu'un t'a aidée ? »). */
   namedByPeers: { date: string; name: string }[];
   matchEvals: DossierMatchEval[];
+  /** Temps de jeu et postes de chaque match (gestion du match sur la borne, JP 29 nov. 2026). */
+  matchTimes: BulletinMatch[];
   matchVideos: DossierMatchVideo[];
   videos: PlayerVideoFiche | null;
   familyVideos: { checkpoints: Checkpoint[]; videos: ProgressVideo[] } | null;
@@ -308,6 +312,7 @@ export async function getPlayerDossier(registrationId: string): Promise<PlayerDo
       toImprove: m.to_improve ?? null,
       comment: m.comment ?? null
     })),
+    matchTimes: await getPlayerMatches(registrationId, new Date(Date.now() - 200 * 86400000).toISOString().slice(0, 10), "2100-01-01").catch(() => []),
     matchVideos,
     videos,
     familyVideos,

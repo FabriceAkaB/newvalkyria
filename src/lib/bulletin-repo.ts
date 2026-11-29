@@ -1,5 +1,7 @@
 import { bulletinReadiness, checkFamilyComment, currentPeriod, isReleased, periodRange, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange } from "@/lib/bulletin-report";
 import { getPlayerAttendanceHistory, getPlayerEvaluations, getPlayerObjectives } from "@/lib/coach-portal-repo";
+import type { BulletinMatch } from "@/lib/match-game";
+import { getPlayerMatches } from "@/lib/match-game-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Les données d'un bulletin de progression (mi-saison ou fin de saison) pour une inscription. Règles : bulletin-report.ts. */
@@ -23,6 +25,9 @@ export interface BulletinReportData {
   released: boolean;
   /** Au moins 4 pratiques évaluées sur la période (sinon le bulletin n'est pas produit ni remis). */
   readiness: { ready: boolean; count: number; min: number; message: string | null };
+  /** Les matchs de la période (JP, 29 nov. 2026) : temps de jeu, postes, note et mots des éducateurs pendant le match.
+   *  Pour les parents, le commentaire interne des éducateurs est retiré. */
+  matches: BulletinMatch[];
   /** Pour qui le bulletin a été préparé : la famille voit en plus le sondage court (P4.8.11). */
   audience: "equipe" | "parent";
 }
@@ -62,6 +67,9 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
     mid: period === "fin-saison" ? dates.mid : null
   });
   const inRange = (d: string) => d >= range.from && d <= range.to;
+  const matches = (await getPlayerMatches(registrationId, range.from, range.to).catch(() => [])).map((m) =>
+    opts.audience === "parent" ? { ...m, coaches: m.coaches.map((c) => ({ ...c, comment: null })) } : m
+  );
   const readiness = bulletinReadiness(summary.evaluated);
   return {
     registrationId,
@@ -84,6 +92,7 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
     // Compte de test : voit le bulletin avant sa date, mais jamais sans ses 4 pratiques évaluées.
     released: isReleased(range, opts.audience, readiness.ready) || (!!opts.earlyAccess && readiness.ready),
     readiness,
+    matches,
     audience: opts.audience,
     notes:
       opts.audience === "parent"

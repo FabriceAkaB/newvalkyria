@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 
+import { KioskMatch } from "@/components/kiosk-match";
 import { KioskPracticePlan, KioskTabs } from "@/components/kiosk-practice";
+import { adminFont } from "@/lib/admin-font";
+import { getMatchKioskContext } from "@/lib/match-game-repo";
 import { CAUSERIE_TEXT, causerieDue } from "@/lib/coach-guide";
 import { PracticeTournament } from "@/components/practice-tournament";
 import { SurveyKiosk } from "@/components/survey-kiosk";
@@ -20,6 +23,15 @@ export const metadata: Metadata = { title: "Comment était ta pratique ? | New V
 export default async function KioskPage({ params, searchParams }: { params: Promise<{ activityId: string }>; searchParams: Promise<{ cle?: string; vue?: string }> }) {
   const { activityId } = await params;
   const { cle, vue } = await searchParams;
+  // Un jour de match (JP, 29 nov. 2026) : « Gestion du match » et « Évaluation du match », même code de borne.
+  const match = checkKioskKey(activityId, cle) ? await getMatchKioskContext(activityId).catch(() => null) : null;
+  if (match) {
+    return (
+      <div className={adminFont.variable}>
+        <KioskMatch context={match} cle={cle!} initial={vue === "evaluation" ? "evaluation" : "gestion"} />
+      </div>
+    );
+  }
   const data = checkKioskKey(activityId, cle) ? await getSurveyData(activityId) : null;
   if (!data) {
     return (

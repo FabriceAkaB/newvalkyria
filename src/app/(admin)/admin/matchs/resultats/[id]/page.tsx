@@ -19,6 +19,8 @@ import {
   parseVideoLink,
   timeLabel
 } from "@/lib/match-results-core";
+import { GameSummaryTable } from "@/components/kiosk-match";
+import { getGameSummary } from "@/lib/match-game-repo";
 import { getMatchSheet, listMatchCategories } from "@/lib/match-results";
 
 export const metadata = { title: "Fiche du match — Coaching", robots: "noindex" };
@@ -58,6 +60,7 @@ export default async function MatchSheetPage({ params }: { params: Promise<{ id:
   const role = await requireAdmin();
   const { id } = await params;
   const sheet = await getMatchSheet(id);
+  const gameSummary = sheet?.card.activityId ? await getGameSummary(sheet.card.activityId).catch(() => null) : null;
   if (!sheet) notFound();
   const { card: m, roster, timed, videoSignedUrl, referees, lessons, lessonTarget } = sheet;
   const canEdit = role === "admin";
@@ -223,6 +226,16 @@ export default async function MatchSheetPage({ params }: { params: Promise<{ id:
               </div>
             ) : null}
           </section>
+
+          {gameSummary ? (
+            <section className="mda-card" style={{ display: "grid", gap: 12 }}>
+              <div>
+                <h2 className="mda-h2">Temps de jeu (gestion du match sur la borne)</h2>
+                <p className="mda-sub" style={{ margin: 0 }}>Qui a joué combien, à quels postes et les changements dans l&apos;ordre, tels que notés pendant le match.</p>
+              </div>
+              <GameSummaryTable summary={gameSummary} team={m.category || m.ourName || "Nous"} opponent={m.opponent ?? null} />
+            </section>
+          ) : null}
 
           <section className="mda-card">
             <h2 className="mda-h2">Vidéo du match</h2>

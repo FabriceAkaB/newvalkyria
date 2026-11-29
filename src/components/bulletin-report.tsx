@@ -215,6 +215,35 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
         </div>
       </section>
 
+      {data.matches?.length ? (
+        <section className="nvb-sec">
+          <h3 className="nvb-h">En match</h3>
+          <p className="nvb-small">Temps de jeu noté pendant le match et évaluation des éducateurs sur le banc.</p>
+          <ul className="nvb-obj">
+            {data.matches.map((m) => (
+              <li key={m.activityId}>
+                <strong>{fr(m.date)}{m.opponent ? ` contre ${m.opponent}` : ""}</strong>
+                <span className="nvb-small">
+                  {" · "}
+                  {m.minutes !== null ? `${m.minutes} min jouées` : "temps de jeu non noté"}
+                  {m.positions.length ? ` · ${m.positions.join(", ")}` : ""}
+                  {m.scoreOn10 !== null ? ` · note ${num(m.scoreOn10)}/10` : ""}
+                </span>
+                {m.coaches
+                  .filter((c) => c.strengths || c.toImprove || c.comment)
+                  .map((c, i) => (
+                    <p key={i} className="nvb-small" style={{ margin: "4px 0 0" }}>
+                      {c.coach} :{c.strengths ? ` points forts « ${c.strengths} »` : ""}
+                      {c.toImprove ? ` · à travailler « ${c.toImprove} »` : ""}
+                      {c.comment ? ` · note interne « ${c.comment} »` : ""}
+                    </p>
+                  ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {data.familyComments.length ? (
         <section className="nvb-sec">
           <h3 className="nvb-h">Le mot des éducatrices</h3>

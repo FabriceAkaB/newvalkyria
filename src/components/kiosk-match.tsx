@@ -1,0 +1,1042 @@
+"use client";
+
+import { ArrowLeftRight, Check, ClipboardList, Minus, Pause, Play, Plus, Settings2, SkipForward, Timer, UserRound, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+
+import "@/app/(coach)/coach.css";
+import "./kiosk-match.css";
+import { MatchEvaluationSheet, type SheetPlayer } from "@/components/match-evaluation-sheet";
+import type { KioskMatchContext, KioskMatchPlayer } from "@/lib/match-game-repo";
+import {
+  EVAL_CODE,
+  FORMATIONS,
+  GAME_FORMATS,
+  POSTE_NAMES,
+  benchOf,
+  benchPlayer,
+  cancelPending,
+  changeFormation,
+  changeTiming,
+  clockAt,
+  confirmSubs,
+  defaultFormation,
+  endGame,
+  fairShare,
+  formationSlots,
+  gameStorageKey,
+  goal,
+  mmss,
+  newGame,
+  newerGame,
+  nextPeriod,
+  parseGameState,
+  pauseClock,
+  periodClockAt,
+  playerTimes,
+  prepareSub,
+  reopenGame,
+  setInRoster,
+  startClock,
+  summarizeGame,
+  swapSlots,
+  type GameState,
+  type GameSummary
+} from "@/lib/match-game";
+
+/** La borne un jour de match (JP, 29 nov. 2026) : « Gestion du match » (temps de jeu) et « Évaluation du match »
+ *  (fiche en 10 points par éducateur). Une fois ouverte avec du réseau, tout marche hors réseau : la partie est
+ *  gardée sur l'appareil et envoyée dès que le réseau revient. */
+
+function useOnline() {
+  return useSyncExternalStore(
+    (cb) => {
+      window.addEventListener("online", cb);
+      window.addEventListener("offline", cb);
+      return () => {
+        window.removeEventListener("online", cb);
+        window.removeEventListener("offline", cb);
+      };
+    },
+    () => navigator.onLine,
+    () => true
+  );
+}
+
+export function KioskMatch({ context, cle, initial }: { context: KioskMatchContext; cle: string; initial: "gestion" | "evaluation" }) {
+  const [tab, setTab] = useState(initial);
+  const online = useOnline();
+  const [liveGame, setLiveGame] = useState<GameState | null>(context.game);
+  return (
+    <div className="km admin-shell" data-theme="light">
+      <div className="km-tabs" role="tablist">
+        <button type="button" className="km-tab" aria-pressed={tab === "gestion"} onClick={() => setTab("gestion")}>
+          <Timer size={18} aria-hidden /> Gestion du match
+        </button>
+        <button type="button" className="km-tab" aria-pressed={tab === "evaluation"} onClick={() => setTab("evaluation")}>
+          <ClipboardList size={18} aria-hidden /> Évaluation du match
+        </button>
+      </div>
+      {!online && <p className="km-note">Hors réseau : tout reste sur l&apos;appareil et part dès que le réseau revient. Ne recharge pas la page.</p>}
+      {/* Les deux restent montés : changer d'onglet ne perd rien, même sans réseau. */}
+      <div style={{ display: tab === "gestion" ? "block" : "none" }}>
+        <MatchGame context={context} cle={cle} onGame={setLiveGame} />
+      </div>
+      <div style={{ display: tab === "evaluation" ? "block" : "none" }}>
+        <KioskMatchEvaluation context={context} cle={cle} game={liveGame} />
+      </div>
+    </div>
+  );
+}
+
+/* ── Jeton d'une joueuse : sa photo, son prénom, ses temps ── */
+
+function Face({ player, size }: { player: KioskMatchPlayer | null; size?: number }) {
+  if (!player) return null;
+  const initials = `${player.firstName.charAt(0)}${player.lastName.charAt(0)}`.toUpperCase();
+  return player.photo ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={player.photo} alt="" draggable={false} style={size ? { width: size, height: size } : undefined} />
+  ) : (
+    <span aria-hidden>{initials}</span>
+  );
+}
+
+type DragSource = { kind: "slot"; slotId: string } | { kind: "bench"; id: string };
+
+function MatchGame({ context, cle, onGame }: { context: KioskMatchContext; cle: string; onGame: (g: GameState | null) => void }) {
+  const key = gameStorageKey(context.activityId);
+  const known = useMemo(() => new Set(context.players.map((p) => p.id)), [context.players]);
+  const byId = useMemo(() => new Map(context.players.map((p) => [p.id, p])), [context.players]);
+  const [game, setGameState] = useState<GameState | null>(context.game);
+  const [now, setNow] = useState(() => Date.now());
+  const [syncedRev, setSyncedRev] = useState<number>(context.game?.rev ?? 0);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<DragSource | null>(null);
+  const [panel, setPanel] = useState<null | "reglages" | "fin">(null);
+  const [summary, setSummary] = useState<GameSummary | null>(context.summary);
+  const gameRef = useRef(game);
+  const sending = useRef(false);
+  const online = useOnline();
+
+  // L'appareil d'abord : la partie gardée hors réseau est plus récente que celle de la page.
+  useEffect(() => {
+    let local: GameState | null = null;
+    try {
+      local = parseGameState(localStorage.getItem(key), known);
+    } catch {
+      local = null;
+    }
+    const best = newerGame(context.game, local);
+    if (best && best !== context.game) {
+      gameRef.current = best;
+      setGameState(best);
+    }
+  }, [key, known, context.game]);
+
+  useEffect(() => onGame(game), [game, onGame]);
+
+  const running = game?.runningSince != null;
+  useEffect(() => {
+    if (!running) return;
+    const t = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(t);
+  }, [running]);
+
+  const sync = useCallback(async () => {
+    const g = gameRef.current;
+    if (!g || sending.current) return;
+    sending.current = true;
+    try {
+      const res = await fetch(`/api/borne/${context.activityId}/match?cle=${encodeURIComponent(cle)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ game: g })
+      }).catch(() => null);
+      if (!res) return;
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setSyncError(data?.error ?? "Enregistrement refusé");
+        return;
+      }
+      setSyncError(null);
+      setSyncedRev(g.rev);
+      if (data?.summary) setSummary(data.summary);
+      if (data?.kept && data.game && data.game.rev > (gameRef.current?.rev ?? 0)) {
+        const back = parseGameState(data.game, known);
+        if (back) {
+          gameRef.current = back;
+          setGameState(back);
+          setSyncedRev(back.rev);
+        }
+      }
+    } finally {
+      sending.current = false;
+    }
+  }, [context.activityId, cle, known]);
+
+  const update = useCallback(
+    (fn: (g: GameState, t: number) => GameState) => {
+      const cur = gameRef.current;
+      if (!cur) return;
+      const next = fn(cur, Date.now());
+      if (next === cur) return;
+      gameRef.current = next;
+      setGameState(next);
+      setNow(Date.now());
+      try {
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        /* stockage plein ou bloqué : la partie reste en mémoire tant que la page est ouverte */
+      }
+    },
+    [key]
+  );
+
+  // Envoi peu après chaque changement, puis toutes les 20 s et au retour du réseau.
+  const dirty = !!game && game.rev !== syncedRev;
+  useEffect(() => {
+    if (!dirty) return;
+    const t = window.setTimeout(() => void sync(), 1200);
+    return () => window.clearTimeout(t);
+  }, [dirty, game?.rev, sync]);
+  useEffect(() => {
+    const up = () => void sync();
+    window.addEventListener("online", up);
+    const t = window.setInterval(() => gameRef.current && gameRef.current.rev !== syncedRevRef.current && void sync(), 20000);
+    return () => {
+      window.removeEventListener("online", up);
+      window.clearInterval(t);
+    };
+  }, [sync]);
+  const syncedRevRef = useRef(syncedRev);
+  syncedRevRef.current = syncedRev;
+
+  // Les autres appareils (évaluateurs, JP, 29 nov. 2026) suivent la disposition faite par la personne qui gère les
+  // changements : toutes les 10 s, la partie du serveur remplace celle de l'appareil si elle est plus récente et que
+  // l'appareil n'a rien à envoyer.
+  useEffect(() => {
+    const t = window.setInterval(async () => {
+      if (sending.current || document.hidden) return;
+      const cur = gameRef.current;
+      if (cur && cur.rev !== syncedRevRef.current) return;
+      const res = await fetch(`/api/borne/${context.activityId}/match?cle=${encodeURIComponent(cle)}&seul=partie`, { cache: "no-store" }).catch(() => null);
+      const data = res?.ok ? await res.json().catch(() => null) : null;
+      const back = data?.game ? parseGameState(data.game, known) : null;
+      if (!back || (gameRef.current && back.rev <= gameRef.current.rev) || (gameRef.current && gameRef.current.rev !== syncedRevRef.current)) return;
+      gameRef.current = back;
+      setGameState(back);
+      setSyncedRev(back.rev);
+      setNow(Date.now());
+      try {
+        localStorage.setItem(key, JSON.stringify(back));
+      } catch {
+        /* rien */
+      }
+    }, 10000);
+    return () => window.clearInterval(t);
+  }, [context.activityId, cle, known, key]);
+
+  if (!game) {
+    return (
+      <GameSetup
+        context={context}
+        onStart={(settings, roster) => {
+          const g = newGame(settings, roster, Date.now());
+          gameRef.current = g;
+          setGameState(g);
+          try {
+            localStorage.setItem(key, JSON.stringify(g));
+          } catch {
+            /* idem */
+          }
+        }}
+      />
+    );
+  }
+
+  if (game.finished) {
+    const names = Object.fromEntries(context.players.map((p) => [p.id, p.name]));
+    const local = summarizeGame(game, names, now);
+    return (
+      <GameSummaryView
+        summary={summary && summary.durationMs === local.durationMs ? { ...local, players: local.players } : local}
+        team={context.team}
+        opponent={context.opponent}
+        saved={!dirty}
+        syncError={syncError}
+        onReopen={() => update((g, t) => reopenGame(g, t))}
+        onNew={() => {
+          if (!window.confirm("Effacer cette partie et en commencer une nouvelle ? Le sommaire déjà enregistré reste dans l'admin.")) return;
+          try {
+            localStorage.removeItem(key);
+          } catch {
+            /* rien */
+          }
+          gameRef.current = null;
+          setGameState(null);
+          void fetch(`/api/borne/${context.activityId}/match?cle=${encodeURIComponent(cle)}`, { method: "DELETE" }).catch(() => null);
+        }}
+      />
+    );
+  }
+
+  const slots = formationSlots(game.settings.formation);
+  const times = new Map(playerTimes(game, now).map((t) => [t.playerId, t]));
+  const share = fairShare(game, now);
+  const bench = benchOf(game).sort((a, b) => (times.get(a)?.played ?? 0) - (times.get(b)?.played ?? 0) || (byId.get(a)?.name ?? "").localeCompare(byId.get(b)?.name ?? "", "fr"));
+  const periodMs = periodClockAt(game, now);
+  const over = periodMs >= game.settings.periodMinutes * 60000;
+  const pendingBySlot = new Map(game.pending.map((p) => [p.slotId, p.inId]));
+
+  const drop = (src: DragSource, target: { kind: "slot"; slotId: string } | { kind: "bench" }) => {
+    setSelected(null);
+    if (src.kind === "bench" && target.kind === "slot") update((g, t) => prepareSub(g, target.slotId, src.id, t));
+    else if (src.kind === "slot" && target.kind === "slot") update((g, t) => swapSlots(g, src.slotId, target.slotId, t));
+    else if (src.kind === "slot" && target.kind === "bench") {
+      const id = game.slots[src.slotId];
+      if (!id) return;
+      if (game.started && !window.confirm(`Sortir ${byId.get(id)?.name ?? "cette joueuse"} sans la remplacer ?`)) return;
+      update((g, t) => benchPlayer(g, src.slotId, t));
+    }
+  };
+
+  const tap = (target: DragSource) => {
+    if (!selected) {
+      if (target.kind === "slot" && !game.slots[target.slotId]) return;
+      setSelected(target);
+      return;
+    }
+    if (selected.kind === target.kind && (selected.kind === "slot" ? selected.slotId === (target as { slotId: string }).slotId : selected.id === (target as { id: string }).id)) {
+      setSelected(null);
+      return;
+    }
+    if (target.kind === "slot") drop(selected, target);
+    else if (selected.kind === "slot") drop(selected, { kind: "bench" });
+    else setSelected(target);
+  };
+
+  const saveState = !online ? "Hors réseau · gardé sur l'appareil" : syncError ? syncError : dirty ? "Enregistrement…" : "Enregistré";
+
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <div className="km-bar">
+        <div className="km-bar__left">
+          <div className="km-bar__score" aria-label="Pointage">
+            <ScoreSide label="Nous" value={game.score.us} onPlus={() => update((g, t) => goal(g, "us", 1, t))} onMinus={() => update((g, t) => goal(g, "us", -1, t))} />
+            <span style={{ fontSize: "1.4rem", opacity: 0.6 }}>:</span>
+            <ScoreSide label="Eux" value={game.score.them} onPlus={() => update((g, t) => goal(g, "them", 1, t))} onMinus={() => update((g, t) => goal(g, "them", -1, t))} />
+          </div>
+        </div>
+        <div className="km-bar__clock">
+          <div className="km-bar__time" data-over={over}>{mmss(periodMs)}</div>
+          <div className="km-bar__sub">
+            Période {game.period} sur {game.settings.periods} · {game.settings.periodMinutes} min · match {mmss(clockAt(game, now))}
+          </div>
+        </div>
+        <div className="km-bar__right">
+          <button type="button" className="km-iconbtn km-iconbtn--big" aria-label={running ? "Pause" : game.started ? "Reprendre" : "Coup d'envoi"} onClick={() => update((g, t) => (g.runningSince != null ? pauseClock(g, t) : startClock(g, t)))}>
+            {running ? <Pause size={26} /> : <Play size={26} />}
+          </button>
+          <button
+            type="button"
+            className="km-iconbtn"
+            aria-label="Période suivante"
+            disabled={!game.started}
+            onClick={() => {
+              if (game.period >= game.settings.periods) {
+                setPanel("fin");
+                return;
+              }
+              if (window.confirm(`Terminer la période ${game.period} et passer à la période ${game.period + 1} ?`)) update((g, t) => nextPeriod(g, t));
+            }}
+          >
+            <SkipForward size={20} />
+          </button>
+          <button type="button" className="km-iconbtn" aria-label="Réglages du match" onClick={() => setPanel("reglages")}>
+            <Settings2 size={20} />
+          </button>
+        </div>
+      </div>
+
+      {!game.started && (
+        <p className="km-note" style={{ background: "var(--adm-accent-soft)", color: "var(--adm-text)" }}>
+          Place tes partantes : glisse une joueuse du banc sur un poste (ou touche-la, puis touche le poste). Touche le bouton lecture au coup d&apos;envoi.
+        </p>
+      )}
+      {game.pending.length > 0 && (
+        <div className="km-pending">
+          <span style={{ fontWeight: 600, color: "var(--adm-text)" }}>
+            {game.pending.length} changement{game.pending.length > 1 ? "s" : ""} prêt{game.pending.length > 1 ? "s" : ""} :{" "}
+            {game.pending.map((p) => `${byId.get(p.inId)?.name ?? "?"} pour ${byId.get(game.slots[p.slotId] ?? "")?.name ?? "poste vide"}`).join(", ")}
+          </span>
+          <span style={{ display: "flex", gap: 8 }}>
+            <button type="button" className="km-btn" onClick={() => update((g, t) => cancelPending(g, t))}>
+              <X size={18} /> Annuler
+            </button>
+            <button type="button" className="km-btn km-btn--primary" onClick={() => update((g, t) => confirmSubs(g, t))}>
+              <Check size={18} /> Confirmer
+            </button>
+          </span>
+        </div>
+      )}
+
+      <DragLayer byId={byId} game={game} onDrop={drop} onTap={tap}>
+        <div className="km-play">
+          <div className="km-field" data-drop="field">
+            <FieldLines />
+            <span className="km-formation">
+              {game.settings.format} joueuses · {game.settings.formation}
+            </span>
+            {slots.map((s) => {
+              const id = game.slots[s.id];
+              const p = id ? byId.get(id) ?? null : null;
+              const t = id ? times.get(id) : null;
+              const incoming = pendingBySlot.get(s.id);
+              const isSel = selected?.kind === "slot" && selected.slotId === s.id;
+              return (
+                <div key={s.id} className="km-slot" style={{ left: `${s.x}%`, top: `${s.y}%` }} data-drop-slot={s.id}>
+                  <span className="km-slot__code" title={POSTE_NAMES[s.code]}>{s.code}</span>
+                  <div
+                    className="km-tok"
+                    data-drag={id ? `slot:${s.id}` : undefined}
+                    data-tap={`slot:${s.id}`}
+                    data-selected={isSel}
+                    data-empty={!p}
+                    data-low={!!t && game.started && t.played < share * 0.8}
+                    role="button"
+                    aria-label={p ? `${p.name}, ${POSTE_NAMES[s.code] ?? s.code}` : `Poste ${s.code} libre`}
+                  >
+                    {p ? <Face player={p} /> : <Plus size={22} />}
+                    {incoming && (
+                      <span className="km-in" aria-label={`Entre : ${byId.get(incoming)?.name ?? ""}`}>
+                        <Face player={byId.get(incoming) ?? null} />
+                      </span>
+                    )}
+                  </div>
+                  {p && <span className="km-name">{p.name}</span>}
+                  {p && t && (
+                    <span className="km-time">
+                      {mmss(t.played)}
+                      {game.started && t.sinceMs != null && t.sinceMs !== t.played ? <span className="km-here">{`ici ${mmss(t.sinceMs)}`}</span> : ""}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="km-bench" data-drop-bench="1">
+            <div className="km-bench__head">
+              <span style={{ fontWeight: 600 }}>Banc · {bench.length}</span>
+              <span style={{ opacity: 0.85 }}>{game.started ? `Temps égal visé ${mmss(share)}` : `${game.roster.length} joueuses au match`}</span>
+            </div>
+            {bench.length === 0 && <p style={{ color: "#fff", opacity: 0.8, margin: 0, fontSize: "0.9rem" }}>Personne sur le banc.</p>}
+            <div className="km-bench__grid">
+              {bench.map((id) => {
+                const p = byId.get(id);
+                const t = times.get(id);
+                const isSel = selected?.kind === "bench" && selected.id === id;
+                const goingIn = game.pending.some((x) => x.inId === id);
+                return (
+                  <div key={id} className="km-benchp">
+                    <div className="km-tok" data-drag={`bench:${id}`} data-tap={`bench:${id}`} data-selected={isSel || goingIn} data-low={!!t && game.started && t.played < share * 0.8} role="button" aria-label={p?.name}>
+                      <Face player={p ?? null} />
+                    </div>
+                    <span className="km-name">{p?.name}</span>
+                    {t && <span className="km-time">{mmss(t.played)}{game.started ? ` · banc ${mmss(t.bench)}` : ""}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </DragLayer>
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <span className="km-muted" style={{ margin: 0 }}>{saveState}</span>
+        <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" className="km-btn" onClick={() => setPanel("reglages")}>
+            <ArrowLeftRight size={18} /> Formation et joueuses
+          </button>
+          <button type="button" className="km-btn km-btn--primary" disabled={!game.started} onClick={() => setPanel("fin")}>
+            Fin du match
+          </button>
+        </span>
+      </div>
+
+      <PlayerTimesList game={game} times={times} byId={byId} />
+
+      {panel === "reglages" && <SettingsPanel context={context} game={game} onClose={() => setPanel(null)} update={update} />}
+      {panel === "fin" && (
+        <div className="km-sheet" onClick={() => setPanel(null)}>
+          <div className="km-sheet__panel" onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ margin: 0, fontSize: "1.2rem", color: "var(--adm-text)" }}>Fin du match ?</h2>
+            <p className="km-muted">
+              Le chrono s&apos;arrête et le sommaire est enregistré : qui a joué combien, à quels postes et les changements dans l&apos;ordre. Pointage : {game.score.us} à {game.score.them}.
+            </p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+              <button type="button" className="km-btn" onClick={() => setPanel(null)}>
+                Pas encore
+              </button>
+              <button
+                type="button"
+                className="km-btn km-btn--primary"
+                onClick={() => {
+                  setPanel(null);
+                  update((g, t) => endGame(g, t));
+                }}
+              >
+                Terminer le match
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+function ScoreSide({ label, value, onPlus, onMinus }: { label: string; value: number; onPlus: () => void; onMinus: () => void }) {
+  return (
+    <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+      <span className="km-bar__team" title={label}>{label}</span>
+      <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+        <button type="button" className="km-iconbtn" style={{ width: 32, height: 44 }} aria-label={`Enlever un but : ${label}`} onClick={onMinus}>
+          <Minus size={14} />
+        </button>
+        <span className="km-bar__goals">{value}</span>
+        <button type="button" className="km-iconbtn" style={{ width: 32, height: 44 }} aria-label={`But : ${label}`} onClick={onPlus}>
+          <Plus size={14} />
+        </button>
+      </span>
+    </span>
+  );
+}
+
+function FieldLines() {
+  return (
+    <svg className="km-lines" viewBox="0 0 68 100" preserveAspectRatio="none" aria-hidden>
+      <g fill="none" stroke="var(--km-line)" strokeWidth="0.45">
+        <rect x="2" y="2" width="64" height="96" />
+        <line x1="2" y1="50" x2="66" y2="50" />
+        <ellipse cx="34" cy="50" rx="8" ry="8" />
+        <rect x="16" y="2" width="36" height="14" />
+        <rect x="25" y="2" width="18" height="5" />
+        <rect x="16" y="84" width="36" height="14" />
+        <rect x="25" y="93" width="18" height="5" />
+      </g>
+    </svg>
+  );
+}
+
+/** Glisser-déposer au doigt (iPad, téléphone) et à la souris, avec une copie du jeton qui suit le doigt. Un simple
+ *  toucher sans glisser sélectionne (puis toucher la cible). */
+function DragLayer({ children, byId, game, onDrop, onTap }: { children: React.ReactNode; byId: Map<string, KioskMatchPlayer>; game: GameState; onDrop: (src: DragSource, target: { kind: "slot"; slotId: string } | { kind: "bench" }) => void; onTap: (t: DragSource) => void }) {
+  const [ghost, setGhost] = useState<{ x: number; y: number; id: string } | null>(null);
+  const drag = useRef<{ src: DragSource; x0: number; y0: number; moved: boolean; pointerId: number; el: Element } | null>(null);
+  const hoverEl = useRef<Element | null>(null);
+
+  const parse = (v: string | null | undefined): DragSource | null => {
+    if (!v) return null;
+    const [kind, rest] = [v.slice(0, v.indexOf(":")), v.slice(v.indexOf(":") + 1)];
+    return kind === "slot" ? { kind: "slot", slotId: rest } : kind === "bench" ? { kind: "bench", id: rest } : null;
+  };
+  const targetAt = (x: number, y: number): { el: Element | null; target: { kind: "slot"; slotId: string } | { kind: "bench" } | null } => {
+    const el = document.elementFromPoint(x, y);
+    const slot = el?.closest("[data-drop-slot]");
+    if (slot) return { el: slot.querySelector(".km-tok"), target: { kind: "slot", slotId: slot.getAttribute("data-drop-slot")! } };
+    const bench = el?.closest("[data-drop-bench]");
+    if (bench) return { el: null, target: { kind: "bench" } };
+    return { el: null, target: null };
+  };
+  const setHover = (el: Element | null) => {
+    if (hoverEl.current === el) return;
+    hoverEl.current?.classList.remove("km-drop-hover");
+    el?.classList.add("km-drop-hover");
+    hoverEl.current = el;
+  };
+
+  return (
+    <div
+      onPointerDown={(e) => {
+        const el = (e.target as Element).closest("[data-tap]");
+        if (!el) return;
+        const src = parse(el.getAttribute("data-drag")) ?? parse(el.getAttribute("data-tap"));
+        if (!src) return;
+        drag.current = { src, x0: e.clientX, y0: e.clientY, moved: false, pointerId: e.pointerId, el };
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d || d.pointerId !== e.pointerId) return;
+        const canDrag = !!d.el.getAttribute("data-drag");
+        if (!d.moved && canDrag && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 8) {
+          d.moved = true;
+          try {
+            (e.currentTarget as Element).setPointerCapture(e.pointerId);
+          } catch {
+            /* rien */
+          }
+        }
+        if (!d.moved) return;
+        e.preventDefault();
+        const id = d.src.kind === "bench" ? d.src.id : game.slots[d.src.slotId] ?? "";
+        setGhost({ x: e.clientX, y: e.clientY, id });
+        setHover(targetAt(e.clientX, e.clientY).el);
+      }}
+      onPointerUp={(e) => {
+        const d = drag.current;
+        drag.current = null;
+        setGhost(null);
+        setHover(null);
+        if (!d || d.pointerId !== e.pointerId) return;
+        if (!d.moved) {
+          const tapEl = (e.target as Element).closest("[data-tap]");
+          const t = parse(tapEl?.getAttribute("data-tap"));
+          if (t) onTap(t);
+          return;
+        }
+        const { target } = targetAt(e.clientX, e.clientY);
+        if (target) onDrop(d.src, target);
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+        setGhost(null);
+        setHover(null);
+      }}
+    >
+      {children}
+      {ghost && byId.get(ghost.id) && (
+        <div className="km-ghost" style={{ left: ghost.x, top: ghost.y }}>
+          <div className="km-tok">
+            <Face player={byId.get(ghost.id)!} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PlayerTimesList({ game, times, byId }: { game: GameState; times: Map<string, ReturnType<typeof playerTimes>[number]>; byId: Map<string, KioskMatchPlayer> }) {
+  if (!game.started) return null;
+  const rows = [...times.values()].sort((a, b) => b.played - a.played);
+  return (
+    <details className="km-card">
+      <summary style={{ cursor: "pointer", fontWeight: 600, color: "var(--adm-text)", minHeight: 32 }}>Temps de chacune (poste par poste)</summary>
+      <table className="km-table" style={{ marginTop: 8 }}>
+        <thead>
+          <tr>
+            <th>Joueuse</th>
+            <th>Joué</th>
+            <th>Banc</th>
+            <th>Postes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((t) => (
+            <tr key={t.playerId}>
+              <td>{byId.get(t.playerId)?.name ?? "?"}{t.currentCode ? ` · ${t.currentCode} depuis ${mmss(t.sinceMs ?? 0)}` : ""}</td>
+              <td>{mmss(t.played)}</td>
+              <td>{mmss(t.bench)}</td>
+              <td>{t.byPosition.map((x) => `${x.code} ${mmss(x.ms)}`).join(" · ") || "–"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
+}
+
+/* ── Réglages avant et pendant le match ── */
+
+const PERIOD_CHOICES = [1, 2, 3, 4];
+const MINUTE_CHOICES = [10, 12, 15, 20, 25, 30, 35, 40, 45];
+
+function GameSetup({ context, onStart }: { context: KioskMatchContext; onStart: (s: { format: number; formation: string; periods: number; periodMinutes: number }, roster: string[]) => void }) {
+  const [format, setFormat] = useState(7);
+  const [formation, setFormation] = useState(defaultFormation(7));
+  const [periods, setPeriods] = useState(2);
+  const [minutes, setMinutes] = useState(25);
+  const [present, setPresent] = useState<Set<string>>(() => new Set(context.players.filter((p) => p.convocation !== "absent" && p.convocation !== "declined").map((p) => p.id)));
+  const roster = context.players.filter((p) => present.has(p.id)).map((p) => p.id);
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <div className="km-card">
+        <p className="km-muted" style={{ margin: 0 }}>{context.when.charAt(0).toUpperCase() + context.when.slice(1)}</p>
+        <h2 style={{ marginTop: 4 }}>{context.title}</h2>
+        {context.location && <p className="km-muted">{context.location}</p>}
+      </div>
+      <div className="km-card" style={{ display: "grid", gap: 14 }}>
+        <div>
+          <p className="km-label">Format de jeu (joueuses sur le terrain, gardienne comprise)</p>
+          <div className="km-chips">
+            {GAME_FORMATS.map((f) => (
+              <button key={f} type="button" className="km-chip" aria-pressed={format === f} onClick={() => { setFormat(f); setFormation(defaultFormation(f)); }}>
+                {f} c. {f}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="km-label">Formation (de la défense à l&apos;attaque, sans la gardienne)</p>
+          <div className="km-chips">
+            {FORMATIONS[format].map((f) => (
+              <button key={f} type="button" className="km-chip" aria-pressed={formation === f} onClick={() => setFormation(f)}>
+                {f}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+          <div>
+            <p className="km-label">Périodes</p>
+            <div className="km-chips">
+              {PERIOD_CHOICES.map((n) => (
+                <button key={n} type="button" className="km-chip" aria-pressed={periods === n} onClick={() => setPeriods(n)}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="km-label">Minutes par période</p>
+            <div className="km-chips">
+              {MINUTE_CHOICES.map((n) => (
+                <button key={n} type="button" className="km-chip" aria-pressed={minutes === n} onClick={() => setMinutes(n)}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="km-card">
+        <p className="km-label">Joueuses au match · {roster.length} (touche pour retirer une absente)</p>
+        {context.players.length === 0 && <p className="km-muted">Aucune joueuse trouvée pour cette équipe.</p>}
+        <div className="km-roster">
+          {context.players.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className="km-pick"
+              aria-pressed={present.has(p.id)}
+              onClick={() => setPresent((s) => { const n = new Set(s); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })}
+            >
+              <span className="km-tok" style={{ ["--km-tok" as string]: "40px", borderWidth: 2, cursor: "pointer" }}>
+                <Face player={p} />
+              </span>
+              <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <button type="button" className="km-btn km-btn--primary" disabled={roster.length < 2} onClick={() => onStart({ format, formation, periods, periodMinutes: minutes }, roster)} style={{ minHeight: 56, fontSize: "1.1rem" }}>
+        Créer la partie
+      </button>
+    </div>
+  );
+}
+
+function SettingsPanel({ context, game, onClose, update }: { context: KioskMatchContext; game: GameState; onClose: () => void; update: (fn: (g: GameState, t: number) => GameState) => void }) {
+  const [format, setFormat] = useState(game.settings.format);
+  const played = new Set(game.stints.map((x) => x.playerId));
+  return (
+    <div className="km-sheet" onClick={onClose}>
+      <div className="km-sheet__panel" onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <h2 style={{ margin: 0, fontSize: "1.2rem", color: "var(--adm-text)" }}>Formation et joueuses</h2>
+          <button type="button" className="km-btn" onClick={onClose} aria-label="Fermer">
+            <X size={18} />
+          </button>
+        </div>
+        <div>
+          <p className="km-label">Format</p>
+          <div className="km-chips">
+            {GAME_FORMATS.map((f) => (
+              <button key={f} type="button" className="km-chip" aria-pressed={format === f} onClick={() => setFormat(f)}>
+                {f}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <p className="km-label">Formation {format !== game.settings.format ? "(choisis-en une pour changer de format)" : ""}</p>
+          <div className="km-chips">
+            {FORMATIONS[format].map((f) => (
+              <button
+                key={f}
+                type="button"
+                className="km-chip"
+                aria-pressed={game.settings.format === format && game.settings.formation === f}
+                onClick={() => update((g, t) => changeFormation(g, format, f, t))}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+          <div>
+            <p className="km-label">Périodes</p>
+            <div className="km-chips">
+              {PERIOD_CHOICES.map((n) => (
+                <button key={n} type="button" className="km-chip" aria-pressed={game.settings.periods === n} onClick={() => update((g, t) => changeTiming(g, n, g.settings.periodMinutes, t))}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="km-label">Minutes par période</p>
+            <div className="km-chips">
+              {MINUTE_CHOICES.map((n) => (
+                <button key={n} type="button" className="km-chip" aria-pressed={game.settings.periodMinutes === n} onClick={() => update((g, t) => changeTiming(g, g.settings.periods, n, t))}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div>
+          <p className="km-label">Joueuses au match (une arrivée en retard s&apos;ajoute ici)</p>
+          <div className="km-roster">
+            {context.players.map((p) => {
+              const inGame = game.roster.includes(p.id);
+              const locked = inGame && (played.has(p.id) || Object.values(game.slots).includes(p.id));
+              return (
+                <button key={p.id} type="button" className="km-pick" aria-pressed={inGame} disabled={locked} onClick={() => update((g, t) => setInRoster(g, p.id, !inGame, t))}>
+                  <span className="km-tok" style={{ ["--km-tok" as string]: "40px", borderWidth: 2 }}>
+                    <Face player={p} />
+                  </span>
+                  <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── Sommaire ── */
+
+function GameSummaryView({ summary, team, opponent, saved, syncError, onReopen, onNew }: { summary: GameSummary; team: string; opponent: string | null; saved: boolean; syncError: string | null; onReopen: () => void; onNew: () => void }) {
+  const online = useOnline();
+  return <GameSummaryTable summary={summary} team={team} opponent={opponent} footer={
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <span className="km-muted" style={{ margin: 0, color: syncError ? "var(--adm-bad)" : undefined }}>
+        {syncError ?? (saved ? "Sommaire enregistré : il est dans l'admin (Matchs › Résultats) et la fiche du match." : online ? "Enregistrement du sommaire…" : "Hors réseau : le sommaire part dès que le réseau revient.")}
+      </span>
+      <span style={{ display: "flex", gap: 8 }}>
+        <button type="button" className="km-btn" onClick={onReopen}>Rouvrir le match</button>
+        <button type="button" className="km-btn km-btn--danger" onClick={onNew}>Nouvelle partie</button>
+      </span>
+    </div>
+  } />;
+}
+
+const KIND_LABEL: Record<string, string> = { changement: "Changement", echange: "Échange de postes", formation: "Formation", sortie: "Sortie", "but-nous": "But pour nous", "but-eux": "But contre", periode: "Début de période" };
+
+/** Le sommaire du temps de jeu (borne et admin). */
+export function GameSummaryTable({ summary, team, opponent, footer }: { summary: GameSummary; team: string; opponent: string | null; footer?: React.ReactNode }) {
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <div className="km-card">
+        <p className="km-label">Sommaire du match</p>
+        <h2>
+          {team} {summary.score.us} · {summary.score.them} {opponent ?? "Adversaire"}
+        </h2>
+        <p className="km-muted">
+          {summary.format} joueuses · {summary.formation} · {summary.periods} période{summary.periods > 1 ? "s" : ""} · {mmss(summary.durationMs)} de jeu
+        </p>
+      </div>
+      <div className="km-card" style={{ overflowX: "auto" }}>
+        <table className="km-table">
+          <thead>
+            <tr>
+              <th>Joueuse</th>
+              <th>Temps joué</th>
+              <th>Banc</th>
+              <th>Entrées</th>
+              <th>Postes (temps à chacun)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {summary.players.map((p) => (
+              <tr key={p.playerId}>
+                <td style={{ fontWeight: 600 }}>
+                  {p.name}
+                </td>
+                <td>{mmss(p.played)}</td>
+                <td>{mmss(p.bench)}</td>
+                <td>{p.entries}</td>
+                <td>{p.byPosition.map((x) => `${POSTE_NAMES[x.code] ?? x.code} ${mmss(x.ms)}`).join(" · ") || "N'a pas joué"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="km-card">
+        <p className="km-label">Les changements dans l&apos;ordre</p>
+        {summary.changes.length === 0 ? (
+          <p className="km-muted">Aucun changement.</p>
+        ) : (
+          <ol style={{ margin: 0, paddingLeft: 20, display: "grid", gap: 4, color: "var(--adm-text)" }}>
+            {summary.changes.map((c, i) => (
+              <li key={i} style={{ fontVariantNumeric: "tabular-nums" }}>
+                P{c.period} · {mmss(c.t)} · {KIND_LABEL[c.kind] ?? c.kind}
+                {c.kind === "changement" ? ` : ${c.inName ?? "?"} entre${c.outName ? `, ${c.outName} sort` : ""}${c.code ? ` (${c.code})` : ""}` : ""}
+                {c.kind === "echange" ? ` : ${c.inName ?? "?"} et ${c.outName ?? "poste vide"} (${c.code ?? ""})` : ""}
+                {c.kind === "sortie" ? ` : ${c.outName ?? "?"} (${c.code ?? ""})` : ""}
+                {c.kind === "formation" && c.note ? ` : ${c.note}` : ""}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+      {footer}
+    </div>
+  );
+}
+
+/* ── Évaluation du match sur la borne ── */
+
+function KioskMatchEvaluation({ context, cle, game }: { context: KioskMatchContext; cle: string; game: GameState | null }) {
+  const coachKey = `nv-borne-coach-${context.activityId}`;
+  const [coachId, setCoachId] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem(coachKey);
+      if (v && context.coaches.some((c) => c.id === v)) setCoachId(v);
+    } catch {
+      /* rien */
+    }
+  }, [coachKey, context.coaches]);
+  const choose = (id: string | null) => {
+    setCoachId(id);
+    try {
+      if (id) localStorage.setItem(coachKey, id);
+      else localStorage.removeItem(coachKey);
+    } catch {
+      /* rien */
+    }
+  };
+  const extraBody = useMemo(() => ({ coachId, cle }), [coachId, cle]);
+  const coach = context.coaches.find((c) => c.id === coachId) ?? null;
+  const [openReq, setOpenReq] = useState<{ id: string; n: number } | null>(null);
+
+  // Le poste de la fiche : celui où elle joue en ce moment, sinon celui où elle a le plus joué.
+  const positions = useMemo(() => {
+    const out = new Map<string, string>();
+    if (!game) return out;
+    const slots = formationSlots(game.settings.formation);
+    for (const t of playerTimes(game, game.rev)) {
+      const code = t.currentCode ?? t.byPosition[0]?.code ?? null;
+      if (code) out.set(t.playerId, EVAL_CODE[code] ?? code);
+    }
+    for (const s of slots) {
+      const id = game.slots[s.id];
+      if (id && !out.has(id)) out.set(id, EVAL_CODE[s.code] ?? s.code);
+    }
+    return out;
+  }, [game]);
+
+  if (!coach) {
+    return (
+      <div className="km-card" style={{ display: "grid", gap: 12 }}>
+        <div>
+          <h2>Qui évalue ?</h2>
+          <p className="km-muted">Touche ton nom. Tes fiches restent à ton nom sur cet appareil : tu peux revenir les finir plus tard.</p>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 8 }}>
+          {context.coaches.map((c) => (
+            <button key={c.id} type="button" className="km-pick" style={{ minHeight: 60 }} onClick={() => choose(c.id)}>
+              <UserRound size={22} aria-hidden style={{ color: "var(--adm-text-3)" }} />
+              <span>
+                <strong style={{ display: "block" }}>{c.name}</strong>
+                {c.role && <span style={{ fontSize: "0.8rem", color: "var(--adm-text-2)" }}>{c.role}</span>}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const mine = context.evaluations[coach.id] ?? {};
+  const byId = new Map(context.players.map((p) => [p.id, p]));
+  const players: SheetPlayer[] = context.players.map((p) => ({
+    registrationId: p.id,
+    firstName: p.firstName,
+    lastName: p.lastName,
+    photoUrl: p.photo,
+    convocation: game ? (game.roster.includes(p.id) ? "confirmed" : "absent") : p.convocation,
+    lineupPosition: positions.get(p.id) ?? null,
+    inLineup: !!game && game.roster.includes(p.id),
+    saved: mine[p.id] ?? null
+  }));
+
+  return (
+    <MatchEvaluationSheet
+      key={coach.id}
+      activityId={context.activityId}
+      title={context.title}
+      subtitle={context.when}
+      players={players}
+      endpoint={`/api/borne/${context.activityId}/evaluation?cle=${encodeURIComponent(cle)}`}
+      extraBody={extraBody}
+      storageKey={`nv-match-eval-${context.activityId}-${coach.id}`}
+      backHref={null}
+      openRequest={openReq}
+      header={
+        <>
+        <div className="km-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
+          <span style={{ color: "var(--adm-text)" }}>
+            Évaluation de <strong>{coach.name}</strong>
+          </span>
+          <button type="button" className="km-btn" onClick={() => choose(null)}>
+            Changer d&apos;éducateur
+          </button>
+        </div>
+        {game && <LiveField game={game} byId={byId} onPick={(id) => setOpenReq({ id, n: Date.now() })} />}
+        </>
+      }
+    />
+  );
+}
+
+/** Le terrain tel que la personne aux changements l'a placé (lecture seule) : toucher une joueuse ouvre sa fiche. */
+function LiveField({ game, byId, onPick }: { game: GameState; byId: Map<string, KioskMatchPlayer>; onPick: (id: string) => void }) {
+  const slots = formationSlots(game.settings.formation);
+  const bench = benchOf(game);
+  return (
+    <div className="km-card" style={{ marginBottom: 12, display: "grid", gap: 8 }}>
+      <p className="km-label" style={{ margin: 0 }}>
+        Sur le terrain en ce moment · {game.settings.format} joueuses · {game.settings.formation} (suit la gestion du match ; touche une joueuse pour l&apos;évaluer)
+      </p>
+      <div className="km-field" style={{ ["--km-tok" as string]: "clamp(40px, 8vw, 56px)", maxWidth: 380, margin: "0 auto", height: "auto", minHeight: 0 }}>
+        <FieldLines />
+        {slots.map((s) => {
+          const id = game.slots[s.id];
+          const p = id ? byId.get(id) ?? null : null;
+          if (!p) return null;
+          return (
+            <button key={s.id} type="button" className="km-slot" style={{ left: `${s.x}%`, top: `${s.y}%`, background: "none", border: "none", padding: 0, cursor: "pointer" }} onClick={() => onPick(p.id)}>
+              <span className="km-slot__code">{s.code}</span>
+              <span className="km-tok">
+                <Face player={p} />
+              </span>
+              <span className="km-name">{p.name}</span>
+            </button>
+          );
+        })}
+      </div>
+      {bench.length > 0 && (
+        <p className="km-muted" style={{ margin: 0 }}>
+          Au banc : {bench.map((id) => byId.get(id)?.name ?? "?").join(", ")}
+        </p>
+      )}
+    </div>
+  );
+}
