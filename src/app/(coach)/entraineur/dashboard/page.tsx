@@ -1,5 +1,6 @@
 import { CoachDashboard, type DashboardActivity, type ToComplete } from "@/components/coach-dashboard";
 import { requireCoach } from "@/lib/coach-auth";
+import { getMatchesToEvaluate } from "@/lib/match-game-repo";
 import { cleanCategory, getActivityReports, getCoachActivities, getPracticeReadItems, getTeamPracticesOn, loadRosterSources, rosterForActivity } from "@/lib/coach-portal-repo";
 import { practiceReadStatus } from "@/lib/practice-read";
 import { hasReportHour, hasStarted, REPORT_RULE_START, reportMissing } from "@/lib/coach-report";
@@ -93,9 +94,12 @@ export default async function CoachDashboardPage() {
     theme: themeOf(today, a.category)
   }));
 
+  const matchesToEvaluate = await getMatchesToEvaluate(coachId, today).catch(() => []);
+
   return (
     <CoachDashboard
       teamToday={teamToday}
+      matchesToEvaluate={matchesToEvaluate}
       coachId={coachId}
       coachName={coach ? `${coach.first_name} ${coach.last_name}` : "Entraîneur"}
       today={view.filter((a) => a.date === today).sort((a, b) => a.startTime.localeCompare(b.startTime))}

@@ -4,7 +4,7 @@ import { KioskMatch } from "@/components/kiosk-match";
 import { GroupTalkRecorder } from "@/components/group-talk-recorder";
 import { KioskPracticePlan, KioskTabs } from "@/components/kiosk-practice";
 import { adminFont } from "@/lib/admin-font";
-import { getMatchKioskContext } from "@/lib/match-game-repo";
+import { getKioskMatches, getMatchKioskContext } from "@/lib/match-game-repo";
 import { CAUSERIE_TEXT, causerieDue } from "@/lib/coach-guide";
 import { PracticeTournament } from "@/components/practice-tournament";
 import { SurveyKiosk } from "@/components/survey-kiosk";
@@ -12,7 +12,7 @@ import { getKioskPlan } from "@/lib/kiosk-practice-repo";
 import { getSurveyData } from "@/lib/practice-survey-repo";
 import { getTournamentContext } from "@/lib/practice-tournament-repo";
 import { signedPhotoUrl } from "@/lib/player-photos";
-import { checkKioskKey } from "@/lib/survey-kiosk";
+import { checkKioskKey, kioskKey } from "@/lib/survey-kiosk";
 import { getThemeQuiz } from "@/lib/theme-quiz-repo";
 
 export const dynamic = "force-dynamic";
@@ -78,9 +78,19 @@ export default async function KioskPage({ params, searchParams }: { params: Prom
       <p style={{ margin: 0, fontWeight: 700 }}>Le plan de cette pratique n&apos;est pas encore prêt.</p>
     </div>
   );
+  // Le match du même jour (JP, 29 nov. 2026 : « la borne d'aujourd'hui doit aussi contenir la partie match ») : onglet
+  // « Match » dans la même page, avec sa propre clé ; une fois ouverte, tout marche avec et sans réseau.
+  const dayMatches = await getKioskMatches(String(data.activity.activity_date).slice(0, 10)).catch(() => []);
+  const matchContext = dayMatches[0] ? await getMatchKioskContext(dayMatches[0].activityId).catch(() => null) : null;
+  const matchView = matchContext ? (
+    <div className={adminFont.variable}>
+      <KioskMatch context={matchContext} cle={kioskKey(matchContext.activityId)} initial={vue === "evaluation" ? "evaluation" : "gestion"} />
+    </div>
+  ) : undefined;
   return (
     <KioskTabs
-      initial={vue === "pratique" ? "pratique" : vue === "tournoi" && tournament ? "tournoi" : vue === "causerie" ? "causerie" : "sondage"}
+      initial={vue === "pratique" ? "pratique" : vue === "tournoi" && tournament ? "tournoi" : vue === "causerie" ? "causerie" : (vue === "match" || vue === "evaluation") && matchView ? "match" : "sondage"}
+      match={matchView}
       plan={planView}
       survey={survey}
       causerie={causerie}

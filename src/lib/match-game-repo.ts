@@ -332,3 +332,83 @@ export async function getChangedMatchPhotos(activityId: string, known: Record<st
   );
   return out;
 }
+
+/* ── Finir l'évaluation après le match, dans le portail (JP, 29 nov. 2026) ── */
+
+const MATCH_EVAL_DAYS = 30;
+const dayShift = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Un match de l'Académie des 30 derniers jours : toute l'équipe d'éducateurs peut l'évaluer (ou finir son évaluation)
+ *  dans le portail, comme une pratique, en regardant la vidéo. */
+export function isTeamMatch(a: { activity_date: string; activity_type: string; organization?: string | null }, today = todayIso()): boolean {
+  const d = String(a.activity_date).slice(0, 10);
+  return !a.organization && (a.activity_type === "Match" || a.activity_type === "Tournoi") && d <= today && d >= dayShift(today, -MATCH_EVAL_DAYS);
+}
+
+export interface MatchToEvaluate {
+  id: string;
+  date: string;
+  start: string;
+  title: string;
+  opponent: string | null;
+  /** Fiches complètes de cet éducateur / joueuses au match. */
+  done: number;
+  total: number;
+}
+
+/** Les matchs récents à évaluer pour un éducateur (accueil du portail), du plus récent au plus ancien. */
+export async function getMatchesToEvaluate(coachId: string, today = todayIso()): Promise<MatchToEvaluate[]> {
+  const { data: acts } = await db()
+    .from("coach_activities")
+    .select("id, activity_date, start_time, title, category, activity_type, organization, mcs_expected")
+    .in("activity_type", ["Match", "Tournoi"])
+    .is("organization", null)
+    .gte("activity_date", dayShift(today, -MATCH_EVAL_DAYS))
+    .lte("activity_date", today)
+    .order("activity_date", { ascending: false });
+  const list = ((acts ?? []) as any[]).filter((a) => isTeamMatch(a, today));
+  if (!list.length) return [];
+  const ids = list.map((a) => a.id as string);
+  const [{ data: details }, { data: evals }, { data: convs }] = await Promise.all([
+    db().from("match_details").select("activity_id, opponent_name, game").in("activity_id", ids),
+    db().from("match_player_evaluations").select("activity_id, criteria, strengths, to_improve, comment").eq("coach_id", coachId).in("activity_id", ids),
+    db().from("match_convocations").select("activity_id, status").in("activity_id", ids)
+  ]);
+  const { isSheetComplete } = await import("@/lib/match-evaluation");
+  return list.map((a) => {
+    const d = ((details ?? []) as any[]).find((x) => x.activity_id === a.id);
+    const game = parseGameState(d?.game ?? null);
+    const present = ((convs ?? []) as any[]).filter((c) => c.activity_id === a.id && c.status === "confirmed").length;
+    const total = game?.roster.length || present || (Array.isArray(a.mcs_expected) ? a.mcs_expected.length : 0);
+    const done = ((evals ?? []) as any[]).filter((e) => e.activity_id === a.id && isSheetComplete({ criteria: cleanCriteria(e.criteria), strengths: e.strengths, toImprove: e.to_improve, comment: e.comment })).length;
+    return { id: a.id, date: String(a.activity_date).slice(0, 10), start: String(a.start_time).slice(0, 5), title: String(a.title || a.category || "Match"), opponent: d?.opponent_name ?? null, done, total };
+  });
+}
+
+/** Les vidéos prêtes d'un match : rangées sur l'activité, sinon le match filmé le même jour par la même équipe
+ *  (une autre équipe du même jour seulement si on ne sait pas laquelle). */
+export async function matchVideosFor(activityId: string, date: string, team?: string | null): Promise<{ id: string; title: string }[]> {
+  const [{ data: own }, { data: sameDay }] = await Promise.all([
+    db().from("match_videos").select("id, title").eq("activity_id", activityId).eq("status", "pret"),
+    db().from("match_videos").select("id, title, team:mcs_teams(name)").eq("kind", "match").eq("match_date", date).eq("status", "pret").is("activity_id", null)
+  ]);
+  const a = (own ?? []) as { id: string; title: string }[];
+  const day = ((sameDay ?? []) as any[]).filter((v) => !a.some((x) => x.id === v.id));
+  const mine = team ? day.filter((v) => v.team?.name === team) : [];
+  const pick = mine.length ? mine : day.filter((v) => !v.team?.name);
+  return [...a, ...pick.map((v) => ({ id: v.id as string, title: String(v.title) }))];
+}
+
+/** L'éducateur peut-il évaluer ce match dans le portail ? Assigné au match, ou tout éducateur actif pour un match de
+ *  l'Académie des 30 derniers jours. */
+export async function getCoachMatchAccess(coachId: string, activityId: string): Promise<{ activity: any; assigned?: boolean } | null> {
+  const { getCoachActivityById } = await import("@/lib/coach-portal-repo");
+  const mine = await getCoachActivityById(coachId, activityId).catch(() => null);
+  if (mine && (mine.activity.activity_type === "Match" || mine.activity.activity_type === "Tournoi")) return { activity: mine.activity, assigned: true };
+  const [{ data: activity }, { data: coach }] = await Promise.all([
+    db().from("coach_activities").select("*").eq("id", activityId).maybeSingle(),
+    db().from("coaches").select("id, status").eq("id", coachId).maybeSingle()
+  ]);
+  if (!activity || !coach || coach.status !== "active" || !isTeamMatch(activity)) return null;
+  return { activity };
+}

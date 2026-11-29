@@ -51,6 +51,8 @@ interface Props {
   teamToday?: { id: string; startTime: string; endTime: string; title: string; location: string | null; mine: boolean; blocks: number; theme?: string | null }[];
   /** Faux pour un assistant : pas de rapport à remplir, seulement sa présence. */
   reportsRequired?: boolean;
+  /** Matchs de l'Académie des 30 derniers jours : finir son évaluation après le match, en regardant la vidéo. */
+  matchesToEvaluate?: { id: string; date: string; start: string; title: string; opponent: string | null; done: number; total: number }[];
 }
 
 function FeedbackCard({ f }: { f: CoachFeedback }) {
@@ -132,7 +134,7 @@ function TodayCard({ p }: { p: NonNullable<Props["teamToday"]>[number] }) {
   );
 }
 
-export function CoachDashboard({ coachName, today, upcoming, toComplete, lastFeedback, coachId, teamToday = [], reportsRequired = true }: Props) {
+export function CoachDashboard({ coachName, today, upcoming, toComplete, lastFeedback, coachId, teamToday = [], reportsRequired = true, matchesToEvaluate = [] }: Props) {
   const next = upcoming[0];
   // Aujourd'hui : les pratiques de l'Académie (toute l'équipe) et mes autres activités du jour.
   const cards = [
@@ -169,6 +171,33 @@ export function CoachDashboard({ coachName, today, upcoming, toComplete, lastFee
               </div>
             )}
           </section>
+
+          {matchesToEvaluate.length > 0 && (
+            <section style={{ marginTop: 28 }}>
+              <h2 className="coach-h2">Matchs à évaluer</h2>
+              <p className="coach-sub" style={{ marginBottom: 10 }}>
+                Commencée sur la borne ou pas : finis ton évaluation ici, en regardant la vidéo du match.
+              </p>
+              <div className="coach-list">
+                {matchesToEvaluate.slice(0, 6).map((m) => (
+                  <Link key={m.id} href={`/entraineur/activites/${m.id}/evaluer`} className="coach-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, textDecoration: "none", minHeight: 56 }}>
+                    <span style={{ minWidth: 0 }}>
+                      <strong style={{ display: "block", color: "var(--adm-text)" }}>
+                        {m.title}
+                        {m.opponent ? ` contre ${m.opponent}` : ""}
+                      </strong>
+                      <span className="coach-sub" style={{ margin: 0, textTransform: "capitalize" }}>
+                        {dayLabel(m.date)} · {hm(m.start)}
+                      </span>
+                    </span>
+                    <span className="coach-pill" data-tone={m.total > 0 && m.done >= m.total ? "good" : "warn"}>
+                      {m.total > 0 ? `${m.done} sur ${m.total} évaluées` : m.done ? `${m.done} évaluée${m.done > 1 ? "s" : ""}` : "À évaluer"}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
 
           <div className="coach-cols">
             <section>

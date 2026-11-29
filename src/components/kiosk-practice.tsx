@@ -11,9 +11,9 @@ import type { KioskPlan } from "@/lib/kiosk-practice-repo";
 const card = { background: "#fff", borderRadius: 16, padding: "1.1rem 1.2rem", border: "1px solid #e6e0ee" } as const;
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")} h ${String(m % 60).padStart(2, "0")}`;
 
-type KioskTab = "pratique" | "sondage" | "tournoi" | "causerie";
+type KioskTab = "pratique" | "sondage" | "tournoi" | "causerie" | "match";
 
-export function KioskTabs({ initial, plan, survey, tournament, causerie }: { initial: KioskTab; plan: ReactNode; survey: ReactNode; tournament?: ReactNode; causerie?: ReactNode }) {
+export function KioskTabs({ initial, plan, survey, tournament, causerie, match }: { initial: KioskTab; plan: ReactNode; survey: ReactNode; tournament?: ReactNode; causerie?: ReactNode; match?: ReactNode }) {
   const [tab, setTab] = useState(initial);
   // En ligne au premier rendu (le serveur ne connaît pas le réseau de l'iPad), puis l'état réel du navigateur.
   const online = useSyncExternalStore(
@@ -45,6 +45,7 @@ export function KioskTabs({ initial, plan, survey, tournament, causerie }: { ini
         {btn("sondage", "Sondage des filles")}
         {tournament ? btn("tournoi", "Tournoi") : null}
         {causerie ? btn("causerie", "Causerie") : null}
+        {match ? btn("match", "Match") : null}
       </div>
       {!online && (
         <p style={{ margin: 0, padding: "8px 12px", borderRadius: 10, background: "#fff4e0", color: "#7a4a00", fontSize: "0.9rem" }}>
@@ -56,6 +57,8 @@ export function KioskTabs({ initial, plan, survey, tournament, causerie }: { ini
       <div style={{ display: tab === "sondage" ? "block" : "none" }}>{survey}</div>
       {tournament ? <div style={{ display: tab === "tournoi" ? "block" : "none" }}>{tournament}</div> : null}
       {causerie ? <div style={{ display: tab === "causerie" ? "block" : "none" }}>{causerie}</div> : null}
+      {/* Le match du jour (JP, 29 nov. 2026) : gestion et évaluation dans la même page, donc aussi hors réseau. */}
+      {match ? <div style={{ display: tab === "match" ? "block" : "none" }}>{match}</div> : null}
     </div>
   );
 }

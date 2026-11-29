@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getCurrentCoachId } from "@/lib/coach-auth";
-import { getCoachActivityById } from "@/lib/coach-portal-repo";
+import { getCoachMatchAccess } from "@/lib/match-game-repo";
 import { jsonError } from "@/lib/http";
 import { cleanCriteria, scoreOn10 } from "@/lib/match-evaluation";
 import { getMatchEvaluations, saveMatchEvaluation, setConvocation } from "@/lib/match-repo";
@@ -10,7 +10,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const coachId = await getCurrentCoachId();
   if (!coachId) return jsonError("Non autorisé", 401);
   const { id } = await params;
-  if (!(await getCoachActivityById(coachId, id))) return jsonError("Activité introuvable", 404);
+  if (!(await getCoachMatchAccess(coachId, id))) return jsonError("Activité introuvable", 404);
   const evaluations = await getMatchEvaluations(id);
   return NextResponse.json({ evaluations });
 }
@@ -19,7 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const coachId = await getCurrentCoachId();
   if (!coachId) return jsonError("Non autorisé", 401);
   const { id } = await params;
-  if (!(await getCoachActivityById(coachId, id))) return jsonError("Activité introuvable", 404);
+  if (!(await getCoachMatchAccess(coachId, id))) return jsonError("Activité introuvable", 404);
 
   const body = (await request.json().catch(() => null)) as {
     registrationId?: string;
