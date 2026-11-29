@@ -37,7 +37,7 @@ export default async function GroupTalksPage({ searchParams }: { searchParams: P
                 {!keys.transcription
                   ? "Le rapport se fait avec le texte en direct de l'iPad quand il marche ; sans réseau au terrain, l'audio attend la clé OPENAI_API_KEY dans Vercel (tâche dans Ma journée). "
                   : ""}
-                {!keys.report ? "Sans la clé ANTHROPIC_API_KEY, le rapport est simple (les phrases des filles, les demandes de changement) : à toi de noter les décisions." : ""}
+                {!keys.report ? "Sans la clé ANTHROPIC_API_KEY, le rapport est simple : les phrases des filles, et chaque demande de changement devient une suite que tu retiens ou non." : ""}
               </p>
             </div>
           ) : null}

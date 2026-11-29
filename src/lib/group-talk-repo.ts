@@ -297,7 +297,7 @@ async function syncTranscriptionTask(missingText: boolean) {
   }
   if (!missingText && canTranscribe()) return;
   await syncRefTask(TRANSCRIPTION_TASK_REF, {
-    title: "Causeries : ajouter la clé de transcription audio dans Vercel",
+    title: `Causeries : ajouter ${missing.length > 1 ? "les clés OPENAI_API_KEY et ANTHROPIC_API_KEY" : missing[0]?.split(" ")[0]} dans Vercel`,
     details:
       `La borne enregistre chaque causerie de groupe. Sans réseau au terrain, le texte en direct de l'iPad ne marche souvent pas : il faut transcrire l'audio. ` +
       `Ajouter dans Vercel (Settings › Environment Variables, Production) : ${missing.join(" ; ")}. ` +
