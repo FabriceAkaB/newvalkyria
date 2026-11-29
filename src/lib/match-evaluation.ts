@@ -28,7 +28,7 @@ export function positionGroup(code: string | null | undefined): PositionGroup | 
   return null;
 }
 
-export type CriterionFamily = "Technique" | "Tactique" | "Physique" | "Mental";
+export type CriterionFamily = "Technique" | "Tactique" | "Sans ballon" | "Physique" | "Mental";
 
 export interface MatchCriterion {
   key: string;
@@ -46,7 +46,8 @@ const POSTE_CRITERION: Record<PositionGroup | "aucun", { label: string; help: st
   aucun: { label: "Rôle au poste joué", help: "Fait ce que son poste demande (choisis le poste plus haut pour voir le détail)." }
 };
 
-/** Les 10 points de la fiche, dans l'ordre où l'éducateur les remplit. */
+/** Les 14 points de la fiche, dans l'ordre où l'éducateur les remplit. Le jeu sans ballon (JP, 29 nov. 2026) : ce
+ *  que la joueuse fait quand elle n'a pas le ballon, la plus grande partie d'un match. */
 export function matchCriteria(positionCode: string | null | undefined): MatchCriterion[] {
   const poste = POSTE_CRITERION[positionGroup(positionCode) ?? "aucun"];
   return [
@@ -55,6 +56,10 @@ export function matchCriteria(positionCode: string | null | undefined): MatchCri
     { key: "dribble", family: "Technique", label: "Dribble et 1 contre 1", help: "Ose garder le ballon, protège, élimine son adversaire (ball mastery en match)." },
     { key: "decision", family: "Tactique", label: "Prise de décision", help: "Lève la tête, choisit vite entre passer, conduire ou tirer." },
     { key: "poste", family: "Tactique", label: poste.label, help: poste.help },
+    { key: "demarquage", family: "Sans ballon", label: "Démarquage et appels", help: "Se rend disponible dans l'espace libre, appelle le ballon, fait des appels en profondeur ou en soutien." },
+    { key: "placement", family: "Sans ballon", label: "Placement", help: "Bonne position selon le ballon et son poste : garde la largeur, la profondeur ou la couverture au bon moment." },
+    { key: "transition", family: "Sans ballon", label: "Repli et pressing", help: "À la perte du ballon, presse tout de suite ou se replace vite derrière le ballon." },
+    { key: "lecture", family: "Sans ballon", label: "Lecture du jeu", help: "Regarde avant de recevoir (prise d'info), anticipe la passe, couvre une coéquipière." },
     { key: "vitesse", family: "Physique", label: "Vitesse et réaction", help: "Démarre vite, réagit à la perte du ballon, gagne les courses." },
     { key: "endurance", family: "Physique", label: "Endurance et intensité", help: "Garde le même niveau d'effort jusqu'à la fin." },
     { key: "duels", family: "Physique", label: "Engagement dans les duels", help: "Va au contact, ne recule pas, se relève vite." },
@@ -65,7 +70,7 @@ export function matchCriteria(positionCode: string | null | undefined): MatchCri
 
 export const CRITERIA_KEYS = matchCriteria(null).map((c) => c.key);
 
-/** Échelle de 1 à 5, la même pour les 10 points. */
+/** Échelle de 1 à 5, la même pour tous les points. */
 export const SCALE: { value: number; label: string }[] = [
   { value: 1, label: "À travailler" },
   { value: 2, label: "En progrès" },
@@ -96,14 +101,14 @@ export function scoreOn10(criteria: Criteria): number | null {
 
 export const ratedCount = (criteria: Criteria) => CRITERIA_KEYS.filter((k) => typeof criteria[k] === "number").length;
 
-/** Fiche complète : les 10 points notés et au moins un mot (points forts, à travailler ou commentaire). */
+/** Fiche complète : tous les points notés et au moins un mot (points forts, à travailler ou commentaire). */
 export function isSheetComplete(s: { criteria: Criteria; strengths?: string | null; toImprove?: string | null; comment?: string | null }): boolean {
   return ratedCount(s.criteria) === CRITERIA_KEYS.length && [s.strengths, s.toImprove, s.comment].some((t) => (t ?? "").trim().length > 0);
 }
 
 /** Moyenne par famille (Technique, Tactique, Physique, Mental), sur 5, pour le résumé. */
 export function familyAverages(criteria: Criteria): { family: CriterionFamily; avg: number | null }[] {
-  const fams: CriterionFamily[] = ["Technique", "Tactique", "Physique", "Mental"];
+  const fams: CriterionFamily[] = ["Technique", "Tactique", "Sans ballon", "Physique", "Mental"];
   const all = matchCriteria(null);
   return fams.map((family) => {
     const vals = all.filter((c) => c.family === family).map((c) => criteria[c.key]).filter((v): v is number => typeof v === "number");

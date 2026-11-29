@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeftRight, Check, ClipboardList, Minus, Pause, Play, Plus, Settings2, SkipForward, Timer, UserRound, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import "@/app/(coach)/coach.css";
 import "./kiosk-match.css";
@@ -66,6 +66,49 @@ export function KioskMatch({ context, cle, initial }: { context: KioskMatchConte
   const [tab, setTab] = useState(initial);
   const online = useOnline();
   const [liveGame, setLiveGame] = useState<GameState | null>(context.game);
+  const [gameStatus, setGameStatus] = useState({ pending: false, down: false });
+  const [evalDown, setEvalDown] = useState(false);
+  const [evalPending, setEvalPending] = useState(0);
+
+  // Les évaluations en attente de tous les éducateurs de cet appareil (une file par éducateur).
+  useEffect(() => {
+    const prefix = `nv-match-eval-${context.activityId}-`;
+    const scan = () => {
+      let n = 0;
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || !k.startsWith(prefix) || k.includes("-envoyees") || k.includes("-brouillon-")) continue;
+          const v = JSON.parse(localStorage.getItem(k) ?? "[]");
+          if (Array.isArray(v)) n += v.length;
+        }
+      } catch {
+        /* rien */
+      }
+      setEvalPending(n);
+    };
+    scan();
+    const t = window.setInterval(scan, 1500);
+    return () => window.clearInterval(t);
+  }, [context.activityId]);
+
+  // La page, ses scripts et les photos restent sur la tablette : rechargée sans réseau, elle se rouvre quand même.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker
+      .register("/borne/sw.js", { scope: "/borne/" })
+      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => {
+        const own = performance.getEntriesByType("resource").map((e) => e.name).filter((u) => u.startsWith(`${location.origin}/_next/`));
+        const photos = context.players.map((p) => p.photo).filter((x): x is string => !!x);
+        reg.active?.postMessage({ type: "garder", urls: [...own, ...photos] });
+        if (navigator.onLine) reg.active?.postMessage({ type: "garder", urls: [location.href], refresh: true });
+      })
+      .catch(() => null);
+  }, [context.players]);
+
+  const pending = (gameStatus.pending ? 1 : 0) + evalPending;
+  const offline = !online || gameStatus.down || evalDown;
   return (
     <div className="km admin-shell" data-theme="light">
       <div className="km-tabs" role="tablist">
@@ -76,13 +119,19 @@ export function KioskMatch({ context, cle, initial }: { context: KioskMatchConte
           <ClipboardList size={18} aria-hidden /> Évaluation du match
         </button>
       </div>
-      {!online && <p className="km-note">Hors réseau : tout reste sur l&apos;appareil et part dès que le réseau revient. Ne recharge pas la page.</p>}
+      <p className="km-sync" role="status" data-state={offline ? "hors" : pending ? "envoi" : "ok"}>
+        {offline
+          ? `Hors réseau : tout est enregistré sur la tablette${pending ? ` (${pending} élément${pending > 1 ? "s" : ""} en attente : ${[gameStatus.pending ? "la partie" : "", evalPending ? `${evalPending} évaluation${evalPending > 1 ? "s" : ""}` : ""].filter(Boolean).join(" et ")})` : ""}, envoyé tout seul au retour du réseau.`
+          : pending
+            ? `Envoi en cours : ${pending} élément${pending > 1 ? "s" : ""} en attente.`
+            : "Tout est envoyé."}
+      </p>
       {/* Les deux restent montés : changer d'onglet ne perd rien, même sans réseau. */}
       <div style={{ display: tab === "gestion" ? "block" : "none" }}>
-        <MatchGame context={context} cle={cle} onGame={setLiveGame} />
+        <MatchGame context={context} cle={cle} onGame={setLiveGame} onStatus={setGameStatus} />
       </div>
       <div style={{ display: tab === "evaluation" ? "block" : "none" }}>
-        <KioskMatchEvaluation context={context} cle={cle} game={liveGame} />
+        <KioskMatchEvaluation context={context} cle={cle} game={liveGame} onNet={(ok) => setEvalDown(!ok)} />
       </div>
     </div>
   );
@@ -103,7 +152,7 @@ function Face({ player, size }: { player: KioskMatchPlayer | null; size?: number
 
 type DragSource = { kind: "slot"; slotId: string } | { kind: "bench"; id: string };
 
-function MatchGame({ context, cle, onGame }: { context: KioskMatchContext; cle: string; onGame: (g: GameState | null) => void }) {
+function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchContext; cle: string; onGame: (g: GameState | null) => void; onStatus: (s: { pending: boolean; down: boolean }) => void }) {
   const key = gameStorageKey(context.activityId);
   const known = useMemo(() => new Set(context.players.map((p) => p.id)), [context.players]);
   const byId = useMemo(() => new Map(context.players.map((p) => [p.id, p])), [context.players]);
@@ -117,6 +166,7 @@ function MatchGame({ context, cle, onGame }: { context: KioskMatchContext; cle: 
   const gameRef = useRef(game);
   const sending = useRef(false);
   const online = useOnline();
+  const [netDown, setNetDown] = useState(false);
 
   // L'appareil d'abord : la partie gardée hors réseau est plus récente que celle de la page.
   useEffect(() => {
@@ -152,6 +202,7 @@ function MatchGame({ context, cle, onGame }: { context: KioskMatchContext; cle: 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ game: g })
       }).catch(() => null);
+      setNetDown(!res);
       if (!res) return;
       const data = await res.json().catch(() => null);
       if (!res.ok) {
@@ -194,6 +245,7 @@ function MatchGame({ context, cle, onGame }: { context: KioskMatchContext; cle: 
 
   // Envoi peu après chaque changement, puis toutes les 20 s et au retour du réseau.
   const dirty = !!game && game.rev !== syncedRev;
+  useEffect(() => onStatus({ pending: dirty, down: netDown }), [dirty, netDown, onStatus]);
   useEffect(() => {
     if (!dirty) return;
     const t = window.setTimeout(() => void sync(), 1200);
@@ -202,7 +254,7 @@ function MatchGame({ context, cle, onGame }: { context: KioskMatchContext; cle: 
   useEffect(() => {
     const up = () => void sync();
     window.addEventListener("online", up);
-    const t = window.setInterval(() => gameRef.current && gameRef.current.rev !== syncedRevRef.current && void sync(), 20000);
+    const t = window.setInterval(() => gameRef.current && gameRef.current.rev !== syncedRevRef.current && void sync(), 8000);
     return () => {
       window.removeEventListener("online", up);
       window.clearInterval(t);
@@ -222,6 +274,13 @@ function MatchGame({ context, cle, onGame }: { context: KioskMatchContext; cle: 
       const res = await fetch(`/api/borne/${context.activityId}/match?cle=${encodeURIComponent(cle)}&seul=partie`, { cache: "no-store" }).catch(() => null);
       const data = res?.ok ? await res.json().catch(() => null) : null;
       const back = data?.game ? parseGameState(data.game, known) : null;
+      let erased: string[] = [];
+      try {
+        erased = JSON.parse(localStorage.getItem(`${key}-effacees`) ?? "[]");
+      } catch {
+        erased = [];
+      }
+      if (back?.id && erased.includes(back.id)) return;
       if (!back || (gameRef.current && back.rev <= gameRef.current.rev) || (gameRef.current && gameRef.current.rev !== syncedRevRef.current)) return;
       gameRef.current = back;
       setGameState(back);
@@ -269,6 +328,8 @@ function MatchGame({ context, cle, onGame }: { context: KioskMatchContext; cle: 
           if (!window.confirm("Effacer cette partie et en commencer une nouvelle ? Le sommaire déjà enregistré reste dans l'admin.")) return;
           try {
             localStorage.removeItem(key);
+            const old = gameRef.current?.id;
+            if (old) localStorage.setItem(`${key}-effacees`, JSON.stringify([...JSON.parse(localStorage.getItem(`${key}-effacees`) ?? "[]"), old].slice(-20)));
           } catch {
             /* rien */
           }
@@ -315,7 +376,7 @@ function MatchGame({ context, cle, onGame }: { context: KioskMatchContext; cle: 
     else setSelected(target);
   };
 
-  const saveState = !online ? "Hors réseau · gardé sur l'appareil" : syncError ? syncError : dirty ? "Enregistrement…" : "Enregistré";
+  const saveState = !online || netDown ? "Hors réseau : partie enregistrée sur la tablette, envoyée au retour du réseau" : syncError ? syncError : dirty ? "Enregistrement…" : "Enregistré";
 
   return (
     <div style={{ display: "grid", gap: 12 }}>
@@ -383,7 +444,7 @@ function MatchGame({ context, cle, onGame }: { context: KioskMatchContext; cle: 
       <DragLayer byId={byId} game={game} onDrop={drop} onTap={tap}>
         <div className="km-play">
           <div className="km-field" data-drop="field">
-            <FieldLines />
+            <FieldLines format={game.settings.format} />
             <span className="km-formation">
               {game.settings.format} joueuses · {game.settings.formation}
             </span>
@@ -394,7 +455,8 @@ function MatchGame({ context, cle, onGame }: { context: KioskMatchContext; cle: 
               const incoming = pendingBySlot.get(s.id);
               const isSel = selected?.kind === "slot" && selected.slotId === s.id;
               return (
-                <div key={s.id} className="km-slot" style={{ left: `${s.x}%`, top: `${s.y}%` }} data-drop-slot={s.id}>
+                // Clé = la joueuse : quand elle change de poste, la même pastille glisse à sa nouvelle place.
+                <div key={id ? `p-${id}` : `s-${s.id}`} className="km-slot" style={{ left: `${s.x}%`, top: `${s.y}%` }} data-drop-slot={s.id}>
                   <span className="km-slot__code" title={POSTE_NAMES[s.code]}>{s.code}</span>
                   <div
                     className="km-tok"
@@ -407,12 +469,12 @@ function MatchGame({ context, cle, onGame }: { context: KioskMatchContext; cle: 
                     aria-label={p ? `${p.name}, ${POSTE_NAMES[s.code] ?? s.code}` : `Poste ${s.code} libre`}
                   >
                     {p ? <Face player={p} /> : <Plus size={22} />}
-                    {incoming && (
-                      <span className="km-in" aria-label={`Entre : ${byId.get(incoming)?.name ?? ""}`}>
-                        <Face player={byId.get(incoming) ?? null} />
-                      </span>
-                    )}
                   </div>
+                  {incoming && (
+                    <span className="km-in" aria-label={`Entre : ${byId.get(incoming)?.name ?? ""}`}>
+                      <Face player={byId.get(incoming) ?? null} />
+                    </span>
+                  )}
                   {p && <span className="km-name">{p.name}</span>}
                   {p && t && (
                     <span className="km-time">
@@ -514,17 +576,57 @@ function ScoreSide({ label, value, onPlus, onMinus }: { label: string; value: nu
   );
 }
 
-function FieldLines() {
+/** Les lignes d'un vrai terrain, à l'échelle du format (5 c. 5 à 12 c. 12) : contour, ligne et rond du milieu,
+ *  surfaces de réparation et petites surfaces, points de penalty, arcs, buts et arcs de coin. Unités : le terrain fait
+ *  68 de large et 100 de long (proportions d'un terrain à 11). */
+function pitchOf(format: number) {
+  if (format >= 11) return { boxW: 40.3, boxD: 15.7, areaW: 18.3, areaD: 5.2, r: 9.15, spot: 10.5, goalW: 7.3 };
+  if (format >= 8) return { boxW: 34, boxD: 13.5, areaW: 15, areaD: 4.6, r: 7.5, spot: 9, goalW: 6.4 };
+  return { boxW: 28, boxD: 11, areaW: 12.5, areaD: 4, r: 6.2, spot: 7.5, goalW: 5.4 };
+}
+
+function FieldLines({ format = 11 }: { format?: number }) {
+  const k = pitchOf(format);
+  // Un identifiant par terrain : la gestion et l'évaluation dessinent chacune le leur dans la même page.
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const L = 2;
+  const R = 66;
+  const T = 2;
+  const B = 98;
+  const cx = 34;
+  const half = (B - T) / 2 + T;
+  const end = (top: boolean) => {
+    const y0 = top ? T : B;
+    const dir = top ? 1 : -1;
+    const spotY = y0 + dir * k.spot;
+    const boxEdge = y0 + dir * k.boxD;
+    const id = `${uid}-${top ? "haut" : "bas"}`;
+    return (
+      <g key={id}>
+        <rect x={cx - k.boxW / 2} y={top ? T : B - k.boxD} width={k.boxW} height={k.boxD} />
+        <rect x={cx - k.areaW / 2} y={top ? T : B - k.areaD} width={k.areaW} height={k.areaD} />
+        <clipPath id={id}>
+          <rect x={0} y={top ? boxEdge : 0} width={68} height={top ? 100 - boxEdge : boxEdge} />
+        </clipPath>
+        <circle cx={cx} cy={spotY} r={k.r} clipPath={`url(#${id})`} />
+        <circle cx={cx} cy={spotY} r={0.45} fill="var(--km-line)" stroke="none" />
+        <rect x={cx - k.goalW / 2} y={top ? T - 1.6 : B} width={k.goalW} height={1.6} fill="var(--km-goal)" strokeWidth={0.5} />
+      </g>
+    );
+  };
   return (
     <svg className="km-lines" viewBox="0 0 68 100" preserveAspectRatio="none" aria-hidden>
-      <g fill="none" stroke="var(--km-line)" strokeWidth="0.45">
-        <rect x="2" y="2" width="64" height="96" />
-        <line x1="2" y1="50" x2="66" y2="50" />
-        <ellipse cx="34" cy="50" rx="8" ry="8" />
-        <rect x="16" y="2" width="36" height="14" />
-        <rect x="25" y="2" width="18" height="5" />
-        <rect x="16" y="84" width="36" height="14" />
-        <rect x="25" y="93" width="18" height="5" />
+      <g fill="none" stroke="var(--km-line)" strokeWidth="0.42" strokeLinejoin="round">
+        <rect x={L} y={T} width={R - L} height={B - T} />
+        <line x1={L} y1={half} x2={R} y2={half} />
+        <circle cx={cx} cy={half} r={k.r} />
+        <circle cx={cx} cy={half} r={0.55} fill="var(--km-line)" stroke="none" />
+        {end(true)}
+        {end(false)}
+        <path d={`M ${L} ${T + 1.4} A 1.4 1.4 0 0 0 ${L + 1.4} ${T}`} />
+        <path d={`M ${R - 1.4} ${T} A 1.4 1.4 0 0 0 ${R} ${T + 1.4}`} />
+        <path d={`M ${L + 1.4} ${B} A 1.4 1.4 0 0 0 ${L} ${B - 1.4}`} />
+        <path d={`M ${R} ${B - 1.4} A 1.4 1.4 0 0 0 ${R - 1.4} ${B}`} />
       </g>
     </svg>
   );
@@ -902,12 +1004,14 @@ export function GameSummaryTable({ summary, team, opponent, footer }: { summary:
 
 /* ── Évaluation du match sur la borne ── */
 
-function KioskMatchEvaluation({ context, cle, game }: { context: KioskMatchContext; cle: string; game: GameState | null }) {
+function KioskMatchEvaluation({ context, cle, game, onNet }: { context: KioskMatchContext; cle: string; game: GameState | null; onNet: (ok: boolean) => void }) {
   const coachKey = `nv-borne-coach-${context.activityId}`;
   const [coachId, setCoachId] = useState<string | null>(null);
   useEffect(() => {
     try {
       const v = localStorage.getItem(coachKey);
+      // Lu après l'affichage (la page est rendue par le serveur, qui ne connaît pas l'appareil).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (v && context.coaches.some((c) => c.id === v)) setCoachId(v);
     } catch {
       /* rien */
@@ -989,6 +1093,7 @@ function KioskMatchEvaluation({ context, cle, game }: { context: KioskMatchConte
       storageKey={`nv-match-eval-${context.activityId}-${coach.id}`}
       backHref={null}
       openRequest={openReq}
+      onNet={onNet}
       header={
         <>
         <div className="km-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
@@ -1016,7 +1121,7 @@ function LiveField({ game, byId, onPick }: { game: GameState; byId: Map<string, 
         Sur le terrain en ce moment · {game.settings.format} joueuses · {game.settings.formation} (suit la gestion du match ; touche une joueuse pour l&apos;évaluer)
       </p>
       <div className="km-field" style={{ ["--km-tok" as string]: "clamp(40px, 8vw, 56px)", maxWidth: 380, margin: "0 auto", height: "auto", minHeight: 0 }}>
-        <FieldLines />
+        <FieldLines format={game.settings.format} />
         {slots.map((s) => {
           const id = game.slots[s.id];
           const p = id ? byId.get(id) ?? null : null;

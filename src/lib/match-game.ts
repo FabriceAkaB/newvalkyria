@@ -121,6 +121,8 @@ export interface PendingSub {
 
 export interface GameState {
   version: 1;
+  /** Identifiant de la partie, créé sur l'appareil (envois idempotents : la même partie se remplace, jamais en double). */
+  id?: string;
   settings: GameSettings;
   /** Les joueuses du match (présentes), dans l'ordre du banc. */
   roster: string[];
@@ -143,12 +145,13 @@ export interface GameState {
   rev: number;
 }
 
-export function newGame(settings: GameSettings, roster: string[], now: number): GameState {
+export function newGame(settings: GameSettings, roster: string[], now: number, id?: string): GameState {
   const formation = formationFits(settings.format, settings.formation) ? settings.formation : defaultFormation(settings.format);
   const slots: Record<string, string | null> = {};
   formationSlots(formation).forEach((s, i) => (slots[s.id] = roster[i] ?? null));
   return {
     version: 1,
+    id: id ?? `p-${now.toString(36)}`,
     settings: { ...settings, formation },
     roster: [...roster],
     slots,
@@ -474,6 +477,7 @@ export function parseGameState(raw: unknown, known?: Set<string>): GameState | n
   const pending = (Array.isArray(v.pending) ? v.pending : []).filter((p: any) => p && slotIds.has(p.slotId) && ok(p.inId) && roster.includes(p.inId));
   return {
     version: 1,
+    id: typeof v.id === "string" ? v.id.slice(0, 64) : undefined,
     settings: { format: st.format, formation: st.formation, periods: Math.min(6, Math.max(1, Math.floor(num(st.periods, 2)))), periodMinutes: Math.min(60, Math.max(1, num(st.periodMinutes, 25))) },
     roster,
     slots,

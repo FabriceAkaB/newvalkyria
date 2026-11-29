@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { CRITERIA_KEYS, cleanCriteria, familyAverages, isSheetComplete, matchCriteria, parseSheetQueue, positionGroup, presenceOf, scoreOn10 } from "@/lib/match-evaluation";
 
 describe("fiche d'évaluation d'un match", () => {
-  it("a 10 points et le critère du poste suit le poste joué", () => {
-    expect(CRITERIA_KEYS).toHaveLength(10);
+  it("a 14 points (dont 4 sans ballon) et le critère du poste suit le poste joué", () => {
+    expect(CRITERIA_KEYS).toHaveLength(14);
+    expect(matchCriteria(null).filter((c) => c.family === "Sans ballon").map((c) => c.key)).toEqual(["demarquage", "placement", "transition", "lecture"]);
     expect(matchCriteria("GB").find((c) => c.key === "poste")!.label).toBe("Rôle de gardienne");
     expect(matchCriteria("AT").find((c) => c.key === "poste")!.label).toBe("Rôle d'attaquante");
     expect(positionGroup("MDC")).toBe("milieu");

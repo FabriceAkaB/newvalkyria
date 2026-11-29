@@ -8,6 +8,7 @@ import { dequeue, enqueue, sendOutcome } from "@/lib/kiosk-queue";
 import {
   type Criteria,
   type PresenceState,
+  CRITERIA_KEYS,
   type QueuedSheet,
   POSITION_LABELS,
   SCALE,
@@ -36,7 +37,7 @@ export interface SheetPlayer {
 const SCALE_COLOR = ["var(--adm-bad)", "var(--adm-warn)", "var(--adm-text-2)", "var(--adm-good)", "var(--adm-accent)"];
 const PRESENCE_LABEL: Record<PresenceState, string> = { presente: "Présentes", a_confirmer: "Présence à confirmer", absente: "Absentes" };
 
-/** « Évaluer le match » : une fiche en 10 points par joueuse présente, remplie même sans réseau
+/** « Évaluer le match » : une fiche en 14 points (dont le jeu sans ballon) par joueuse présente, remplie même sans réseau
  *  (gardée sur l'appareil, envoyée dès que le réseau revient), comme la borne de sondage. */
 export function MatchEvaluationSheet({
   activityId,
@@ -48,7 +49,8 @@ export function MatchEvaluationSheet({
   storageKey,
   backHref = `/entraineur/activites/${activityId}`,
   header,
-  openRequest = null
+  openRequest = null,
+  onNet
 }: {
   activityId: string;
   title: string;
@@ -63,6 +65,8 @@ export function MatchEvaluationSheet({
   header?: ReactNode;
   /** Ouvrir la fiche d'une joueuse touchée ailleurs (le terrain de la borne). */
   openRequest?: { id: string; n: number } | null;
+  /** Prévenu à chaque essai d'envoi : le réseau répond (true) ou pas (false). */
+  onNet?: (ok: boolean) => void;
 }) {
   const queueStorageKey = storageKey ?? sheetQueueKey(activityId);
   const [queue, setQueue] = useState<QueuedSheet[]>([]);
@@ -70,6 +74,11 @@ export function MatchEvaluationSheet({
   const flushing = useRef(false);
   const [online, setOnline] = useState(true);
   const [sentNow, setSentNow] = useState<Record<string, QueuedSheet>>({});
+  // Hors réseau fiable (JP, 29 nov. 2026) : les fiches déjà envoyées restent aussi sur l'appareil, pour qu'une page
+  // rechargée sans réseau (copie gardée par la borne) les montre encore.
+  const archiveKey = `${queueStorageKey}-envoyees`;
+  const [archive, setArchive] = useState<Record<string, QueuedSheet>>({});
+  const [down, setDown] = useState(false);
   const [rejected, setRejected] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   useEffect(() => {
@@ -99,6 +108,8 @@ export function MatchEvaluationSheet({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ sheet: true, ...extraBody, ...item })
         }).catch(() => null);
+        setDown(!res);
+        onNet?.(!!res);
         const outcome = sendOutcome(res ? res.status : null);
         if (outcome === "retry") break;
         if (outcome === "rejected") {
@@ -108,13 +119,22 @@ export function MatchEvaluationSheet({
           if (res?.status === 401) break;
         } else {
           setSentNow((s) => ({ ...s, [item.registrationId]: item }));
+          setArchive((a) => {
+            const next = { ...a, [item.registrationId]: item };
+            try {
+              localStorage.setItem(archiveKey, JSON.stringify(next));
+            } catch {
+              /* rien */
+            }
+            return next;
+          });
         }
         persist(dequeue(queueRef.current, item));
       }
     } finally {
       flushing.current = false;
     }
-  }, [activityId, players, persist, endpoint, extraBody]);
+  }, [activityId, players, persist, endpoint, extraBody, onNet, archiveKey]);
 
   useEffect(() => {
     let saved: QueuedSheet[] = [];
@@ -124,6 +144,12 @@ export function MatchEvaluationSheet({
       saved = [];
     }
     if (saved.length) persist(saved);
+    try {
+      const arch = Object.fromEntries(parseSheetQueue(JSON.stringify(Object.values(JSON.parse(localStorage.getItem(archiveKey) ?? "{}")))).map((q) => [q.registrationId, q]));
+      setArchive(arch);
+    } catch {
+      setArchive({});
+    }
     setOnline(typeof navigator === "undefined" ? true : navigator.onLine);
     const up = () => {
       setOnline(true);
@@ -132,24 +158,25 @@ export function MatchEvaluationSheet({
     const down = () => setOnline(false);
     window.addEventListener("online", up);
     window.addEventListener("offline", down);
-    const timer = window.setInterval(() => void flush(), 30000);
+    // Nouvel essai toutes les 10 s en plus du retour du réseau (l'iPad ne signale pas toujours « online »).
+    const timer = window.setInterval(() => void flush(), 10000);
     void flush();
     return () => {
       window.removeEventListener("online", up);
       window.removeEventListener("offline", down);
       window.clearInterval(timer);
     };
-  }, [queueStorageKey, persist, flush]);
+  }, [queueStorageKey, archiveKey, persist, flush]);
 
   /** La fiche la plus récente d'une joueuse : en attente d'envoi, envoyée à l'instant, ou celle du serveur. */
   const current = useCallback(
     (p: SheetPlayer): QueuedSheet | null => {
-      const q = queue.find((x) => x.registrationId === p.registrationId) ?? sentNow[p.registrationId];
+      const q = queue.find((x) => x.registrationId === p.registrationId) ?? sentNow[p.registrationId] ?? archive[p.registrationId];
       if (q) return q;
       if (!p.saved) return null;
       return { registrationId: p.registrationId, present: true, at: 0, ...p.saved };
     },
-    [queue, sentNow]
+    [queue, sentNow, archive]
   );
 
   const groups = useMemo(() => {
@@ -181,6 +208,7 @@ export function MatchEvaluationSheet({
         key={open.registrationId}
         player={open}
         initial={current(open)}
+        draftKey={`${queueStorageKey}-brouillon-${open.registrationId}`}
         nextName={next ? next.firstName : null}
         onCancel={() => setOpenId(null)}
         onSave={(sheet, goNext) => {
@@ -210,11 +238,17 @@ export function MatchEvaluationSheet({
             {presentDone} sur {groups.presente.length} fiches complètes
           </p>
           <p className="coach-sub" style={{ margin: "4px 0 0" }}>
-            Touche une joueuse pour ouvrir sa fiche : 10 points de 1 à 5, puis un mot. Ça marche aussi sans réseau.
+            Touche une joueuse pour ouvrir sa fiche : {CRITERIA_KEYS.length} points de 1 à 5 (avec le jeu sans ballon), puis un mot. Ça marche aussi sans réseau.
           </p>
         </div>
-        <span style={{ fontSize: 13, fontWeight: 600, color: online ? (queue.length ? "var(--adm-warn)" : "var(--adm-good)") : "var(--adm-warn)" }}>
-          {online ? (queue.length ? `${queue.length} fiche${queue.length > 1 ? "s" : ""} en cours d'envoi` : "Tout est envoyé") : `Hors réseau · ${queue.length} fiche${queue.length > 1 ? "s" : ""} gardée${queue.length > 1 ? "s" : ""} sur l'appareil`}
+        <span role="status" style={{ fontSize: 13, fontWeight: 600, color: online && !down && !queue.length ? "var(--adm-good)" : "var(--adm-warn)" }}>
+          {!online || down
+            ? queue.length
+              ? `Hors réseau : ${queue.length} évaluation${queue.length > 1 ? "s" : ""} enregistrée${queue.length > 1 ? "s" : ""} sur l'appareil, envoyée${queue.length > 1 ? "s" : ""} au retour du réseau`
+              : "Hors réseau : tes évaluations s'enregistrent sur l'appareil"
+            : queue.length
+              ? `Envoi en cours : ${queue.length} évaluation${queue.length > 1 ? "s" : ""} en attente`
+              : "Tout est envoyé"}
         </span>
       </div>
       {rejected.length > 0 && (
@@ -257,7 +291,7 @@ export function MatchEvaluationSheet({
                       </strong>
                       <span style={{ fontSize: 13, color: "var(--adm-text-2)" }}>
                         {pos ? POSITION_LABELS[pos] ?? pos : "Poste à choisir"}
-                        {g === "absente" ? " · absente" : n ? ` · ${n}/10 points notés` : " · à évaluer"}
+                        {g === "absente" ? " · absente" : n ? ` · ${n}/${CRITERIA_KEYS.length} points notés` : " · à évaluer"}
                         {waiting ? " · en attente d'envoi" : ""}
                       </span>
                     </span>
@@ -273,7 +307,17 @@ export function MatchEvaluationSheet({
   );
 }
 
-function SheetForm({ player, initial, nextName, onCancel, onSave }: { player: SheetPlayer; initial: QueuedSheet | null; nextName: string | null; onCancel: () => void; onSave: (s: QueuedSheet, goNext: boolean) => void }) {
+function SheetForm({ player, initial: fromServer, nextName, onCancel, onSave, draftKey }: { player: SheetPlayer; initial: QueuedSheet | null; nextName: string | null; onCancel: () => void; onSave: (s: QueuedSheet, goNext: boolean) => void; draftKey?: string }) {
+  // Le brouillon (chaque touche gardée sur l'appareil) reprend là où on était, même après une page rechargée.
+  const [initial] = useState<QueuedSheet | null>(() => {
+    if (!draftKey || typeof window === "undefined") return fromServer;
+    try {
+      const d = parseSheetQueue(localStorage.getItem(draftKey))[0] ?? null;
+      return d && d.at > (fromServer?.at ?? 0) ? d : fromServer;
+    } catch {
+      return fromServer;
+    }
+  });
   const [present, setPresent] = useState(initial ? initial.present : true);
   const [position, setPosition] = useState<string>(initial?.positionCode ?? player.lineupPosition ?? "");
   const [criteria, setCriteria] = useState<Criteria>(initial?.criteria ?? {});
@@ -285,10 +329,30 @@ function SheetForm({ player, initial, nextName, onCancel, onSave }: { player: Sh
   const sheet: QueuedSheet = { registrationId: player.registrationId, present, positionCode: position || null, criteria, strengths, toImprove, comment, at: 0 };
   const complete = isSheetComplete(sheet);
   const families = familyAverages(criteria);
+  const [startSig] = useState(() => JSON.stringify({ ...sheet, at: 0 }));
+  const dirty = JSON.stringify({ ...sheet, at: 0 }) !== startSig;
+  useEffect(() => {
+    if (!draftKey || !dirty) return;
+    try {
+      localStorage.setItem(draftKey, JSON.stringify([{ ...sheet, at: Date.now() }]));
+    } catch {
+      /* rien */
+    }
+  });
+  const finish = (goNext: boolean) => {
+    if (draftKey) {
+      try {
+        localStorage.removeItem(draftKey);
+      } catch {
+        /* rien */
+      }
+    }
+    onSave({ ...sheet, at: Date.now() }, goNext);
+  };
 
   return (
     <div>
-      <button type="button" className="admin-btn-ghost" onClick={onCancel} style={{ marginBottom: 16 }}>
+      <button type="button" className="admin-btn-ghost" onClick={() => (dirty ? finish(false) : onCancel())} style={{ marginBottom: 16 }}>
         ← Toutes les joueuses
       </button>
       <div className="coach-card" style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
@@ -389,14 +453,14 @@ function SheetForm({ player, initial, nextName, onCancel, onSave }: { player: Sh
       )}
 
       <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap", position: "sticky", bottom: 0, padding: "12px 0", background: "var(--adm-bg)" }}>
-        <button type="button" className="admin-btn-primary" onClick={() => onSave({ ...sheet, at: Date.now() }, true)} style={{ minHeight: 48, flex: "1 1 200px" }}>
+        <button type="button" className="admin-btn-primary" onClick={() => finish(true)} style={{ minHeight: 48, flex: "1 1 200px" }}>
           {nextName ? `Enregistrer et passer à ${nextName}` : "Enregistrer"}
         </button>
-        <button type="button" className="admin-btn-ghost" onClick={() => onSave({ ...sheet, at: Date.now() }, false)} style={{ minHeight: 48 }}>
+        <button type="button" className="admin-btn-ghost" onClick={() => finish(false)} style={{ minHeight: 48 }}>
           Enregistrer et revenir à la liste
         </button>
       </div>
-      {present && !complete && <p className="coach-sub" style={{ margin: 0 }}>Il manque {10 - ratedCount(criteria)} point{10 - ratedCount(criteria) > 1 ? "s" : ""} ou un mot : tu peux enregistrer quand même et revenir plus tard.</p>}
+      {present && !complete && <p className="coach-sub" style={{ margin: 0 }}>Il manque {CRITERIA_KEYS.length - ratedCount(criteria)} point{CRITERIA_KEYS.length - ratedCount(criteria) > 1 ? "s" : ""} ou un mot : tu peux enregistrer quand même et revenir plus tard.</p>}
     </div>
   );
 }

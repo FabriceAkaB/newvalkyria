@@ -307,7 +307,7 @@ function EvaluationsPanel({ activityId, roster, convocations, evaluations, setEv
     );
   }
 
-  // Évaluation du match : la fiche en 10 points sur sa propre page (photo, poste, présence, hors réseau).
+  // Évaluation du match : la fiche en 14 points sur sa propre page (photo, poste, présence, hors réseau).
   const mine = evaluations.filter((e) => e.coach_id === coachId);
   return (
     <div style={{ marginBottom: "1.5rem" }}>
@@ -316,7 +316,7 @@ function EvaluationsPanel({ activityId, roster, convocations, evaluations, setEv
         Évaluer le match
       </a>
       <p style={{ fontSize: "0.75rem", color: "var(--adm-text-2)", margin: "0.4rem 0 0" }}>
-        Une fiche en 10 points par joueuse présente (technique, tactique, physique, mental), avec sa photo et son poste. Elle se remplit même sans réseau.
+        Une fiche en 14 points par joueuse présente (technique, tactique, jeu sans ballon, physique, mental), avec sa photo et son poste. Elle se remplit même sans réseau.
         {mine.length ? ` ${mine.length} fiche${mine.length > 1 ? "s" : ""} déjà faite${mine.length > 1 ? "s" : ""}.` : ""}
         {convokedIds.length && !mine.length ? ` ${convokedIds.length} joueuse${convokedIds.length > 1 ? "s" : ""} convoquée${convokedIds.length > 1 ? "s" : ""}.` : ""}
       </p>
