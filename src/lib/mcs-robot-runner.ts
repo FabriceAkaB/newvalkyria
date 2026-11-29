@@ -693,6 +693,8 @@ export async function syncMcsAttendance(opts: { days?: number; now?: number; pag
   // Une activité du site peut recevoir plusieurs équipes MCS (deux groupes à la même heure) : on additionne avant d'écrire.
   const acts = new Map<string, { date: string; group: string; eventIds: number[]; members: Map<string, string | undefined> }>();
   const cancelledSlots: { date: string; start: string; group: string }[] = [];
+  // Les joueuses assignées à chaque match dans MCS (avec ou sans réponse).
+  const gameExpected = new Map<string, { ids: Set<string>; eventIds: Set<number> }>();
   let readFailed = false;
   const strong = (s: string | undefined) => !!attendanceFromMcs(s);
 
@@ -719,7 +721,8 @@ export async function syncMcsAttendance(opts: { days?: number; now?: number; pag
       }
       // Match ou tournoi : la présence des éducateurs compte pour leur paie ; celle des jeunes devient la convocation du match.
       const game = e ? e.type === "Match" || e.type === "Tournoi" : isGameTitle(ev.title);
-      if (opts.today && game) continue;
+      // Le jour même (JP, 29 nov. 2026 : « fie-toi aux présences de MonClubSportif pour savoir qui est au match ») :
+      // les joueuses du match et leurs réponses entrent aussi le matin, pour que la borne coche celles qui viennent.
       let activityId: string | null = null;
       const members: { registrationId: string; state: string | undefined }[] = [];
       for (const row of grid.rows) {
@@ -759,9 +762,15 @@ export async function syncMcsAttendance(opts: { days?: number; now?: number; pag
           // Joueuses d'un match (JP, 22 nov. 2026) : leur présence MCS devient la convocation du match (présente ou
           // absente), pour que la fiche « Évaluer le match » montre qui était là. Jamais dans les présences des
           // pratiques (points, bulletin). Une joueuse déjà évaluée par un éducateur n'est pas remise absente.
-          if (!status || !e || dry) continue;
+          // Les filles assignées au match dans MCS (même sans réponse) sont les joueuses du match (`mcs_expected`).
+          if (!e || dry) continue;
           activityId ??= await activityFor(date, startHm, e.endHm, e.location ?? "", t.name, "Match");
           if (!activityId) continue;
+          const exp = gameExpected.get(activityId) ?? { ids: new Set<string>(), eventIds: new Set<number>() };
+          exp.ids.add(p.registrationId);
+          exp.eventIds.add(ev.id);
+          gameExpected.set(activityId, exp);
+          if (!status) continue;
           if (status === "absent") {
             const { data: done } = await db().from("match_player_evaluations").select("id").eq("activity_id", activityId).eq("registration_id", p.registrationId).limit(1);
             if ((done ?? []).length) continue;
@@ -815,6 +824,14 @@ export async function syncMcsAttendance(opts: { days?: number; now?: number; pag
     const expected = readFailed ? [...new Set([...((act?.mcs_expected ?? []) as string[]), ...plan.expected])] : plan.expected;
     const eventIds = [...new Set([...(readFailed ? ((act?.mcs_event_ids ?? []) as number[]).map(Number) : []), ...acc.eventIds])];
     await db().from("coach_activities").update({ mcs_expected: expected, mcs_event_ids: eventIds, mcs_cancelled: false, mcs_read_at: readAt }).eq("id", activityId);
+  }
+
+  // Matchs : la liste des joueuses assignées dans MCS (remplacée par la lecture, ajoutée si une équipe n'a pas pu être lue).
+  for (const [activityId, exp] of gameExpected) {
+    if (dry) continue;
+    const { data: act } = await db().from("coach_activities").select("mcs_expected").eq("id", activityId).maybeSingle();
+    const expected = readFailed ? [...new Set([...((act?.mcs_expected ?? []) as string[]), ...exp.ids])] : [...exp.ids];
+    await db().from("coach_activities").update({ mcs_expected: expected, mcs_event_ids: [...exp.eventIds], mcs_read_at: readAt }).eq("id", activityId);
   }
 
   // Pratiques annulées dans MonClubSportif : la pratique du site à la même heure ne compte plus (si aucune autre équipe

@@ -346,6 +346,8 @@ function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchCont
   const share = fairShare(game, now);
   const bench = benchOf(game).sort((a, b) => (times.get(a)?.played ?? 0) - (times.get(b)?.played ?? 0) || (byId.get(a)?.name ?? "").localeCompare(byId.get(b)?.name ?? "", "fr"));
   const periodMs = periodClockAt(game, now);
+  const halfLabel = game.settings.periods === 2 ? "Mi-temps" : `Fin de la période ${game.period}`;
+  const atBreak = game.started && game.runningSince == null && game.period > 1 && periodMs === 0;
   const over = periodMs >= game.settings.periodMinutes * 60000;
   const pendingBySlot = new Map(game.pending.map((p) => [p.slotId, p.inId]));
 
@@ -391,27 +393,30 @@ function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchCont
         <div className="km-bar__clock">
           <div className="km-bar__time" data-over={over}>{mmss(periodMs)}</div>
           <div className="km-bar__sub">
-            Période {game.period} sur {game.settings.periods} · {game.settings.periodMinutes} min · match {mmss(clockAt(game, now))}
+            {atBreak
+              ? `${game.settings.periods === 2 ? "Mi-temps" : "Pause"} · touche lecture pour commencer la période ${game.period}`
+              : `Période ${game.period} sur ${game.settings.periods} · ${game.settings.periodMinutes} min · match ${mmss(clockAt(game, now))}`}
           </div>
         </div>
         <div className="km-bar__right">
           <button type="button" className="km-iconbtn km-iconbtn--big" aria-label={running ? "Pause" : game.started ? "Reprendre" : "Coup d'envoi"} onClick={() => update((g, t) => (g.runningSince != null ? pauseClock(g, t) : startClock(g, t)))}>
             {running ? <Pause size={26} /> : <Play size={26} />}
           </button>
-          <button
-            type="button"
-            className="km-iconbtn"
-            aria-label="Période suivante"
-            disabled={!game.started}
-            onClick={() => {
-              if (game.period >= game.settings.periods) {
-                setPanel("fin");
-                return;
-              }
-              if (window.confirm(`Terminer la période ${game.period} et passer à la période ${game.period + 1} ?`)) update((g, t) => nextPeriod(g, t));
-            }}
-          >
-            <SkipForward size={20} />
+          {/* Mi-temps et fin du match en clair (JP, 29 nov. 2026). */}
+          {game.period < game.settings.periods ? (
+            <button
+              type="button"
+              className="km-barbtn"
+              disabled={!game.started}
+              onClick={() => {
+                if (window.confirm(`${halfLabel} : le chrono s'arrête. Touche lecture au début de la période ${game.period + 1}.`)) update((g, t) => nextPeriod(g, t));
+              }}
+            >
+              <SkipForward size={18} aria-hidden /> {halfLabel}
+            </button>
+          ) : null}
+          <button type="button" className="km-barbtn km-barbtn--end" disabled={!game.started} onClick={() => setPanel("fin")}>
+            Fin du match
           </button>
           <button type="button" className="km-iconbtn" aria-label="Réglages du match" onClick={() => setPanel("reglages")}>
             <Settings2 size={20} />
@@ -759,7 +764,11 @@ function GameSetup({ context, onStart }: { context: KioskMatchContext; onStart: 
   const [formation, setFormation] = useState(defaultFormation(7));
   const [periods, setPeriods] = useState(2);
   const [minutes, setMinutes] = useState(25);
-  const [present, setPresent] = useState<Set<string>>(() => new Set(context.players.filter((p) => p.convocation !== "absent" && p.convocation !== "declined").map((p) => p.id)));
+  // MonClubSportif fait foi (JP, 29 nov. 2026) : cochées d'office les filles assignées au match dans MCS qui n'y ont
+  // pas répondu « absente » ; sans lecture de MCS, toute l'équipe sauf les absentes connues.
+  const [present, setPresent] = useState<Set<string>>(
+    () => new Set(context.players.filter((p) => (context.mcsRead ? p.inMcs : true) && p.convocation !== "absent" && p.convocation !== "declined").map((p) => p.id))
+  );
   const roster = context.players.filter((p) => present.has(p.id)).map((p) => p.id);
   return (
     <div style={{ display: "grid", gap: 12 }}>
@@ -813,7 +822,10 @@ function GameSetup({ context, onStart }: { context: KioskMatchContext; onStart: 
         </div>
       </div>
       <div className="km-card">
-        <p className="km-label">Joueuses au match · {roster.length} (touche pour retirer une absente)</p>
+        <p className="km-label">
+          Joueuses au match · {roster.length}{" "}
+          {context.mcsRead ? "(d'après les présences de MonClubSportif ; touche une joueuse pour corriger)" : "(MonClubSportif pas encore lu pour ce match : touche pour retirer une absente)"}
+        </p>
         {context.players.length === 0 && <p className="km-muted">Aucune joueuse trouvée pour cette équipe.</p>}
         <div className="km-roster">
           {context.players.map((p) => (
@@ -827,7 +839,10 @@ function GameSetup({ context, onStart }: { context: KioskMatchContext; onStart: 
               <span className="km-tok" style={{ ["--km-tok" as string]: "40px", borderWidth: 2, cursor: "pointer" }}>
                 <Face player={p} />
               </span>
-              <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+              <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+                {p.name}
+                {p.convocation === "absent" || p.convocation === "declined" ? <small style={{ display: "block", color: "var(--adm-bad)", fontSize: "0.72rem" }}>Absente dans MCS</small> : context.mcsRead && !p.inMcs ? <small style={{ display: "block", color: "var(--adm-text-3)", fontSize: "0.72rem" }}>Pas au match dans MCS</small> : p.convocation === "confirmed" ? <small style={{ display: "block", color: "var(--adm-good)", fontSize: "0.72rem" }}>Présente dans MCS</small> : null}
+              </span>
             </button>
           ))}
         </div>
@@ -938,7 +953,7 @@ function GameSummaryView({ summary, team, opponent, saved, syncError, onReopen, 
   } />;
 }
 
-const KIND_LABEL: Record<string, string> = { changement: "Changement", echange: "Échange de postes", formation: "Formation", sortie: "Sortie", "but-nous": "But pour nous", "but-eux": "But contre", periode: "Début de période" };
+const KIND_LABEL: Record<string, string> = { changement: "Changement", echange: "Échange de postes", formation: "Formation", sortie: "Sortie", "but-nous": "But pour nous", "but-eux": "But contre", periode: "Mi-temps (nouvelle période)" };
 
 /** Le sommaire du temps de jeu (borne et admin). */
 export function GameSummaryTable({ summary, team, opponent, footer }: { summary: GameSummary; team: string; opponent: string | null; footer?: React.ReactNode }) {

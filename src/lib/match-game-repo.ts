@@ -20,6 +20,11 @@ function db() {
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const nice = (s: string) => s.trim().toLowerCase().replace(/(^|[\s-])\p{L}/gu, (c) => c.toUpperCase());
 
+const mcsExpectedOf = (activity: unknown): string[] => {
+  const v = (activity as { mcs_expected?: unknown } | null)?.mcs_expected;
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+};
+
 export interface KioskMatch {
   activityId: string;
   date: string;
@@ -67,6 +72,8 @@ export interface KioskMatchPlayer {
   name: string;
   photo: string | null;
   convocation: string | null;
+  /** Assignée au match dans MonClubSportif (MCS fait foi pour qui est au match). */
+  inMcs: boolean;
 }
 
 export interface KioskMatchCoach {
@@ -83,6 +90,8 @@ export interface KioskMatchContext {
   when: string;
   location: string;
   players: KioskMatchPlayer[];
+  /** MonClubSportif a été lu pour ce match (sinon : toute l'équipe, à cocher à la main). */
+  mcsRead: boolean;
   coaches: KioskMatchCoach[];
   /** Les fiches déjà enregistrées, par éducateur puis par joueuse. */
   evaluations: Record<string, Record<string, { positionCode: string | null; criteria: Record<string, number>; strengths: string; toImprove: string; comment: string }>>;
@@ -108,10 +117,11 @@ async function matchCoaches(activityId: string, date: string): Promise<KioskMatc
   return picked.length >= 2 ? picked : all.sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
-async function matchPlayers(activityId: string, category: string | null, date: string): Promise<KioskMatchPlayer[]> {
+async function matchPlayers(activityId: string, category: string | null, date: string, mcsExpected: string[] = []): Promise<KioskMatchPlayer[]> {
   const [roster, convocations, evaluations] = await Promise.all([getMatchRoster(SEASON_DB_ID, category, date).catch(() => []), getConvocations(activityId).catch(() => []), getMatchEvaluations(activityId).catch(() => [])]);
   const known = new Set(roster.map((r) => r.registrationId));
-  const extraIds = [...new Set([...convocations.map((c) => c.registration_id), ...evaluations.map((e) => e.registration_id)])].filter((x) => !known.has(x));
+  // Les filles assignées au match dans MonClubSportif (remplaçantes et invitées d'un autre groupe comprises).
+  const extraIds = [...new Set([...mcsExpected, ...convocations.map((c) => c.registration_id), ...evaluations.map((e) => e.registration_id)])].filter((x) => !known.has(x));
   const extras = await getRosterPlayersByIds(extraIds).catch(() => []);
   const list = [...roster, ...extras].filter((r, i, arr) => arr.findIndex((x) => x.registrationId === r.registrationId) === i);
   const firsts = list.map((r) => nice(r.firstName));
@@ -126,10 +136,11 @@ async function matchPlayers(activityId: string, category: string | null, date: s
         lastName: nice(r.lastName),
         name: twin ? `${firsts[i]} ${r.lastName.trim().charAt(0).toUpperCase()}.` : firsts[i],
         photo: photos[i] ?? null,
-        convocation: convocations.find((c) => c.registration_id === r.registrationId)?.status ?? null
+        convocation: convocations.find((c) => c.registration_id === r.registrationId)?.status ?? null,
+        inMcs: mcsExpected.includes(r.registrationId)
       };
     })
-    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    .sort((a, b) => Number(b.inMcs) - Number(a.inMcs) || a.name.localeCompare(b.name, "fr"));
 }
 
 export async function getMatchKioskContext(activityId: string): Promise<KioskMatchContext | null> {
@@ -138,7 +149,7 @@ export async function getMatchKioskContext(activityId: string): Promise<KioskMat
   const date = String(activity.activity_date).slice(0, 10);
   const [{ data: details }, players, coaches, evaluations] = await Promise.all([
     db().from("match_details").select("opponent_name, game, game_summary").eq("activity_id", activityId).maybeSingle(),
-    matchPlayers(activityId, activity.category ?? activity.title ?? null, date),
+    matchPlayers(activityId, activity.category ?? activity.title ?? null, date, mcsExpectedOf(activity)),
     matchCoaches(activityId, date),
     getMatchEvaluations(activityId).catch(() => [])
   ]);
@@ -156,6 +167,7 @@ export async function getMatchKioskContext(activityId: string): Promise<KioskMat
     when,
     location: String(activity.location ?? ""),
     players,
+    mcsRead: mcsExpectedOf(activity).length > 0,
     coaches,
     evaluations: evals,
     game: parseGameState(details?.game ?? null, new Set(players.map((p) => p.id))),
@@ -169,7 +181,7 @@ export async function saveMatchGame(activityId: string, raw: unknown, by: string
   const activity = await getActivity(activityId);
   if (!activity || (activity.activity_type !== "Match" && activity.activity_type !== "Tournoi")) throw new Error("Match introuvable.");
   const date = String(activity.activity_date).slice(0, 10);
-  const players = await matchPlayers(activityId, activity.category ?? activity.title ?? null, date);
+  const players = await matchPlayers(activityId, activity.category ?? activity.title ?? null, date, mcsExpectedOf(activity));
   const game = parseGameState((raw as { game?: unknown } | null)?.game, new Set(players.map((p) => p.id)));
   if (!game) throw new Error("Partie illisible.");
   const { data: row } = await db().from("match_details").select("activity_id, game, opponent_name").eq("activity_id", activityId).maybeSingle();
