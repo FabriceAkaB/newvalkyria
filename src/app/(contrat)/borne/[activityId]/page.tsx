@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { KioskMatch } from "@/components/kiosk-match";
+import { GroupTalkRecorder } from "@/components/group-talk-recorder";
 import { KioskPracticePlan, KioskTabs } from "@/components/kiosk-practice";
 import { adminFont } from "@/lib/admin-font";
 import { getMatchKioskContext } from "@/lib/match-game-repo";
@@ -63,7 +64,11 @@ export default async function KioskPage({ params, searchParams }: { params: Prom
       themeResults={themeResults}
     />
   );
-  if (!plan && !tournament) return survey;
+  // Causerie de groupe enregistrée (JP, 29 nov. 2026) : un bouton pour commencer, un pour finir ; gardée sur l'iPad hors réseau.
+  const absentIds = new Set(data.attendance.filter((a) => a.status === "absent").map((a) => a.registration_id));
+  const causerie = (
+    <GroupTalkRecorder activityId={activityId} cle={cle!} due={causerieDue(String(data.activity.activity_date))} prompt={CAUSERIE_TEXT} players={data.roster.filter((p) => !absentIds.has(p.registrationId)).map((p) => ({ id: p.registrationId, name: `${nice(p.firstName)} ${p.lastName.trim().charAt(0).toUpperCase()}.`.replace(/ \.$/, "") }))} />
+  );
   // La pratique, le sondage et le tournoi (JP, 26 nov. 2026) dans la même page : une fois ouverte, tout marche sans réseau.
   const when = `${new Date(`${String(data.activity.activity_date).slice(0, 10)}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })} · ${String(data.activity.start_time).slice(0, 5)}${data.activity.location ? ` · ${data.activity.location}` : ""}`;
   const planView = plan ? (
@@ -75,9 +80,10 @@ export default async function KioskPage({ params, searchParams }: { params: Prom
   );
   return (
     <KioskTabs
-      initial={vue === "pratique" ? "pratique" : vue === "tournoi" && tournament ? "tournoi" : "sondage"}
+      initial={vue === "pratique" ? "pratique" : vue === "tournoi" && tournament ? "tournoi" : vue === "causerie" ? "causerie" : "sondage"}
       plan={planView}
       survey={survey}
+      causerie={causerie}
       tournament={tournament ? <PracticeTournament endpoint={`/api/borne/${activityId}/tournoi`} query={`?cle=${encodeURIComponent(cle!)}`} initial={tournament} /> : undefined}
     />
   );

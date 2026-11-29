@@ -320,7 +320,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "Les pratiques de la semaine, le sondage de fin (présence, plaisir, fatigue, ce qu'elles veulent plus), les rapports des éducateurs et les joueuses à suivre.",
         tabs: [
           { href: "/admin/coaching", label: "Cette semaine" },
-          { href: "/admin/coaching/sondage", label: "Sondage de fin" }
+          { href: "/admin/coaching/sondage", label: "Sondage de fin" },
+          { href: "/admin/coaching/causeries", label: "Causeries" }
         ]
       },
       {

@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 
 import { AdminCoachActiviteDetail } from "@/components/admin-coach-activite-detail";
 import { PlannedExercisesCard } from "@/components/planned-exercises-card";
+import { GroupTalkList } from "@/components/group-talk-report";
+import { getTalksForActivity } from "@/lib/group-talk-repo";
 import { PracticeTournament } from "@/components/practice-tournament";
 import { getPlannedExercises } from "@/lib/planned-exercises-repo";
 import { requireAdmin } from "@/lib/admin-auth";
@@ -46,6 +48,7 @@ export default async function AdminCoachActiviteDetailPage({ params }: { params:
   const decks = ((await getDocumentsForEntity("coach_activity", id).catch(() => [])) as any[]).filter((d) => d.category === "Pratique").map((d) => ({ id: d.id as string, fileName: d.file_name as string }));
   const debriefs = isMatch ? [] : await getDebriefs([id]).catch(() => []);
   const planned = isMatch ? null : await getPlannedExercises(id).catch(() => null);
+  const talks = isMatch ? [] : await getTalksForActivity(id).catch(() => []);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const practiceReads = Object.fromEntries(reads.map((r) => [r.coachId, { label: r.label, confirmed: r.status.confirmed }]));
 
@@ -96,6 +99,12 @@ export default async function AdminCoachActiviteDetailPage({ params }: { params:
       initialMatchPlaytime={matchPlaytime}
       initialMatchEvaluations={matchEvaluations}
     />
+    {talks.length ? (
+      <div className="admin-content" style={{ paddingTop: 0 }}>
+        {/* Causerie de groupe enregistrée sur la borne (JP, 29 nov. 2026) : le rapport, et « Retenir » une suite. */}
+        <GroupTalkList talks={talks} admin />
+      </div>
+    ) : null}
     {debriefs.length ? (
       <div className="admin-content" style={{ paddingTop: 0 }}>
         <section className="admin-section">

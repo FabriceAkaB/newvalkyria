@@ -14,6 +14,7 @@ import {
   Lightbulb,
   LogOut,
   MessageSquareHeart,
+  MessagesSquare,
   UserRound,
   Users,
   Video,
@@ -46,6 +47,7 @@ const GROUPS: { label: string; links: NavLink[] }[] = [
     links: [
       { href: "/entraineur/dashboard", label: "Mes pratiques", short: "Pratiques", icon: CalendarCheck },
       { href: "/entraineur/sondage", label: "Sondage des jeunes", short: "Sondage", icon: MessageSquareHeart },
+      { href: "/entraineur/causeries", label: "Causeries", icon: MessagesSquare },
       { href: "/entraineur/joueuses", label: "Joueuses", icon: Users },
       { href: "/entraineur/videos", label: "Vidéos", icon: Video },
       { href: "/entraineur/videos-joueuses", label: "Vidéos des joueuses", icon: Camera, videographer: true },
