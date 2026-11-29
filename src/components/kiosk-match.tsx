@@ -178,6 +178,23 @@ function Face({ player, size }: { player: KioskMatchPlayer | null; size?: number
   );
 }
 
+/** Ce que le serveur a déjà reçu pour la partie de cet appareil (identifiant et version). */
+const readAck = (key: string): { id: string | null; rev: number } | null => {
+  try {
+    const v = JSON.parse(localStorage.getItem(`${key}-recue`) ?? "null");
+    return v && typeof v.rev === "number" ? { id: typeof v.id === "string" ? v.id : null, rev: v.rev } : null;
+  } catch {
+    return null;
+  }
+};
+const writeAck = (key: string, g: GameState) => {
+  try {
+    localStorage.setItem(`${key}-recue`, JSON.stringify({ id: g.id ?? null, rev: g.rev }));
+  } catch {
+    /* rien */
+  }
+};
+
 type DragSource = { kind: "slot"; slotId: string } | { kind: "bench"; id: string };
 
 function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchContext; cle: string; onGame: (g: GameState | null) => void; onStatus: (s: { pending: boolean; down: boolean }) => void }) {
@@ -208,6 +225,9 @@ function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchCont
     if (best && best !== context.game) {
       gameRef.current = best;
       setGameState(best);
+      // Déjà reçue par le serveur (même partie, rien de plus récent) : rien à renvoyer.
+      const ack = readAck(key);
+      if (ack && ack.id === best.id && ack.rev >= best.rev) setSyncedRev(best.rev);
     }
   }, [key, known, context.game]);
 
@@ -239,6 +259,7 @@ function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchCont
       }
       setSyncError(null);
       setSyncedRev(g.rev);
+      writeAck(key, g);
       if (data?.summary) setSummary(data.summary);
       if (data?.kept && data.game && data.game.rev > (gameRef.current?.rev ?? 0)) {
         const back = parseGameState(data.game, known);
@@ -301,6 +322,20 @@ function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchCont
       if (cur && cur.rev !== syncedRevRef.current) return;
       const res = await fetch(`/api/borne/${context.activityId}/match?cle=${encodeURIComponent(cle)}&seul=partie`, { cache: "no-store" }).catch(() => null);
       const data = res?.ok ? await res.json().catch(() => null) : null;
+      // Partie effacée sur le serveur (« Nouvelle partie » ailleurs) alors que cet appareil l'avait déjà envoyée :
+      // il la laisse tomber au lieu de la renvoyer (jamais une partie ressuscitée par un appareil oublié).
+      const cur2 = gameRef.current;
+      const ack = readAck(key);
+      if (res?.ok && data && data.game === null && cur2 && ack && ack.id === cur2.id && ack.rev >= cur2.rev) {
+        gameRef.current = null;
+        setGameState(null);
+        try {
+          localStorage.removeItem(key);
+        } catch {
+          /* rien */
+        }
+        return;
+      }
       const back = data?.game ? parseGameState(data.game, known) : null;
       let erased: string[] = [];
       try {
