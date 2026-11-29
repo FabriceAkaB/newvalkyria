@@ -62,8 +62,36 @@ function useOnline() {
   );
 }
 
-export function KioskMatch({ context, cle, initial }: { context: KioskMatchContext; cle: string; initial: "gestion" | "evaluation" }) {
+export function KioskMatch({ context: initialContext, cle, initial }: { context: KioskMatchContext; cle: string; initial: "gestion" | "evaluation" }) {
   const [tab, setTab] = useState(initial);
+  // Photos ajoutées dans le site pendant le match (JP, 29 nov. 2026) : toutes les 20 s, la borne demande seulement
+  // celles qui ont changé et remplace le visage de la joueuse partout (terrain, banc, évaluation), puis le garde hors réseau.
+  const [players, setPlayers] = useState(initialContext.players);
+  const playersRef = useRef(players);
+  useEffect(() => {
+    playersRef.current = players;
+  }, [players]);
+  const context = useMemo(() => ({ ...initialContext, players }), [initialContext, players]);
+  useEffect(() => {
+    const check = async () => {
+      if (document.hidden || !navigator.onLine) return;
+      const known = Object.fromEntries(playersRef.current.map((p) => [p.id, p.photoKey]));
+      const res = await fetch(`/api/borne/${initialContext.activityId}/match?cle=${encodeURIComponent(cle)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ photos: known })
+      }).catch(() => null);
+      const data = res?.ok ? await res.json().catch(() => null) : null;
+      const changed = (data?.photos ?? {}) as Record<string, { photo: string | null; photoKey: string | null }>;
+      const ids = Object.keys(changed);
+      if (!ids.length) return;
+      setPlayers((list) => list.map((p) => (changed[p.id] ? { ...p, photo: changed[p.id].photo, photoKey: changed[p.id].photoKey } : p)));
+      const urls = ids.map((id) => changed[id].photo).filter((x): x is string => !!x);
+      navigator.serviceWorker?.controller?.postMessage({ type: "garder", urls });
+    };
+    const t = window.setInterval(() => void check(), 20000);
+    return () => window.clearInterval(t);
+  }, [initialContext.activityId, cle]);
   const online = useOnline();
   const [liveGame, setLiveGame] = useState<GameState | null>(context.game);
   const [gameStatus, setGameStatus] = useState({ pending: false, down: false });

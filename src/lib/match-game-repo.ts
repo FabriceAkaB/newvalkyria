@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { getActivity } from "@/lib/coaches-repo";
 import { cleanCriteria, scoreOn10 } from "@/lib/match-evaluation";
 import { bulletinMatches, formationSlots, minuteSegments, parseGameState, summarizeGame, type BulletinMatch, type GameState, type GameSummary } from "@/lib/match-game";
@@ -71,6 +73,8 @@ export interface KioskMatchPlayer {
   /** Prénom affiché (initiale du nom si deux filles ont le même prénom). */
   name: string;
   photo: string | null;
+  /** Empreinte de la photo du dossier : change quand on ajoute ou remplace la photo dans le site. */
+  photoKey: string | null;
   convocation: string | null;
   /** Assignée au match dans MonClubSportif (MCS fait foi pour qui est au match). */
   inMcs: boolean;
@@ -117,13 +121,22 @@ async function matchCoaches(activityId: string, date: string): Promise<KioskMatc
   return picked.length >= 2 ? picked : all.sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
-async function matchPlayers(activityId: string, category: string | null, date: string, mcsExpected: string[] = []): Promise<KioskMatchPlayer[]> {
+/** Les joueuses du match (équipe, assignées dans MCS, convoquées ou évaluées) avec le chemin de leur photo. */
+async function matchRows(activityId: string, category: string | null, date: string, mcsExpected: string[]) {
   const [roster, convocations, evaluations] = await Promise.all([getMatchRoster(SEASON_DB_ID, category, date).catch(() => []), getConvocations(activityId).catch(() => []), getMatchEvaluations(activityId).catch(() => [])]);
   const known = new Set(roster.map((r) => r.registrationId));
   // Les filles assignées au match dans MonClubSportif (remplaçantes et invitées d'un autre groupe comprises).
   const extraIds = [...new Set([...mcsExpected, ...convocations.map((c) => c.registration_id), ...evaluations.map((e) => e.registration_id)])].filter((x) => !known.has(x));
   const extras = await getRosterPlayersByIds(extraIds).catch(() => []);
   const list = [...roster, ...extras].filter((r, i, arr) => arr.findIndex((x) => x.registrationId === r.registrationId) === i);
+  return { list, convocations };
+}
+
+/** Une empreinte courte de la photo (jamais son chemin) : la borne voit qu'une photo a été ajoutée ou changée. */
+const photoKeyOf = (url: string | null | undefined) => (url ? createHash("sha1").update(url).digest("base64url").slice(0, 12) : null);
+
+async function matchPlayers(activityId: string, category: string | null, date: string, mcsExpected: string[] = []): Promise<KioskMatchPlayer[]> {
+  const { list, convocations } = await matchRows(activityId, category, date, mcsExpected);
   const firsts = list.map((r) => nice(r.firstName));
   // La borne s'ouvre avec une clé, sans connexion : photos du stockage privé par liens signés de 6 heures (Loi 25).
   const photos = await Promise.all(list.map((r) => signedPhotoUrl(r.photoUrl, 6 * 3600).catch(() => null)));
@@ -136,6 +149,7 @@ async function matchPlayers(activityId: string, category: string | null, date: s
         lastName: nice(r.lastName),
         name: twin ? `${firsts[i]} ${r.lastName.trim().charAt(0).toUpperCase()}.` : firsts[i],
         photo: photos[i] ?? null,
+        photoKey: photoKeyOf(list[i].photoUrl),
         convocation: convocations.find((c) => c.registration_id === r.registrationId)?.status ?? null,
         inMcs: mcsExpected.includes(r.registrationId)
       };
@@ -298,4 +312,23 @@ export async function getPlayerMatches(registrationId: string, from: string, to:
     from,
     to
   });
+}
+
+/** Les photos ajoutées ou changées dans le site depuis l'ouverture de la borne (JP, 29 nov. 2026 : elles arrivent au
+ *  match tout de suite). `known` = empreinte connue par la borne pour chaque joueuse ; seules les photos différentes
+ *  sont renvoyées, en liens signés de 6 heures, et seulement pour les joueuses de ce match (Loi 25). */
+export async function getChangedMatchPhotos(activityId: string, known: Record<string, string | null>): Promise<Record<string, { photo: string | null; photoKey: string | null }>> {
+  const activity = await getActivity(activityId);
+  if (!activity || (activity.activity_type !== "Match" && activity.activity_type !== "Tournoi")) return {};
+  const { list } = await matchRows(activityId, activity.category ?? activity.title ?? null, String(activity.activity_date).slice(0, 10), mcsExpectedOf(activity));
+  const out: Record<string, { photo: string | null; photoKey: string | null }> = {};
+  await Promise.all(
+    list.map(async (r) => {
+      if (!(r.registrationId in known)) return;
+      const key = photoKeyOf(r.photoUrl);
+      if (key === (known[r.registrationId] ?? null)) return;
+      out[r.registrationId] = { photo: r.photoUrl ? await signedPhotoUrl(r.photoUrl, 6 * 3600).catch(() => null) : null, photoKey: key };
+    })
+  );
+  return out;
 }

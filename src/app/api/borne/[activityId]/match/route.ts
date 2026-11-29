@@ -1,5 +1,5 @@
 import { jsonError } from "@/lib/http";
-import { getMatchGame, getMatchKioskContext, resetMatchGame, saveMatchGame } from "@/lib/match-game-repo";
+import { getChangedMatchPhotos, getMatchGame, getMatchKioskContext, resetMatchGame, saveMatchGame } from "@/lib/match-game-repo";
 import { checkKioskKey } from "@/lib/survey-kiosk";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +20,12 @@ async function handle(request: Request, activityId: string) {
       await resetMatchGame(activityId);
       return Response.json({ ok: true });
     }
+    // Photos ajoutées dans le site pendant le match : la borne envoie ce qu'elle connaît, reçoit seulement ce qui a changé.
+    if (request.method === "POST" && (body as { photos?: unknown } | null)?.photos) {
+      const known = (body as { photos: unknown }).photos;
+      if (!known || typeof known !== "object" || Array.isArray(known)) return jsonError("Paramètres invalides", 400);
+      return Response.json({ photos: await getChangedMatchPhotos(activityId, known as Record<string, string | null>) });
+    }
     return Response.json(await saveMatchGame(activityId, body, "Borne"));
   } catch (e) {
     return jsonError(e instanceof Error ? e.message : "Erreur", 422);
@@ -33,5 +39,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ acti
   return handle(request, (await params).activityId);
 }
 export async function DELETE(request: Request, { params }: { params: Promise<{ activityId: string }> }) {
+  return handle(request, (await params).activityId);
+}
+export async function POST(request: Request, { params }: { params: Promise<{ activityId: string }> }) {
   return handle(request, (await params).activityId);
 }
