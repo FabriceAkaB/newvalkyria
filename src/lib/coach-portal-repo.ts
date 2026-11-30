@@ -11,6 +11,7 @@ import { bulletinReadiness, currentPeriod, evaluatedPractices, periodRange } fro
 import type { SurveyAnswer } from "@/lib/practice-survey";
 import { SEASON_DB_ID } from "@/lib/season-2027-db-map";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import { skippedActivityIds } from "@/lib/survey-skip-read";
 
 function db() {
   return getSupabaseAdminClient() as any;
@@ -743,7 +744,6 @@ export async function getActivityReports(activities: ReportActivity[]): Promise<
   if (e1 || e2) throw new Error((e1 ?? e2).message);
   // « Exercices prévus : faits ? » (compte à partir du 26 nov. 2026).
   const planned = await getPlannedSummaries(ids).catch(() => new Map<string, { total: number; answered: number }>());
-  const { skippedActivityIds } = await import("@/lib/survey-skip-repo");
   const skipped = await skippedActivityIds(ids, true);
   for (const a of concerned) {
     const roster = rosterForActivity(a, slots, regs);

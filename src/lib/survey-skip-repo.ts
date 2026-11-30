@@ -32,13 +32,6 @@ export async function getSurveySkip(activityId: string): Promise<SkipView> {
   return { skip: readSkip(activity), present: here.length, missing: here.filter((r) => r.practice_rating == null || r.fatigue == null).length };
 }
 
-/** Les pratiques dont le sondage est déclaré « pas complété » ; `approvedOnly` : accepté par JP seulement. */
-export async function skippedActivityIds(ids: string[], approvedOnly = false): Promise<Set<string>> {
-  if (!ids.length) return new Set();
-  const { data } = await db().from("coach_activities").select("id, survey_skip_approved_at").in("id", ids).not("survey_skipped_at", "is", null);
-  return new Set(((data ?? []) as any[]).filter((a) => !approvedOnly || a.survey_skip_approved_at).map((a) => a.id as string));
-}
-
 /** Calcule et garde la note estimée de chaque fille présente sans réponse (colonnes à part). */
 async function fillEstimates(activityId: string, date: string): Promise<number> {
   const { data: rows, error } = await db().from("activity_player_attendance").select("id, registration_id, status, practice_rating, fatigue").eq("activity_id", activityId);

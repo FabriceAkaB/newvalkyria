@@ -3,6 +3,7 @@ import { getActivity, type CoachActivity } from "@/lib/coaches-repo";
 import { coachHelpRates, summarizeSurvey, weeklySeries, type CoachHelpRate, type SurveyAnswer, type SurveyRow, type SurveySummary, type SurveyWeek } from "@/lib/practice-survey";
 import { createActivityFor, listPractices, todayIso, type Practice } from "@/lib/practices-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import { skippedActivityIds } from "@/lib/survey-skip-read";
 import { themeRateByPractice, themeRateByWeek, type ThemeRate } from "@/lib/theme-quiz-core";
 
 /** Sondage de fin de pratique côté espace Coaching (JP ou la gérante au bord du terrain). */
@@ -44,7 +45,6 @@ export async function getRecentPracticesForSurvey(): Promise<SurveyPractice[]> {
   const ids = practices.map((p) => p.activityId).filter((x): x is string => Boolean(x));
   const { data } = ids.length ? await db().from("activity_player_attendance").select("activity_id, status, practice_rating, fatigue").in("activity_id", ids) : { data: [] };
   const rows = (data ?? []) as any[];
-  const { skippedActivityIds } = await import("@/lib/survey-skip-repo");
   const skipped = await skippedActivityIds(ids);
   const rosterOf = (p: Practice) => rosterForActivity({ activity_date: p.date, start_time: p.start, category: p.group }, slots, regs);
 
