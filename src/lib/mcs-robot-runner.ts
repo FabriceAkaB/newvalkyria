@@ -450,7 +450,7 @@ async function syncOpponents(session: McsSession, teams: TeamTarget[], dry = fal
   const today = todayLocal();
   const [{ data: bookings }, { data: events }, sent] = await Promise.all([
     db().from("match_slot_bookings").select("id, org_name, team_label, slot:match_slots(slot_date, start_time)").eq("status", "paid"),
-    db().from("mcs_events").select("team_id, key, event_date, start_time, type, opponent").gte("event_date", today),
+    db().from("mcs_events").select("team_id, key, event_date, start_time, type, opponent, title").gte("event_date", today),
     done("adversaire")
   ]);
   const toMin = (t: string | null) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : -9999);
@@ -460,7 +460,9 @@ async function syncOpponents(session: McsSession, teams: TeamTarget[], dry = fal
     if (!date || date < today || sent.has(b.id)) continue;
     const name = String(b.org_name ?? "").trim();
     if (!name) continue;
-    const ev = ((events ?? []) as any[]).find((e) => String(e.event_date).slice(0, 10) === date && Math.abs(toMin(e.start_time) - toMin(String(b.slot.start_time))) <= 15 && isGame(e) && mcsIdOf(e.key) !== null);
+    const ev = ((events ?? []) as any[]).find((e) => String(e.event_date).slice(0, 10) === date && Math.abs(toMin(e.start_time) - toMin(String(b.slot.start_time))) <= 15 && isGame(e) && mcsIdOf(e.key) !== null &&
+      // Jamais sur un match annulé (5 déc. 2026 : la plage annulée des filles a été donnée aux garçons).
+      !/annul/i.test(`${e.title ?? ""} ${e.opponent ?? ""}`));
     if (!ev) continue;
     if (ev.opponent && ev.opponent.toLowerCase().includes(name.toLowerCase().slice(0, 6))) {
       if (!dry) await mark("adversaire", b.id, name);
