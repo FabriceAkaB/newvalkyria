@@ -19,6 +19,8 @@ export interface SurveyPractice extends Practice {
   expected: number;
   present: number;
   answered: number;
+  /** Le sondage est déclaré « pas complété ». */
+  skipped: boolean;
 }
 
 const toMin = (t: string) => {
@@ -42,6 +44,8 @@ export async function getRecentPracticesForSurvey(): Promise<SurveyPractice[]> {
   const ids = practices.map((p) => p.activityId).filter((x): x is string => Boolean(x));
   const { data } = ids.length ? await db().from("activity_player_attendance").select("activity_id, status, practice_rating, fatigue").in("activity_id", ids) : { data: [] };
   const rows = (data ?? []) as any[];
+  const { skippedActivityIds } = await import("@/lib/survey-skip-repo");
+  const skipped = await skippedActivityIds(ids);
   const rosterOf = (p: Practice) => rosterForActivity({ activity_date: p.date, start_time: p.start, category: p.group }, slots, regs);
 
   const used = new Set<string>();
@@ -61,7 +65,8 @@ export async function getRecentPracticesForSurvey(): Promise<SurveyPractice[]> {
       group: `Filles ${(shown.length ? shown : [groupName(main.q.group)]).join(" et ")}`,
       expected,
       present: answers.length,
-      answered: answers.filter((r) => r.practice_rating != null && r.fatigue != null).length
+      answered: answers.filter((r) => r.practice_rating != null && r.fatigue != null).length,
+      skipped: mates.some((q) => q.activityId && skipped.has(q.activityId))
     });
   }
   return out.filter((p) => p.expected > 0 || p.present > 0).sort((a, b) => b.date.localeCompare(a.date) || b.start.localeCompare(a.start));

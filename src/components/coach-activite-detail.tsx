@@ -28,6 +28,7 @@ import { SurpriseMomentEditor } from "@/components/surprise-moment";
 import { ExerciseDiagramView } from "@/components/exercise-diagram";
 import { MatchPanel } from "@/components/match-panel";
 import { PracticeSurvey } from "@/components/practice-survey";
+import { SurveySkipCard } from "@/components/survey-skip-card";
 import { computeHours, formatHoursMinutes, timeToMinutes } from "@/lib/coach-payroll";
 import { planningLabel } from "@/lib/exercise-bank";
 import type { BriefingPlayer, PlayerAttendance, PlayerAttendanceStatus, PlayerEvaluation, RosterPlayer } from "@/lib/coach-portal-repo";
@@ -979,7 +980,8 @@ export function CoachActiviteDetail({
   const ruleApplies = activityDay >= REPORT_RULE_START;
   // Règle du 19 nov. 2026 : sondage du jour de chaque fille et retour de l'éducateur (2 bons coups, 2 à améliorer) aussi.
   const strict = activityDay >= REPORT_RULE_V2_START;
-  const surveyDone = participants.length > 0 && routineDone === participants.length;
+  const [surveySkipped, setSurveySkipped] = useState(false);
+  const surveyDone = participants.length > 0 && (surveySkipped || routineDone === participants.length);
   // Depuis le 26 nov. 2026 : chaque exercice prévu a sa réponse Oui / Non (pas exigé pour les pratiques d'avant).
   const plannedNeeded = reportNeeded && isPractice && plannedRequired(activityDay, planned.blocks.length);
   const reportChecks = reportNeeded
@@ -1212,6 +1214,7 @@ export function CoachActiviteDetail({
         feedbackUrl="/api/coach/feedback"
         onAnswersChange={setFeedback}
       />
+      {routineDone < participants.length ? <SurveySkipCard activityId={activity.id} url={`/api/coach/activities/${activity.id}/sondage-pas-complete`} className="coach-card" onView={(v) => setSurveySkipped(Boolean(v.skip?.approved))} /> : null}
     </div>
   );
 

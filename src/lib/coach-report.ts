@@ -255,6 +255,8 @@ export function computeReport(input: {
   debriefs?: { coachId: string; wentWell: string | null; toImprove: string | null }[];
   /** « Exercices prévus : faits ? » : blocs du plan et blocs répondus (Oui ou Non). */
   planned?: { total: number; answered: number };
+  /** « Sondage pas complété » accepté par JP : le rapport n'attend pas les réponses des filles. */
+  surveySkipped?: boolean;
 }): ReportStatus {
   const required = reportRequired(input.activity, input.roster.length);
   const strict = strictRule(input.activity.activity_date ? String(input.activity.activity_date) : null);
@@ -273,7 +275,7 @@ export function computeReport(input: {
     if (!PARTICIPATED.includes(a.status)) continue;
     participated += 1;
     if (!evaluated.has(p.registrationId)) evaluationsMissing.push(p.name);
-    if (a.practice_rating == null || a.fatigue == null) feedbackMissing.push(p.name);
+    if (!input.surveySkipped && (a.practice_rating == null || a.fatigue == null)) feedbackMissing.push(p.name);
   }
   const plannedMissing = input.planned && plannedRequired(input.activity.activity_date ? String(input.activity.activity_date) : null, input.planned.total) ? Math.max(0, input.planned.total - input.planned.answered) : 0;
   return {

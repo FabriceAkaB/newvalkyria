@@ -41,7 +41,7 @@ export default async function SurveyListPage({ searchParams }: { searchParams: P
   const sum = results?.summary;
   // Le sondage se fait le soir même : le titre ne compte que les pratiques d'hier et d'aujourd'hui.
   const recent = practices.filter((p) => p.daysLeft >= -1);
-  const toDo = recent.filter((p) => !p.present || p.answered < p.present);
+  const toDo = recent.filter((p) => !p.skipped && (!p.present || p.answered < p.present));
 
   return (
     <>
@@ -173,7 +173,7 @@ export default async function SurveyListPage({ searchParams }: { searchParams: P
             ) : (
               <ul className="mda-tasks">
                 {practices.map((p) => {
-                  const done = p.present > 0 && p.answered >= p.present;
+                  const done = p.skipped || (p.present > 0 && p.answered >= p.present);
                   return (
                     <li key={p.key} className="mda-task" style={{ alignItems: "center", flexWrap: "wrap", gap: 10 }}>
                       <div className="mda-task-body" style={{ flex: "1 1 240px" }}>
@@ -186,7 +186,7 @@ export default async function SurveyListPage({ searchParams }: { searchParams: P
                           {p.present ? <span>{p.present} présente{p.present > 1 ? "s" : ""}</span> : <span>Présences pas encore marquées</span>}
                         </div>
                       </div>
-                      <Pill tone={done ? "good" : p.answered ? "warn" : undefined}>{done ? "Sondée" : p.present ? `${p.answered}/${p.present} sondées` : "À faire"}</Pill>
+                      <Pill tone={p.skipped ? "warn" : done ? "good" : p.answered ? "warn" : undefined}>{p.skipped ? "Sondage pas complété" : done ? "Sondée" : p.present ? `${p.answered}/${p.present} sondées` : "À faire"}</Pill>
                       {p.activityId ? (
                         <>
                           <a href={kioskPath(p.activityId)} target="_blank" rel="noreferrer" className="admin-btn-ghost" style={{ textDecoration: "none", whiteSpace: "nowrap" }} title="Ouvre la page à laisser sur l'iPad : chaque fille touche sa photo et répond elle-même.">

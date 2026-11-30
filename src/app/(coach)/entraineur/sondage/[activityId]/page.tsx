@@ -9,6 +9,7 @@ import { canSeeSurveyResults } from "@/lib/practice-survey-results-core";
 import { getSurveyBlock } from "@/lib/practice-survey-results-repo";
 import { todayIso } from "@/lib/practices-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import { skipReasonLabel } from "@/lib/survey-skip";
 
 export const metadata = { title: "Sondage d'une pratique — Espace Technique" };
 export const dynamic = "force-dynamic";
@@ -41,6 +42,11 @@ export default async function CoachSurveyBlockPage({ params }: { params: Promise
             </p>
             <h1 className="coach-title coach-title--xl" style={{ margin: 0 }}>{block ? block.label : "Sondage de la pratique"}</h1>
           </header>
+          {block?.skip ? (
+            <div className="mda-card">
+              <p style={{ margin: 0, color: "var(--adm-text-2)", fontSize: "0.875rem" }}>Sondage pas complété : {skipReasonLabel(block.skip.reason).toLowerCase()}{block.skip.approved ? "" : " (à accepter par JP)"}.</p>
+            </div>
+          ) : null}
           {block && results ? (
             <SurveyBlockDetail block={block} coachNames={results.coachNames} girlNames={results.girlNames} viewerId={coachId} />
           ) : (

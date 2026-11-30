@@ -1,5 +1,6 @@
 import { coachNames, girlName, rankHelpers, rankHelpersOverPeriod, sameField, summarizeResults, topPeers, type BlockSummary, type HelperRank, type Person, type ResultRow } from "@/lib/practice-survey-results-core";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import { readSkip, type SurveySkip } from "@/lib/survey-skip";
 
 /** Résultats du sondage des filles (borne) pratique par pratique, pour l'admin (Coaching → Sondage de fin) et le
  *  portail des éducateurs (Sondage des jeunes), JP 25 nov. 2026. Pratiques de l'Académie seulement, aucun montant. */
@@ -21,6 +22,8 @@ export interface SurveyBlock {
   rows: ResultRow[];
   ranking: HelperRank[];
   summary: BlockSummary;
+  /** Le sondage n'a pas pu être complété (raison, accepté ou non). */
+  skip: SurveySkip | null;
 }
 
 export interface SurveyResults {
@@ -45,7 +48,7 @@ const groupName = (g: string | null | undefined) => String(g ?? "").replace(/^Fi
 export async function getSurveyResults(opts: { from: string; to: string; group?: string | null; activityId?: string }): Promise<SurveyResults> {
   const { data: acts } = await db()
     .from("coach_activities")
-    .select("id, activity_date, start_time, title, category, location")
+    .select("id, activity_date, start_time, title, category, location, survey_skipped_reason, survey_skipped_note, survey_skipped_at, survey_skipped_by, survey_skip_approved_at")
     .gte("activity_date", opts.from)
     .lte("activity_date", opts.to)
     .is("organization", null)
@@ -55,7 +58,8 @@ export async function getSurveyResults(opts: { from: string; to: string; group?:
     date: String(a.activity_date).slice(0, 10),
     start: String(a.start_time ?? "").slice(0, 5),
     location: (a.location as string | null) ?? null,
-    label: groupName(a.title || a.category) || "Pratique"
+    label: groupName(a.title || a.category) || "Pratique",
+    skip: readSkip(a)
   }));
   const ids = activities.map((a) => a.id);
   if (!ids.length) return empty(opts);
@@ -63,9 +67,9 @@ export async function getSurveyResults(opts: { from: string; to: string; group?:
   const [{ data: att }, { data: assigns }] = await Promise.all([
     db()
       .from("activity_player_attendance")
-      .select("activity_id, registration_id, practice_rating, fatigue, coach_helped, coach_helpers, peer_helped, peer_helpers, theme_answer, theme_expected, theme_correct, wants_more, registration:registrations(player_first_name, player_last_name)")
+      .select("activity_id, registration_id, practice_rating, fatigue, coach_helped, coach_helpers, peer_helped, peer_helpers, theme_answer, theme_expected, theme_correct, wants_more, estimated_rating, estimated_fatigue, registration:registrations(player_first_name, player_last_name)")
       .in("activity_id", ids)
-      .not("feedback_at", "is", null),
+      .or("feedback_at.not.is.null,estimated_rating.not.is.null,estimated_fatigue.not.is.null"),
     db().from("coach_assignments").select("activity_id, coach_id, status, coach:coaches(id, first_name, last_name)").in("activity_id", ids)
   ]);
   const raw = (att ?? []) as any[];
@@ -117,7 +121,9 @@ export async function getSurveyResults(opts: { from: string; to: string; group?:
           peerHelpers: (r.peer_helpers ?? []) as string[],
           themeAnswer: r.theme_answer ?? null,
           themeCorrect: r.theme_correct ?? null,
-          wantsMore: (r.wants_more ?? []) as string[]
+          wantsMore: (r.wants_more ?? []) as string[],
+          estimatedRating: r.practice_rating == null ? (r.estimated_rating ?? null) : null,
+          estimatedFatigue: r.fatigue == null ? (r.estimated_fatigue ?? null) : null
         }))
         .sort((x, y) => x.name.localeCompare(y.name, "fr"));
       const coaches = onFieldOf([a.id, ...mates.map((m) => m.id)]);
@@ -131,7 +137,8 @@ export async function getSurveyResults(opts: { from: string; to: string; group?:
         coaches,
         rows,
         ranking: rankHelpers(rows, coaches, coachName),
-        summary: summarizeResults(rows)
+        summary: summarizeResults(rows),
+        skip: a.skip
       };
     })
     .sort((x, y) => y.date.localeCompare(x.date) || y.start.localeCompare(x.start));

@@ -5,6 +5,7 @@ import { Tablet } from "lucide-react";
 import { AdminTopbar } from "@/components/admin-topbar";
 import { PracticeSurvey, type SurveyPresence } from "@/components/practice-survey";
 import { SurveyBlockDetail } from "@/components/survey-results";
+import { SurveySkipCard } from "@/components/survey-skip-card";
 import { ThemeWhoCard } from "@/components/theme-quiz-results";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getSurveyBlock } from "@/lib/practice-survey-results-repo";
@@ -51,6 +52,7 @@ export default async function SurveyPage({ params, searchParams }: { params: Pro
             <Link href={`/admin/coaching/sondage/${activity.id}`} className="admin-tab" data-active={String(view === "resultats")} style={{ textDecoration: "none" }}>Résultats</Link>
             <Link href={`/admin/coaching/sondage/${activity.id}?vue=saisie`} className="admin-tab" data-active={String(view === "saisie")} style={{ textDecoration: "none" }}>Saisie au bord du terrain</Link>
           </nav>
+          <SurveySkipCard key={activity.id} activityId={activity.id} url="/api/admin/coaching/sondage/pas-complete" admin />
           {view === "resultats" && block && results ? (
             <SurveyBlockDetail block={block} coachNames={results.coachNames} girlNames={results.girlNames}>
               {block.summary.theme.answered ? <ThemeWhoCard theme={themeLabel} players={themePlayers} /> : null}

@@ -18,6 +18,9 @@ export interface ResultRow {
   themeAnswer: string | null;
   themeCorrect: boolean | null;
   wantsMore: string[];
+  /** Sondage pas complété : note estimée (moyenne de ses réponses passées), affichée « ≈ », jamais dans les moyennes. */
+  estimatedRating?: number | null;
+  estimatedFatigue?: number | null;
 }
 
 export interface Person {

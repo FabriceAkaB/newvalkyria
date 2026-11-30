@@ -7,6 +7,7 @@ import { getActivity, getCoaches } from "@/lib/coaches-repo";
 import { getDebriefs } from "@/lib/practice-debriefs-repo";
 import { jsonError } from "@/lib/http";
 import { getPlannedSummaries } from "@/lib/planned-exercises-repo";
+import { readSkip } from "@/lib/survey-skip";
 
 /** Rapport des éducateurs pour une activité : présence, évaluation rapide et routine de fin de chaque joueuse. */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -24,7 +25,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     attendance,
     evaluations,
     debriefs,
-    planned
+    planned,
+    surveySkipped: Boolean(readSkip(activity as never)?.approved)
   });
 
   return NextResponse.json({

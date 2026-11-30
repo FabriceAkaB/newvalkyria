@@ -111,6 +111,10 @@ const YesNo = ({ value, names }: { value: boolean | null; names: string[] }) =>
     <span style={{ color: "var(--adm-text-3)" }}>—</span>
   );
 
+/** Note estimée (sondage pas complété) : « ≈ 9 » en gris ; « — » sans estimation. */
+const Estimated = ({ value }: { value: number | null | undefined }) =>
+  value == null ? <>—</> : <span style={{ color: "var(--adm-text-3)", fontStyle: "italic" }} title="Note estimée : moyenne de ses réponses passées">≈ {value}</span>;
+
 /** La réponse de chaque fille, une ligne par fille. */
 export function ResponsesTable({ rows, coachNames, girlNames }: { rows: ResultRow[]; coachNames: Map<string, string>; girlNames: Map<string, string> }) {
   if (!rows.length) return <p style={muted}>Aucune réponse pour cette pratique.</p>;
@@ -134,8 +138,8 @@ export function ResponsesTable({ rows, coachNames, girlNames }: { rows: ResultRo
           {rows.map((r) => (
             <tr key={r.registrationId}>
               <td style={{ fontWeight: 600, whiteSpace: "nowrap" }}>{r.name}</td>
-              <td className="r" style={{ color: r.practiceRating !== null && r.practiceRating <= 4 ? "var(--adm-bad)" : undefined, fontWeight: r.practiceRating !== null && r.practiceRating <= 4 ? 600 : undefined }}>{r.practiceRating ?? "—"}</td>
-              <td className="r" style={{ color: r.fatigue !== null && r.fatigue >= 9 ? "var(--adm-warn)" : undefined, fontWeight: r.fatigue !== null && r.fatigue >= 9 ? 600 : undefined }}>{r.fatigue ?? "—"}</td>
+              <td className="r" style={{ color: r.practiceRating !== null && r.practiceRating <= 4 ? "var(--adm-bad)" : undefined, fontWeight: r.practiceRating !== null && r.practiceRating <= 4 ? 600 : undefined }}>{r.practiceRating ?? <Estimated value={r.estimatedRating} />}</td>
+              <td className="r" style={{ color: r.fatigue !== null && r.fatigue >= 9 ? "var(--adm-warn)" : undefined, fontWeight: r.fatigue !== null && r.fatigue >= 9 ? 600 : undefined }}>{r.fatigue ?? <Estimated value={r.estimatedFatigue} />}</td>
               <td><YesNo value={r.coachHelped} names={r.coachHelpers.map((id) => coachNames.get(id) ?? "Éducateur")} /></td>
               <td><YesNo value={r.peerHelped} names={r.peerHelpers.map((id) => girlNames.get(id)).filter((n): n is string => Boolean(n))} /></td>
               {anyTheme ? (
@@ -173,6 +177,7 @@ export function SurveyBlockRow({ block, href, viewerId }: { block: SurveyBlock; 
           </span>
           <span style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: "0.8125rem", color: "var(--adm-text-2)", ...num }}>
             <span>{plural(s.respondents, "réponse")}</span>
+            {block.skip ? <span style={{ color: "var(--adm-warn)", fontWeight: 600 }}>Sondage pas complété{block.skip.approved ? "" : ", à accepter"}</span> : null}
             <span>Plaisir {fr(s.pleasure)}</span>
             <span>Fatigue {fr(s.fatigue)}</span>
             {s.coachHelp.pct !== null ? <span>Aidées par une coach {s.coachHelp.pct} %</span> : null}
@@ -262,7 +267,7 @@ export function SurveyBlockDetail({ block, coachNames, girlNames, viewerId, chil
         {s.coachHelp.answered || block.ranking.some((r) => r.helped > 0) ? (
           <HelperRanking ranking={block.ranking} viewerId={viewerId} />
         ) : (
-          <p style={muted}>La question n&apos;a pas été posée à cette pratique (la borne la pose depuis le 20 novembre 2026).</p>
+          <p style={muted}>{block.skip ? "Le sondage n'a pas été complété : la question n'a pas été posée." : "La question n'a pas été posée à cette pratique (la borne la pose depuis le 20 novembre 2026)."}</p>
         )}
       </section>
       <section style={{ display: "grid", gap: 12 }}>
@@ -275,6 +280,7 @@ export function SurveyBlockDetail({ block, coachNames, girlNames, viewerId, chil
       <section className="mda-card-flush">
         <div className="mda-card-head">
           <h2 className="mda-h2">La réponse de chaque fille</h2>
+          {block.rows.some((r) => r.estimatedRating != null || r.estimatedFatigue != null) ? <span style={{ fontSize: "0.8125rem", color: "var(--adm-text-3)" }}>≈ : estimée d&apos;après ses réponses passées, pas comptée dans les moyennes</span> : null}
         </div>
         <div style={{ padding: "0 8px 8px" }}>
           <ResponsesTable rows={block.rows} coachNames={coachNames} girlNames={girlNames} />

@@ -743,6 +743,8 @@ export async function getActivityReports(activities: ReportActivity[]): Promise<
   if (e1 || e2) throw new Error((e1 ?? e2).message);
   // « Exercices prévus : faits ? » (compte à partir du 26 nov. 2026).
   const planned = await getPlannedSummaries(ids).catch(() => new Map<string, { total: number; answered: number }>());
+  const { skippedActivityIds } = await import("@/lib/survey-skip-repo");
+  const skipped = await skippedActivityIds(ids, true);
   for (const a of concerned) {
     const roster = rosterForActivity(a, slots, regs);
     out.set(
@@ -753,7 +755,8 @@ export async function getActivityReports(activities: ReportActivity[]): Promise<
         attendance: ((att ?? []) as any[]).filter((r) => r.activity_id === a.id),
         evaluations: ((evals ?? []) as any[]).filter((r) => r.activity_id === a.id),
         debriefs: ((debriefs ?? []) as any[]).filter((r) => r.activity_id === a.id).map((r) => ({ coachId: r.coach_id, wentWell: r.went_well, toImprove: r.to_improve })),
-        planned: planned.get(a.id)
+        planned: planned.get(a.id),
+        surveySkipped: skipped.has(a.id)
       })
     );
   }
