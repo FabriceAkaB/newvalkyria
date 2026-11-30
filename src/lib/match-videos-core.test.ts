@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { canWatch, classifyRecording, clock, dateFromTitle, isPracticeRecording, durationLabel, highlightCounts, highlightsFromVeo, isNewvalRecording, montrealParts, periodsFromVeo, type VideoCandidate } from "@/lib/match-videos-core";
+import { isShowable, classifyRecording, clock, dateFromTitle, isPracticeRecording, durationLabel, highlightCounts, highlightsFromVeo, isNewvalRecording, montrealParts, periodsFromVeo, type VideoCandidate } from "@/lib/match-videos-core";
 
 const video = { kind: "match", team_id: "t1", participant_keys: ["sophie anne bergeron"], published: true, status: "pret" };
 
-describe("canWatch", () => {
-  it("équipe de la joueuse", () => expect(canWatch(video, { keys: ["x"], teamIds: ["t1"] })).toBe(true));
-  it("joueuse invitée présente au match", () => expect(canWatch(video, { keys: ["sophie anne bergeron"], teamIds: ["t9"] })).toBe(true));
-  it("autre famille", () => expect(canWatch(video, { keys: ["y"], teamIds: ["t2"] })).toBe(false));
+describe("isShowable", () => {
+  it("match rangé et publié", () => expect(isShowable(video)).toBe(true));
   it("pratique, retirée ou à classer : jamais aux familles", () => {
-    expect(canWatch({ ...video, kind: "pratique" }, { keys: [], teamIds: ["t1"] })).toBe(false);
-    expect(canWatch({ ...video, published: false }, { keys: [], teamIds: ["t1"] })).toBe(false);
-    expect(canWatch({ ...video, status: "a-classer" }, { keys: [], teamIds: ["t1"] })).toBe(false);
+    expect(isShowable({ ...video, kind: "pratique" })).toBe(false);
+    expect(isShowable({ ...video, published: false })).toBe(false);
+    expect(isShowable({ ...video, status: "a-classer" })).toBe(false);
   });
 });
 

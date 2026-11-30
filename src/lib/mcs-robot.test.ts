@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildPostForm, cancelledTitle, CREATE_EVENT_SKIPPED, csrfOf, formFields, isLoginPage, parseAssignIds, parseOpponents, parsePresences, parseRoster } from "@/lib/mcs-robot";
+import { buildPostForm, cancelledTitle, CREATE_EVENT_SKIPPED, csrfOf, formFields, isLoginPage, parseAssignIds, parseOpponents, parsePresences, parseRoster, parseRosterSections } from "@/lib/mcs-robot";
 
 // Pages MonClubSportif réduites à l'essentiel (structure relevée le 5 nov. 2026, noms inventés).
 const cell = (event: number, state: string) =>
@@ -99,5 +99,18 @@ describe("publications et annulations", () => {
   it("titre annulé jamais doublé", () => {
     expect(cancelledTitle("Pratique semi privée")).toBe("ANNULÉE : Pratique semi privée");
     expect(cancelledTitle("ANNULÉE : Pratique semi privée")).toBe("ANNULÉE : Pratique semi privée");
+  });
+});
+
+describe("parseRosterSections", () => {
+  const row = (id: number, name: string) => `<tr><td><a href="/team/1/seasons/2/roster/${id}"></a><strong><a href="/team/1/seasons/2/roster/${id}">${name}</a></strong><a href="/team/1/seasons/2/roster/${id}/modify">Modifier</a></td></tr>`;
+  const html = `<h1>Équipe</h1><h2>Joueurs (1)</h2><table>${row(1, "Alice D&#39;Alesio")}</table><h2>Entraîneurs</h2><table>${row(2, "Coach Un")}</table><h2>Remplaçants</h2><table>${row(3, "Béa Exemple")}</table><h2>Autre personnel</h2><table>${row(4, "Staff")}</table>`;
+  it("sépare les joueuses, les remplaçantes et le personnel", () => {
+    expect(parseRosterSections(html, 1, 2)).toEqual([
+      { id: 1, name: "Alice D'Alesio", section: "joueuse" },
+      { id: 2, name: "Coach Un", section: "autre" },
+      { id: 3, name: "Béa Exemple", section: "remplacante" },
+      { id: 4, name: "Staff", section: "autre" }
+    ]);
   });
 });

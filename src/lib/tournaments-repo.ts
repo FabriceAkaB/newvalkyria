@@ -45,6 +45,8 @@ function db() {
 const CHRISTINE = "Christinedurand.2@hotmail.com";
 const KIND = "tournoi";
 const SURVEY_INTEREST_Q = "tournoi-av-ontario";
+/** La question « participerait-elle ? » du sondage des tournois (réponses par date : tournament-followup-repo.ts). */
+export const playerSurveyQuestion = SURVEY_INTEREST_Q;
 
 export interface Tournament {
   slug: string;

@@ -4,6 +4,8 @@ import { isAdminRequest } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit-repo";
 import { jsonError } from "@/lib/http";
 import type { TournamentAnswer } from "@/lib/tournaments-core";
+import type { TournamentMode } from "@/lib/tournament-followup";
+import { saveFollowup } from "@/lib/tournament-followup-repo";
 import { createTournament, giveGo, importSurveyInterest, setResponse, updateTournament, withdrawOffer, type TournamentInput } from "@/lib/tournaments-repo";
 
 /** Tournois, côté JP (rôle admin seulement : il y a de l'argent) : créer, régler, reprendre le sondage, noter une
@@ -12,7 +14,7 @@ const ANSWERS: TournamentAnswer[] = ["interessee", "disponible", "pas_cette_fois
 
 export async function POST(request: Request) {
   if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
-  const b = (await request.json().catch(() => null)) as ({ action?: string; slug?: string; responseId?: string; firstName?: string; lastName?: string; answer?: string; birthYear?: number; parentEmail?: string; parentName?: string } & Partial<TournamentInput>) | null;
+  const b = (await request.json().catch(() => null)) as ({ action?: string; slug?: string; responseId?: string; firstName?: string; lastName?: string; answer?: string; birthYear?: number; parentEmail?: string; parentName?: string; mode?: string; step?: string; done?: boolean; note?: string } & Partial<TournamentInput>) | null;
   if (!b?.action) return jsonError("Action manquante", 400);
   try {
     if (b.action === "creer") {
@@ -23,6 +25,11 @@ export async function POST(request: Request) {
     if (!b.slug) return jsonError("Tournoi manquant", 400);
     if (b.action === "regler") {
       await updateTournament(b.slug, b);
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === "suivi") {
+      const mode = b.mode === "participe" || b.mode === "organise" ? (b.mode as TournamentMode) : undefined;
+      await saveFollowup(b.slug, { mode, step: b.step ? String(b.step) : undefined, done: typeof b.done === "boolean" ? b.done : undefined, note: typeof b.note === "string" ? b.note : undefined, by: "JP" });
       return NextResponse.json({ ok: true });
     }
     if (b.action === "sondage") return NextResponse.json({ ok: true, ...(await importSurveyInterest(b.slug)) });

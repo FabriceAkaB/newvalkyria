@@ -3,9 +3,8 @@ import { getPlayerAttendanceHistory, getPlayerObjectives, getPlayerProfile, getP
 import { getFamilyParcours, type FamilyParcours } from "@/lib/family-passport-repo";
 import type { BulletinMatch } from "@/lib/match-game";
 import { getPlayerMatches } from "@/lib/match-game-repo";
-import { canWatch } from "@/lib/match-videos-core";
-import { listMatchVideos, posterOf } from "@/lib/match-videos";
-import { loadExpectedPlayers } from "@/lib/mcs-robot-runner";
+import { loadAccessBase } from "@/lib/family-access-repo";
+import { listMatchVideos, posterOf, videoReason } from "@/lib/match-videos";
 import { personKey } from "@/lib/mcs-rules";
 import { alignAttendance, attendanceRate, NO_ANSWER } from "@/lib/player-attendance";
 import { listBadges, type ListBadge, type SurveyRow } from "@/lib/player-dossier";
@@ -183,10 +182,9 @@ export interface PlayerDossier {
 
 /** Les matchs filmés où elle apparaît : même règle que l'espace famille (équipe MonClubSportif ou présente au match). */
 async function matchVideosFor(firstName: string, lastName: string): Promise<DossierMatchVideo[]> {
-  const key = personKey(firstName, lastName);
-  const [expected, all] = await Promise.all([loadExpectedPlayers().catch(() => []), listMatchVideos()]);
-  const teamIds = expected.find((p) => p.key === key)?.teams.map((t) => t.id) ?? [];
-  const mine = all.filter((v) => canWatch(v, { keys: [key], teamIds }));
+  const [base, all] = await Promise.all([loadAccessBase().catch(() => null), listMatchVideos()]);
+  const girl = base?.girls.get(personKey(firstName, lastName));
+  const mine = base && girl ? all.filter((v) => videoReason(v, [girl], base)) : [];
   return Promise.all(mine.map(async (v) => ({ id: v.id, date: v.match_date, title: v.title, teamName: v.teamName, poster: await posterOf(v).catch(() => null) })));
 }
 

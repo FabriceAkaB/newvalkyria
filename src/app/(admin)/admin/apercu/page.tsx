@@ -1,9 +1,11 @@
+import { FamilyAccessTable } from "@/components/admin-family-access";
 import { AdminTopbar } from "@/components/admin-topbar";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import { getAccessOverview } from "@/lib/family-access-admin";
 import { listFamilyAccounts } from "@/lib/portal-preview";
 
-export const metadata = { title: "Aperçu des portails — Admin New Valkyria", robots: "noindex" };
+export const metadata = { title: "Espaces des familles — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
 
 const fr = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("fr-CA", { day: "numeric", month: "short", timeZone: "America/Toronto" }) : "jamais");
@@ -12,9 +14,10 @@ const fr = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("fr-C
  *  portail exactement comme elle le voit (aperçu de 2 h, noté au journal d'audit). */
 export default async function PortalPreviewPage() {
   await requireAdmin({ roles: ["admin"] });
-  const [{ data: coaches }, families] = await Promise.all([
+  const [{ data: coaches }, families, access] = await Promise.all([
     (getSupabaseAdminClient() as any).from("coaches").select("id, first_name, last_name, role").eq("status", "active").order("first_name"),
-    listFamilyAccounts().catch(() => [])
+    listFamilyAccounts().catch(() => []),
+    getAccessOverview()
   ]);
   const btn = { textDecoration: "none", whiteSpace: "nowrap" as const };
   return (
@@ -23,12 +26,17 @@ export default async function PortalPreviewPage() {
       <div className="admin-content">
         <div className="admin-section mda">
           <header>
-            <p className="mda-eyebrow">Outils · portails</p>
-            <h1 className="mda-h1">Voir un portail comme la personne le voit</h1>
+            <p className="mda-eyebrow">Familles et éducateurs</p>
+            <h1 className="mda-h1">Ce que les familles et les éducateurs voient</h1>
             <p className="mda-lead">
-              Le bouton ouvre le portail dans cet onglet, connecté comme cette personne pendant 2 heures (noté au journal d&apos;audit). Sers-t&apos;en pour regarder : ce que tu y fais compte comme si elle l&apos;avait fait. Pour revenir, « Déconnexion » dans le portail.
+              « Ce qu&apos;elle voit » montre, sans se connecter, tous les matchs, vidéos et pratiques d&apos;une joueuse et pourquoi elle les a. « Ouvrir son espace » et « Voir son portail » ouvrent le portail dans cet onglet, connecté comme cette personne pendant 2 heures (noté au journal d&apos;audit). Sers-t&apos;en pour regarder : ce que tu y fais compte comme si elle l&apos;avait fait. Pour revenir, « Déconnexion » dans le portail.
             </p>
           </header>
+
+          <p className="mda-sub" style={{ margin: 0 }}>
+            Les matchs, les vidéos et les pratiques suivent MonClubSportif (relu toutes les 3 heures{access.oldestRead ? `, la plus ancienne lecture date du ${new Date(access.oldestRead).toLocaleString("fr-CA", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit", timeZone: "America/Toronto" })}` : ""}) : une famille ne voit que les matchs de l&apos;équipe de sa fille, ceux où elle est invitée et ceux où elle a joué.
+          </p>
+          <FamilyAccessTable rows={access.rows} />
 
           <section className="mda-card-flush">
             <div className="mda-card-head">

@@ -1,12 +1,14 @@
 import { CLUB } from "@/lib/club";
 import { addDays, buildGirlSchedule, MATCH_DAYS, type ScheduleEvent, type ScheduleItem, type ScheduleTeam } from "@/lib/family-schedule-core";
-import { loadTeamTargets } from "@/lib/mcs-robot-runner";
+import { eventIdOf } from "@/lib/family-access";
+import { loadAccessBase } from "@/lib/family-access-repo";
 import { personKey, teamsFor, yearsOf } from "@/lib/mcs-rules";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** L'horaire de chaque fille dans l'espace famille (Mandalart P8.8.04) : ses prochaines pratiques (14 jours) et ses
- *  prochains matchs, lus dans MonClubSportif (`mcs_events`). Une fille est reliée à ses équipes MCS par ses inscriptions
- *  payées, avec les mêmes règles que le robot (`loadTeamTargets` + `teamsFor`). Seules les inscriptions de la famille
+ *  prochains matchs, lus dans MonClubSportif (`mcs_events`). MonClubSportif fait foi (JP, 30 nov. 2026) : ses équipes et les
+ *  activités où elle est assignée viennent de `mcs_team_members` (family-access-repo.ts) ; une fille que MonClubSportif ne
+ *  connaît pas encore voit seulement son groupe de pratique payé, jamais un match. Seules les inscriptions de la famille
  *  (mêmes noms, même profil ou même courriel parent que celles reçues) sont lues : aucune donnée d'une autre famille. */
 
 function db() {
@@ -35,16 +37,18 @@ export async function getFamilySchedule(registrationIds: string[]): Promise<Girl
   const seasons = [...new Set(girls.map((g) => g.season_id).filter(Boolean))];
   const today = new Date().toLocaleDateString("en-CA", { timeZone: CLUB.timezone });
   const nowHm = new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: CLUB.timezone });
-  const [teams, { data: seasonRegs }, { data: sessionRegs }, { data: cats }, { data: events }] = await Promise.all([
-    loadTeamTargets(),
+  const [access, { data: seasonRegs }, { data: sessionRegs }, { data: cats }, { data: events }] = await Promise.all([
+    loadAccessBase(),
     seasons.length ? db().from("registrations").select(cols).in("season_id", seasons).eq("status", "paid").eq("is_trial", false) : Promise.resolve({ data: [] }),
     db().from("session_program_registrations").select("player_first_name, player_last_name, parent_email, program_slug").eq("status", "paid"),
     db().from("birth_categories").select("id, season_id, label"),
-    db().from("mcs_events").select("team_id, event_date, start_time, end_time, title, location, type, opponent").gte("event_date", today).lte("event_date", addDays(today, MATCH_DAYS))
+    db().from("mcs_events").select("team_id, key, event_date, start_time, end_time, title, location, type, opponent").gte("event_date", today).lte("event_date", addDays(today, MATCH_DAYS))
   ]);
+  const teams = access.teams;
   const catLabel = new Map(((cats ?? []) as any[]).map((c) => [`${c.season_id}|${c.id}`, c.label as string]));
   const teamNames = new Map(teams.map((t) => [t.id, t.name]));
   const evs: ScheduleEvent[] = ((events ?? []) as any[]).map((e) => ({
+    id: eventIdOf(e.key),
     teamId: e.team_id,
     date: String(e.event_date).slice(0, 10),
     start: e.start_time ? String(e.start_time).slice(0, 5) : null,
@@ -78,7 +82,13 @@ export async function getFamilySchedule(registrationIds: string[]): Promise<Girl
       for (const t of teamsFor({ slotId: r.time_slot_template_id, programId: r.program_id, years }, teams)) addTeam(t, until);
     }
     for (const s of sessions) for (const t of teamsFor({ sessionProgramSlug: s.program_slug }, teams)) addTeam(t, null);
-    return { g, regIds: regs.map((r) => r.id as string), teams: [...mine.values()] };
+    const memberships = access.girls.get(key)?.memberships ?? [];
+    const girl = { key, firstName: String(g.player_first_name).trim(), lastName: String(g.player_last_name ?? "").trim(), memberships };
+    const until = new Map([...mine].map(([id, t]) => [id, t.until]));
+    const real: ScheduleTeam[] = memberships.length
+      ? memberships.map((m) => ({ id: m.teamId, name: m.teamName, until: until.get(m.teamId) ?? null }))
+      : [...mine.values()].filter((t) => teams.find((x) => x.id === t.id)?.kind !== "match");
+    return { g, regIds: regs.map((r) => r.id as string), teams: real, girl };
   });
 
   // Absences déjà notées dans le site (MonClubSportif → site, le jour même) : l'activité n'est pas montrée.
@@ -90,11 +100,11 @@ export async function getFamilySchedule(registrationIds: string[]): Promise<Girl
     .eq("status", "absent")
     .gte("activity.activity_date", today);
 
-  return perGirl.map(({ g, regIds, teams: mine }) => {
+  return perGirl.map(({ g, regIds, teams: mine, girl }) => {
     const absences = ((absent ?? []) as any[])
       .filter((a) => regIds.includes(a.registration_id) && a.activity)
       .map((a) => ({ date: String(a.activity.activity_date).slice(0, 10), start: a.activity.start_time ? String(a.activity.start_time).slice(0, 5) : null }));
-    const s = buildGirlSchedule({ firstName: String(g.player_first_name).trim(), lastName: String(g.player_last_name ?? "").trim(), teams: mine, teamNames, events: evs, absences, today, nowHm });
+    const s = buildGirlSchedule({ access: girl, known: access.known, firstName: String(g.player_first_name).trim(), lastName: String(g.player_last_name ?? "").trim(), teams: mine, teamNames, events: evs, absences, today, nowHm });
     return { registrationId: g.id, firstName: String(g.player_first_name).trim(), practices: s.practices, matches: s.matches, next: s.practices[0] ?? null };
   });
 }

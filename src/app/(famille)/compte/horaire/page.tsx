@@ -45,6 +45,7 @@ function Row({ item, today }: { item: ScheduleItem; today: string }) {
           {what}
           {item.group ? ` · ${item.group}` : ""}
         </small>
+        {item.because ? <small style={{ display: "block", color: "var(--adm-text-3)" }}>{item.because}</small> : null}
         <Where item={item} />
       </span>
     </li>

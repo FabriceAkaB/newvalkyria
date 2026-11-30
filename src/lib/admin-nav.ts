@@ -184,13 +184,6 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [{ href: "/admin/parascolaire", label: "Parascolaire" }]
       },
       {
-        key: "tournois",
-        label: "Tournois",
-        icon: "flask",
-        description: "Tournois proposés aux familles sans avancer d'argent : intérêt, minimum de joueuses, go, puis chaque famille paie sa part (inscription du tournoi et coach).",
-        tabs: [{ href: "/admin/tournois", label: "Tournois", adminOnly: true }]
-      },
-      {
         key: "monclubsportif",
         label: "MonClubSportif",
         icon: "calendar",
@@ -295,11 +288,12 @@ export const ADMIN_NAV: AdminNavSection[] = [
       },
       {
         key: "matchs",
-        label: "Matchs & arbitres",
+        label: "Matchs, tournois & arbitres",
         icon: "calendar",
-        description: "Plages de match offertes aux autres clubs, arbitres qui réservent leurs matchs, paie des arbitres, bilan financier de chaque match, et matchs et pratiques filmés (Veo) rangés pour les familles et les éducateurs.",
+        description: "Plages de match offertes aux autres clubs, tournois et compétitions (ce que les familles ont répondu, suivi étape par étape), arbitres qui réservent leurs matchs, paie des arbitres, bilan financier de chaque match, et matchs et pratiques filmés (Veo) rangés pour les familles et les éducateurs.",
         tabs: [
           { href: "/admin/matchs", label: "Vente de matchs" },
+          { href: "/admin/tournois", label: "Tournois et compétitions", adminOnly: true },
           { href: "/admin/matchs/adversaires", label: "Adversaires" },
           { href: "/admin/arbitres", label: "Arbitres et bilan", adminOnly: true },
           { href: "/admin/matchs/videos", label: "Matchs et pratiques filmés", adminOnly: true }
@@ -561,10 +555,10 @@ export const ADMIN_NAV: AdminNavSection[] = [
       },
       {
         key: "apercu",
-        label: "Aperçu des portails",
+        label: "Espaces des familles",
         icon: "list",
-        description: "Voir le portail d'un éducateur ou l'espace d'une famille exactement comme la personne le voit.",
-        tabs: [{ href: "/admin/apercu", label: "Aperçu des portails", adminOnly: true }]
+        description: "Ce que chaque famille voit dans son espace et pourquoi (matchs, vidéos, pratiques), et le portail d'une famille ou d'un éducateur exactement comme la personne le voit.",
+        tabs: [{ href: "/admin/apercu", label: "Espaces des familles et portails", adminOnly: true }]
       },
       {
         key: "audit",

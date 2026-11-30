@@ -37,6 +37,27 @@ export function parseRoster(html: string, team: number, season: number): { id: n
   return [...seen].map(([id, name]) => ({ id, name }));
 }
 
+export type RosterSection = "joueuse" | "remplacante" | "autre";
+
+/** La liste de l'équipe avec la section de chaque membre (titres « Joueurs », « Remplaçants », « Entraîneurs »…). */
+export function parseRosterSections(html: string, team: number, season: number): { id: number; name: string; section: RosterSection }[] {
+  const root = parse(html);
+  const re = new RegExp(`^/team/${team}/seasons/${season}/roster/(\\d+)$`);
+  const out: { id: number; name: string; section: RosterSection }[] = [];
+  let section: RosterSection = "autre";
+  for (const el of root.querySelectorAll("h2, a")) {
+    if (el.tagName === "H2") {
+      const t = el.text.trim();
+      section = /^(joueu|players?\b)/i.test(t) ? "joueuse" : /^(rempla|reserves?\b|substitut)/i.test(t) ? "remplacante" : "autre";
+      continue;
+    }
+    const m = (el.getAttribute("href") ?? "").match(re);
+    const name = el.text.trim().replace(/\s+/g, " ");
+    if (m && name && !/^(modifier|assigner|supprimer)$/i.test(name) && !out.some((x) => x.id === Number(m[1]))) out.push({ id: Number(m[1]), name, section });
+  }
+  return out;
+}
+
 /** Les cases « Assigner aux événements » du formulaire d'ajout (pour donner tout le calendrier à la nouvelle joueuse). */
 export function parseAssignIds(html: string): string[] {
   return parse(html)
@@ -287,6 +308,10 @@ export class McsSession {
 
   async roster(team: number, season: number) {
     return parseRoster(await this.page(MCS_PATHS.roster(team, season)), team, season);
+  }
+
+  async rosterSections(team: number, season: number) {
+    return parseRosterSections(await this.page(MCS_PATHS.roster(team, season)), team, season);
   }
 
   /** Ajoute une joueuse dans une équipe ; MCS envoie l'invitation au parent et l'assigne aux événements cochés. */

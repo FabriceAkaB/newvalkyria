@@ -1,3 +1,4 @@
+import { accessReason, seesPractice, type GirlAccess } from "@/lib/family-access";
 import { isCancelled, isSoloSession } from "@/lib/delivery-core";
 import { personKey } from "@/lib/mcs-rules";
 
@@ -9,6 +10,8 @@ export const PRACTICE_DAYS = 14;
 export const MATCH_DAYS = 60;
 
 export interface ScheduleEvent {
+  /** Numéro MonClubSportif (pour savoir si elle y est assignée). */
+  id?: number | null;
   teamId: string;
   date: string; // AAAA-MM-JJ
   start: string | null; // HH:MM
@@ -36,9 +39,15 @@ export interface ScheduleItem {
   place: string | null;
   address: string | null;
   opponent: string | null;
+  /** Pourquoi il est là (matchs). */
+  because?: string;
 }
 
 export interface GirlScheduleInput {
+  /** Ses équipes et ses assignations dans MonClubSportif : sans elles, rien d'un match n'est montré. */
+  access?: GirlAccess;
+  /** Les activités lues dans MonClubSportif. */
+  known?: ReadonlySet<number>;
   firstName: string;
   lastName: string;
   teams: ScheduleTeam[];
@@ -128,6 +137,17 @@ export function buildGirlSchedule(input: GirlScheduleInput): { practices: Schedu
     } else if (!team) continue;
     if (team?.until && e.date > team.until) continue;
     const match = isMatch(e);
+    // MonClubSportif fait foi (JP, 30 nov. 2026) : un match ou une pratique d'équipe seulement si elle y est.
+    let because: string | undefined;
+    if (input.access && !isSoloSession(label)) {
+      const known = input.known ?? new Set<number>();
+      const m = input.access.memberships.find((x) => x.teamId === e.teamId);
+      if (match) {
+        const r = accessReason(input.access, { teamId: e.teamId, eventId: e.id ?? null, when: "a-venir" }, known);
+        if (!r) continue;
+        because = r.text;
+      } else if (m && !seesPractice(m, e.id ?? null, known)) continue;
+    }
     if (e.date > (match ? matchUntil : practiceUntil)) continue;
     if (e.date === input.today) {
       const end = toMin(e.end) ?? (toMin(e.start) ?? 0) + 60;
@@ -150,7 +170,8 @@ export function buildGirlSchedule(input: GirlScheduleInput): { practices: Schedu
       title: match && !opponent && /d[ée]terminer/i.test(label) ? "Match (adversaire à confirmer)" : label,
       place: loc.place,
       address: loc.address,
-      opponent
+      opponent,
+      ...(because ? { because } : {})
     };
     (match ? matches : practices).push(item);
   }

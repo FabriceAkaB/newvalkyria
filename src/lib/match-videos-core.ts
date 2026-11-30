@@ -11,12 +11,9 @@ export interface VideoAccessRow {
   status: string;
 }
 
-/** La famille (ses joueuses : clés de nom et équipes) a-t-elle le droit de regarder cette vidéo ? */
-export function canWatch(video: VideoAccessRow, family: { keys: string[]; teamIds: string[] }): boolean {
-  if ((video.kind ?? "match") !== "match" || !video.published || video.status !== "pret") return false;
-  if (video.team_id && family.teamIds.includes(video.team_id)) return true;
-  return (video.participant_keys ?? []).some((k) => family.keys.includes(k));
-}
+/** Cette vidéo peut-elle être montrée à une famille (match rangé et publié) ? Laquelle : family-access.ts
+ *  (MonClubSportif fait foi, JP, 30 nov. 2026). */
+export const isShowable = (video: VideoAccessRow) => (video.kind ?? "match") === "match" && video.published && video.status === "pret";
 
 /** Une durée en texte (« 1 h 32 », « 25 min »). */
 export function durationLabel(seconds: number | null | undefined): string {

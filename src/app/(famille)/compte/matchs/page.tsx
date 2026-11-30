@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import Link from "next/link";
+
 import { Container } from "@/components/container";
 import { EmailCheckBanner } from "@/components/email-check-banner";
 import { MatchPlayer } from "@/components/match-player";
@@ -26,7 +28,7 @@ export default async function MatchsFilmesPage() {
         <div className="insc-hero-inner">
           <p className="text-xs uppercase tracking-[0.2em] text-accent-soft">Espace parent</p>
           <h1 className="insc-hero-title">Matchs</h1>
-          <p className="insc-hero-sub">Le calendrier des matchs de l&apos;équipe de votre fille, et les matchs filmés en haute qualité : sautez directement aux buts, aux tirs et à chaque période. Seules les familles de l&apos;équipe y ont accès.</p>
+          <p className="insc-hero-sub">Le calendrier des matchs de votre fille, et ses matchs filmés en haute qualité : sautez directement aux buts, aux tirs et à chaque période. Vous voyez seulement les matchs de votre fille : ceux de son équipe et ceux où elle est invitée, d&apos;après MonClubSportif.</p>
         </div>
       </Container>
       <Container className="max-w-2xl">
@@ -34,7 +36,7 @@ export default async function MatchsFilmesPage() {
           {!verified ? <EmailCheckBanner /> : null}
           {verified && matches.length ? (
             <div className="parent-card">
-              <h2>Calendrier des matchs de l&apos;équipe</h2>
+              <h2>Calendrier de ses matchs</h2>
               {[...upcoming.map((m) => ({ m, next: true })), ...past.slice(0, 6).map((m) => ({ m, next: false }))].map(({ m, next }, i) => (
                 <div key={`${m.date}-${i}`} className="parent-row" style={{ opacity: next ? 1 : 0.7 }}>
                   <div>
@@ -47,6 +49,7 @@ export default async function MatchsFilmesPage() {
                       {m.opponent ? ` contre ${m.opponent}` : ""}
                       {m.location ? ` · ${m.location.split(",")[0]}` : ""}
                     </div>
+                    <div className="parent-muted" style={{ fontSize: "0.8rem" }}>{m.because}</div>
                   </div>
                   <span className="parent-muted" style={{ fontSize: "0.82rem", whiteSpace: "nowrap" }}>{next ? "À venir" : "Joué"}</span>
                 </div>
@@ -54,6 +57,11 @@ export default async function MatchsFilmesPage() {
             </div>
           ) : null}
           {verified && !videos.length ? <p style={{ color: "var(--adm-text-2, #b9a9cf)", margin: 0 }}>Aucun match filmé pour l&apos;instant. Ils apparaissent ici quelques jours après chaque match.</p> : null}
+          {verified ? (
+            <p style={{ color: "var(--adm-text-3, #9a8bb0)", margin: 0, fontSize: "0.85rem" }}>
+              Un match qui n&apos;est pas le sien, ou un match qui manque ? <Link href="/compte/idees" className="parent-link">Dites-le-nous</Link>, on corrige le jour même.
+            </p>
+          ) : null}
           {videos.map((v) => (
             <article key={v.id} style={{ background: "var(--adm-surface-2, rgba(255,255,255,0.04))", border: "1px solid var(--adm-line, rgba(255,255,255,0.1))", borderRadius: 14, padding: "1rem", display: "grid", gap: "0.6rem" }}>
               <div style={{ display: "flex", gap: "0.8rem", alignItems: "center" }}>
@@ -68,6 +76,7 @@ export default async function MatchsFilmesPage() {
                     {v.duration_s ? ` · ${durationLabel(v.duration_s)}` : ""}
                     {v.goals ? ` · ${v.goals} but${v.goals > 1 ? "s" : ""}` : ""}
                   </p>
+                  {v.because ? <p style={{ margin: "2px 0 0", fontSize: "0.8rem", color: "var(--adm-text-3, #9a8bb0)" }}>{v.because}</p> : null}
                 </div>
               </div>
               <MatchPlayer id={v.id} endpoint={`/api/compte/matchs/${v.id}`} label="Regarder le match" />

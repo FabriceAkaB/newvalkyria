@@ -423,6 +423,24 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
     );
   }
 
+  // ── Espaces familles : la liste des équipes lue dans MonClubSportif doit être fraîche (sinon un changement d'équipe n'y est pas) ──
+  {
+    const { data: reads } = await db().from("mcs_teams").select("name, members_read_at, mcs_team_id, active").not("mcs_team_id", "is", null);
+    const late = ((reads ?? []) as any[]).filter((t) => t.active !== false && (!t.members_read_at || now - Date.parse(t.members_read_at) > 24 * 3_600_000));
+    if (late.length)
+      sections.push(
+        section({
+          key: "espaces-familles",
+          title: "Espaces des familles",
+          level: "orange",
+          emptyText: "Les équipes de MonClubSportif sont relues toutes les 3 heures.",
+          href: "/admin/apercu",
+          hrefLabel: "Voir",
+          items: late.map((t) => ({ title: t.name, detail: "Équipe pas relue dans MonClubSportif depuis plus de 24 h : un changement d'équipe n'est pas encore dans l'espace des familles." }))
+        })
+      );
+  }
+
   // ── Contrats d'embauche non signés ──
   if (isAdmin) {
     sections.push(

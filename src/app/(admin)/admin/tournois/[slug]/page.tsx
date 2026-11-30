@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 
 import { AdminTournament } from "@/components/admin-tournament";
+import { TournamentFollowup } from "@/components/admin-tournament-followup";
 import { AdminTopbar } from "@/components/admin-topbar";
 import { requireAdmin } from "@/lib/admin-auth";
 import { env } from "@/lib/env";
+import { readFollowup } from "@/lib/tournament-followup";
 import { costPerPlayerCents, planGo } from "@/lib/tournaments-core";
 import { getAdminTournament } from "@/lib/tournaments-repo";
 
@@ -60,6 +62,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           collectedCents={data.collectedCents}
           rows={rows}
           privateUrl={`${env.publicSiteUrl}/tournois/${slug}`}
+          followup={<TournamentFollowup slug={slug} followup={readFollowup(t.presentation)} />}
         />
       </div>
     </>

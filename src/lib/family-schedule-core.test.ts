@@ -88,4 +88,25 @@ describe("horaire famille", () => {
     });
     expect(s.practices.map((p) => `${p.date} ${p.start}`)).toEqual(["2026-11-19 18:30"]);
   });
+
+  it("MonClubSportif fait foi : jamais le match ni la pratique d'une équipe où elle n'est pas, et la raison est écrite", () => {
+    const access = { key: "a b", firstName: "Amaliah", lastName: "Ramazan", memberships: [
+      { teamId: "av", teamName: "Équipe 2016-2017 AV", kind: "match", section: "joueuse" as const, eventIds: [1, 4], mcsName: "Amaliah Ramazan" },
+      { teamId: "int", teamName: "Équipe 2016-2017 INT", kind: "match", section: "remplacante" as const, eventIds: [], mcsName: "Amaliah Ramazan" }
+    ] };
+    const s = buildGirlSchedule({
+      ...base,
+      access,
+      known: new Set([1, 2, 3, 4]),
+      teams: [{ id: "av", name: "Équipe 2016-2017 AV", until: null }, { id: "int", name: "Équipe 2016-2017 INT", until: null }],
+      events: [
+        ev({ id: 1, teamId: "av", date: "2026-11-21", type: "Match", opponent: "Dollard", title: "Other Équipe vs. Dollard" }),
+        ev({ id: 2, teamId: "int", date: "2026-11-22", type: "Match", opponent: "Autre", title: "Other Équipe vs. Autre" }),
+        ev({ id: 3, teamId: "int", date: "2026-11-23", title: "Event Équipe 2016-2017 INT - Pratique sur synthétique" }),
+        ev({ id: 4, teamId: "av", date: "2026-11-24", title: "Event Équipe 2016-2017 AV - Pratique sur synthétique" })
+      ]
+    });
+    expect(s.matches.map((m) => [m.opponent, m.because])).toEqual([["Dollard", "Amaliah joue dans l'équipe 2016-2017 AV"]]);
+    expect(s.practices.map((p) => p.date)).toEqual(["2026-11-24"]);
+  });
 });

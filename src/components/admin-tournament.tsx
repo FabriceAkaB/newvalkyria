@@ -109,6 +109,8 @@ export function AdminTournament(props: {
   collectedCents: number;
   rows: Row[];
   privateUrl: string;
+  /** Les étapes du suivi (de la décision au bilan). */
+  followup?: React.ReactNode;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -196,6 +198,8 @@ export function AdminTournament(props: {
           </div>
         ))}
       </div>
+
+      {props.followup}
 
       {msg ? <p role="status" style={{ margin: 0, color: msg.ok ? "var(--adm-good)" : "var(--adm-bad)" }}>{msg.text}</p> : null}
 

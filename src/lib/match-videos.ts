@@ -10,10 +10,12 @@
  *  Règles pures : match-videos-core.ts. */
 
 import { CLUB_ID } from "@/lib/club";
-import { canWatch, classifyRecording, dateFromTitle, highlightsFromVeo, isNewvalRecording, isPracticeRecording, montrealParts, periodsFromVeo, type VideoCandidate, type VideoHighlight, type VideoPeriod } from "@/lib/match-videos-core";
-import { loadExpectedPlayers, loadTeamTargets, openRobotSession } from "@/lib/mcs-robot-runner";
+import { classifyRecording, dateFromTitle, highlightsFromVeo, isNewvalRecording, isPracticeRecording, isShowable, montrealParts, periodsFromVeo, type VideoCandidate, type VideoHighlight, type VideoPeriod } from "@/lib/match-videos-core";
+import { familyReason, type GirlAccess } from "@/lib/family-access";
+import { girlsOfParent, loadAccessBase, loadMatchEvents, type AccessBase } from "@/lib/family-access-repo";
+import { loadTeamTargets, openRobotSession } from "@/lib/mcs-robot-runner";
 import { personKey } from "@/lib/mcs-rules";
-import { getChildrenForParent, getVerifiedParentEmail } from "@/lib/parent-repo";
+import { getVerifiedParentEmail } from "@/lib/parent-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { archiveSignedUrl, removeArchive } from "@/lib/video-archive";
 
@@ -259,14 +261,11 @@ export async function adminPlayerData(id: string): Promise<PlayerData | null> {
 
 /* ── Familles ───────────────────────────────────────────────────────────── */
 
-/** Les joueuses d'un compte parent (courriel confirmé seulement) : clés de nom et équipes MonClubSportif. */
-async function familyOf(userId: string): Promise<{ keys: string[]; teamIds: string[] }> {
-  const email = (await getVerifiedParentEmail(userId))?.toLowerCase();
-  if (!email) return { keys: [], teamIds: [] };
-  const [players, children] = await Promise.all([loadExpectedPlayers(), getChildrenForParent(userId)]);
-  const childKeys = new Set(children.filter((c) => c.player_id).map((c) => personKey(c.first_name, c.last_name)));
-  const mine = players.filter((p) => p.parentEmail?.toLowerCase() === email || childKeys.has(p.key));
-  return { keys: [...new Set([...mine.map((p) => p.key), ...childKeys])], teamIds: [...new Set(mine.flatMap((p) => p.teams.map((t) => t.id)))] };
+/** Pourquoi cette famille voit cette vidéo (null = elle n'y a pas droit) : sa fille joue dans l'équipe d'après
+ *  MonClubSportif, y était invitée, ou était présente. Jamais d'après le programme payé (JP, 30 nov. 2026 : une famille
+ *  recevait les matchs d'une équipe qui n'est pas celle de sa fille). */
+export function videoReason(v: MatchVideo, girls: GirlAccess[], base: Pick<AccessBase, "known">) {
+  return isShowable(v) ? familyReason(girls, { teamId: v.team_id, eventId: v.mcs_event_id === null ? null : Number(v.mcs_event_id), participantKeys: v.participant_keys, when: "passe" }, base.known) : null;
 }
 
 export interface FamilyVideo {
@@ -277,22 +276,25 @@ export interface FamilyVideo {
   duration_s: number | null;
   poster: string | null;
   goals: number;
+  /** Pourquoi la famille voit ce match (« Dalie joue dans l'équipe 2016-2017 AV »). */
+  because?: string;
 }
 
 export async function videosForParent(userId: string): Promise<{ verified: boolean; videos: FamilyVideo[] }> {
   const verified = Boolean(await getVerifiedParentEmail(userId));
   if (!verified) return { verified, videos: [] };
-  const [family, all] = await Promise.all([familyOf(userId), listMatchVideos()]);
+  const [base, all] = await Promise.all([loadAccessBase(), listMatchVideos()]);
+  const girls = await girlsOfParent(userId, base);
   return {
     verified,
-    videos: await Promise.all(all.filter((v) => canWatch(v, family)).map(async (v) => ({ id: v.id, date: v.match_date, title: v.title, teamName: v.teamName, duration_s: v.duration_s, poster: await posterOf(v), goals: v.highlights.filter((h) => h.type === "goal").length })))
+    videos: await Promise.all(all.map((v) => ({ v, r: videoReason(v, girls, base) })).filter((x) => x.r).map(async ({ v, r }) => ({ because: r!.text, id: v.id, date: v.match_date, title: v.title, teamName: v.teamName, duration_s: v.duration_s, poster: await posterOf(v), goals: v.highlights.filter((h) => h.type === "goal").length })))
   };
 }
 
 /** Le lecteur pour cette famille, ou null si elle n'y a pas droit. Chaque ouverture est notée (qui a vu quoi). */
 export async function playerDataForParent(userId: string, videoId: string): Promise<PlayerData | null> {
-  const [family, v] = await Promise.all([familyOf(userId), getVideo(videoId)]);
-  if (!v || !canWatch(v, family)) return null;
+  const [base, v] = await Promise.all([loadAccessBase(), getVideo(videoId)]);
+  if (!v || !videoReason(v, await girlsOfParent(userId, base), base)) return null;
   await db().from("match_video_views").insert({ video_id: videoId, parent_user_id: userId });
   return toPlayer(v);
 }
@@ -373,28 +375,23 @@ export interface FamilyMatch {
   opponent: string | null;
   location: string | null;
   title: string;
+  because: string;
 }
 
-/** Les matchs des équipes de la famille (MonClubSportif fait foi), du mois passé aux 2 prochains mois. */
-export async function matchesForParent(userId: string): Promise<FamilyMatch[]> {
-  const family = await familyOf(userId);
-  if (!family.teamIds.length) return [];
+/** Les matchs d'une famille (MonClubSportif fait foi), du mois passé aux 2 prochains mois : à venir, seulement ceux où
+ *  sa fille est assignée ; joués, ceux de son équipe ou ceux où elle était. */
+export async function matchesForGirls(girls: GirlAccess[], base: AccessBase): Promise<FamilyMatch[]> {
+  const teamIds = [...new Set(girls.flatMap((g) => g.memberships.map((m) => m.teamId)))];
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
-  const from = new Date(Date.parse(`${today}T12:00:00Z`) - 31 * 86_400_000).toISOString().slice(0, 10);
-  const to = new Date(Date.parse(`${today}T12:00:00Z`) + 62 * 86_400_000).toISOString().slice(0, 10);
-  const [{ data: events }, { data: teams }] = await Promise.all([
-    db().from("mcs_events").select("team_id, event_date, start_time, title, location, opponent, type").in("team_id", family.teamIds).in("type", ["Match", "Tournoi"]).gte("event_date", from).lte("event_date", to).order("event_date"),
-    db().from("mcs_teams").select("id, name").in("id", family.teamIds)
-  ]);
-  const teamName = new Map(((teams ?? []) as any[]).map((t) => [t.id, t.name]));
-  return ((events ?? []) as any[])
-    .filter((e) => !/annul/i.test(String(e.title ?? "")))
-    .map((e) => ({
-      date: String(e.event_date).slice(0, 10),
-      start: e.start_time ? String(e.start_time).slice(0, 5) : null,
-      teamName: teamName.get(e.team_id) ?? "",
-      opponent: e.opponent && !/déterminer/i.test(e.opponent) ? e.opponent : null,
-      location: e.location ?? null,
-      title: String(e.title ?? "Match")
-    }));
+  const shift = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const name = new Map(base.teams.map((t) => [t.id, t.name]));
+  return (await loadMatchEvents(teamIds, shift(-31), shift(62)))
+    .map((e) => ({ e, r: familyReason(girls, { teamId: e.teamId, eventId: e.eventId, when: e.date >= today ? "a-venir" : "passe" }, base.known) }))
+    .filter((x) => x.r)
+    .map(({ e, r }) => ({ date: e.date, start: e.start, teamName: name.get(e.teamId) ?? "", opponent: e.opponent, location: e.location, title: e.title, because: r!.text }));
+}
+
+export async function matchesForParent(userId: string): Promise<FamilyMatch[]> {
+  const base = await loadAccessBase();
+  return matchesForGirls(await girlsOfParent(userId, base), base);
 }

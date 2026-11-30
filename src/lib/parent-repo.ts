@@ -184,6 +184,8 @@ export async function getPlayerCandidatesForEmail(parentEmail: string): Promise<
     .from("registrations")
     .select("player_id, player_first_name, player_last_name, player_dob")
     .eq("parent_email", parentEmail)
+    // Payée seulement : une inscription jamais payée au nom d'une autre fille ne relie à rien (JP, 30 nov. 2026).
+    .eq("status", "paid")
     .not("player_id", "is", null);
   if (error) throw new Error(error.message);
 
@@ -336,7 +338,7 @@ export async function getFamilyRegistrations(userId: string): Promise<FamilyRegi
       ? db().from("registrations").select(cols).in("player_id", playerIds).eq("status", "paid").eq("is_trial", false).order("created_at", { ascending: false })
       : Promise.resolve({ data: [] }),
     email
-      ? db().from("registrations").select(cols).ilike("parent_email", email).eq("status", "paid").eq("is_trial", false).order("created_at", { ascending: false })
+      ? db().from("registrations").select(cols).ilike("parent_email", email.replace(/([\\%_])/g, "\\$1")).eq("status", "paid").eq("is_trial", false).order("created_at", { ascending: false })
       : Promise.resolve({ data: [] })
   ]);
   const out = new Map<string, FamilyRegistration>();
