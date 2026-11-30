@@ -19,6 +19,8 @@ interface DateRow {
 
 interface Presentation {
   intro?: string;
+  /** Texte de la page quand le programme n'offre que sa liste d'attente. */
+  waitlistIntro?: string;
   objectives?: string[];
   advantages?: string[];
   location?: string;
@@ -307,7 +309,7 @@ export function PrivateProgramContent({ program, initialRef }: { program: Privat
             <h1 className="insc-hero-title">{program.name}</h1>
             <p className="insc-hero-sub">
               {waitlistOnly
-                ? "Ce programme est en préparation. Inscrivez votre enfant sur la liste d'attente : nous vous écrirons dès que les dates et les places seront confirmées."
+                ? program.presentation.waitlistIntro ?? "Ce programme est en préparation. Inscrivez votre enfant sur la liste d'attente : nous vous écrirons dès que les dates et les places seront confirmées."
                 : program.presentation.intro ??
                   `Un programme de développement technique de ${program.practices} pratiques${program.matches > 0 ? ` et ${program.matches} matchs` : ""}, en petit groupe de ${capacityLabel(program.minCapacity, program.capacity)} joueurs.`}
             </p>
@@ -411,7 +413,7 @@ export function PrivateProgramContent({ program, initialRef }: { program: Privat
           {waitlisted ? (
             <div style={{ ...card, borderColor: "#8fce9f" }}>
               <p style={{ color: "#8fce9f", fontWeight: 700, margin: "0 0 0.3rem" }}>✓ Vous êtes sur la liste d&apos;attente.</p>
-              <p style={{ color: "#c3c2c8", fontSize: "0.85rem", margin: 0 }}>Aucun paiement n&apos;est demandé. Nous vous écrirons si une place se libère.</p>
+              <p style={{ color: "#c3c2c8", fontSize: "0.85rem", margin: 0 }}>Aucun paiement n&apos;est demandé. {waitlistOnly ? "Vous serez parmi les premiers informés dès que le programme redémarre." : "Nous vous écrirons si une place se libère."}</p>
             </div>
           ) : (
             <div style={card}>

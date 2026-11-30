@@ -187,7 +187,7 @@ async function loadBlocks(today: string, seasonId: string): Promise<{ blocks: Bl
     rows(db().from("time_slot_templates").select("id, day, start_time, end_time, location, max_places, advanced_only").eq("season_id", seasonId).eq("active", true)),
     rows(db().from("time_slot_template_categories").select("time_slot_template_id, category_id")),
     rows(db().from("registrations").select("time_slot_template_id, program_id, status, is_trial, is_half_season, half_season_ends_on").eq("season_id", seasonId).eq("status", "paid")),
-    rows(db().from("session_programs").select("slug, name, max_capacity, active, published").eq("active", true)),
+    rows(db().from("session_programs").select("slug, name, max_capacity, active, published, presentation").eq("active", true)),
     rows(db().from("session_program_dates").select("program_slug, session_date, start_time, end_time, location").gte("session_date", today)),
     rows(db().from("session_program_registrations").select("program_slug, status").eq("status", "paid"))
   ]);
@@ -215,7 +215,7 @@ async function loadBlocks(today: string, seasonId: string): Promise<{ blocks: Bl
     const seasonCode = SEASON_PROGRAM_OF_SESSION[p.slug];
     const players = progRegs.filter((r: any) => r.program_slug === p.slug).length + (seasonCode ? seasonPlayers.filter((r: any) => r.program_id === seasonCode).length : 0);
     // Un programme retiré du site (non publié) ne compte que s'il a encore des inscrits payés.
-    if (!p.published && players === 0) continue;
+    if ((!p.published || p.presentation?.waitlistOnly) && players === 0) continue;
     total += players;
     // Une séance par jour de la semaine : l'horaire de la prochaine date (un programme dont l'heure change
     // en cours de route ne compte pas deux fois), jusqu'à sa dernière date ce jour-là.

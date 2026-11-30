@@ -330,6 +330,9 @@ function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchCont
         gameRef.current = null;
         setGameState(null);
         try {
+          // Jamais perdue : la partie laissée tomber reste archivée sur l'appareil (une vraie composition a été perdue
+          // le 29 nov. 2026 pendant des essais).
+          localStorage.setItem(`${key}-archive`, JSON.stringify(cur2));
           localStorage.removeItem(key);
         } catch {
           /* rien */

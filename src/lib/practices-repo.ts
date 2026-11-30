@@ -81,7 +81,7 @@ export async function listPractices(opts: { from?: string; to?: string } = {}): 
     db().from("time_slot_templates").select("id, day, start_time, end_time, location").eq("active", true),
     db().from("time_slot_template_categories").select("time_slot_template_id, category_id"),
     db().from("time_slot_template_programs").select("time_slot_template_id, program:programs(name)"),
-    db().from("session_programs").select("slug, name, published, active"),
+    db().from("session_programs").select("slug, name, published, active, presentation"),
     db().from("session_program_dates").select("program_slug, session_date, start_time, end_time, location").gte("session_date", from).lte("session_date", to),
     db().from("coach_activities").select("id, activity_date, start_time, end_time, location, category, activity_type, title, organization").gte("activity_date", from).lte("activity_date", to),
     db().from("season_themes").select("week_start_date, theme").gte("week_start_date", addDays(from, -7)).lte("week_start_date", to)
@@ -130,7 +130,7 @@ export async function listPractices(opts: { from?: string; to?: string } = {}): 
       expected.push({ key: `tpl-${t.id}-${d}`, date: d, start: hhmm(t.start_time), end: (mcs?.end_time ? hhmm(mcs.end_time) : hhmm(t.end_time)) || null, group, location: mcs?.location || t.location, source: "saison", organization: null });
     }
   }
-  const progName = new Map<string, string>((programs ?? []).filter((p: any) => p.published && p.active).map((p: any) => [p.slug, p.name] as [string, string]));
+  const progName = new Map<string, string>((programs ?? []).filter((p: any) => p.published && p.active && !p.presentation?.waitlistOnly).map((p: any) => [p.slug, p.name] as [string, string]));
   for (const d of progDates ?? []) {
     const name = progName.get(d.program_slug);
     if (!name) continue;
