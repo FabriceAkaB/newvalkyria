@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 /** Portail : les rapports des causeries de groupe (lecture seule, toute l'équipe active) : ce que les filles ont
  *  proposé, ce qu'elles aimeraient améliorer et pourquoi, et ce qui a été décidé, groupe par groupe. */
 export default async function CoachGroupTalksPage({ searchParams }: { searchParams: Promise<{ groupe?: string }> }) {
-  const coachId = await requireCoach();
+  const coachId = await requireCoach({ consultant: true });
   const group = (await searchParams).groupe?.trim() || null;
   const coach = await getCoach(coachId);
   const active = Boolean(coach && coach.status !== "inactive");

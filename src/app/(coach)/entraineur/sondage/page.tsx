@@ -1,6 +1,6 @@
 import { CoachTopbar } from "@/components/coach-topbar";
 import { CoachOfMonthCard, HelperRanking, SummaryTiles, SurveyBlockRow, SurveyPeriodFilter } from "@/components/survey-results";
-import { requireCoach } from "@/lib/coach-auth";
+import { isConsultantSession, requireCoach } from "@/lib/coach-auth";
 import { getCoach } from "@/lib/coaches-repo";
 import { parsePeriod } from "@/lib/practice-survey-results-core";
 import { getCoachOfMonthHistory, getSurveyResults } from "@/lib/practice-survey-results-repo";
@@ -24,7 +24,7 @@ const label = (iso: string, today: string) => {
  *  Puis les résultats, comme dans l'admin (JP, 25 nov. 2026) : qui a aidé le plus de filles, le résumé, chaque
  *  pratique (lecture seule, pratiques de l'Académie, aucun montant). */
 export default async function CoachSurveyPage({ searchParams }: { searchParams: Promise<{ du?: string; au?: string; jours?: string; groupe?: string }> }) {
-  const coachId = await requireCoach();
+  const coachId = await requireCoach({ consultant: true });
   const today = todayIso();
   const sp = await searchParams;
   const period = parsePeriod(sp, today);
@@ -33,7 +33,9 @@ export default async function CoachSurveyPage({ searchParams }: { searchParams: 
   const active = Boolean(coach && coach.status !== "inactive");
   const results = active ? await getSurveyResults({ from: period.from, to: period.to > today ? today : period.to, group }).catch(() => null) : null;
   const coachMonths = active ? await getCoachOfMonthHistory(today).catch(() => []) : [];
-  const list = practices.filter((p) => p.daysLeft >= -1);
+  // Le consultant lit les résultats ; la borne (qui écrit les réponses des filles) ne lui est pas ouverte.
+  const consultant = await isConsultantSession();
+  const list = consultant ? [] : practices.filter((p) => p.daysLeft >= -1);
   return (
     <>
       <CoachTopbar coachName={coach ? `${coach.first_name} ${coach.last_name}` : "Entraîneur"} />
@@ -41,10 +43,12 @@ export default async function CoachSurveyPage({ searchParams }: { searchParams: 
         <div className="coach-page coach-page--wide">
           <p className="coach-eyebrow">À la fin de chaque pratique</p>
           <h1 className="coach-title coach-title--xl">Sondage des jeunes</h1>
-          <p className="coach-sub" style={{ maxWidth: 680 }}>
+          {consultant ? null : (
+            <p className="coach-sub" style={{ maxWidth: 680 }}>
             Ouvre la borne sur l&apos;iPad <strong>avant d&apos;arriver au gymnase</strong> : chaque fille touche sa photo et répond seule à 5 questions (plaisir, fatigue, sa coach l&apos;a-t-elle aidée ou encouragée, une amie l&apos;a-t-elle aidée, et ce qu&apos;on a travaillé aujourd&apos;hui). Sans réseau, les réponses restent sur l&apos;iPad et partent toutes seules ensuite.
           </p>
-          {list.length === 0 ? (
+          )}
+          {consultant ? null : list.length === 0 ? (
             <div className="coach-card" style={{ marginTop: 16 }}>
               <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-text)" }}>Aucune pratique aujourd&apos;hui ni hier.</p>
             </div>

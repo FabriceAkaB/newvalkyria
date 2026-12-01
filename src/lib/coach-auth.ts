@@ -21,6 +21,10 @@ export interface CoachAccount {
   username: string;
 }
 
+/** Statuts qui ouvrent l'Espace Technique : éducateur actif, ou consultant (lecture seule, JP, 30 nov. 2026). */
+export const CONSULTANT = "consultant";
+const canSignIn = (status: unknown) => status === "active" || status === CONSULTANT;
+
 /** Vérifie identifiant (ou courriel) + mot de passe, retourne le compte si valide. */
 export async function verifyCoachLogin(username: string, password: string): Promise<CoachAccount | null> {
   const id = username.trim();
@@ -30,7 +34,7 @@ export async function verifyCoachLogin(username: string, password: string): Prom
     .or(id.includes("@") ? `email.ilike.${id.replace(/[,()]/g, "")}` : `username.eq.${id.replace(/[,()]/g, "")}`)
     .limit(2);
   const data = ((rows ?? []) as any[]).length === 1 ? (rows as any[])[0] : null;
-  if (!data || !data.password_hash || data.status !== "active") return null;
+  if (!data || !data.password_hash || !canSignIn(data.status)) return null;
   if (!verifyPassword(password, data.password_hash)) return null;
   return { id: data.id, first_name: data.first_name, last_name: data.last_name, email: data.email, username: data.username };
 }
@@ -50,6 +54,9 @@ export async function setCoachCredentials(coachId: string, username: string, pas
 export const MIN_PASSWORD = 8;
 const RESET_HOURS = { oubli: 2, invitation: 24 * 7 } as const;
 
+const CONSULTANT_INTRO =
+  "Ton espace de consultant New Valkyria est prêt. Tu y trouves tout le volet technique de l'Académie : le calendrier de toutes les pratiques (passées et à venir) avec leur plan et leurs diapos, la planification de l'année, la Bible des exercices, la méthode, les vidéos des matchs et des pratiques, le dossier de chaque joueuse, les évaluations, les rapports des éducateurs et les sondages des filles. Tu peux tout consulter, et y écrire tes propres analyses des matchs, des pratiques et des joueuses. Choisis ton mot de passe : tu te connecteras ensuite avec ce courriel, sur newvalkyria.com (Espace coach).";
+
 export function passwordProblem(pw: string): string | null {
   if (pw.length < MIN_PASSWORD) return `Au moins ${MIN_PASSWORD} caractères.`;
   if (!/[0-9]/.test(pw) || !/[a-zA-ZÀ-ÿ]/.test(pw)) return "Au moins une lettre et un chiffre.";
@@ -59,7 +66,7 @@ export function passwordProblem(pw: string): string | null {
 /** Crée un lien personnel pour choisir son mot de passe (« oubli » : 2 h ; « invitation » : 7 jours) et l'envoie par
  *  courriel. Rend toujours vrai pour un courriel inconnu (on ne dit jamais si un courriel existe). */
 export async function sendPasswordLink(email: string, purpose: "oubli" | "invitation"): Promise<boolean> {
-  const { data: coach } = await db().from("coaches").select("id, first_name, email, status").ilike("email", email.trim()).eq("status", "active").maybeSingle();
+  const { data: coach } = await db().from("coaches").select("id, first_name, email, status").ilike("email", email.trim()).in("status", ["active", CONSULTANT]).maybeSingle();
   if (!coach?.email) return false;
   const since = new Date(Date.now() - 3_600_000).toISOString();
   const { count } = await db().from("coach_password_resets").select("id", { count: "exact", head: true }).eq("coach_id", coach.id).gte("created_at", since);
@@ -72,7 +79,7 @@ export async function sendPasswordLink(email: string, purpose: "oubli" | "invita
   const { getResendClient } = await import("@/lib/resend");
   const url = `${env.publicSiteUrl}/entraineur/mot-de-passe/${token}`;
   const first = String(coach.first_name ?? "").trim();
-  const intro = purpose === "invitation" ? "Ton accès à l'Espace Technique de New Valkyria est prêt : tes pratiques et leur plan (à imprimer), le rapport après chaque pratique, ta paie, ton contrat, ta formation et une boîte à suggestions. Choisis ton mot de passe : tu te connecteras ensuite avec ce courriel, sur newvalkyria.com (Espace coach)." : "Tu as demandé un nouveau mot de passe pour l'Espace Technique de New Valkyria.";
+  const intro = purpose === "invitation" && coach.status === CONSULTANT ? CONSULTANT_INTRO : purpose === "invitation" ? "Ton accès à l'Espace Technique de New Valkyria est prêt : tes pratiques et leur plan (à imprimer), le rapport après chaque pratique, ta paie, ton contrat, ta formation et une boîte à suggestions. Choisis ton mot de passe : tu te connecteras ensuite avec ce courriel, sur newvalkyria.com (Espace coach)." : "Tu as demandé un nouveau mot de passe pour l'Espace Technique de New Valkyria.";
   const until = purpose === "invitation" ? "Ce lien est valide 7 jours." : "Ce lien est valide 2 heures. Si ce n'est pas toi, ignore ce courriel.";
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1d1730;line-height:1.6;max-width:620px"><p>Bonjour${first ? ` ${first}` : ""},</p><p>${intro}</p><p><a href="${url}" style="display:inline-block;background:#5b2a86;color:#fff;text-decoration:none;padding:13px 24px;border-radius:10px;font-weight:bold">Choisir mon mot de passe</a></p><p style="font-size:13px;color:#666">Ou copie ce lien : <a href="${url}">${url}</a><br>${until}</p><p>L'équipe New Valkyria</p></div>`;
   const text = `Bonjour${first ? ` ${first}` : ""},\n\n${intro}\n\nChoisir mon mot de passe : ${url}\n${until}\n\nL'équipe New Valkyria`;
@@ -85,7 +92,7 @@ export async function sendPasswordLink(email: string, purpose: "oubli" | "invita
 /** Le lien est-il encore bon ? Rend le prénom pour saluer l'éducateur. */
 export async function checkPasswordLink(token: string): Promise<{ coachId: string; firstName: string } | null> {
   const { data } = await db().from("coach_password_resets").select("coach_id, expires_at, used_at, coach:coaches(first_name, status)").eq("token", token).maybeSingle();
-  if (!data || data.used_at || Date.parse(data.expires_at) < Date.now() || data.coach?.status !== "active") return null;
+  if (!data || data.used_at || Date.parse(data.expires_at) < Date.now() || !canSignIn(data.coach?.status)) return null;
   return { coachId: data.coach_id, firstName: data.coach?.first_name ?? "" };
 }
 
@@ -124,27 +131,51 @@ export async function deleteCoachSession(token: string): Promise<void> {
   await db().from("coach_sessions").delete().eq("token", token);
 }
 
-async function getSessionCoachId(token: string | undefined): Promise<string | null> {
+async function getSession(token: string | undefined): Promise<{ coachId: string; consultant: boolean } | null> {
   if (!token) return null;
-  const { data } = await db().from("coach_sessions").select("coach_id, expires_at").eq("token", token).maybeSingle();
+  const { data } = await db().from("coach_sessions").select("coach_id, expires_at, coach:coaches(status)").eq("token", token).maybeSingle();
   if (!data) return null;
   if (new Date(data.expires_at as string).getTime() <= Date.now()) return null;
-  return data.coach_id as string;
+  return { coachId: data.coach_id as string, consultant: data.coach?.status === CONSULTANT };
+}
+
+async function currentSession() {
+  const cookieStore = await cookies();
+  return getSession(cookieStore.get(COACH_COOKIE_NAME)?.value);
 }
 
 /** À appeler en haut de chaque page de l'espace entraîneur. Redirige vers
- *  /entraineur si non connecté. Retourne l'id du coach connecté. */
-export async function requireCoach(): Promise<string> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(COACH_COOKIE_NAME)?.value;
-  const coachId = await getSessionCoachId(token);
-  if (!coachId) redirect("/entraineur");
-  return coachId;
+ *  /entraineur si non connecté. Retourne l'id du coach connecté.
+ *  Un consultant n'entre que dans les pages qui le disent (`consultant: true`) ; ailleurs il est renvoyé à son espace
+ *  (ou à l'adresse donnée). Fermé par défaut : une nouvelle page du portail ne lui est jamais ouverte par oubli. */
+export async function requireCoach(opts: { consultant?: boolean | string } = {}): Promise<string> {
+  const session = await currentSession();
+  if (!session) redirect("/entraineur");
+  if (session.consultant && opts.consultant !== true) redirect(typeof opts.consultant === "string" ? opts.consultant : "/entraineur/consultant");
+  return session.coachId;
 }
 
-/** Pour les route handlers (ne peut pas rediriger). */
-export async function getCurrentCoachId(): Promise<string | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(COACH_COOKIE_NAME)?.value;
-  return getSessionCoachId(token);
+/** Pages de l'espace du consultant : seulement pour lui. */
+export async function requireConsultant(): Promise<string> {
+  const session = await currentSession();
+  if (!session) redirect("/entraineur");
+  if (!session.consultant) redirect("/entraineur/dashboard");
+  return session.coachId;
+}
+
+/** Pour les route handlers (ne peut pas rediriger). Un consultant n'est reconnu que par les routes qui le disent
+ *  (lecture seule, ou ses propres analyses) : toutes les autres lui répondent « non autorisé ». */
+export async function getCurrentCoachId(opts: { consultant?: boolean } = {}): Promise<string | null> {
+  const session = await currentSession();
+  return session && (!session.consultant || opts.consultant) ? session.coachId : null;
+}
+
+/** La personne connectée est-elle le consultant ? (menu du portail, lecture seule) */
+export async function isConsultantSession(): Promise<boolean> {
+  return Boolean((await currentSession())?.consultant);
+}
+
+export async function getConsultantId(): Promise<string | null> {
+  const session = await currentSession();
+  return session?.consultant ? session.coachId : null;
 }

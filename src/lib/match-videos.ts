@@ -331,14 +331,20 @@ export async function playerDataForCoach(videoId: string, allowedActivityIds: st
   return toPlayer(v);
 }
 
+/** Lecteur du consultant : toutes les vidéos prêtes, sans limite de 30 jours. */
+export async function playerDataForConsultant(videoId: string): Promise<PlayerData | null> {
+  const v = await getVideo(videoId);
+  return v && v.status === "pret" ? toPlayer(v) : null;
+}
+
 /** La vidéothèque du portail des éducateurs : tous les matchs, et les pratiques des 30 derniers jours. */
-export async function videosForCoach(): Promise<(FamilyVideo & { kind: "match" | "pratique"; closesOn: string | null })[]> {
+export async function videosForCoach(opts: { allPractices?: boolean } = {}): Promise<(FamilyVideo & { kind: "match" | "pratique"; closesOn: string | null })[]> {
   const all = await listMatchVideos();
-  const open = all.filter((v) => v.status === "pret" && (v.kind === "match" || practiceOpen(v)));
+  const open = all.filter((v) => v.status === "pret" && (v.kind === "match" || opts.allPractices || practiceOpen(v)));
   return Promise.all(
     open.map(async (v) => {
       const d = v.match_date ?? String(v.created_at).slice(0, 10);
-      return { id: v.id, kind: v.kind, date: v.match_date, title: v.title, teamName: v.teamName, duration_s: v.duration_s, poster: await posterOf(v), goals: v.highlights.filter((h) => h.type === "goal").length, closesOn: v.kind === "pratique" ? new Date(Date.parse(`${d}T12:00:00Z`) + PRACTICE_VIDEO_DAYS * 86_400_000).toISOString().slice(0, 10) : null };
+      return { id: v.id, kind: v.kind, date: v.match_date, title: v.title, teamName: v.teamName, duration_s: v.duration_s, poster: await posterOf(v), goals: v.highlights.filter((h) => h.type === "goal").length, closesOn: v.kind === "pratique" && !opts.allPractices ? new Date(Date.parse(`${d}T12:00:00Z`) + PRACTICE_VIDEO_DAYS * 86_400_000).toISOString().slice(0, 10) : null };
     })
   );
 }

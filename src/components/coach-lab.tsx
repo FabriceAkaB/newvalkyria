@@ -19,7 +19,7 @@ const TONE: Record<LabStatus, string> = {
 
 const fr = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "short", timeZone: "UTC" }) : "");
 
-export function CoachLab() {
+export function CoachLab({ readOnly = false }: { readOnly?: boolean }) {
   const [data, setData] = useState<{ experiments: LabExperiment[]; practices: { id: string; label: string }[] } | null>(null);
   const [showNew, setShowNew] = useState(false);
   const load = useCallback(() => {
@@ -39,9 +39,11 @@ export function CoachLab() {
       <p className="coach-sub" style={{ maxWidth: 700 }}>
         Une idée entendue en formation, dans une vidéo ou chez un autre coach ? Note-la ici, teste-la à une pratique et dis si la séance s&apos;est améliorée. Après {MIN_TRIALS} essais, le site dit si c&apos;est concluant ; ce qui a beaucoup de succès, JP le fait entrer dans la méthode Valkyria.
       </p>
-      <button type="button" className="coach-primary" style={{ margin: "12px 0" }} onClick={() => setShowNew((v) => !v)}>
-        {showNew ? "Fermer" : "+ Une idée à tester"}
-      </button>
+      {readOnly ? null : (
+        <button type="button" className="coach-primary" style={{ margin: "12px 0" }} onClick={() => setShowNew((v) => !v)}>
+          {showNew ? "Fermer" : "+ Une idée à tester"}
+        </button>
+      )}
       {showNew ? <NewExperiment onCreated={() => (setShowNew(false), load())} /> : null}
       {!data ? <p className="coach-muted">Chargement…</p> : null}
       {data && !data.experiments.length ? (
@@ -52,7 +54,7 @@ export function CoachLab() {
       ) : null}
       <div style={{ display: "grid", gap: 12 }}>
         {active.map((e) => (
-          <ExperimentCard key={e.id} e={e} practices={data?.practices ?? []} onChanged={load} />
+          <ExperimentCard key={e.id} e={e} practices={data?.practices ?? []} onChanged={load} readOnly={readOnly} />
         ))}
       </div>
       {done.length ? (
@@ -60,7 +62,7 @@ export function CoachLab() {
           <summary className="coach-muted" style={{ cursor: "pointer" }}>Abandonnées ({done.length})</summary>
           <div style={{ display: "grid", gap: 12, marginTop: 8 }}>
             {done.map((e) => (
-              <ExperimentCard key={e.id} e={e} practices={[]} onChanged={load} />
+              <ExperimentCard key={e.id} e={e} practices={[]} onChanged={load} readOnly={readOnly} />
             ))}
           </div>
         </details>
@@ -106,7 +108,7 @@ function NewExperiment({ onCreated }: { onCreated: () => void }) {
   );
 }
 
-function ExperimentCard({ e, practices, onChanged }: { e: LabExperiment; practices: { id: string; label: string }[]; onChanged: () => void }) {
+function ExperimentCard({ e, practices, onChanged, readOnly = false }: { e: LabExperiment; practices: { id: string; label: string }[]; onChanged: () => void; readOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const [activityId, setActivityId] = useState("");
   const [rating, setRating] = useState<number | null>(null);
@@ -154,7 +156,7 @@ function ExperimentCard({ e, practices, onChanged }: { e: LabExperiment; practic
           ))}
         </ul>
       ) : null}
-      {e.status !== "abandonne" && e.status !== "dans_methode" ? (
+      {!readOnly && e.status !== "abandonne" && e.status !== "dans_methode" ? (
         open ? (
           <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
             <select className="admin-input" value={activityId} onChange={(ev) => setActivityId(ev.target.value)}>

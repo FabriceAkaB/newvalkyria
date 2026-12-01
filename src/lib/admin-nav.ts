@@ -342,7 +342,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "Chaque match : score, résumé, vidéo, analyse, joueuses et temps de jeu ; les leçons à ramener en pratique et les statistiques de chaque joueuse.",
         tabs: [
           { href: "/admin/matchs/resultats", label: "Nos matchs" },
-          { href: "/admin/matchs/resultats/joueuses", label: "Joueuses en match" }
+          { href: "/admin/matchs/resultats/joueuses", label: "Joueuses en match" },
+          { href: "/admin/coaching/consultant", label: "Analyses du consultant", adminOnly: true }
         ]
       },
       {

@@ -1,20 +1,28 @@
 "use client";
 
 import { AdminThemeToggle } from "@/components/admin-theme-toggle";
+import { useIsConsultant } from "@/components/coach-role";
 import { CoachSessionGuard } from "@/components/coach-session-guard";
 import {
   BookOpen,
   CalendarCheck,
+  CalendarDays,
   Camera,
   Clapperboard,
+  ClipboardList,
   Compass,
   Ellipsis,
+  Eye,
   FlaskConical,
   GraduationCap,
+  KeyRound,
   Lightbulb,
   LogOut,
   MessageSquareHeart,
   MessagesSquare,
+  NotebookPen,
+  Route,
+  Shield,
   UserRound,
   Users,
   Video,
@@ -73,14 +81,52 @@ const GROUPS: { label: string; links: NavLink[] }[] = [
   }
 ];
 
+/** Le menu du consultant (JP, 30 nov. 2026) : tout consulter, rien modifier, et ses propres analyses. */
+const CONSULTANT_GROUPS: { label: string; links: NavLink[] }[] = [
+  {
+    label: "Suivre",
+    links: [
+      { href: "/entraineur/consultant", label: "Vue d'ensemble", short: "Accueil", icon: Eye },
+      { href: "/entraineur/consultant/calendrier", label: "Calendrier", icon: CalendarDays },
+      { href: "/entraineur/consultant/matchs", label: "Matchs", icon: Shield },
+      { href: "/entraineur/consultant/rapports", label: "Rapports des éducateurs", icon: ClipboardList },
+      { href: "/entraineur/joueuses", label: "Joueuses", icon: Users },
+      { href: "/entraineur/sondage", label: "Sondage des jeunes", icon: MessageSquareHeart },
+      { href: "/entraineur/causeries", label: "Causeries", icon: MessagesSquare },
+      { href: "/entraineur/videos", label: "Vidéos", icon: Video }
+    ]
+  },
+  {
+    label: "Comprendre",
+    links: [
+      { href: "/entraineur/consultant/plan", label: "Planification de l'année", icon: CalendarCheck },
+      { href: "/entraineur/exercices", label: "La Bible des exercices", short: "Bible", icon: BookOpen },
+      { href: "/entraineur/methode", label: "Méthode", icon: Compass },
+      { href: "/entraineur/consultant/parcours", label: "Parcours Valkyria", icon: Route },
+      { href: "/entraineur/laboratoire", label: "Laboratoire", icon: FlaskConical },
+      { href: "/entraineur/formation", label: "Formation des éducateurs", icon: GraduationCap }
+    ]
+  },
+  {
+    label: "Moi",
+    links: [
+      { href: "/entraineur/consultant/analyses", label: "Mes analyses", short: "Analyses", icon: NotebookPen },
+      { href: "/entraineur/consultant/compte", label: "Mon mot de passe", icon: KeyRound }
+    ]
+  }
+];
+const CONSULTANT_TABS = ["/entraineur/consultant", "/entraineur/consultant/calendrier", "/entraineur/exercices", "/entraineur/consultant/analyses"];
+
 /** Les onglets du bas sur téléphone (les plus utilisés au bord du terrain). */
 const TABS = ["/entraineur/dashboard", "/entraineur/sondage", "/entraineur/exercices", "/entraineur/paie"];
 
 const isActive = (href: string, pathname: string) =>
-  pathname === href || pathname.startsWith(`${href}/`) || (href === "/entraineur/dashboard" && pathname.startsWith("/entraineur/activites"));
+  pathname === href || (href !== "/entraineur/consultant" && pathname.startsWith(`${href}/`)) || (href === "/entraineur/consultant/calendrier" && pathname.startsWith("/entraineur/consultant/activites")) || (href === "/entraineur/dashboard" && pathname.startsWith("/entraineur/activites"));
 
 export function CoachTopbar({ coachName }: Props) {
   const router = useRouter();
+  const consultant = useIsConsultant();
+  const home = consultant ? "/entraineur/consultant" : "/entraineur/dashboard";
   const pathname = usePathname();
   // Le menu reste ouvert seulement sur la page où on l'a ouvert : il se referme tout seul à chaque changement de page.
   const [openOn, setOpenOn] = useState<string | null>(null);
@@ -94,9 +140,9 @@ export function CoachTopbar({ coachName }: Props) {
       .then((d) => setVideographer(Boolean(d?.videographer)))
       .catch(() => null);
   }, []);
-  const groups = GROUPS.map((g) => ({ ...g, links: g.links.filter((l) => !l.videographer || videographer) }));
+  const groups = (consultant ? CONSULTANT_GROUPS : GROUPS).map((g) => ({ ...g, links: g.links.filter((l) => !l.videographer || videographer) }));
   const all = groups.flatMap((g) => g.links);
-  const tabs = TABS.map((href) => all.find((l) => l.href === href)!).filter(Boolean);
+  const tabs = (consultant ? CONSULTANT_TABS : TABS).map((href) => all.find((l) => l.href === href)!).filter(Boolean);
   const moreActive = !tabs.some((t) => isActive(t.href, pathname));
 
   const handleLogout = async () => {
@@ -110,11 +156,11 @@ export function CoachTopbar({ coachName }: Props) {
       <CoachSessionGuard />
       <aside className="admin-sidebar coach-sidebar" data-menu-open={String(menuOpen)}>
         <div className="admin-sidebar-brand">
-          <Link href="/entraineur/dashboard" className="admin-sidebar-brand-id coach-brand" style={{ textDecoration: "none", color: "inherit" }}>
+          <Link href={home} className="admin-sidebar-brand-id coach-brand" style={{ textDecoration: "none", color: "inherit" }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo.png" alt="" width={26} height={31} className="admin-sidebar-logo" />
             <div>
-              <p className="admin-sidebar-brand-title">Espace Technique</p>
+              <p className="admin-sidebar-brand-title">{consultant ? "Espace consultant" : "Espace Technique"}</p>
               <p className="admin-sidebar-brand-sub">{coachName}</p>
             </div>
           </Link>

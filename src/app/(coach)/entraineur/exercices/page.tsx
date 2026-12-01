@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
  *  par exercice), le descriptif en grille d'images et les meilleurs exercices. Lecture seule ; aucune date de
  *  planification ni note d'éducateur nommé (la planification annuelle reste fermée, coach-access-core.ts). */
 export default async function CoachExercisesPage({ searchParams }: { searchParams: Promise<{ bible?: string }> }) {
-  const coachId = await requireCoach();
+  const coachId = await requireCoach({ consultant: true });
   const bible = bibleKey((await searchParams).bible);
   const [coach, { entries }, models, gestures] = await Promise.all([getCoach(coachId), getBank(), getModelPractices().catch(() => []), getGestures({ activeOnly: true }).catch(() => [])]);
   const exercises = bibleExercises(entries, bible, gestures);

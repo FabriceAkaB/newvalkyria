@@ -4,7 +4,8 @@ function db() {
   return getSupabaseAdminClient() as any;
 }
 
-export type CoachStatus = "active" | "inactive";
+/** « consultant » (JP, 30 nov. 2026) : consulte tout, ne modifie rien, jamais dans la paie, la borne ni MonClubSportif. */
+export type CoachStatus = "active" | "inactive" | "consultant";
 export type AssignmentStatus = "present" | "absent" | "replaced" | "cancelled";
 
 export interface Coach {
@@ -98,8 +99,15 @@ export const COACH_ROLES = ["Entraîneur principal", "Assistant", "Gardien", "Au
 
 /* ── Coaches ───────────────────────────────────────────────────── */
 
+/** Les éducateurs (le consultant n'en est pas un : il n'est dans aucune liste, voir getConsultants). */
 export async function getCoaches(): Promise<Coach[]> {
-  const { data, error } = await db().from("coaches").select(COACH_SAFE_COLUMNS).order("first_name", { ascending: true });
+  const { data, error } = await db().from("coaches").select(COACH_SAFE_COLUMNS).neq("status", "consultant").order("first_name", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Coach[];
+}
+
+export async function getConsultants(): Promise<Coach[]> {
+  const { data, error } = await db().from("coaches").select(COACH_SAFE_COLUMNS).eq("status", "consultant").order("first_name", { ascending: true });
   if (error) throw new Error(error.message);
   return (data ?? []) as Coach[];
 }

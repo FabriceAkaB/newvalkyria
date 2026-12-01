@@ -14,7 +14,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ buc
   const path = parts.map(decodeURIComponent).join("/");
   if (!PHOTO_BUCKETS.includes(bucket as PhotoBucket) || !path || path.includes("..")) return new NextResponse("Introuvable", { status: 404 });
 
-  let allowed = Boolean((await getCurrentAdminRole()) || (await getCurrentCoachId()));
+  let allowed = Boolean((await getCurrentAdminRole()) || (await getCurrentCoachId({ consultant: true })));
   if (!allowed) {
     const userId = await getParentUserId();
     if (userId) {

@@ -1,6 +1,6 @@
 import { CoachTopbar } from "@/components/coach-topbar";
 import { MatchPlayer } from "@/components/match-player";
-import { requireCoach } from "@/lib/coach-auth";
+import { isConsultantSession, requireCoach } from "@/lib/coach-auth";
 import { getCoach } from "@/lib/coaches-repo";
 import { PRACTICE_VIDEO_DAYS, videosForCoach } from "@/lib/match-videos";
 
@@ -13,8 +13,8 @@ const mins = (s: number | null) => (s ? `${Math.round(s / 60)} min` : "");
 /** Vidéothèque des éducateurs (JP, 18 nov. 2026) : tous nos matchs en tout temps, et les pratiques filmées pendant
  *  30 jours (le temps d'écrire ses notes sur les joueuses), puis elles se ferment. */
 export default async function CoachVideosPage() {
-  const coachId = await requireCoach();
-  const [coach, videos] = await Promise.all([getCoach(coachId), videosForCoach().catch(() => [])]);
+  const coachId = await requireCoach({ consultant: true });
+  const [coach, videos] = await Promise.all([getCoach(coachId), videosForCoach({ allPractices: await isConsultantSession() }).catch(() => [])]);
   const matches = videos.filter((v) => v.kind === "match");
   const practices = videos.filter((v) => v.kind === "pratique");
   // Un aperçu par vidéo (image, titre, date, durée) ; un clic ouvre le lecteur, ses périodes et ses temps forts.

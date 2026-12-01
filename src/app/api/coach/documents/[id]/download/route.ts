@@ -1,13 +1,20 @@
 import { NextResponse } from "next/server";
 
 import { isMethodOpen, opensOn } from "@/lib/coach-access-core";
-import { getCurrentCoachId } from "@/lib/coach-auth";
+import { getConsultantId, getCurrentCoachId } from "@/lib/coach-auth";
 import { getCoachActivityAccess } from "@/lib/coach-portal-repo";
 import { getDocumentEntityRef, getDocumentSignedUrl } from "@/lib/documents-repo";
+import { isAcademyDeck } from "@/lib/consultant-repo";
 import { jsonError } from "@/lib/http";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  // Le consultant ouvre les diapos de toutes les pratiques de l'Académie, passées et à venir, et rien d'autre.
+  if (await getConsultantId()) {
+    const { id } = await params;
+    const signedUrl = (await isAcademyDeck(id)) ? await getDocumentSignedUrl(id) : null;
+    return signedUrl ? NextResponse.json({ signedUrl }) : jsonError("Document introuvable", 404);
+  }
   const coachId = await getCurrentCoachId();
   if (!coachId) return jsonError("Non autorisé", 401);
   const { id } = await params;

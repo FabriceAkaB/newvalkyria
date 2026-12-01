@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 /** Portail : les réponses des filles à la borne pour une pratique (JP, 25 nov. 2026) : qui a aidé ou encouragé le
  *  plus de filles en haut, puis le résumé et la réponse de chaque fille. Lecture seule, toute l'équipe. */
 export default async function CoachSurveyBlockPage({ params }: { params: Promise<{ activityId: string }> }) {
-  const coachId = await requireCoach();
+  const coachId = await requireCoach({ consultant: true });
   const { activityId } = await params;
   const db = getSupabaseAdminClient() as any;
   const [coach, { data: activity }, { data: mine }] = await Promise.all([

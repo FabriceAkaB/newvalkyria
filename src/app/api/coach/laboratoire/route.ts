@@ -6,7 +6,7 @@ import { jsonError } from "@/lib/http";
 
 /** Laboratoire des éducateurs : la liste des expériences (partagée par toute l'équipe) et une nouvelle expérience. */
 export async function GET() {
-  if (!(await getCurrentCoachId())) return jsonError("Non autorisé", 401);
+  if (!(await getCurrentCoachId({ consultant: true }))) return jsonError("Non autorisé", 401);
   const [experiments, practices] = await Promise.all([listExperiments(), practicesForTrial()]);
   return NextResponse.json({ experiments, practices });
 }

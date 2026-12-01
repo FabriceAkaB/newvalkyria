@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 /** Le dossier complet d'une joueuse (JP, 26 nov. 2026) : toute l'équipe de l'Académie le lit ; les coachs qui
  *  remplissent les rapports (« Entraîneur principal ») y fixent aussi objectifs et routines. Aucun montant. */
 export default async function CoachJoueurDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const coachId = await requireCoach();
+  const coachId = await requireCoach({ consultant: true });
   const { id } = await params;
   if (!(await coachCanSeePlayer(coachId, id))) notFound();
 

@@ -22,8 +22,9 @@ const EVOLVE = ["Variantes", "Progressions"];
 /** La pratique sur papier (JP, 18 nov. 2026 : « je veux qu'à mon arrivée, la pratique soit imprimée ») : montage du
  *  terrain, matériel, consignes, variantes et progressions de chaque bloc, avec les heures. Une feuille à garder sur soi. */
 export default async function PrintPractice({ params }: { params: Promise<{ id: string }> }) {
-  const coachId = await requireCoach();
   const { id } = await params;
+  // Le consultant a sa propre page de l'activité (lecture seule).
+  const coachId = await requireCoach({ consultant: `/entraineur/consultant/activites/${id}` });
   const entry = await getCoachActivityAccess(coachId, id);
   if (!entry) notFound();
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });

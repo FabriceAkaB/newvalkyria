@@ -7,7 +7,7 @@ export const metadata = { title: "Espace Technique — New Valkyria", robots: "n
 export const dynamic = "force-dynamic";
 
 export default async function CoachLoginPage() {
-  if (await getCurrentCoachId()) {
+  if (await getCurrentCoachId({ consultant: true })) {
     redirect("/entraineur/dashboard");
   }
 

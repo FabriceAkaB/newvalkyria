@@ -25,8 +25,9 @@ export const metadata = { title: "Activité — Espace Technique" };
 export const dynamic = "force-dynamic";
 
 export default async function CoachActiviteDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ vue?: string }> }) {
-  const coachId = await requireCoach();
   const { id } = await params;
+  // Le consultant a sa propre page de l'activité (lecture seule).
+  const coachId = await requireCoach({ consultant: `/entraineur/consultant/activites/${id}` });
   // ?vue=tout-en-un : la pratique, l'évaluation des filles et le rapport sur un seul écran (JP, 25 nov. 2026).
   const view = (await searchParams).vue === "tout-en-un" ? "tout-en-un" : "etapes";
 

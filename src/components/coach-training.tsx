@@ -13,7 +13,7 @@ const STATE: Record<ModuleState, { label: string; tone: string }> = {
 };
 
 /** Un module de « Ma formation » (portail des éducateurs). */
-export function TrainingModuleCard({ module, state, index, open = true }: { module: TrainingModule; state: ModuleState; index: number; open?: boolean }) {
+export function TrainingModuleCard({ module, state, index, open = true, readOnly = false }: { module: TrainingModule; state: ModuleState; index: number; open?: boolean; readOnly?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const read = async () => {
@@ -39,14 +39,14 @@ export function TrainingModuleCard({ module, state, index, open = true }: { modu
     <div className="coach-card" style={{ display: "grid", gap: 8 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
         <p className="coach-card__label" style={{ margin: 0 }}>Module {index + 1}</p>
-        <span style={{ fontSize: "0.8rem", fontWeight: 600, color: STATE[state].tone }}>{STATE[state].label}</span>
+        {readOnly ? null : <span style={{ fontSize: "0.8rem", fontWeight: 600, color: STATE[state].tone }}>{STATE[state].label}</span>}
       </div>
       <h2 className="coach-h2" style={{ margin: 0 }}>{module.title}</h2>
       <p className="coach-sub" style={{ margin: 0 }}>{module.why}</p>
       <p className="coach-muted" style={{ margin: 0 }}>Validation : {module.check}</p>
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 4 }}>
         <Link href={module.href} className="admin-btn-ghost" style={{ textDecoration: "none" }}>Lire le module →</Link>
-        {state === "a_lire" ? (
+        {state === "a_lire" && !readOnly ? (
           <button type="button" className="admin-btn-primary" disabled={busy} onClick={read}>{busy ? "…" : "J'ai lu et compris"}</button>
         ) : null}
       </div>

@@ -17,8 +17,9 @@ export const dynamic = "force-dynamic";
 /** « Évaluer le match » (JP, 22 nov. 2026) : fiche en 10 points par joueuse présente, avec sa photo et son poste ;
  *  une fois la page ouverte, elle se remplit même sans réseau (envoi dès que le réseau revient). */
 export default async function EvaluerMatchPage({ params }: { params: Promise<{ id: string }> }) {
-  const coachId = await requireCoach();
   const { id } = await params;
+  // Le consultant a sa propre page de l'activité (lecture seule).
+  const coachId = await requireCoach({ consultant: `/entraineur/consultant/activites/${id}` });
   // Toute l'équipe peut finir son évaluation après le match (JP, 29 nov. 2026), aussi commencée sur la borne.
   const entry = await getCoachMatchAccess(coachId, id);
   if (!entry) notFound();

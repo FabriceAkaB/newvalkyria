@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 /** La méthode Valkyria pour l'éducateur (lecture seule) : structure de séance, principes et gestes par niveau. */
 export default async function CoachMethodPage() {
-  const coachId = await requireCoach();
+  const coachId = await requireCoach({ consultant: true });
   const [coach, components, structure, principles, gestures] = await Promise.all([getCoach(coachId), getComponents(), getStructure(), getPrinciples(), getGestures({ activeOnly: true })]);
   const total = structure.blocks.reduce((s, b) => s + b.minutes, 0);
 

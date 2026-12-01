@@ -5,7 +5,7 @@ import { jsonError } from "@/lib/http";
 
 /** L'éducateur change son mot de passe (Mon dossier). */
 export async function POST(request: Request) {
-  const coachId = await getCurrentCoachId();
+  const coachId = await getCurrentCoachId({ consultant: true });
   if (!coachId) return jsonError("Non connecté", 401);
   const { current, next } = ((await request.json().catch(() => null)) ?? {}) as { current?: string; next?: string };
   if (!current || !next) return jsonError("Mots de passe requis", 400);

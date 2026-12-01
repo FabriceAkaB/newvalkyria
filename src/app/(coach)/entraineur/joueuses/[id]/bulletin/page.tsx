@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function CoachBulletinPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ bulletin?: string }> }) {
   const sp = await searchParams;
   const period = sp.bulletin === "mi-saison" || sp.bulletin === "fin-saison" ? sp.bulletin : null;
-  const coachId = await requireCoach();
+  const coachId = await requireCoach({ consultant: true });
   const { id } = await params;
   if (!(await coachCanSeePlayer(coachId, id))) notFound();
 
