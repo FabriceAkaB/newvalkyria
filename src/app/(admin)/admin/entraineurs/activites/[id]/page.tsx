@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 
 import { AdminCoachActiviteDetail } from "@/components/admin-coach-activite-detail";
+import { PracticeChange } from "@/components/practice-change";
+import { getPracticeChangeInfo } from "@/lib/practice-replace-repo";
 import { PlannedExercisesCard } from "@/components/planned-exercises-card";
 import { GroupTalkList } from "@/components/group-talk-report";
 import { getTalksForActivity } from "@/lib/group-talk-repo";
@@ -47,6 +49,8 @@ export default async function AdminCoachActiviteDetailPage({ params }: { params:
   const reads = isMatch ? [] : await getPracticeReads([id]).catch(() => []);
   const decks = ((await getDocumentsForEntity("coach_activity", id).catch(() => [])) as any[]).filter((d) => d.category === "Pratique").map((d) => ({ id: d.id as string, fileName: d.file_name as string }));
   const debriefs = isMatch ? [] : await getDebriefs([id]).catch(() => []);
+  // Changer la pratique (JP, 30 nov. 2026) : pratiques de l'Académie seulement, passées comme à venir.
+  const change = !isMatch && !(activity as any).organization && ["Pratique", "Camp"].includes(String(activity.activity_type)) ? await getPracticeChangeInfo(id, String(activity.activity_date).slice(0, 10)).catch(() => null) : null;
   const planned = isMatch ? null : await getPlannedExercises(id).catch(() => null);
   const talks = isMatch ? [] : await getTalksForActivity(id).catch(() => []);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
@@ -60,6 +64,11 @@ export default async function AdminCoachActiviteDetailPage({ params }: { params:
           <p style={{ margin: 0, color: "var(--adm-text)" }}>Tu étais coach à cette pratique ? Regarde-la, évalue les filles et remplis ton rapport (sondage, retour 2 + 2) sur un seul écran de l&apos;espace coach.</p>
           <a href={allInOneHref(id)} className="admin-btn-primary" style={{ textDecoration: "none" }}>Regarder, évaluer et faire mon rapport</a>
         </div>
+        {change ? (
+          <div style={{ marginTop: 12 }}>
+            <PracticeChange key={change.docs.map((d) => d.id).join()} activityId={id} info={change} />
+          </div>
+        ) : null}
         {planned?.blocks.length ? (
           <div style={{ marginTop: 12 }}>
             {/* « Exercices prévus : faits ? » : la réponse des éducateurs (ball mastery compris), modifiable par JP, aussi pour les pratiques passées. */}

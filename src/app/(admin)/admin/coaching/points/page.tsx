@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { AdminTopbar } from "@/components/admin-topbar";
 import { Pill } from "@/components/mandalart/ui";
 import { HidePostButton, RedeemButton, RedemptionActions, RewardsEditor, RulesEditor } from "@/components/player-points-admin";
@@ -71,7 +73,7 @@ export default async function PointsPage() {
           )}
 
           <section className="mda-card-flush">
-            <div className="mda-card-head"><h2 className="mda-h2">Championnes des 14 derniers jours</h2></div>
+            <div className="mda-card-head" style={{ gap: 12, flexWrap: "wrap" }}><h2 className="mda-h2">Championnes des 14 derniers jours</h2><Link href="/admin/coaching/points/anciennes" className="admin-btn-primary" style={{ textDecoration: "none" }}>Ajouter des gagnantes</Link></div>
             {posts.length === 0 ? (
               <p className="admin-empty-text" style={{ padding: "0 20px 20px" }}>Les éducateurs publient les championnes dans leur portail, à l&apos;étape « Après » de chaque pratique.</p>
             ) : (

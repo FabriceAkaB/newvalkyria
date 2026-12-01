@@ -156,6 +156,11 @@ function Row({ p, library, onView }: { p: SeasonRow; library: { id: string; file
                 ))}
               </select>
             ) : null}
+            {p.activityId && ready ? (
+              <Link href={`/admin/entraineurs/activites/${p.activityId}#changer`} className="admin-btn-ghost" style={{ padding: "6px 10px", textDecoration: "none" }}>
+                Changer
+              </Link>
+            ) : null}
             {p.activityId ? (
               <Link href={`/admin/entraineurs/activites/${p.activityId}`} className="admin-btn-ghost" style={{ padding: "6px 10px", textDecoration: "none" }} title="Plan de séance, éducateurs assignés">
                 Ouvrir

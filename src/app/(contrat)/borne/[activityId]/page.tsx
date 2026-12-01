@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { ChampionsBoard } from "@/components/champions-board";
 import { KioskMatch } from "@/components/kiosk-match";
 import { GroupTalkRecorder } from "@/components/group-talk-recorder";
 import { KioskPracticePlan, KioskTabs } from "@/components/kiosk-practice";
@@ -8,6 +9,8 @@ import { getKioskMatches, getMatchKioskContext } from "@/lib/match-game-repo";
 import { CAUSERIE_TEXT, causerieDue } from "@/lib/coach-guide";
 import { PracticeTournament } from "@/components/practice-tournament";
 import { SurveyKiosk } from "@/components/survey-kiosk";
+import { championCandidates } from "@/lib/champions-request";
+import { getActivityChampions, getRules } from "@/lib/player-points-repo";
 import { getKioskPlan } from "@/lib/kiosk-practice-repo";
 import { getSurveyData } from "@/lib/practice-survey-repo";
 import { getTournamentContext } from "@/lib/practice-tournament-repo";
@@ -87,12 +90,17 @@ export default async function KioskPage({ params, searchParams }: { params: Prom
       <KioskMatch context={matchContext} cle={kioskKey(matchContext.activityId)} initial={vue === "evaluation" ? "evaluation" : "gestion"} />
     </div>
   ) : undefined;
+  // Gagnantes du jour (JP, 30 nov. 2026) : jeu par jeu, avec la photo ; marche aussi hors réseau une fois la page ouverte.
+  const [candidates, championPosts, pointsRules] = await Promise.all([championCandidates(activityId).catch(() => []), getActivityChampions(activityId).catch(() => []), getRules()]);
+  const games = (plan?.blocks ?? []).filter((b) => !/retour au calme|échauffement/i.test(b.type)).map((b) => b.title.slice(0, 80));
+  const winners = <ChampionsBoard activityId={activityId} endpoint={`/api/borne/${activityId}/championnes?cle=${encodeURIComponent(cle!)}`} players={candidates} games={[...new Set([...games, "Tournoi"])]} rules={pointsRules} initial={championPosts} locked />;
   return (
     <KioskTabs
-      initial={vue === "pratique" ? "pratique" : vue === "tournoi" && tournament ? "tournoi" : vue === "causerie" ? "causerie" : (vue === "match" || vue === "evaluation") && matchView ? "match" : "sondage"}
+      initial={vue === "pratique" ? "pratique" : vue === "tournoi" && tournament ? "tournoi" : vue === "gagnantes" ? "gagnantes" : vue === "causerie" ? "causerie" : (vue === "match" || vue === "evaluation") && matchView ? "match" : "sondage"}
       match={matchView}
       plan={planView}
       survey={survey}
+      winners={winners}
       causerie={causerie}
       tournament={tournament ? <PracticeTournament endpoint={`/api/borne/${activityId}/tournoi`} query={`?cle=${encodeURIComponent(cle!)}`} initial={tournament} /> : undefined}
     />

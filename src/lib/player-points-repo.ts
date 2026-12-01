@@ -294,12 +294,30 @@ export interface PublishInput {
   specialPoints?: number | null;
   coachId: string | null;
   photo?: { bytes: Uint8Array; contentType: string } | null;
+  /** Identifiant de la tablette : un renvoi (retour du réseau) ne publie jamais deux fois. */
+  clientId?: string | null;
+}
+
+/** Une ancienne édition ajoutée après coup (JP, 30 nov. 2026) porte la date de sa pratique : elle se range à sa place
+ *  dans le fil et n'est pas annoncée comme une nouvelle du jour. */
+const BACKDATE_DAYS = 2;
+async function publishedAt(activityId: string): Promise<string | null> {
+  const { data } = await db().from("coach_activities").select("activity_date, end_time").eq("id", activityId).maybeSingle();
+  if (!data) return null;
+  const date = String(data.activity_date).slice(0, 10);
+  if (Date.parse(`${today()}T12:00:00Z`) - Date.parse(`${date}T12:00:00Z`) <= BACKDATE_DAYS * 86_400_000) return null;
+  return new Date(`${date}T${String(data.end_time ?? "20:00").slice(0, 5)}:00-05:00`).toISOString();
 }
 
 /** Publie des championnes : points donnés à chacune selon le barème, photo en stockage privé si toutes les filles
  *  ont l'autorisation photo. Renvoie le problème à montrer, ou null. */
 export async function publishChampions(input: PublishInput): Promise<{ error: string | null; postId?: string }> {
   const ids = [...new Set(input.registrationIds)];
+  if (input.clientId) {
+    const { data: same } = await db().from("champion_posts").select("id").eq("client_id", input.clientId).maybeSingle();
+    if (same) return { error: null, postId: same.id };
+  }
+  const at = await publishedAt(input.activityId);
   const [rules, meta, { data: prior }] = await Promise.all([
     getRules(),
     regMeta(ids),
@@ -321,14 +339,14 @@ export async function publishChampions(input: PublishInput): Promise<{ error: st
 
   const { data: post, error } = await db()
     .from("champion_posts")
-    .insert({ club_id: CLUB_ID, activity_id: input.activityId, kind: input.kind, title: input.title?.trim().slice(0, 80) || null, points, coach_id: input.coachId })
+    .insert({ club_id: CLUB_ID, activity_id: input.activityId, kind: input.kind, title: input.title?.trim().slice(0, 80) || null, points, coach_id: input.coachId, ...(input.clientId ? { client_id: input.clientId } : {}), ...(at ? { created_at: at } : {}) })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
   const kind = lineKindOf(input.kind);
   const { error: e2 } = await db()
     .from("player_points")
-    .insert(ids.map((id) => ({ club_id: CLUB_ID, registration_id: id, player_id: meta.get(id)?.playerId ?? null, activity_id: input.activityId, post_id: post.id, kind, points, coach_id: input.coachId })));
+    .insert(ids.map((id) => ({ club_id: CLUB_ID, registration_id: id, player_id: meta.get(id)?.playerId ?? null, activity_id: input.activityId, post_id: post.id, kind, points, coach_id: input.coachId, ...(at ? { created_at: at } : {}) })));
   if (e2) {
     await db().from("champion_posts").delete().eq("id", post.id);
     throw new Error(e2.message);

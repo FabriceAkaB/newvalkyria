@@ -11,9 +11,9 @@ import type { KioskPlan } from "@/lib/kiosk-practice-repo";
 const card = { background: "#fff", borderRadius: 16, padding: "1.1rem 1.2rem", border: "1px solid #e6e0ee" } as const;
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")} h ${String(m % 60).padStart(2, "0")}`;
 
-type KioskTab = "pratique" | "sondage" | "tournoi" | "causerie" | "match";
+type KioskTab = "pratique" | "sondage" | "tournoi" | "gagnantes" | "causerie" | "match";
 
-export function KioskTabs({ initial, plan, survey, tournament, causerie, match }: { initial: KioskTab; plan: ReactNode; survey: ReactNode; tournament?: ReactNode; causerie?: ReactNode; match?: ReactNode }) {
+export function KioskTabs({ initial, plan, survey, tournament, winners, causerie, match }: { initial: KioskTab; plan: ReactNode; survey: ReactNode; tournament?: ReactNode; winners?: ReactNode; causerie?: ReactNode; match?: ReactNode }) {
   const [tab, setTab] = useState(initial);
   // En ligne au premier rendu (le serveur ne connaît pas le réseau de l'iPad), puis l'état réel du navigateur.
   const online = useSyncExternalStore(
@@ -40,10 +40,11 @@ export function KioskTabs({ initial, plan, survey, tournament, causerie, match }
   );
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <div style={{ display: "flex", gap: 6, padding: 6, background: "#ece6f3", borderRadius: 16 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: 6, background: "#ece6f3", borderRadius: 16 }}>
         {btn("pratique", "La pratique")}
         {btn("sondage", "Sondage des filles")}
         {tournament ? btn("tournoi", "Tournoi") : null}
+        {winners ? btn("gagnantes", "Gagnantes") : null}
         {causerie ? btn("causerie", "Causerie") : null}
         {match ? btn("match", "Match") : null}
       </div>
@@ -56,6 +57,7 @@ export function KioskTabs({ initial, plan, survey, tournament, causerie, match }
       <div style={{ display: tab === "pratique" ? "block" : "none" }}>{plan}</div>
       <div style={{ display: tab === "sondage" ? "block" : "none" }}>{survey}</div>
       {tournament ? <div style={{ display: tab === "tournoi" ? "block" : "none" }}>{tournament}</div> : null}
+      {winners ? <div style={{ display: tab === "gagnantes" ? "block" : "none" }}>{winners}</div> : null}
       {causerie ? <div style={{ display: tab === "causerie" ? "block" : "none" }}>{causerie}</div> : null}
       {/* Le match du jour (JP, 29 nov. 2026) : gestion et évaluation dans la même page, donc aussi hors réseau. */}
       {match ? <div style={{ display: tab === "match" ? "block" : "none" }}>{match}</div> : null}
