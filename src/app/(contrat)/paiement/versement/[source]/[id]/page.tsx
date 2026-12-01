@@ -37,7 +37,9 @@ export default async function InstallmentPayPage({ params, searchParams }: { par
       ) : (
         <>
           <p style={{ margin: 0, color: "#3d3650" }}>
-            Votre carte a refusé ce versement. Payez-le ici avec une autre carte (ou avec la même, une fois la situation réglée avec votre banque).
+            {inst.status.startsWith("failed")
+              ? "Votre carte a refusé ce versement. Payez-le ici avec une autre carte (ou avec la même, une fois la situation réglée avec votre banque)."
+              : "Payez ce versement ici, avec la carte de votre choix."}
             {inst.sequenceNo < inst.installmentCount ? " Cette carte servira aussi pour les prochains versements." : ""}
           </p>
           <InstallmentPayButton source={inst.source} id={inst.id} cle={cle!} label={`Payer ${fmt(inst.amountCents)}`} />
