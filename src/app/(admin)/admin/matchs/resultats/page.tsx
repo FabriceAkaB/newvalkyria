@@ -1,75 +1,24 @@
+import { MatchBrowser } from "@/components/match-browser";
 import Link from "next/link";
 
 import { AdminTopbar } from "@/components/admin-topbar";
-import { Pill } from "@/components/mandalart/ui";
-import { Crest, LessonsView } from "@/components/match-results-admin";
+import { LessonsView } from "@/components/match-results-admin";
+import { toBrowserMatch } from "@/lib/match-browser";
 import { requireAdmin } from "@/lib/admin-auth";
 import {
-  OUTCOME_LABEL,
-  OUTCOME_TONE,
-  dayNumber,
-  hasScore,
   matchDayLabel,
   missingFor,
-  monthShort,
-  outcomeOf,
   phaseOf,
   recordHeadline,
   seasonLabel,
   seasonRange,
   seasonRecord,
-  seasonStartYear,
-  shortPlace,
-  timeLabel,
-  type MatchCard
+  seasonStartYear
 } from "@/lib/match-results-core";
 import { getRecentLessons, inScope, listMatchCards, type MatchScope } from "@/lib/match-results";
 
 export const metadata = { title: "Nos matchs — Coaching", robots: "noindex" };
 export const dynamic = "force-dynamic";
-
-function TeamLine({ name, logo, ours, score, bold }: { name: string; logo?: string | null; ours?: boolean; score: number | null; bold: boolean }) {
-  return (
-    <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-      <Crest name={name} logo={logo} ours={ours} size={24} />
-      <span style={{ flex: 1, minWidth: 0, fontSize: "0.95rem", fontWeight: bold ? 700 : 500, color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
-      {score !== null ? <span style={{ fontSize: "1.05rem", fontWeight: bold ? 700 : 500, color: bold ? "var(--adm-text)" : "var(--adm-text-2)", fontVariantNumeric: "tabular-nums", minWidth: 20, textAlign: "right" }}>{score}</span> : null}
-    </span>
-  );
-}
-
-function MatchRow({ m, today }: { m: MatchCard; today: string }) {
-  const phase = phaseOf(m, today);
-  const outcome = outcomeOf(m.scoreUs, m.scoreThem);
-  const miss = missingFor(m, today);
-  const opp = m.opponent ?? "Adversaire à confirmer";
-  const scored = hasScore(m);
-  return (
-    <li>
-      <Link
-        href={`/admin/matchs/resultats/${m.id}`}
-        style={{ display: "flex", alignItems: "flex-start", gap: 14, padding: "14px 20px", textDecoration: "none", color: "inherit", borderTop: "1px solid var(--adm-line)" }}
-      >
-        <span style={{ width: 36, textAlign: "center", flexShrink: 0, paddingTop: 2 }}>
-          <span style={{ display: "block", fontSize: "1.2rem", fontWeight: 700, color: "var(--adm-text)", lineHeight: 1.1, fontVariantNumeric: "tabular-nums" }}>{dayNumber(m.date)}</span>
-          <span style={{ display: "block", fontSize: "0.72rem", color: "var(--adm-text-3)" }}>{monthShort(m.date)}</span>
-        </span>
-        <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-          <TeamLine name={m.ourName} ours score={scored ? m.scoreUs : null} bold={outcome === "V"} />
-          <TeamLine name={opp} logo={m.opponentLogo} score={scored ? m.scoreThem : null} bold={outcome === "D"} />
-          <span style={{ fontSize: "0.8rem", color: "var(--adm-text-3)", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 10px", marginTop: 2 }}>
-            {phase === "annule" ? <Pill>Annulé</Pill> : outcome ? <Pill tone={OUTCOME_TONE[outcome]}>{OUTCOME_LABEL[outcome]}</Pill> : phase === "aujourdhui" ? <Pill tone="accent">Aujourd&apos;hui</Pill> : phase === "a_venir" ? <Pill>À venir</Pill> : null}
-            {m.start ? <span>{timeLabel(m.start)}</span> : null}
-            {m.category ? <span>{m.category}</span> : null}
-            {shortPlace(m.location) ? <span>{shortPlace(m.location)}</span> : null}
-            {m.homeAway === "away" ? <span>à l&apos;extérieur</span> : null}
-            {miss.length ? <span style={{ color: "var(--adm-warn)" }}>Manque : {miss.join(", ")}</span> : null}
-          </span>
-        </span>
-      </Link>
-    </li>
-  );
-}
 
 /** « Comment vont nos matchs cette saison, et qu'est-ce qu'on doit travailler en pratique ? » */
 export default async function OurMatchesPage({ searchParams }: { searchParams: Promise<{ vue?: string; saison?: string }> }) {
@@ -151,6 +100,16 @@ export default async function OurMatchesPage({ searchParams }: { searchParams: P
             </div>
           </section>
 
+          <MatchBrowser
+            matches={cards.map((c) => toBrowserMatch(c, today, (m) => `/admin/matchs/resultats/${m.id}`, missingFor(c, today)))}
+            emptyPlayed={
+              <>
+                Aucun match encore cette saison. Un match entré dans <Link href="/admin/entraineurs/activites" style={{ color: "var(--adm-accent)" }}>Entraînements</Link> (type Match ou Tournoi) ou une plage vendue dans{" "}
+                <Link href="/admin/matchs" style={{ color: "var(--adm-accent)" }}>Vente de matchs</Link> apparaît ici tout seul.
+              </>
+            }
+          />
+
           <section className="mda-card">
             <LessonsView
               lessons={recent.lessons}
@@ -172,46 +131,6 @@ export default async function OurMatchesPage({ searchParams }: { searchParams: P
                 ) : null
               }
             />
-          </section>
-
-          {upcoming.length ? (
-            <section className="mda-card-flush">
-              <div className="mda-card-head">
-                <h2 className="mda-h2">Aujourd&apos;hui et à venir</h2>
-                <Pill>{upcoming.length}</Pill>
-              </div>
-              <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-                {upcoming.map((m) => (
-                  <MatchRow key={m.id} m={m} today={today} />
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          <section className="mda-card-flush">
-            <div className="mda-card-head">
-              <h2 className="mda-h2">Matchs joués</h2>
-              <Pill tone={toComplete ? "warn" : undefined}>{played.length}</Pill>
-            </div>
-            {played.length ? (
-              <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-                {played.map((m) => (
-                  <MatchRow key={m.id} m={m} today={today} />
-                ))}
-              </ul>
-            ) : (
-              <p className="mda-sub" style={{ padding: "0 20px 16px", margin: 0 }}>
-                Aucun match joué encore cette saison. Un match entré dans{" "}
-                <Link href="/admin/entraineurs/activites" style={{ color: "var(--adm-accent)" }}>
-                  Entraînements
-                </Link>{" "}
-                (type Match ou Tournoi) ou une plage vendue dans{" "}
-                <Link href="/admin/matchs" style={{ color: "var(--adm-accent)" }}>
-                  Vente de matchs
-                </Link>{" "}
-                apparaît ici tout seul.
-              </p>
-            )}
           </section>
 
           <p className="mda-sub" style={{ margin: 0 }}>

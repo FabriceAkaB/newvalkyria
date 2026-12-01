@@ -1,3 +1,5 @@
+import { getLogoFinder } from "@/lib/club-logos";
+import { isUnknownOpponent, teamKey } from "@/lib/match-faces-core";
 import { CLUB_ID } from "@/lib/club";
 import {
   analysisIsEmpty,
@@ -112,13 +114,15 @@ function mergedAnalysis(primary: unknown, fallback: unknown): MatchAnalysis {
 async function loadAll(): Promise<Loaded> {
   const [acts, sold, slotResults, details, lineup, segments, evals] = await Promise.all([
     allRows(() => db().from("coach_activities").select("id, activity_date, start_time, end_time, location, category, activity_type, title, video_url, organization").in("activity_type", ["Match", "Tournoi"]).order("activity_date")),
-    listMatches().then((all) => all.filter((m) => m.bookingStatus === "paid")),
+    listMatches().then((all) => all.filter((m) => m.bookingStatus === "paid" && !m.internalTeams)),
     allRows(() => db().from("match_slot_results").select("*").eq("club_id", CLUB_ID)),
     allRows(() => db().from("match_details").select("*")),
     allRows(() => db().from("match_lineup_slots").select("activity_id, registration_id")),
     allRows(() => db().from("match_playtime_segments").select("activity_id, registration_id")),
     allRows(() => db().from("match_player_evaluations").select("activity_id, registration_id"))
   ]);
+  const logoOf = await getLogoFinder().catch(() => () => null);
+  const { data: films } = await db().from("match_videos").select("id, title, status, match_date, activity_id, team:mcs_teams(name)").eq("club_id", CLUB_ID).eq("kind", "match").in("status", ["pret", "importation", "traitement"]);
 
   const detailsBy = new Map<string, any>(details.map((d: any) => [d.activity_id, d]));
   const resultsBy = new Map<string, any>(slotResults.map((r: any) => [r.match_slot_id, r]));
@@ -159,8 +163,8 @@ async function loadAll(): Promise<Loaded> {
       category: ourTeamLabel(slot?.ourTeam) ?? categoryLabel(a.category),
       location: a.location ?? slot?.location ?? null,
       field: slot?.field ?? null,
-      opponent: d?.opponent_name?.trim() || sr?.opponent_name || tidyOpponent(slot?.opponent) || fixture?.opponent || (a.activity_type === "Tournoi" ? a.title?.trim() || null : null),
-      opponentLogo: d?.opponent_logo_url ?? sr?.opponent_logo_url ?? slot?.opponentLogo ?? null,
+      opponent: (isUnknownOpponent(d?.opponent_name) ? null : d?.opponent_name?.trim()) || sr?.opponent_name || tidyOpponent(slot?.opponent) || fixture?.opponent || (a.activity_type === "Tournoi" ? a.title?.trim() || null : null),
+      opponentLogo: d?.opponent_logo_url ?? sr?.opponent_logo_url ?? slot?.opponentLogo ?? logoOf(isUnknownOpponent(d?.opponent_name) ? sr?.opponent_name || slot?.opponent || fixture?.opponent : d?.opponent_name),
       homeAway: d ? (d.home_away === "away" ? "away" : "home") : fixture?.homeAway ?? "home",
       status,
       scoreUs,
@@ -190,7 +194,7 @@ async function loadAll(): Promise<Loaded> {
       location: s.location,
       field: s.field,
       opponent: sr?.opponent_name || tidyOpponent(s.opponent),
-      opponentLogo: sr?.opponent_logo_url ?? s.opponentLogo ?? null,
+      opponentLogo: sr?.opponent_logo_url ?? s.opponentLogo ?? logoOf(sr?.opponent_name || s.opponent),
       homeAway: "home",
       status: (sr?.status as MatchStatus) ?? "scheduled",
       scoreUs: sr?.final_score_us ?? null,
@@ -206,6 +210,13 @@ async function loadAll(): Promise<Loaded> {
     });
   }
   cards.sort((x, y) => x.date.localeCompare(y.date) || (x.start ?? "").localeCompare(y.start ?? ""));
+  // Les vidéos Veo : rangées sur l'activité, sinon le match filmé ce jour-là par la même équipe.
+  for (const c of cards) {
+    if (c.organization) continue;
+    const mine = ((films ?? []) as any[]).filter((v) => (v.activity_id ? v.activity_id === c.activityId : v.team?.name && day(v.match_date) === c.date && teamKey(v.team.name) === teamKey(c.category)));
+    c.filmed = mine.filter((v) => v.status === "pret").map((v) => ({ id: v.id as string, title: String(v.title) }));
+    c.filmPending = !c.filmed.length && mine.length > 0;
+  }
   return { cards, slots: slotsBy, details: detailsBy };
 }
 

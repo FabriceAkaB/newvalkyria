@@ -1,3 +1,5 @@
+import { MatchBubbles } from "@/components/match-bubbles";
+import { getMatchFaces } from "@/lib/match-faces";
 import Link from "next/link";
 
 import { ConsultantShell, frDay, frTime, todayMontreal } from "@/components/consultant-shell";
@@ -17,12 +19,13 @@ const shift = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`
 export default async function ConsultantHome() {
   const coachId = await requireConsultant();
   const today = todayMontreal();
-  const [coach, items, reviews, theme, videos] = await Promise.all([
+  const [coach, items, reviews, theme, videos, faces] = await Promise.all([
     getCoach(coachId),
     getConsultantCalendar(shift(today, -30), shift(today, 10)),
     listReviews({ coachId }),
     getThemeForDate(SEASON_DB_ID, new Date(`${today}T12:00:00`)).catch(() => null),
-    videosForCoach({ allPractices: true }).catch(() => [])
+    videosForCoach({ allPractices: true }).catch(() => []),
+    getMatchFaces().catch(() => null)
   ]);
   const reviewed = new Set(reviews.map((r) => r.activityId));
   const coming = items.filter((i) => i.date >= today && i.kind !== "privee").slice(0, 8);
@@ -30,10 +33,12 @@ export default async function ConsultantHome() {
   const pastPractices = items.filter((i) => i.date < today && i.kind === "pratique" && i.activityId).reverse().slice(0, 8);
   const row = (i: (typeof items)[number], past: boolean) => {
     const filmed = videos.some((v) => v.date === i.date && v.kind === (i.kind === "match" ? "match" : "pratique"));
+    const face = i.kind === "match" ? faces?.byActivity(i.activityId) ?? null : null;
     const body = (
       <>
+        {i.kind === "match" ? <MatchBubbles opponent={face?.opponent ?? null} logo={face?.logo} size={36} /> : null}
         <span className="mda-task-body">
-          <span className="mda-task-title" style={{ display: "block", fontWeight: 600 }}>{i.label}</span>
+          <span className="mda-task-title" style={{ display: "block", fontWeight: 600 }}>{i.label}{face && !i.label.includes(face.opponent ?? "") ? ` contre ${face.opponent}` : ""}</span>
           <span className="mda-task-meta">
             <span>{frDay(i.date)}, {frTime(i.start)}</span>
             <span>{i.kind === "match" ? "Match" : "Pratique"}</span>

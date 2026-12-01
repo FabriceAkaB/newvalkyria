@@ -510,6 +510,7 @@ export interface BulletinMatch {
   activityId: string;
   date: string;
   opponent: string | null;
+  opponentLogo?: string | null;
   /** Minutes jouées (sommaire de la gestion du match), null si le temps de jeu n'a pas été noté. */
   minutes: number | null;
   /** Postes joués, du plus long au plus court (noms complets). */
@@ -523,7 +524,7 @@ export interface BulletinMatch {
 export function bulletinMatches(
   playerId: string,
   input: {
-    matches: { activityId: string; date: string; opponent: string | null; summary: GameSummary | null }[];
+    matches: { activityId: string; date: string; opponent: string | null; opponentLogo?: string | null; summary: GameSummary | null }[];
     evaluations: { activityId: string; coach: string; score: number | null; strengths: string | null; toImprove: string | null; comment: string | null }[];
     from: string;
     to: string;
@@ -539,6 +540,7 @@ export function bulletinMatches(
         activityId: m.activityId,
         date: m.date,
         opponent: m.opponent,
+        ...(m.opponentLogo ? { opponentLogo: m.opponentLogo } : {}),
         minutes: line ? Math.round(line.played / 60000) : null,
         positions: line ? line.byPosition.map((x) => POSTE_NAMES[x.code] ?? x.code) : [],
         scoreOn10: scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10 : null,

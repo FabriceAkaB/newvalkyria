@@ -1,3 +1,5 @@
+import { MatchBubbles } from "@/components/match-bubbles";
+import { getMatchFaces } from "@/lib/match-faces";
 import { CoachTopbar } from "@/components/coach-topbar";
 import { MatchPlayer } from "@/components/match-player";
 import { isConsultantSession, requireCoach } from "@/lib/coach-auth";
@@ -14,22 +16,28 @@ const mins = (s: number | null) => (s ? `${Math.round(s / 60)} min` : "");
  *  30 jours (le temps d'écrire ses notes sur les joueuses), puis elles se ferment. */
 export default async function CoachVideosPage() {
   const coachId = await requireCoach({ consultant: true });
-  const [coach, videos] = await Promise.all([getCoach(coachId), videosForCoach({ allPractices: await isConsultantSession() }).catch(() => [])]);
+  const [coach, faces, videos] = await Promise.all([getCoach(coachId), getMatchFaces().catch(() => null), videosForCoach({ allPractices: await isConsultantSession() }).catch(() => [])]);
   const matches = videos.filter((v) => v.kind === "match");
   const practices = videos.filter((v) => v.kind === "pratique");
   // Un aperçu par vidéo (image, titre, date, durée) ; un clic ouvre le lecteur, ses périodes et ses temps forts.
-  const Row = ({ v }: { v: (typeof videos)[number] }) => (
+  const Row = ({ v }: { v: (typeof videos)[number] }) => {
+    const face = v.kind === "match" ? faces?.byActivity(v.activityId) ?? faces?.byDay(v.date, v.teamName) ?? null : null;
+    return (
     <div className="coach-card" style={{ padding: 12, display: "grid", gap: 10, alignContent: "start" }}>
       <MatchPlayer id={v.id} endpoint={`/api/coach/videos/${v.id}`} label={`Regarder ${v.teamName ?? v.title}`} poster={v.poster} />
-      <div>
-        <p style={{ margin: 0, fontWeight: 600 }}>{v.teamName ?? v.title}</p>
+      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+        {v.kind === "match" ? <MatchBubbles opponent={face?.opponent ?? null} logo={face?.logo} size={40} /> : null}
+        <div style={{ minWidth: 0 }}>
+        <p style={{ margin: 0, fontWeight: 600 }}>{v.teamName ?? v.title}{face?.opponent ? ` contre ${face.opponent}` : ""}</p>
         <p className="coach-muted" style={{ margin: 0, fontSize: "0.8rem" }}>
           {day(v.date)} {mins(v.duration_s) ? `· ${mins(v.duration_s)}` : ""} {v.goals ? `· ${v.goals} but${v.goals > 1 ? "s" : ""}` : ""}
           {v.closesOn ? ` · ouverte jusqu'au ${day(v.closesOn)}` : ""}
         </p>
+        </div>
       </div>
     </div>
-  );
+    );
+  };
   const grid = { display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))" } as const;
   return (
     <>

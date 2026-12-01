@@ -1,5 +1,6 @@
 "use client";
 
+import { ClubBubble, MatchBubbles } from "@/components/match-bubbles";
 import { ArrowLeftRight, Check, ClipboardList, Minus, Pause, Play, Plus, Settings2, SkipForward, Timer, UserRound, X } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
@@ -387,6 +388,7 @@ function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchCont
         summary={summary && summary.durationMs === local.durationMs ? { ...local, players: local.players } : local}
         team={context.team}
         opponent={context.opponent}
+        logo={context.opponentLogo ?? null}
         saved={!dirty}
         syncError={syncError}
         onReopen={() => update((g, t) => reopenGame(g, t))}
@@ -451,9 +453,9 @@ function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchCont
       <div className="km-bar">
         <div className="km-bar__left">
           <div className="km-bar__score" aria-label="Pointage">
-            <ScoreSide label="Nous" value={game.score.us} onPlus={() => update((g, t) => goal(g, "us", 1, t))} onMinus={() => update((g, t) => goal(g, "us", -1, t))} />
+            <ScoreSide label="Nous" bubble={<ClubBubble name="New Valkyria" ours size={30} />} value={game.score.us} onPlus={() => update((g, t) => goal(g, "us", 1, t))} onMinus={() => update((g, t) => goal(g, "us", -1, t))} />
             <span style={{ fontSize: "1.4rem", opacity: 0.6 }}>:</span>
-            <ScoreSide label="Eux" value={game.score.them} onPlus={() => update((g, t) => goal(g, "them", 1, t))} onMinus={() => update((g, t) => goal(g, "them", -1, t))} />
+            <ScoreSide label="Eux" bubble={<ClubBubble name={context.opponent} logo={context.opponentLogo} size={30} />} value={game.score.them} onPlus={() => update((g, t) => goal(g, "them", 1, t))} onMinus={() => update((g, t) => goal(g, "them", -1, t))} />
           </div>
         </div>
         <div className="km-bar__clock">
@@ -630,10 +632,10 @@ function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchCont
 }
 
 
-function ScoreSide({ label, value, onPlus, onMinus }: { label: string; value: number; onPlus: () => void; onMinus: () => void }) {
+function ScoreSide({ label, bubble, value, onPlus, onMinus }: { label: string; bubble: React.ReactNode; value: number; onPlus: () => void; onMinus: () => void }) {
   return (
     <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
-      <span className="km-bar__team" title={label}>{label}</span>
+      <span className="km-bar__team" title={label} aria-label={label} style={{ overflow: "visible", opacity: 1 }}>{bubble}</span>
       <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
         <button type="button" className="km-iconbtn" style={{ width: 32, height: 44 }} aria-label={`Enlever un but : ${label}`} onClick={onMinus}>
           <Minus size={14} />
@@ -840,7 +842,10 @@ function GameSetup({ context, onStart }: { context: KioskMatchContext; onStart: 
     <div style={{ display: "grid", gap: 12 }}>
       <div className="km-card">
         <p className="km-muted" style={{ margin: 0 }}>{context.when.charAt(0).toUpperCase() + context.when.slice(1)}</p>
-        <h2 style={{ marginTop: 4 }}>{context.title}</h2>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 6 }}>
+          <MatchBubbles opponent={context.opponent} logo={context.opponentLogo} size={56} />
+          <h2 style={{ margin: 0 }}>{context.title}</h2>
+        </div>
         {context.location && <p className="km-muted">{context.location}</p>}
       </div>
       <div className="km-card" style={{ display: "grid", gap: 14 }}>
@@ -1004,9 +1009,9 @@ function SettingsPanel({ context, game, onClose, update }: { context: KioskMatch
 
 /* ── Sommaire ── */
 
-function GameSummaryView({ summary, team, opponent, saved, syncError, onReopen, onNew }: { summary: GameSummary; team: string; opponent: string | null; saved: boolean; syncError: string | null; onReopen: () => void; onNew: () => void }) {
+function GameSummaryView({ summary, team, opponent, logo, saved, syncError, onReopen, onNew }: { summary: GameSummary; team: string; opponent: string | null; logo: string | null; saved: boolean; syncError: string | null; onReopen: () => void; onNew: () => void }) {
   const online = useOnline();
-  return <GameSummaryTable summary={summary} team={team} opponent={opponent} footer={
+  return <GameSummaryTable summary={summary} team={team} opponent={opponent} logo={logo} footer={
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
       <span className="km-muted" style={{ margin: 0, color: syncError ? "var(--adm-bad)" : undefined }}>
         {syncError ?? (saved ? "Sommaire enregistré : il est dans l'admin (Matchs › Résultats) et la fiche du match." : online ? "Enregistrement du sommaire…" : "Hors réseau : le sommaire part dès que le réseau revient.")}
@@ -1022,14 +1027,17 @@ function GameSummaryView({ summary, team, opponent, saved, syncError, onReopen, 
 const KIND_LABEL: Record<string, string> = { changement: "Changement", echange: "Échange de postes", formation: "Formation", sortie: "Sortie", "but-nous": "But pour nous", "but-eux": "But contre", periode: "Mi-temps (nouvelle période)" };
 
 /** Le sommaire du temps de jeu (borne et admin). */
-export function GameSummaryTable({ summary, team, opponent, footer }: { summary: GameSummary; team: string; opponent: string | null; footer?: React.ReactNode }) {
+export function GameSummaryTable({ summary, team, opponent, logo = null, ourName, footer }: { summary: GameSummary; team: string; opponent: string | null; logo?: string | null; ourName?: string | null; footer?: React.ReactNode }) {
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <div className="km-card">
         <p className="km-label">Sommaire du match</p>
-        <h2>
-          {team} {summary.score.us} · {summary.score.them} {opponent ?? "Adversaire"}
-        </h2>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <MatchBubbles opponent={opponent} logo={logo} ourName={ourName} size={44} />
+          <h2 style={{ margin: 0 }}>
+            {team} {summary.score.us} · {summary.score.them} {opponent ?? "Adversaire"}
+          </h2>
+        </div>
         <p className="km-muted">
           {summary.format} joueuses · {summary.formation} · {summary.periods} période{summary.periods > 1 ? "s" : ""} · {mmss(summary.durationMs)} de jeu
         </p>

@@ -1,3 +1,4 @@
+import { MatchBubbles } from "@/components/match-bubbles";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -58,9 +59,14 @@ export default async function ConsultantActivityPage({ params }: { params: Promi
 }
 
 function Videos({ videos }: { videos: { id: string; title: string }[] }) {
-  if (!videos.length) return null;
+  if (!videos.length) return (
+    <section className="mda-card" id="video">
+      <h2 className="mda-h2" style={{ margin: 0 }}>Vidéo</h2>
+      <p className="mda-sub" style={{ margin: "4px 0 0" }}>Pas de vidéo.</p>
+    </section>
+  );
   return (
-    <section className="mda-card" style={{ display: "grid", gap: 10 }}>
+    <section className="mda-card" id="video" style={{ display: "grid", gap: 10, scrollMarginTop: 80 }}>
       <h2 className="mda-h2" style={{ margin: 0 }}>Vidéo</h2>
       {videos.map((v) => <MatchPlayer key={v.id} id={v.id} endpoint={`/api/coach/videos/${v.id}`} label={`Regarder ${v.title}`} />)}
     </section>
@@ -183,13 +189,14 @@ async function MatchBody({ a, coachId }: { a: ConsultantActivity; coachId: strin
     <>
       {m && (hasScore(m) || m.summary || m.opponent) ? (
         <section className="mda-card" style={{ display: "grid", gap: 8 }}>
+          <MatchBubbles opponent={m.opponent} logo={m.opponentLogo} ourName={m.ourName} size={56} />
           <p className="mda-h2" style={{ margin: 0 }}>{m.category ?? m.ourName} {hasScore(m) ? `${m.scoreUs} à ${m.scoreThem}` : "contre"} {m.opponent ?? "adversaire à confirmer"}</p>
           {m.summary ? <p style={{ margin: 0, whiteSpace: "pre-line" }}>{m.summary}</p> : null}
         </section>
       ) : null}
       <Videos videos={videos} />
       {sheet && !sheet.lessons.empty ? <section className="mda-card"><LessonsView lessons={sheet.lessons} /></section> : null}
-      {summary ? <section className="mda-card" style={{ display: "grid", gap: 12 }}><h2 className="mda-h2" style={{ margin: 0 }}>Temps de jeu et changements</h2><GameSummaryTable summary={summary} team={a.category || "Nous"} opponent={m?.opponent ?? null} /></section> : null}
+      {summary ? <section className="mda-card" style={{ display: "grid", gap: 12 }}><h2 className="mda-h2" style={{ margin: 0 }}>Temps de jeu et changements</h2><GameSummaryTable summary={summary} team={a.category || "Nous"} opponent={m?.opponent ?? null} logo={m?.opponentLogo} ourName={m?.ourName} /></section> : null}
       {sheet?.roster.length ? (
         <section className="mda-card-flush">
           <div className="mda-card-head"><h2 className="mda-h2">Les joueuses et les évaluations des éducateurs</h2></div>

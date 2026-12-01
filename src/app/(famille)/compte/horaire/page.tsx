@@ -1,5 +1,7 @@
+import { MatchBubbles } from "@/components/match-bubbles";
+import { getLogoFinder } from "@/lib/club-logos";
 import type { Metadata } from "next";
-import { CalendarClock, Goal, MapPin } from "lucide-react";
+import { CalendarClock, MapPin } from "lucide-react";
 import Link from "next/link";
 
 import { Container } from "@/components/container";
@@ -17,10 +19,10 @@ function Where({ item }: { item: ScheduleItem }) {
   return (
     <small style={{ display: "flex", alignItems: "flex-start", gap: 4, marginTop: 2 }}>
       <MapPin aria-hidden strokeWidth={1.75} style={{ width: 14, height: 14, marginTop: 1, color: "var(--adm-text-3)" }} />
-      <span>
+      <span style={{ minWidth: 0 }}>
         {item.place ? <>{item.place}{item.address ? " · " : ""}</> : null}
         {item.address ? (
-          <a href={mapsUrl(item.address)} target="_blank" rel="noopener noreferrer" className="parent-link">
+          <a href={mapsUrl(item.address)} target="_blank" rel="noopener noreferrer" className="parent-link" style={{ whiteSpace: "normal" }}>
             {item.address}
           </a>
         ) : null}
@@ -29,14 +31,13 @@ function Where({ item }: { item: ScheduleItem }) {
   );
 }
 
-function Row({ item, today }: { item: ScheduleItem; today: string }) {
+function Row({ item, today, logo = null }: { item: ScheduleItem; today: string; logo?: string | null }) {
   const hours = fmtHours(item.start, item.end);
-  const Icon = item.kind === "match" ? Goal : CalendarClock;
   const what = item.kind === "match" ? (item.opponent ? `Match contre ${item.opponent}` : item.title || "Match") : item.title || "Pratique";
   return (
     <li style={{ alignItems: "flex-start" }}>
-      <Icon aria-hidden strokeWidth={1.75} style={{ marginTop: 2 }} />
-      <span>
+      {item.kind === "match" ? <MatchBubbles opponent={item.opponent} logo={logo} size={32} /> : <CalendarClock aria-hidden strokeWidth={1.75} style={{ marginTop: 2 }} />}
+      <span style={{ flex: "1 1 0", minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)", overflowWrap: "anywhere" }}>
         <span style={{ fontWeight: 600 }}>
           {fmtDay(item.date, today)}
           {hours ? ` · ${hours}` : ""}
@@ -58,6 +59,7 @@ export default async function HorairePage() {
   const userId = await requireParentUserId();
   const family = await getFamilyRegistrations(userId);
   const schedules = await getFamilySchedule(family.map((f) => f.registrationId)).catch(() => []);
+  const logoOf = await getLogoFinder().catch(() => () => null);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: CLUB.timezone });
 
   return (
@@ -98,7 +100,7 @@ export default async function HorairePage() {
             {s.matches.length ? (
               <ul className="fam-list">
                 {s.matches.map((m) => (
-                  <Row key={`${m.date}|${m.start}|${m.group}`} item={m} today={today} />
+                  <Row key={`${m.date}|${m.start}|${m.group}`} item={m} today={today} logo={logoOf(m.opponent)} />
                 ))}
               </ul>
             ) : (

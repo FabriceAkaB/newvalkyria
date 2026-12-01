@@ -1,3 +1,4 @@
+import { MatchBubbles } from "@/components/match-bubbles";
 import Link from "next/link";
 
 import { EntityDocuments } from "@/components/admin-entity-documents";
@@ -52,7 +53,7 @@ interface Props {
   /** Faux pour un assistant : pas de rapport à remplir, seulement sa présence. */
   reportsRequired?: boolean;
   /** Matchs de l'Académie des 30 derniers jours : finir son évaluation après le match, en regardant la vidéo. */
-  matchesToEvaluate?: { id: string; date: string; start: string; title: string; opponent: string | null; done: number; total: number }[];
+  matchesToEvaluate?: { id: string; date: string; start: string; title: string; opponent: string | null; opponentLogo?: string | null; done: number; total: number }[];
 }
 
 function FeedbackCard({ f }: { f: CoachFeedback }) {
@@ -181,7 +182,8 @@ export function CoachDashboard({ coachName, today, upcoming, toComplete, lastFee
               <div className="coach-list">
                 {matchesToEvaluate.slice(0, 6).map((m) => (
                   <Link key={m.id} href={`/entraineur/activites/${m.id}/evaluer`} className="coach-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, textDecoration: "none", minHeight: 56 }}>
-                    <span style={{ minWidth: 0 }}>
+                    <MatchBubbles opponent={m.opponent} logo={m.opponentLogo} size={36} />
+                    <span style={{ minWidth: 0, flex: 1 }}>
                       <strong style={{ display: "block", color: "var(--adm-text)" }}>
                         {m.title}
                         {m.opponent ? ` contre ${m.opponent}` : ""}

@@ -1,3 +1,4 @@
+import { MatchBubbles } from "@/components/match-bubbles";
 import "./player-dossier.css";
 
 import { ClipboardList, Eye, Video } from "lucide-react";
@@ -379,13 +380,16 @@ export function PlayerDossierView({ d, canEdit, isVideographer, exercises }: Pro
       {d.matchTimes?.some((m) => m.minutes !== null) ? (
         <div className="pd-card">
           <p className="pd-card__label">Temps de jeu en match (gestion du match sur la borne)</p>
-          <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4 }}>
+          <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 8 }}>
             {d.matchTimes
               .filter((m) => m.minutes !== null)
               .map((m) => (
-                <li key={m.activityId}>
-                  {longDay(m.date)}{m.opponent ? ` contre ${m.opponent}` : ""} · <b>{m.minutes} min</b>
-                  {m.positions.length ? ` · ${m.positions.join(", ")}` : ""}
+                <li key={m.activityId} style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                  <MatchBubbles opponent={m.opponent} logo={m.opponentLogo} size={28} />
+                  <span>
+                    {longDay(m.date)}{m.opponent ? ` contre ${m.opponent}` : ""} · <b>{m.minutes} min</b>
+                    {m.positions.length ? ` · ${m.positions.join(", ")}` : ""}
+                  </span>
                 </li>
               ))}
           </ul>

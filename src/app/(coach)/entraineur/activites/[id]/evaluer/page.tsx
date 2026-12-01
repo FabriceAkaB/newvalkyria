@@ -1,3 +1,5 @@
+import { MatchBubbles } from "@/components/match-bubbles";
+import { getMatchFaces } from "@/lib/match-faces";
 import { notFound } from "next/navigation";
 
 import { CoachTopbar } from "@/components/coach-topbar";
@@ -66,7 +68,8 @@ export default async function EvaluerMatchPage({ params }: { params: Promise<{ i
     .sort((x, y) => `${x.firstName} ${x.lastName}`.localeCompare(`${y.firstName} ${y.lastName}`, "fr"));
 
   const when = new Date(`${date}T12:00:00Z`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-  const opponent = details?.opponent_name ? ` · contre ${details.opponent_name}` : "";
+  const face = (await getMatchFaces().catch(() => null))?.byActivity(id) ?? null;
+  const opponent = face?.opponent ? ` · contre ${face.opponent}` : "";
   const score = details && details.final_score_us !== null && details.final_score_them !== null ? ` · ${details.final_score_us} à ${details.final_score_them}` : "";
 
   return (
@@ -87,7 +90,7 @@ export default async function EvaluerMatchPage({ params }: { params: Promise<{ i
           ) : null}
           <div>
           {videos.length ? null : <p className="coach-sub" style={{ marginBottom: 12 }}>La vidéo du match apparaîtra ici dès qu&apos;elle sera rangée (caméra Veo).</p>}
-          <MatchEvaluationSheet backHref={entry.assigned ? `/entraineur/activites/${id}` : "/entraineur/dashboard"} activityId={id} title={`${a.title || a.category || "Match"}${opponent}${score}`} subtitle={`${when} · ${String(a.start_time).slice(0, 5).replace(":", " h ")}`} players={players} />
+          <MatchEvaluationSheet header={<div style={{ marginBottom: 12 }}><MatchBubbles opponent={face?.opponent ?? null} logo={face?.logo} size={56} /></div>} backHref={entry.assigned ? `/entraineur/activites/${id}` : "/entraineur/dashboard"} activityId={id} title={`${a.title || a.category || "Match"}${opponent}${score}`} subtitle={`${when} · ${String(a.start_time).slice(0, 5).replace(":", " h ")}`} players={players} />
           </div>
           </div>
         </div>

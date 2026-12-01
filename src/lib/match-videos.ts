@@ -276,6 +276,8 @@ export interface FamilyVideo {
   duration_s: number | null;
   poster: string | null;
   goals: number;
+  activityId?: string | null;
+  opponent?: string | null;
   /** Pourquoi la famille voit ce match (« Dalie joue dans l'équipe 2016-2017 AV »). */
   because?: string;
 }
@@ -287,7 +289,7 @@ export async function videosForParent(userId: string): Promise<{ verified: boole
   const girls = await girlsOfParent(userId, base);
   return {
     verified,
-    videos: await Promise.all(all.map((v) => ({ v, r: videoReason(v, girls, base) })).filter((x) => x.r).map(async ({ v, r }) => ({ because: r!.text, id: v.id, date: v.match_date, title: v.title, teamName: v.teamName, duration_s: v.duration_s, poster: await posterOf(v), goals: v.highlights.filter((h) => h.type === "goal").length })))
+    videos: await Promise.all(all.map((v) => ({ v, r: videoReason(v, girls, base) })).filter((x) => x.r).map(async ({ v, r }) => ({ because: r!.text, id: v.id, activityId: v.activity_id, opponent: (v as { opponent?: string | null }).opponent ?? null, date: v.match_date, title: v.title, teamName: v.teamName, duration_s: v.duration_s, poster: await posterOf(v), goals: v.highlights.filter((h) => h.type === "goal").length })))
   };
 }
 
@@ -344,7 +346,7 @@ export async function videosForCoach(opts: { allPractices?: boolean } = {}): Pro
   return Promise.all(
     open.map(async (v) => {
       const d = v.match_date ?? String(v.created_at).slice(0, 10);
-      return { id: v.id, kind: v.kind, date: v.match_date, title: v.title, teamName: v.teamName, duration_s: v.duration_s, poster: await posterOf(v), goals: v.highlights.filter((h) => h.type === "goal").length, closesOn: v.kind === "pratique" && !opts.allPractices ? new Date(Date.parse(`${d}T12:00:00Z`) + PRACTICE_VIDEO_DAYS * 86_400_000).toISOString().slice(0, 10) : null };
+      return { id: v.id, activityId: v.activity_id, opponent: (v as { opponent?: string | null }).opponent ?? null, kind: v.kind, date: v.match_date, title: v.title, teamName: v.teamName, duration_s: v.duration_s, poster: await posterOf(v), goals: v.highlights.filter((h) => h.type === "goal").length, closesOn: v.kind === "pratique" && !opts.allPractices ? new Date(Date.parse(`${d}T12:00:00Z`) + PRACTICE_VIDEO_DAYS * 86_400_000).toISOString().slice(0, 10) : null };
     })
   );
 }

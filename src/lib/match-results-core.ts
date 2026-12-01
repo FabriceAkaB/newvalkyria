@@ -50,6 +50,10 @@ export interface MatchCard {
   ourName: string;
   /** Organisation d'un match hors Académie (coach_activities.organization), sinon null. */
   organization: string | null;
+  /** Vidéos Veo prêtes de ce match. */
+  filmed?: { id: string; title: string }[];
+  /** Une vidéo Veo existe mais n'est pas encore prête. */
+  filmPending?: boolean;
 }
 
 export const OUR_NAME = "New Valkyria";
@@ -381,12 +385,12 @@ export function recordHeadline(r: SeasonRecord): string {
 }
 
 /** Ce qui manque à la fiche d'un match joué. */
-export function missingFor(m: Pick<MatchCard, "date" | "status" | "scoreUs" | "scoreThem" | "summary" | "videoUrl" | "videoPath" | "activityVideoUrl">, today: string): ("score" | "résumé" | "vidéo")[] {
+export function missingFor(m: Pick<MatchCard, "date" | "status" | "scoreUs" | "scoreThem" | "summary" | "videoUrl" | "videoPath" | "activityVideoUrl"> & Pick<Partial<MatchCard>, "filmed">, today: string): ("score" | "résumé" | "vidéo")[] {
   if (phaseOf(m, today) !== "joue") return [];
   const out: ("score" | "résumé" | "vidéo")[] = [];
   if (!hasScore(m)) out.push("score");
   if (!m.summary?.trim()) out.push("résumé");
-  if (!m.videoUrl && !m.videoPath && !m.activityVideoUrl) out.push("vidéo");
+  if (!m.videoUrl && !m.videoPath && !m.activityVideoUrl && !m.filmed?.length) out.push("vidéo");
   return out;
 }
 

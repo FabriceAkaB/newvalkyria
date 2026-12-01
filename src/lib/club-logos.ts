@@ -1,3 +1,5 @@
+import { clubPart, findLogo, isUnknownOpponent } from "@/lib/match-faces-core";
+import { orgKey } from "@/lib/match-slots-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Logos des clubs qui réservent des matchs : un logo par club (org_key), ajouté par JP dans l'admin et montré partout
@@ -57,4 +59,11 @@ export async function clearClubLogo(profileId: string): Promise<void> {
 export async function getClubLogos(): Promise<Map<string, string>> {
   const { data } = await db().from("match_team_profiles").select("org_key, logo_url").not("logo_url", "is", null);
   return new Map(((data ?? []) as any[]).map((r) => [r.org_key, r.logo_url]));
+}
+
+/** Le logo d'un club d'après son nom, où qu'il soit écrit (MonClubSportif, fiche du match, réservation). */
+export async function getLogoFinder(): Promise<(name: string | null | undefined) => string | null> {
+  const { data } = await db().from("match_team_profiles").select("org_key, logo_url");
+  const clubs = ((data ?? []) as any[]).map((r) => ({ key: String(r.org_key ?? ""), logo: (r.logo_url as string | null) ?? null }));
+  return (name) => (isUnknownOpponent(name) ? null : findLogo(orgKey(clubPart(name)), clubs));
 }

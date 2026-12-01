@@ -1,11 +1,14 @@
+import { MatchPlayer } from "@/components/match-player";
+import { ClubBubble } from "@/components/match-bubbles";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AdminTopbar } from "@/components/admin-topbar";
 import { Pill } from "@/components/mandalart/ui";
-import { ApplyLessonsButton, CreateMatchActivity, Crest, LessonsView, MatchSheetForm, VideoUpload } from "@/components/match-results-admin";
+import { ApplyLessonsButton, CreateMatchActivity, LessonsView, MatchSheetForm, VideoUpload } from "@/components/match-results-admin";
 import { requireAdmin } from "@/lib/admin-auth";
 import {
+  OUR_NAME,
   OUTCOME_LABEL,
   OUTCOME_TONE,
   evalLabel,
@@ -119,7 +122,7 @@ export default async function MatchSheetPage({ params }: { params: Promise<{ id:
           <section className="mda-card" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 12 }}>
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, textAlign: "center", minWidth: 0 }}>
-                <Crest name={m.ourName} ours size={56} />
+                <ClubBubble name={m.ourName} ours={m.ourName === OUR_NAME} size={72} />
                 <span style={{ fontWeight: 600, color: "var(--adm-text)", fontSize: "0.95rem" }}>{m.ourName}</span>
                 {m.category ? <span className="mda-muted" style={{ fontSize: "0.78rem" }}>{m.category}</span> : null}
               </div>
@@ -132,7 +135,7 @@ export default async function MatchSheetPage({ params }: { params: Promise<{ id:
                 </div>
               </div>
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, textAlign: "center", minWidth: 0 }}>
-                <Crest name={opp} logo={m.opponentLogo} size={56} />
+                <ClubBubble name={opp} logo={m.opponentLogo} size={72} />
                 <span style={{ fontWeight: 600, color: "var(--adm-text)", fontSize: "0.95rem", overflowWrap: "anywhere" }}>{oppClub}</span>
                 <span className="mda-muted" style={{ fontSize: "0.78rem" }}>
                   {oppTeam.length ? `${oppTeam.join(" · ")} · ` : ""}
@@ -233,13 +236,18 @@ export default async function MatchSheetPage({ params }: { params: Promise<{ id:
                 <h2 className="mda-h2">Temps de jeu (gestion du match sur la borne)</h2>
                 <p className="mda-sub" style={{ margin: 0 }}>Qui a joué combien, à quels postes et les changements dans l&apos;ordre, tels que notés pendant le match.</p>
               </div>
-              <GameSummaryTable summary={gameSummary} team={m.category || m.ourName || "Nous"} opponent={m.opponent ?? null} />
+              <GameSummaryTable summary={gameSummary} team={m.category || m.ourName || "Nous"} opponent={m.opponent ?? null} logo={m.opponentLogo} ourName={m.ourName} />
             </section>
           ) : null}
 
-          <section className="mda-card">
+          <section className="mda-card" id="video" style={{ scrollMarginTop: 80 }}>
             <h2 className="mda-h2">Vidéo du match</h2>
-            {hasVideo ? <VideoPlayer url={videoLink} signedUrl={videoSignedUrl} /> : <p className="mda-sub">Pas encore de vidéo. Colle un lien (YouTube non répertorié, Veo, Drive) dans la fiche{canEdit ? ", ou dépose le fichier ici" : ""}.</p>}
+            {m.filmed?.length ? (
+              <div style={{ display: "grid", gap: 10, marginBottom: 8 }}>
+                {m.filmed.map((v) => <MatchPlayer key={v.id} id={v.id} endpoint={`/api/admin/videos-matchs?play=${v.id}`} label={m.filmed!.length > 1 ? `Regarder ${v.title}` : "Regarder le match"} />)}
+              </div>
+            ) : null}
+            {m.filmed?.length && !hasVideo ? null : hasVideo ? <VideoPlayer url={videoLink} signedUrl={videoSignedUrl} /> : <p className="mda-sub">{m.filmPending ? "Vidéo en préparation : elle arrive de la caméra Veo. " : "Pas de vidéo pour ce match. "}Colle un lien (YouTube non répertorié, Veo, Drive) dans la fiche{canEdit ? ", ou dépose le fichier ici" : ""}.</p>}
             {!m.videoUrl && m.activityVideoUrl ? <p className="mda-sub" style={{ marginTop: 8 }}>Lien noté dans l&apos;activité du match (Entraînements).</p> : null}
             {canEdit ? (
               <div style={{ marginTop: 12 }}>

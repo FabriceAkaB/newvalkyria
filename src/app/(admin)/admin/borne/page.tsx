@@ -1,3 +1,4 @@
+import { MatchBubbles } from "@/components/match-bubbles";
 import { AdminTopbar } from "@/components/admin-topbar";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getKioskPractices } from "@/lib/kiosk-practice-repo";
@@ -33,11 +34,14 @@ export default async function KioskHome() {
               <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 600, color: "var(--adm-text)" }}>Match du jour</h2>
               {matches.map((m) => (
                 <div key={m.activityId} className="admin-stat-card" style={{ display: "grid", gap: 12 }}>
-                  <div>
+                  <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+                    <MatchBubbles opponent={m.opponent} logo={m.opponentLogo} size={48} />
+                    <div>
                     <p style={{ margin: 0, fontSize: "1.15rem", fontWeight: 600, color: "var(--adm-text)" }}>
                       {m.start.replace(":", " h ")}{m.end ? ` à ${m.end.replace(":", " h ")}` : ""} · {m.team}{m.opponent ? ` contre ${m.opponent}` : ""}
                     </p>
                     <p style={{ margin: "2px 0 0", color: "var(--adm-text-2)" }}>{m.location || "Lieu à confirmer"}</p>
+                    </div>
                   </div>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                     <a href={`${kioskPath(m.activityId)}&vue=gestion`} className="admin-btn-primary" style={{ textDecoration: "none", minHeight: 44, display: "inline-flex", alignItems: "center" }}>

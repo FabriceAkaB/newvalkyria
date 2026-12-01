@@ -1,3 +1,4 @@
+import { MatchBubbles } from "@/components/match-bubbles";
 import { CircleAlert, Lock } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -222,6 +223,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
           <ul className="nvb-obj">
             {data.matches.map((m) => (
               <li key={m.activityId}>
+                <span style={{ marginRight: 8, verticalAlign: "middle", display: "inline-block" }}><MatchBubbles opponent={m.opponent} logo={m.opponentLogo} size={24} /></span>
                 <strong>{fr(m.date)}{m.opponent ? ` contre ${m.opponent}` : ""}</strong>
                 <span className="nvb-small">
                   {" · "}

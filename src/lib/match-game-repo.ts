@@ -1,3 +1,5 @@
+import type { MatchFace } from "@/lib/match-faces";
+import { isUnknownOpponent } from "@/lib/match-faces-core";
 import { createHash } from "node:crypto";
 
 import { getActivity } from "@/lib/coaches-repo";
@@ -27,6 +29,14 @@ const mcsExpectedOf = (activity: unknown): string[] => {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 };
 
+/** Contre qui, et son logo, par activité (match-faces.ts) ; rien ne bloque la borne si la lecture échoue. */
+async function faceOf(): Promise<(id: string) => MatchFace | null> {
+  return import("@/lib/match-faces")
+    .then((m) => m.getMatchFaces())
+    .then((f) => (id: string) => f.byActivity(id))
+    .catch(() => () => null);
+}
+
 export interface KioskMatch {
   activityId: string;
   date: string;
@@ -35,6 +45,7 @@ export interface KioskMatch {
   location: string;
   team: string;
   opponent: string | null;
+  opponentLogo?: string | null;
 }
 
 /** L'activité du site d'un match MonClubSportif : même jour, à 15 min près, de type Match ou Tournoi. */
@@ -57,11 +68,12 @@ export async function getKioskMatches(date = todayIso()): Promise<KioskMatch[]> 
     .in("type", ["Match", "Tournoi"])
     .order("start_time");
   const out: KioskMatch[] = [];
+  const face = await faceOf();
   for (const e of (data ?? []) as any[]) {
     if (!e.team?.name || /annul/i.test(String(e.title ?? ""))) continue;
     const m = { date, start: String(e.start_time).slice(0, 5), end: e.end_time ? String(e.end_time).slice(0, 5) : null, location: String(e.location ?? ""), team: String(e.team.name), opponent: e.opponent ?? null };
     const activityId = await matchActivityFor(m).catch(() => null);
-    if (activityId && !out.some((x) => x.activityId === activityId)) out.push({ activityId, ...m });
+    if (activityId && !out.some((x) => x.activityId === activityId)) out.push({ activityId, ...m, opponent: face(activityId)?.opponent ?? (isUnknownOpponent(m.opponent) ? null : m.opponent), opponentLogo: face(activityId)?.logo ?? null });
   }
   return out;
 }
@@ -91,6 +103,8 @@ export interface KioskMatchContext {
   title: string;
   team: string;
   opponent: string | null;
+  /** Logo du club adverse (les deux bulles du match). */
+  opponentLogo?: string | null;
   when: string;
   location: string;
   players: KioskMatchPlayer[];
@@ -167,6 +181,8 @@ export async function getMatchKioskContext(activityId: string): Promise<KioskMat
     matchCoaches(activityId, date),
     getMatchEvaluations(activityId).catch(() => [])
   ]);
+  const face = (await faceOf())(activityId);
+  const opponent = face?.opponent ?? (isUnknownOpponent(details?.opponent_name) ? null : (details!.opponent_name as string));
   const evals: KioskMatchContext["evaluations"] = {};
   for (const e of evaluations) {
     (evals[e.coach_id] ??= {})[e.registration_id] = { positionCode: e.position_code, criteria: cleanCriteria(e.criteria), strengths: e.strengths ?? "", toImprove: e.to_improve ?? "", comment: e.comment ?? "" };
@@ -175,9 +191,10 @@ export async function getMatchKioskContext(activityId: string): Promise<KioskMat
   const when = `${new Date(`${date}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })} · ${String(activity.start_time).slice(0, 5).replace(":", " h ")}`;
   return {
     activityId,
-    title: `${team}${details?.opponent_name ? ` contre ${details.opponent_name}` : ""}`,
+    title: `${team}${opponent ? ` contre ${opponent}` : ""}`,
     team,
-    opponent: details?.opponent_name ?? null,
+    opponent,
+    opponentLogo: face?.logo ?? null,
     when,
     location: String(activity.location ?? ""),
     players,
@@ -299,8 +316,9 @@ export async function getPlayerMatches(registrationId: string, from: string, to:
     ...((evals ?? []) as any[]).map((e) => [e.activity_id as string, String(e.activity?.activity_date ?? "").slice(0, 10)] as [string, string])
   ]);
   const det = new Map(((details ?? []) as any[]).map((d) => [d.activity_id as string, d]));
+  const face = await faceOf();
   return bulletinMatches(registrationId, {
-    matches: ids.map((id) => ({ activityId: id, date: dateOf.get(id) ?? "", opponent: det.get(id)?.opponent_name ?? null, summary: (det.get(id)?.game_summary ?? null) as GameSummary | null })),
+    matches: ids.map((id) => ({ activityId: id, date: dateOf.get(id) ?? "", opponent: face(id)?.opponent ?? (isUnknownOpponent(det.get(id)?.opponent_name) ? null : det.get(id)?.opponent_name ?? null), opponentLogo: face(id)?.logo ?? null, summary: (det.get(id)?.game_summary ?? null) as GameSummary | null })),
     evaluations: ((evals ?? []) as any[]).map((e) => ({
       activityId: e.activity_id,
       coach: `${String(e.coach?.first_name ?? "").trim()} ${String(e.coach?.last_name ?? "").trim().charAt(0)}.`.trim(),
@@ -351,6 +369,7 @@ export interface MatchToEvaluate {
   start: string;
   title: string;
   opponent: string | null;
+  opponentLogo?: string | null;
   /** Fiches complètes de cet éducateur / joueuses au match. */
   done: number;
   total: number;
@@ -375,13 +394,14 @@ export async function getMatchesToEvaluate(coachId: string, today = todayIso()):
     db().from("match_convocations").select("activity_id, status").in("activity_id", ids)
   ]);
   const { isSheetComplete } = await import("@/lib/match-evaluation");
+  const face = await faceOf();
   return list.map((a) => {
     const d = ((details ?? []) as any[]).find((x) => x.activity_id === a.id);
     const game = parseGameState(d?.game ?? null);
     const present = ((convs ?? []) as any[]).filter((c) => c.activity_id === a.id && c.status === "confirmed").length;
     const total = game?.roster.length || present || (Array.isArray(a.mcs_expected) ? a.mcs_expected.length : 0);
     const done = ((evals ?? []) as any[]).filter((e) => e.activity_id === a.id && isSheetComplete({ criteria: cleanCriteria(e.criteria), strengths: e.strengths, toImprove: e.to_improve, comment: e.comment })).length;
-    return { id: a.id, date: String(a.activity_date).slice(0, 10), start: String(a.start_time).slice(0, 5), title: String(a.title || a.category || "Match"), opponent: d?.opponent_name ?? null, done, total };
+    return { id: a.id, date: String(a.activity_date).slice(0, 10), start: String(a.start_time).slice(0, 5), title: String(a.title || a.category || "Match"), opponent: face(a.id)?.opponent ?? (isUnknownOpponent(d?.opponent_name) ? null : d.opponent_name), opponentLogo: face(a.id)?.logo ?? null, done, total };
   });
 }
 
