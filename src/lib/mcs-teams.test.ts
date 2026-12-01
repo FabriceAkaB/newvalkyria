@@ -44,6 +44,8 @@ describe("MonClubSportif : équipes, adversaires et conflits", () => {
     expect(slotConflict(slot, teams, events)?.team).toBe("Valkyria 2016");
     expect(slotConflict({ ...slot, birth_year_min: 2013, birth_year_max: 2014 }, teams, events)).toBeNull();
     expect(slotConflict({ ...slot, birth_year_min: null, birth_year_max: null }, teams, events)).toBeNull();
+    // Une activité annulée ne bloque pas la vente.
+    expect(slotConflict(slot, teams, events.map((e) => ({ ...e, title: `ANNULÉE : ${e.title}` })))).toBeNull();
     // Le match de la plage elle-même (dans MonClubSportif) ne la bloque pas.
     const own = [{ team_id: "a", date: "2026-11-07", start: "08:15", end: "09:45", title: "Équipe 2016 vs. À déterminer", type: "Match" }];
     expect(slotConflict(slot, teams, own)).toBeNull();

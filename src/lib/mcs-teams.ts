@@ -75,8 +75,10 @@ export function slotYears(s: SlotForConflict): ((y: number) => boolean) | null {
 export function slotConflict(
   slot: SlotForConflict,
   teams: { id: string; name: string; birth_years: number[]; gender?: string | null }[],
-  events: (McsEventLite & { team_id: string })[]
+  all: (McsEventLite & { team_id: string })[]
 ): { team: string; event: McsEventLite } | null {
+  // Une activité annulée ne bloque jamais la vente (JP, 30 nov. 2026 : la plage du 6 déc. n'était plus offerte).
+  const events = all.filter((e) => !/annul/i.test(`${e.title ?? ""} ${e.opponent ?? ""}`));
   const fits = slotYears(slot);
   if (!fits) return null;
   const g = slot.allowed_gender;
