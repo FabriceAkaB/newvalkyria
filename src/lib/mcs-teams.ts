@@ -78,7 +78,7 @@ export function slotConflict(
   all: (McsEventLite & { team_id: string })[]
 ): { team: string; event: McsEventLite } | null {
   // Une activité annulée ne bloque jamais la vente (JP, 30 nov. 2026 : la plage du 6 déc. n'était plus offerte).
-  const events = all.filter((e) => !/annul/i.test(`${e.title ?? ""} ${e.opponent ?? ""}`));
+  const events = all.filter((e) => !/annul/i.test(String(e.title ?? "")));
   const fits = slotYears(slot);
   if (!fits) return null;
   const g = slot.allowed_gender;
