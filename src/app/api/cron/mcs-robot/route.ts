@@ -32,11 +32,13 @@ export async function GET(request: Request) {
   const surveyReminders = await import("@/lib/surveys-repo").then((m) => m.runSurveyReminders()).catch((e) => ({ sent: 0, failed: 0, error: e instanceof Error ? e.message : "erreur" }));
   // Courriels refusés (rebonds dans info@) : rangés pour qu'Aujourd'hui les montre le jour même.
   const bounces = await syncBounces().catch((e) => ({ found: 0, added: 0, error: e instanceof Error ? e.message : "erreur" }));
+  // En même temps que le robot (chacun sa connexion) : sans ça, seules 2 équipes par heure étaient relues.
+  const membersPromise = import("@/lib/family-access-repo").then((m) => m.refreshTeamMembers({ max: 6, deadline: started + 170_000 })).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
   const synced = await syncStaleTeams(50, 8000).catch(() => 0);
   const robot = await runMcsRobot({ reason: "cron horaire" }).catch((e) => ({ ok: false, error: e instanceof Error ? e.message : "erreur" }));
   // Qui est dans quelle équipe et assignée à quoi : chaque équipe relue aux 3 heures. L'espace famille ne montre un match
   // ou une vidéo que d'après cette liste (JP, 30 nov. 2026).
-  const members = await import("@/lib/family-access-repo").then((m) => m.refreshTeamMembers({ max: 5, deadline: started + 120_000 })).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
+  const members = await membersPromise;
   const reminders = await sendPresenceReminders().catch((e) => ({ sent: 0, error: e instanceof Error ? e.message : "erreur" }));
   // Le soir (22 h et 23 h) : les présences de la journée, jeunes et entraîneurs, entrent dans le site (bulletin, paie).
   const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/Toronto" }));
