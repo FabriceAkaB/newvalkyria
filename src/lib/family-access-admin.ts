@@ -4,7 +4,8 @@
 import { accessReason, matchTeams, teamMismatch, type AccessReason, type GirlAccess } from "@/lib/family-access";
 import { loadAccessBase, loadMatchEvents, type AccessBase, type MatchEventRow, type SeasonPlayer } from "@/lib/family-access-repo";
 import { getFamilySchedule, type GirlSchedule } from "@/lib/family-schedule";
-import { listMatchVideos, videoReason, type MatchVideo } from "@/lib/match-videos";
+import { listMatchVideos, matchesForGirls, videoReason, type MatchVideo } from "@/lib/match-videos";
+import { isUnknownOpponent } from "@/lib/match-faces-core";
 import { MCS_BASE } from "@/lib/mcs-site-map";
 import { listFamilyAccounts } from "@/lib/portal-preview";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -64,7 +65,7 @@ function alertOf(p: SeasonPlayer, g: GirlAccess): string | null {
 export async function getAccessOverview(): Promise<{ rows: AccessRow[]; oldestRead: string | null }> {
   const today = todayIso();
   const [base, vids, accounts] = await Promise.all([loadAccessBase(), listMatchVideos(), accountsByEmail()]);
-  const events = await loadMatchEvents(base.teams.map((t) => t.id), today, shift(today, 62));
+  const events = (await loadMatchEvents(base.teams.map((t) => t.id), today, shift(today, 62))).filter((e) => !isUnknownOpponent(e.opponent));
   const rows = base.players.map((p) => {
     const g = base.girls.get(p.key)!;
     return {
@@ -88,7 +89,7 @@ export interface GirlAccessDetail {
   row: AccessRow;
   emails: string[];
   memberships: { teamName: string; section: "joueuse" | "remplacante"; kind: string; assigned: number; mcsUrl: string | null }[];
-  coming: { date: string; start: string | null; teamName: string; opponent: string | null; because: string }[];
+  played: { date: string; start: string | null; teamName: string; opponent: string | null; because: string; upcoming: boolean; filmed: boolean }[];
   videos: { date: string | null; title: string; because: string }[];
   hiddenVideos: { date: string | null; title: string }[];
   schedule: GirlSchedule | null;
@@ -96,14 +97,12 @@ export interface GirlAccessDetail {
 }
 
 export async function getGirlAccessDetail(key: string): Promise<GirlAccessDetail | null> {
-  const today = todayIso();
   const [base, vids, accounts] = await Promise.all([loadAccessBase(), listMatchVideos(), accountsByEmail()]);
   const p = base.players.find((x) => x.key === key);
   if (!p) return null;
   const g = base.girls.get(p.key)!;
   const team = new Map(base.teams.map((t) => [t.id, t]));
-  const events = await loadMatchEvents(g.memberships.map((m) => m.teamId), today, shift(today, 62));
-  const coming = comingFor(g, events, base);
+  const played = await matchesForGirls([g], base);
   const shown = showable(g, vids, base);
   const schedule = (await getFamilySchedule(p.registrationIds).catch(() => []))[0] ?? null;
   return {
@@ -115,7 +114,7 @@ export async function getGirlAccessDetail(key: string): Promise<GirlAccessDetail
       teams: matchTeams(g),
       reserveIn: g.memberships.filter((m) => m.kind === "match" && m.section === "remplacante").map((m) => m.teamName),
       groups: g.memberships.filter((m) => m.kind !== "match" && m.section === "joueuse").map((m) => m.teamName),
-      upcoming: coming.length,
+      upcoming: played.filter((m) => m.upcoming).length,
       videos: shown.length,
       accounts: accountsOf(p, accounts),
       alert: alertOf(p, g)
@@ -125,7 +124,7 @@ export async function getGirlAccessDetail(key: string): Promise<GirlAccessDetail
       const t = team.get(m.teamId);
       return { teamName: m.teamName, section: m.section, kind: m.kind, assigned: m.eventIds.length, mcsUrl: t?.mcs_team_id && t.mcs_season_id ? `${MCS_BASE}/team/${t.mcs_team_id}/seasons/${t.mcs_season_id}/roster` : null };
     }),
-    coming: coming.map(({ e, r }) => ({ date: e.date, start: e.start, teamName: team.get(e.teamId)?.name ?? "", opponent: e.opponent, because: r.text })),
+    played: played.map((m) => ({ date: m.date, start: m.start, teamName: m.teamName, opponent: m.opponent, because: m.because, upcoming: m.upcoming, filmed: m.videos.length > 0 })),
     videos: shown.map(({ v, r }) => ({ date: v.match_date, title: v.title, because: r.text })),
     hiddenVideos: vids.filter((v) => v.kind === "match" && v.published && v.status === "pret" && !shown.some((s) => s.v.id === v.id)).map((v) => ({ date: v.match_date, title: v.title })),
     schedule,

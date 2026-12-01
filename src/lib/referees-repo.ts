@@ -82,6 +82,8 @@ export interface MatchRow {
   coachCostCents: number;
   /** Match joué à l'interne, entre nos équipes (ex. « 2015 AV c. 2015 INT ») : 0 $ encaissé. Null = pas à l'interne. */
   internalTeams?: string | null;
+  /** Club confirmé, pas encore payé (match_slots.planned_org_key). */
+  planned?: boolean;
   assignments: (Assignment & { referee: Pick<Referee, "id" | "first_name" | "last_name" | "email" | "phone" | "interac_email"> | null })[];
 }
 
@@ -142,9 +144,10 @@ export async function listMatches(opts: { from?: string; to?: string } = {}): Pr
     db().from("referee_assignments").select("*").in("match_slot_id", ids).neq("status", "annule").order("created_at"),
     db().from("referees").select("id, first_name, last_name, email, phone, interac_email").eq("club_id", CLUB_ID)
   ]);
-  const keys = Array.from(new Set(((bookings ?? []) as any[]).map((b) => b.org_key).filter(Boolean)));
-  const { data: logoRows } = keys.length ? await db().from("match_team_profiles").select("org_key, logo_url").in("org_key", keys).not("logo_url", "is", null) : { data: [] };
-  const logoOf = new Map(((logoRows ?? []) as any[]).map((r) => [r.org_key, r.logo_url]));
+  const keys = Array.from(new Set([...((bookings ?? []) as any[]).map((b) => b.org_key), ...((slots ?? []) as any[]).map((s) => s.planned_org_key)].filter(Boolean)));
+  const { data: clubRows } = keys.length ? await db().from("match_team_profiles").select("org_key, org_name, logo_url").in("org_key", keys) : { data: [] };
+  const logoOf = new Map(((clubRows ?? []) as any[]).filter((r) => r.logo_url).map((r) => [r.org_key, r.logo_url]));
+  const nameOf = new Map(((clubRows ?? []) as any[]).map((r) => [r.org_key, r.org_name as string]));
   return (slots ?? []).map((s: any) => {
     const b = (bookings ?? []).find((x: any) => x.slot_id === s.id && x.status === "paid") ?? (bookings ?? []).find((x: any) => x.slot_id === s.id);
     const revenue = b && b.status === "paid" ? (b.price_cents ?? 0) + (b.balance_paid_at ? b.balance_due_cents ?? 0 : 0) : 0;
@@ -159,8 +162,10 @@ export async function listMatches(opts: { from?: string; to?: string } = {}): Pr
       format: s.match_format,
       doubleGroup: s.double_group ?? null,
       ourTeam: s.opponent,
-      opponent: b ? [b.org_name, b.team_label].filter(Boolean).join(" · ") : null,
-      opponentLogo: b ? logoOf.get(b.org_key) ?? null : null,
+      // Un club qui a confirmé sans avoir encore payé (planned_org_key) : son nom et son logo, mais rien de payé.
+      opponent: b ? [b.org_name, b.team_label].filter(Boolean).join(" · ") : s.planned_org_key ? nameOf.get(s.planned_org_key) ?? null : null,
+      opponentLogo: logoOf.get(b ? b.org_key : s.planned_org_key) ?? null,
+      planned: !b && Boolean(s.planned_org_key),
       bookingStatus: b?.status ?? null,
       revenueCents: revenue,
       balanceDueCents: balanceDue,

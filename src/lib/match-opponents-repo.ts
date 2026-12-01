@@ -13,16 +13,23 @@ function db() {
 const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
 export async function getOpponents(): Promise<Opponent[]> {
-  const [{ data: teams, error }, { data: bookings }] = await Promise.all([
+  const [{ data: teams, error }, { data: bookings }, { data: planned }] = await Promise.all([
     db().from("match_team_profiles").select("*").order("created_at"),
-    db().from("match_slot_bookings").select("org_key, org_name, status, price_cents, balance_due_cents, balance_paid_at, slot:match_slots(slot_date)")
+    db().from("match_slot_bookings").select("org_key, org_name, status, price_cents, balance_due_cents, balance_paid_at, slot:match_slots(slot_date)"),
+    db().from("match_slots").select("slot_date, planned_org_key").not("planned_org_key", "is", null).gte("slot_date", todayIso())
   ]);
   if (error) throw new Error(error.message);
-  return groupOpponents(
+  const list = groupOpponents(
     (teams ?? []) as any[],
     ((bookings ?? []) as any[]).map((b) => ({ ...b, slot_date: b.slot?.slot_date ?? null })),
     todayIso()
   );
+  // Le club qui a confirmé sans avoir payé : son prochain match s'affiche aussi.
+  for (const o of list) {
+    const next = ((planned ?? []) as any[]).filter((s) => s.planned_org_key === o.key).map((s) => String(s.slot_date).slice(0, 10)).sort()[0];
+    if (next && (!o.nextMatch || next < o.nextMatch)) o.nextMatch = next;
+  }
+  return list;
 }
 
 export interface ManualTeamInput {

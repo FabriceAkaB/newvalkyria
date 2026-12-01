@@ -104,7 +104,7 @@ export default async function EspaceParentPage({ searchParams }: { searchParams:
                         {schedules.length > 1 ? `${s.firstName} : ` : ""}
                         {n ? `${fmtDay(n.date, today)}${hours ? ` · ${hours}` : ""}` : "Aucune pratique dans les 14 prochains jours"}
                       </Link>
-                      {n ? <small>{[n.group, n.place ?? n.address].filter(Boolean).join(" · ")}</small> : <small>Voir son horaire et ses matchs</small>}
+                      {n ? <small>{[n.group, n.place ?? n.address].filter(Boolean).join(" · ")}</small> : <small>Voir son horaire</small>}
                     </span>
                     <ChevronRight aria-hidden strokeWidth={1.75} />
                   </li>

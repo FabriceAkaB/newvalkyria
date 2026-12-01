@@ -77,6 +77,19 @@ export function highlightsFromVeo(raw: unknown): VideoHighlight[] {
   return out;
 }
 
+/** Les temps forts que voit une famille (JP, 1er déc. 2026 : la vidéo oui, le pointage non). Un but devient un tir cadré
+ *  (on peut toujours y sauter, sans pouvoir compter les buts) ; les moments qui trahissent un but (coup d'envoi…) sont
+ *  retirés. */
+export function familyHighlights(list: VideoHighlight[]): VideoHighlight[] {
+  const out: VideoHighlight[] = [];
+  for (const h of [...list].sort((a, b) => a.t - b.t)) {
+    if (!HIGHLIGHT_ORDER.includes(h.type)) continue;
+    const x = h.type === "goal" ? { ...h, type: "shot_on_goal", label: HIGHLIGHT_LABEL.shot_on_goal } : h;
+    if (!out.some((o) => o.type === x.type && Math.abs(o.t - x.t) < 10)) out.push(x);
+  }
+  return out;
+}
+
 /** Compte par type pour les filtres du lecteur (« 3 buts », « 12 tirs cadrés »), types connus d'abord. */
 export function highlightCounts(list: VideoHighlight[]): { type: string; label: string; n: number }[] {
   const m = new Map<string, { type: string; label: string; n: number }>();

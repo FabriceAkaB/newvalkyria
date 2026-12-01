@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isShowable, classifyRecording, clock, dateFromTitle, isPracticeRecording, durationLabel, highlightCounts, highlightsFromVeo, isNewvalRecording, montrealParts, periodsFromVeo, type VideoCandidate } from "@/lib/match-videos-core";
+import { isShowable, classifyRecording, clock, dateFromTitle, isPracticeRecording, durationLabel, familyHighlights, highlightCounts, highlightsFromVeo, isNewvalRecording, montrealParts, periodsFromVeo, type VideoCandidate } from "@/lib/match-videos-core";
 
 const video = { kind: "match", team_id: "t1", participant_keys: ["sophie anne bergeron"], published: true, status: "pret" };
 
@@ -73,4 +73,13 @@ describe("enregistrements Veo", () => {
     expect(classifyRecording({ title: "Newval pratique", startMin: null }, list).reason).toContain("Aucune activité");
   });
   it("trop loin dans le temps", () => expect(classifyRecording({ title: "Newval", startMin: 9 * 60 }, [c({ startMin: 16 * 60 })]).candidate).toBeNull());
+});
+
+describe("ce que voit une famille", () => {
+  it("jamais un but ni un coup d'envoi : le pointage ne se devine pas", () => {
+    const h = (t: number, type: string) => ({ t, d: 20, type, label: type, ai: true });
+    const out = familyHighlights([h(0, "kick_off"), h(100, "shot_on_goal"), h(104, "goal"), h(130, "kick_off"), h(300, "goal"), h(400, "save")]);
+    expect(out.map((x) => [x.t, x.type, x.label])).toEqual([[100, "shot_on_goal", "shot_on_goal"], [300, "shot_on_goal", "Tir cadré"], [400, "save", "save"]]);
+    expect(JSON.stringify(out)).not.toMatch(/"goal"|"But"|kick_off/);
+  });
 });

@@ -101,7 +101,7 @@ export default async function OurMatchesPage({ searchParams }: { searchParams: P
           </section>
 
           <MatchBrowser
-            matches={cards.map((c) => toBrowserMatch(c, today, (m) => `/admin/matchs/resultats/${m.id}`, missingFor(c, today)))}
+            matches={cards.map((c) => toBrowserMatch(c, today, (m) => (m.id.startsWith("mcs:") ? null : `/admin/matchs/resultats/${m.id}`), missingFor(c, today)))}
             emptyPlayed={
               <>
                 Aucun match encore cette saison. Un match entré dans <Link href="/admin/entraineurs/activites" style={{ color: "var(--adm-accent)" }}>Entraînements</Link> (type Match ou Tournoi) ou une plage vendue dans{" "}

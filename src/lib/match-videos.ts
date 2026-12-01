@@ -10,7 +10,7 @@
  *  Règles pures : match-videos-core.ts. */
 
 import { CLUB_ID } from "@/lib/club";
-import { classifyRecording, dateFromTitle, highlightsFromVeo, isNewvalRecording, isPracticeRecording, isShowable, montrealParts, periodsFromVeo, type VideoCandidate, type VideoHighlight, type VideoPeriod } from "@/lib/match-videos-core";
+import { classifyRecording, dateFromTitle, familyHighlights, highlightsFromVeo, isNewvalRecording, isPracticeRecording, isShowable, montrealParts, periodsFromVeo, type VideoCandidate, type VideoHighlight, type VideoPeriod } from "@/lib/match-videos-core";
 import { familyReason, type GirlAccess } from "@/lib/family-access";
 import { girlsOfParent, loadAccessBase, loadMatchEvents, type AccessBase } from "@/lib/family-access-repo";
 import { loadTeamTargets, openRobotSession } from "@/lib/mcs-robot-runner";
@@ -298,7 +298,8 @@ export async function playerDataForParent(userId: string, videoId: string): Prom
   const [base, v] = await Promise.all([loadAccessBase(), getVideo(videoId)]);
   if (!v || !videoReason(v, await girlsOfParent(userId, base), base)) return null;
   await db().from("match_video_views").insert({ video_id: videoId, parent_user_id: userId });
-  return toPlayer(v);
+  const data = await toPlayer(v);
+  return data ? { ...data, highlights: familyHighlights(data.highlights) } : null;
 }
 
 /* ── Éducateurs : les pratiques (et matchs) de leurs activités ─────────────── */
@@ -377,26 +378,58 @@ export async function checkVideoFiles(): Promise<{ checked: number; broken: numb
 /* ── Familles : les matchs de l'équipe de leur fille (calendrier MonClubSportif) ─────────────── */
 
 export interface FamilyMatch {
+  id: string;
   date: string;
   start: string | null;
   teamName: string;
   opponent: string | null;
+  logo: string | null;
   location: string | null;
-  title: string;
   because: string;
+  /** À venir : son adversaire est confirmé. Sinon : joué. */
+  upcoming: boolean;
+  /** Les vidéos de ce match que la famille peut ouvrir (aucune = pas filmé). */
+  videos: { id: string; title: string; poster: string | null; duration_s: number | null }[];
 }
 
-/** Les matchs d'une famille (MonClubSportif fait foi), du mois passé aux 2 prochains mois : à venir, seulement ceux où
- *  sa fille est assignée ; joués, ceux de son équipe ou ceux où elle était. */
+/** Les matchs d'une famille (JP, 1er déc. 2026) : les matchs joués, et à venir seulement ceux dont l'adversaire est
+ *  confirmé (les autres peuvent changer) ; jamais le pointage. Du plus récent au plus ancien : ceux de l'équipe de sa fille ou ceux où elle était, d'après
+ *  MonClubSportif (`familyReason`), avec leurs vidéos. */
 export async function matchesForGirls(girls: GirlAccess[], base: AccessBase): Promise<FamilyMatch[]> {
-  const teamIds = [...new Set(girls.flatMap((g) => g.memberships.map((m) => m.teamId)))];
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
-  const shift = (n: number) => new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const { listMatchCards } = await import("@/lib/match-results");
+  const { clubPart, isUnknownOpponent, teamKey } = await import("@/lib/match-faces-core");
+  const now = new Date();
+  const today = now.toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const hm = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Toronto" });
+  const [cards, all, { data: convs }] = await Promise.all([listMatchCards(), listMatchVideos(), db().from("match_convocations").select("activity_id, status, registration:registrations(player_first_name, player_last_name)").eq("status", "confirmed")]);
+  const shown = all.map((v) => ({ v, r: videoReason(v, girls, base) })).filter((x) => x.r);
+  const team = new Map(base.teams.map((t) => [teamKey(t.name), t]));
+  const present = new Map<string, string[]>();
+  for (const c of (convs ?? []) as any[]) if (c.registration) present.set(c.activity_id, [...(present.get(c.activity_id) ?? []), personKey(c.registration.player_first_name, c.registration.player_last_name)]);
+  const used = new Set<string>();
+  const video = async (v: MatchVideo) => ({ id: v.id, title: v.title, poster: await posterOf(v), duration_s: v.duration_s });
+  const out: FamilyMatch[] = [];
+  for (const c of cards) {
+    const over = c.date < today || (c.date === today && Boolean(c.end) && c.end! <= hm);
+    if (!over || c.organization || c.status === "cancelled") continue;
+    const mine = shown.filter((x) => (c.filmed ?? []).some((f) => f.id === x.v.id));
+    const r = mine[0]?.r ?? familyReason(girls, { teamId: team.get(teamKey(c.category))?.id ?? null, eventId: null, participantKeys: (c.activityId && present.get(c.activityId)) || [], when: "passe" }, base.known);
+    if (!r) continue;
+    mine.forEach((x) => used.add(x.v.id));
+    out.push({ id: c.id, date: c.date, start: c.start, teamName: team.get(teamKey(c.category))?.name ?? c.category ?? "", opponent: isUnknownOpponent(c.opponent) ? null : clubPart(c.opponent), logo: c.opponentLogo, location: c.location, because: r.text, upcoming: false, videos: await Promise.all(mine.map((x) => video(x.v))) });
+  }
+  // Une vidéo publiée dont le match n'a pas de fiche : elle reste visible.
+  for (const { v, r } of shown) if (!used.has(v.id)) out.push({ id: v.id, date: v.match_date ?? String(v.created_at).slice(0, 10), start: null, teamName: v.teamName ?? v.title, opponent: null, logo: null, location: null, because: r!.text, upcoming: false, videos: [await video(v)] });
+  const { getLogoFinder } = await import("@/lib/club-logos");
+  const logoOf = await getLogoFinder().catch(() => () => null);
   const name = new Map(base.teams.map((t) => [t.id, t.name]));
-  return (await loadMatchEvents(teamIds, shift(-31), shift(62)))
-    .map((e) => ({ e, r: familyReason(girls, { teamId: e.teamId, eventId: e.eventId, when: e.date >= today ? "a-venir" : "passe" }, base.known) }))
-    .filter((x) => x.r)
-    .map(({ e, r }) => ({ date: e.date, start: e.start, teamName: name.get(e.teamId) ?? "", opponent: e.opponent, location: e.location, title: e.title, because: r!.text }));
+  const limit = new Date(Date.parse(`${today}T12:00:00Z`) + 62 * 86_400_000).toISOString().slice(0, 10);
+  for (const e of await loadMatchEvents([...new Set(girls.flatMap((g) => g.memberships.map((m) => m.teamId)))], today, limit)) {
+    if (isUnknownOpponent(e.opponent) || out.some((m) => m.date === e.date && teamKey(m.teamName) === teamKey(name.get(e.teamId)))) continue;
+    const r = familyReason(girls, { teamId: e.teamId, eventId: e.eventId, when: "a-venir" }, base.known);
+    if (r) out.push({ id: `${e.teamId}-${e.date}-${e.start}`, date: e.date, start: e.start, teamName: name.get(e.teamId) ?? "", opponent: clubPart(e.opponent), logo: logoOf(e.opponent), location: e.location, because: r.text, upcoming: true, videos: [] });
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date) || String(b.start ?? "").localeCompare(String(a.start ?? "")));
 }
 
 export async function matchesForParent(userId: string): Promise<FamilyMatch[]> {

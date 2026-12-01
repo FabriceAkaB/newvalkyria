@@ -51,6 +51,7 @@ export const teamKey = (s: string | null | undefined) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/\([^)]*\)/g, " ")
+    .replace(/^\s*(equipe|programme intensif( special)?)\s+/, "")
     .replace(/\bavancee?\b/g, "av")
     .replace(/\bintermediaire\b/g, "int")
     .replace(/[^a-z0-9]+/g, "");

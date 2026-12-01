@@ -79,8 +79,8 @@ export default async function GirlAccessPage({ params }: { params: Promise<{ key
           </section>
 
           <section className="mda-card-flush">
-            <div className="mda-card-head"><h2 className="mda-h2">Ses matchs à venir</h2><Link href="/admin/matchs/resultats" className="mda-muted">Nos matchs →</Link></div>
-            {d.coming.length ? <ul className="mda-tasks">{d.coming.map((m, i) => line(`m${i}`, [fmtDay(m.date, today), fmtTime(m.start), `${m.teamName}${m.opponent ? ` contre ${m.opponent}` : ""}`].filter(Boolean).join(" · "), m.because))}</ul> : empty("Aucun match à venir.")}
+            <div className="mda-card-head"><h2 className="mda-h2">Ses matchs (joués, et à venir avec adversaire confirmé)</h2><Link href="/admin/matchs/resultats" className="mda-muted">Nos matchs →</Link></div>
+            {d.played.length ? <ul className="mda-tasks">{d.played.map((m, i) => line(`m${i}`, [m.upcoming ? "À venir" : m.filmed ? "Joué, filmé" : "Joué, pas filmé", m.upcoming ? fmtDay(m.date, today) : past(m.date), fmtTime(m.start), `${m.teamName}${m.opponent ? ` contre ${m.opponent}` : ""}`].filter(Boolean).join(" · "), m.because))}</ul> : empty("Aucun match.")}
           </section>
 
           <section className="mda-card-flush">

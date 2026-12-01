@@ -1,5 +1,3 @@
-import { MatchBubbles } from "@/components/match-bubbles";
-import { getLogoFinder } from "@/lib/club-logos";
 import type { Metadata } from "next";
 import { CalendarClock, MapPin } from "lucide-react";
 import Link from "next/link";
@@ -31,12 +29,12 @@ function Where({ item }: { item: ScheduleItem }) {
   );
 }
 
-function Row({ item, today, logo = null }: { item: ScheduleItem; today: string; logo?: string | null }) {
+function Row({ item, today }: { item: ScheduleItem; today: string }) {
   const hours = fmtHours(item.start, item.end);
-  const what = item.kind === "match" ? (item.opponent ? `Match contre ${item.opponent}` : item.title || "Match") : item.title || "Pratique";
+  const what = item.title || "Pratique";
   return (
     <li style={{ alignItems: "flex-start" }}>
-      {item.kind === "match" ? <MatchBubbles opponent={item.opponent} logo={logo} size={32} /> : <CalendarClock aria-hidden strokeWidth={1.75} style={{ marginTop: 2 }} />}
+      <CalendarClock aria-hidden strokeWidth={1.75} style={{ marginTop: 2 }} />
       <span style={{ flex: "1 1 0", minWidth: 0, gridTemplateColumns: "minmax(0, 1fr)", overflowWrap: "anywhere" }}>
         <span style={{ fontWeight: 600 }}>
           {fmtDay(item.date, today)}
@@ -46,7 +44,6 @@ function Row({ item, today, logo = null }: { item: ScheduleItem; today: string; 
           {what}
           {item.group ? ` · ${item.group}` : ""}
         </small>
-        {item.because ? <small style={{ display: "block", color: "var(--adm-text-3)" }}>{item.because}</small> : null}
         <Where item={item} />
       </span>
     </li>
@@ -59,7 +56,6 @@ export default async function HorairePage() {
   const userId = await requireParentUserId();
   const family = await getFamilyRegistrations(userId);
   const schedules = await getFamilySchedule(family.map((f) => f.registrationId)).catch(() => []);
-  const logoOf = await getLogoFinder().catch(() => () => null);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: CLUB.timezone });
 
   return (
@@ -67,7 +63,7 @@ export default async function HorairePage() {
       <Container className="max-w-2xl">
         <div className="fam-hello">
           <p>Horaire</p>
-          <h1>Ses prochaines pratiques et ses matchs</h1>
+          <h1>Ses prochaines pratiques</h1>
         </div>
 
         {!family.length ? (
@@ -95,26 +91,13 @@ export default async function HorairePage() {
                 <p className="parent-muted" style={{ margin: 0 }}>Aucune pratique prévue dans les {PRACTICE_DAYS} prochains jours.</p>
               </div>
             )}
-
-            <h2 className="fam-h2">Les matchs de {s.firstName}</h2>
-            {s.matches.length ? (
-              <ul className="fam-list">
-                {s.matches.map((m) => (
-                  <Row key={`${m.date}|${m.start}|${m.group}`} item={m} today={today} logo={logoOf(m.opponent)} />
-                ))}
-              </ul>
-            ) : (
-              <div className="parent-card">
-                <p className="parent-muted" style={{ margin: 0 }}>Aucun match prévu pour le moment : ils apparaissent ici dès qu&apos;ils sont au calendrier.</p>
-              </div>
-            )}
           </div>
         ))}
 
         {family.length ? (
           <div className="parent-card" style={{ marginTop: "2rem" }}>
             <p className="parent-muted" style={{ margin: 0 }}>
-              Cet horaire vient de MonClubSportif, le calendrier officiel de l&apos;équipe. Une absence s&apos;indique dans MonClubSportif (onglet Présences), en tout temps, même à la dernière minute.
+              Cet horaire vient de MonClubSportif, le calendrier officiel de l&apos;équipe : les prochains matchs y sont aussi. Une absence s&apos;indique dans MonClubSportif (onglet Présences), en tout temps, même à la dernière minute.
             </p>
           </div>
         ) : null}

@@ -114,7 +114,7 @@ function mergedAnalysis(primary: unknown, fallback: unknown): MatchAnalysis {
 async function loadAll(): Promise<Loaded> {
   const [acts, sold, slotResults, details, lineup, segments, evals] = await Promise.all([
     allRows(() => db().from("coach_activities").select("id, activity_date, start_time, end_time, location, category, activity_type, title, video_url, organization").in("activity_type", ["Match", "Tournoi"]).order("activity_date")),
-    listMatches().then((all) => all.filter((m) => m.bookingStatus === "paid" && !m.internalTeams)),
+    listMatches().then((all) => all.filter((m) => (m.bookingStatus === "paid" || m.planned) && !m.internalTeams)),
     allRows(() => db().from("match_slot_results").select("*").eq("club_id", CLUB_ID)),
     allRows(() => db().from("match_details").select("*")),
     allRows(() => db().from("match_lineup_slots").select("activity_id, registration_id")),
@@ -210,6 +210,16 @@ async function loadAll(): Promise<Loaded> {
     });
   }
   cards.sort((x, y) => x.date.localeCompare(y.date) || (x.start ?? "").localeCompare(y.start ?? ""));
+  // Les matchs à venir de MonClubSportif dont l'adversaire est connu (ex. à l'extérieur) : déjà marqués, sans fiche.
+  const todayIso = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const { data: mcs } = await db().from("mcs_events").select("key, event_date, start_time, end_time, title, location, opponent, team:mcs_teams(name)").eq("type", "Match").gte("event_date", todayIso);
+  for (const e of (mcs ?? []) as any[]) {
+    const name = String(e.team?.name ?? "");
+    if (!name || /solo/i.test(name) || isUnknownOpponent(e.opponent) || isUnknownOpponent(e.title)) continue;
+    const date = day(e.event_date);
+    if (cards.some((c) => c.date === date && teamKey(c.category) === teamKey(name))) continue;
+    cards.push({ id: `mcs:${e.key}`, activityId: null, slotId: null, kind: "Match", date, start: hhmm(e.start_time), end: hhmm(e.end_time), category: name, location: e.location ?? null, field: null, opponent: tidyOpponent(e.opponent), opponentLogo: logoOf(e.opponent), homeAway: /terrebonne|rosem/i.test(String(e.location ?? "")) ? "home" : "away", status: "scheduled", scoreUs: null, scoreThem: null, summary: null, analysis: normalizeAnalysis(null), videoUrl: null, videoPath: null, activityVideoUrl: null, playerCount: 0, ourName: ourNameFor(null), organization: null });
+  }
   // Les vidéos Veo : rangées sur l'activité, sinon le match filmé ce jour-là par la même équipe.
   for (const c of cards) {
     if (c.organization) continue;
