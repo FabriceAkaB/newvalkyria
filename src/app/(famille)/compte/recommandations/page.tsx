@@ -13,7 +13,7 @@ export default async function RecommandationsPage() {
     <section className="insc-hero">
       <Container className="max-w-2xl">
         <div className="insc-hero-inner">
-          <p className="text-xs uppercase tracking-[0.2em] text-accent-soft">Espace parent</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-accent-soft">Espace famille</p>
           <h1 className="insc-hero-title">Mes recommandations</h1>
           <p className="insc-hero-sub">Partagez New Valkyria avec d&apos;autres familles et obtenez une récompense pour chaque inscription.</p>
         </div>

@@ -55,7 +55,7 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
     <section className="insc-hero">
       <Container className="max-w-2xl">
         <div className="insc-hero-inner">
-          <p className="text-xs uppercase tracking-[0.2em] text-accent-soft">Espace parent</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-accent-soft">Espace famille</p>
           <h1 className="insc-hero-title">Progression</h1>
           <p className="insc-hero-sub">Sa progression en vidéo (filmée au fil de la saison, avec un avant / après), son passeport et son parcours, puis son bulletin deux fois par saison : ses présences, ce que les éducatrices observent après chaque pratique, son bien-être, son leadership et ses objectifs.</p>
         </div>
@@ -98,7 +98,7 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
                 {regIds.size
                   ? "Le bulletin apparaît dès les premières évaluations de la saison."
                   : email
-                    ? "Nous ne trouvons pas d'inscription à votre courriel : si l'autre parent a inscrit votre fille, reliez son profil dans l'onglet Accueil."
+                    ? "Nous ne trouvons pas d'inscription à votre courriel : si l'autre parent a inscrit votre fille, reliez son profil dans « Mes enfants »."
                     : "Confirmez d'abord votre courriel (onglet Accueil) : le bulletin de votre fille apparaîtra ici."}{" "}
                 {!regIds.size ? <Link href="/compte/espace" className="parent-link">Aller à l&apos;accueil →</Link> : null}
               </p>

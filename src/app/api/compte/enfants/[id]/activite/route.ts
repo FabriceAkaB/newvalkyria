@@ -4,7 +4,7 @@ import { jsonError } from "@/lib/http";
 import { getParentUserId } from "@/lib/parent-auth";
 import { getChildrenForParent, getRegistrationsForPlayer } from "@/lib/parent-repo";
 import { getPaymentPlanForRegistration, getSeason, getSeasonPrograms } from "@/lib/season-admin-repo";
-import { getPlayerAttendanceHistory, getPlayerEvaluations, getPlayerObjectives } from "@/lib/coach-portal-repo";
+import { getPlayerAttendanceHistory } from "@/lib/coach-portal-repo";
 import { progressOf } from "@/lib/player-points";
 import { getPointsSummaries, getRewards } from "@/lib/player-points-repo";
 
@@ -25,11 +25,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   const seasons = await Promise.all(
     registrations.map(async (reg) => {
-      const [season, attendance, evaluations, objectives, paymentPlan] = await Promise.all([
+      const [season, attendance, paymentPlan] = await Promise.all([
         getSeason(reg.seasonId),
         getPlayerAttendanceHistory(reg.id),
-        getPlayerEvaluations(reg.id),
-        getPlayerObjectives(reg.id),
         getPaymentPlanForRegistration(reg.id)
       ]);
       const programs = reg.seasonId ? await getSeasonPrograms(reg.seasonId) : [];
@@ -43,10 +41,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         isTrial: reg.isTrial,
         // Seulement ce que la famille voit (jamais la liste des autres filles attendues ni les notes de l'activité).
         attendance: attendance.map((a) => ({ id: a.id, status: a.status, activity: { activity_date: a.activity?.activity_date, title: a.activity?.title ?? null, activity_type: a.activity?.activity_type } })),
-        // Les notes des éducateurs sont internes (elles peuvent parler d'autres enfants) : jamais envoyées aux parents,
-        // comme dans le bulletin.
-        evaluations: (evaluations as any[]).map((e) => ({ ...e, comment: null })),
-        objectives,
+        // Les évaluations ne sortent que dans le bulletin remis (JP, 1er déc. 2026) : ni note ni commentaire ici.
         paymentPlan,
         points: points.get(reg.id) ? progressOf(points.get(reg.id)!.earned, activeRewards, points.get(reg.id)!.balance) : null
       };

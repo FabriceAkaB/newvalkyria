@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -91,6 +92,7 @@ export function AccountAuthForm() {
             className="insc-input"
             autoComplete="email"
           />
+          {mode === "signup" ? <small className="parent-muted" style={{ fontSize: "0.82rem" }}>Utilisez le courriel de l&apos;inscription de votre fille : sa saison apparaît toute seule.</small> : null}
         </label>
         <label className="insc-field">
           <span>Mot de passe</span>
@@ -103,11 +105,13 @@ export function AccountAuthForm() {
             className="insc-input"
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
           />
+          {mode === "signup" ? <small className="parent-muted" style={{ fontSize: "0.82rem" }}>Au moins 8 caractères, avec une lettre et un chiffre.</small> : null}
         </label>
 
         <button type="submit" className="nv27-btn-primary" disabled={loading} style={{ marginTop: "0.5rem" }}>
           {loading ? "Un instant…" : mode === "signup" ? "Créer mon compte →" : "Se connecter →"}
         </button>
+        {mode === "signin" ? <Link href="/compte/mot-de-passe-oublie" className="parent-link" style={{ justifySelf: "center", minHeight: 44, display: "inline-flex", alignItems: "center" }}>Mot de passe oublié ?</Link> : null}
       </form>
     </div>
   );

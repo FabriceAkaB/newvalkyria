@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { PointsProgress } from "@/components/points-progress";
@@ -26,8 +25,6 @@ interface SeasonActivity {
   status: string;
   isTrial: boolean;
   attendance: { id: string; status: string; activity: { activity_date: string; title: string | null; activity_type: string } }[];
-  evaluations: { id: string; ratings: Record<string, number>; comment: string | null; created_at: string; activity: { activity_date: string; title: string | null } }[];
-  objectives: { id: string; objective: string; active: boolean }[];
   points: Progress | null;
   paymentPlan: {
     totalAmountCents: number;
@@ -85,7 +82,7 @@ function LinkPlayerBlock({ childId, onLinked }: { childId: string; onLinked: (pl
         onClick={load}
         style={{ marginTop: "0.85rem", padding: "0.6rem 0.85rem", background: "var(--adm-surface-2, rgba(255,255,255,0.03))", border: "1px dashed var(--adm-line, rgba(255,255,255,0.12))", borderRadius: "8px", color: "var(--adm-accent, #9f85ba)", fontSize: "0.72rem", cursor: "pointer", width: "100%", textAlign: "left" }}
       >
-        Relier à une inscription pour voir le calendrier, les évaluations et les paiements
+        Relier à une inscription pour voir sa saison, ses points et son bulletin
       </button>
     );
   }
@@ -159,7 +156,7 @@ function ChildActivity({ childId, onUnlink }: { childId: string; onUnlink: () =>
         onClick={load}
         style={{ padding: "0.5rem 0.7rem", background: "var(--adm-accent-soft, rgba(159,133,186,0.08))", border: "1px solid var(--adm-line, rgba(159,133,186,0.25))", borderRadius: "8px", color: "var(--adm-accent, #9f85ba)", fontSize: "0.72rem", cursor: "pointer", width: "100%", textAlign: "left" }}
       >
-        {open ? "▾" : "▸"} Calendrier, évaluations et paiements
+        {open ? "▾" : "▸"} Ses présences et ses versements
       </button>
       {open && (
         <div style={{ marginTop: "0.5rem", display: "flex", flexDirection: "column", gap: "0.6rem" }}>
@@ -171,7 +168,7 @@ function ChildActivity({ childId, onUnlink }: { childId: string; onUnlink: () =>
                 <p style={{ fontWeight: 700, fontSize: "0.82rem", color: "var(--adm-text, #fff)", margin: 0 }}>
                   {s.seasonLabel}{s.programName ? ` — ${s.programName}` : ""}{s.isTrial ? " (essai)" : ""}
                 </p>
-                <a href={`/compte/bulletin/${s.registrationId}`} style={{ fontSize: "0.68rem", color: "var(--adm-accent, #9f85ba)", textDecoration: "none", whiteSpace: "nowrap" }}>
+                <a href="/compte/progression" style={{ fontSize: "0.68rem", color: "var(--adm-accent, #9f85ba)", textDecoration: "none", whiteSpace: "nowrap" }}>
                   Bulletin
                 </a>
               </div>
@@ -188,29 +185,8 @@ function ChildActivity({ childId, onUnlink }: { childId: string; onUnlink: () =>
                   <p style={{ fontSize: "0.68rem", color: "var(--adm-accent, #9f85ba)", margin: "0 0 0.2rem", textTransform: "uppercase" }}>Présences</p>
                   {s.attendance.map((a) => (
                     <p key={a.id} style={{ fontSize: "0.75rem", color: "var(--adm-text-2, #c3c2c8)", margin: "0.1rem 0" }}>
-                      {new Date(a.activity.activity_date).toLocaleDateString("fr-CA")} — {a.activity.title ?? a.activity.activity_type} · {ATTENDANCE_LABELS[a.status] ?? a.status}
+                      {new Date(`${String(a.activity.activity_date).slice(0, 10)}T12:00:00`).toLocaleDateString("fr-CA", { day: "numeric", month: "long" })} : {a.activity.title ?? a.activity.activity_type} · {ATTENDANCE_LABELS[a.status] ?? a.status}
                     </p>
-                  ))}
-                </div>
-              )}
-
-              {s.evaluations.length > 0 && (
-                <div style={{ marginBottom: "0.5rem" }}>
-                  <p style={{ fontSize: "0.68rem", color: "var(--adm-accent, #9f85ba)", margin: "0 0 0.2rem", textTransform: "uppercase" }}>Évaluations</p>
-                  {s.evaluations.map((e) => (
-                    <div key={e.id} style={{ fontSize: "0.75rem", color: "var(--adm-text-2, #c3c2c8)", margin: "0.2rem 0" }}>
-                      <span>{new Date(e.activity.activity_date).toLocaleDateString("fr-CA")} — {e.activity.title ?? "Pratique"}</span>
-                      {e.comment && <p style={{ margin: "0.15rem 0 0", color: "var(--adm-text-2, #9d9da0)", fontStyle: "italic" }}>« {e.comment} »</p>}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {s.objectives.filter((o) => o.active).length > 0 && (
-                <div style={{ marginBottom: "0.5rem" }}>
-                  <p style={{ fontSize: "0.68rem", color: "var(--adm-accent, #9f85ba)", margin: "0 0 0.2rem", textTransform: "uppercase" }}>Objectifs</p>
-                  {s.objectives.filter((o) => o.active).map((o) => (
-                    <p key={o.id} style={{ fontSize: "0.75rem", color: "var(--adm-text-2, #c3c2c8)", margin: "0.1rem 0" }}>• {o.objective}</p>
                   ))}
                 </div>
               )}
@@ -226,7 +202,7 @@ function ChildActivity({ childId, onUnlink }: { childId: string; onUnlink: () =>
                 </div>
               )}
 
-              {s.attendance.length === 0 && s.evaluations.length === 0 && s.objectives.length === 0 && !s.paymentPlan && (
+              {s.attendance.length === 0 && !s.paymentPlan && (
                 <p style={{ fontSize: "0.72rem", color: "var(--adm-text-3, #605f65)", margin: 0 }}>Rien à afficher pour l&apos;instant.</p>
               )}
             </div>
@@ -378,7 +354,6 @@ function toFormState(child: Child): ChildFormState {
 }
 
 export function ParentDashboard({ initialChildren }: { initialChildren: Child[] }) {
-  const router = useRouter();
   const [children, setChildren] = useState(initialChildren);
   const [showAddForm, setShowAddForm] = useState(false);
   const [addForm, setAddForm] = useState<ChildFormState>(EMPTY_FORM);
@@ -387,12 +362,6 @@ export function ParentDashboard({ initialChildren }: { initialChildren: Child[] 
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputs = useRef<Record<string, HTMLInputElement | null>>({});
-
-  const handleLogout = async () => {
-    await fetch("/api/compte/connexion", { method: "DELETE" });
-    router.push("/compte");
-    router.refresh();
-  };
 
   const handleAddChild = async () => {
     if (!addForm.firstName || !addForm.lastName || !addForm.dob) {
@@ -499,14 +468,6 @@ export function ParentDashboard({ initialChildren }: { initialChildren: Child[] 
     <div className="nv27-step">
       {error && <p className="nv27-pay-error">{error}</p>}
 
-      <a
-        href="/compte/recommandations"
-        style={{ display: "block", background: "var(--adm-surface, #100e17)", border: "1px solid var(--adm-line, #3a2f4d)", borderRadius: "12px", padding: "0.9rem 1.1rem", marginBottom: "1rem", textDecoration: "none" }}
-      >
-        <p style={{ margin: 0, fontWeight: 700, color: "var(--adm-text, #fff)", fontSize: "0.9rem" }}>Mes recommandations</p>
-        <p style={{ margin: "0.2rem 0 0", color: "var(--adm-text-2, #9d9da0)", fontSize: "0.75rem" }}>Partagez New Valkyria : 50 $ de rabais pour l&apos;autre famille, un sac ou 50 $ de crédit pour vous.</p>
-      </a>
-
       <div style={{ display: "flex", flexDirection: "column", gap: "1rem", marginBottom: "1.5rem" }}>
         {children.length === 0 && !showAddForm && (
           <p className="nv27-empty">Aucun enfant enregistré pour l&apos;instant.</p>
@@ -557,8 +518,8 @@ export function ParentDashboard({ initialChildren }: { initialChildren: Child[] 
                 </div>
               ) : (
                 <>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem" }}>
-                    <div style={{ display: "flex", gap: "0.85rem", alignItems: "center" }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: "0.75rem" }}>
+                    <div style={{ flex: "1 1 220px", display: "flex", gap: "0.85rem", alignItems: "center" }}>
                       <div
                         style={{
                           width: "3.2rem", height: "3.2rem", borderRadius: "50%", overflow: "hidden",
@@ -575,7 +536,7 @@ export function ParentDashboard({ initialChildren }: { initialChildren: Child[] 
                       <div>
                         <p style={{ fontWeight: 700, fontSize: "0.95rem", color: "var(--adm-text, #fff)", margin: 0 }}>{child.first_name} {child.last_name}</p>
                         <p style={{ fontSize: "0.78rem", color: "var(--adm-accent, #9f85ba)", margin: "2px 0 0" }}>
-                          Née le {new Date(child.dob + "T00:00:00").toLocaleDateString("fr-CA")}
+                          Née le {new Date(child.dob + "T12:00:00").toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" })}
                           {detectedYear && <> · Catégorie {BIRTH_YEAR_LABELS[detectedYear]}</>}
                         </p>
                         {(child.level || child.club) && (
@@ -658,9 +619,6 @@ export function ParentDashboard({ initialChildren }: { initialChildren: Child[] 
         </button>
       )}
 
-      <button type="button" className="nv27-btn-ghost" onClick={handleLogout}>
-        Se déconnecter
-      </button>
     </div>
   );
 }

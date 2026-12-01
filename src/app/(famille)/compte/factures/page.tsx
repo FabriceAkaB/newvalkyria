@@ -5,6 +5,7 @@ import { Container } from "@/components/container";
 import { EmailCheckBanner } from "@/components/email-check-banner";
 import { requireParentUserId } from "@/lib/parent-auth";
 import { money } from "@/lib/parent-billing";
+import { getFamilyOrders } from "@/lib/family-todo-repo";
 import { getFamilyBilling } from "@/lib/parent-billing-repo";
 import { getVerifiedParentEmail } from "@/lib/parent-repo";
 
@@ -17,12 +18,12 @@ const fr = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-
 export default async function FacturesPage() {
   const userId = await requireParentUserId();
   const email = await getVerifiedParentEmail(userId);
-  const billing = email ? await getFamilyBilling(email) : null;
+  const [billing, orders] = email ? await Promise.all([getFamilyBilling(email), getFamilyOrders(email).catch(() => [])]) : [null, []];
   return (
     <section className="insc-hero">
       <Container className="max-w-2xl">
         <div className="insc-hero-inner">
-          <p className="text-xs uppercase tracking-[0.2em] text-accent-soft">Espace parent</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-accent-soft">Espace famille</p>
           <h1 className="insc-hero-title">Programmes et factures</h1>
           <p className="insc-hero-sub">Vos programmes avec nous, chaque paiement avec sa date et son reçu à imprimer (pour vos impôts).</p>
         </div>
@@ -67,6 +68,24 @@ export default async function FacturesPage() {
                       </div>
                     </div>
                     <span className="parent-amount">{money(u.amountCents)}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {orders.length ? (
+              <div className="parent-card">
+                <h2>Vos commandes de la boutique</h2>
+                {orders.map((o) => (
+                  <div key={o.id} className="parent-row">
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{o.items || "Commande"}</div>
+                      <div className="parent-muted" style={{ fontSize: "0.88rem" }}>
+                        {fr(o.date)} · {o.state === "remise" ? "remise" : o.state === "seance" ? `à récupérer ${o.when}` : o.state === "a-choisir" ? "prête : choisissez la séance où la récupérer" : "en commande : nous vous avisons quand elle arrive"}
+                      </div>
+                      {o.token && o.state !== "commande" ? <Link href={`/remise/${o.token}`} className="parent-link" style={{ fontSize: "0.85rem" }}>{o.state === "a-choisir" ? "Choisir la séance" : "Changer la séance"}</Link> : null}
+                    </div>
+                    <span className="parent-amount">{money(o.totalCents)}</span>
                   </div>
                 ))}
               </div>

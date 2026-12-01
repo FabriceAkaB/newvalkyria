@@ -1,3 +1,4 @@
+import { exactEmail } from "@/lib/parent-password";
 import { randomBytes } from "node:crypto";
 
 import { CLUB_ID } from "@/lib/club";
@@ -975,7 +976,7 @@ export async function getLabTodayItems(today = todayIso()): Promise<{ level: "or
 
 /** Accès Lab d'une famille par son courriel confirmé (espace famille). */
 export async function getAccessByEmail(email: string): Promise<LabAccess | null> {
-  const { data } = await db().from("lab_access").select("*").ilike("parent_email", email).maybeSingle();
+  const { data } = await db().from("lab_access").select("*").ilike("parent_email", exactEmail(email)).maybeSingle();
   return data ? accessFrom(data) : null;
 }
 

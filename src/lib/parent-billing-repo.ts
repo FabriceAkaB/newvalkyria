@@ -1,3 +1,4 @@
+import { exactEmail } from "@/lib/parent-password";
 import { money, mergePayments, paymentLabel, totalsByYear, type Payment } from "@/lib/parent-billing";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -31,7 +32,8 @@ const name = (r: any) => `${String(r.player_first_name ?? "").trim()} ${String(r
 const ACTIVE = ["paid", "confirmed", "active", "pending_payment", "partial"];
 
 export async function getFamilyBilling(email: string): Promise<{ programs: FamilyProgram[]; payments: Payment[]; upcoming: UpcomingInstallment[]; years: { year: string; cents: number }[] }> {
-  const e = email.trim().toLowerCase();
+  // Adresse exacte : « _ » et « % » ne sont pas des jokers (sinon une autre famille pouvait correspondre).
+  const e = exactEmail(email);
   const [{ data: regs }, { data: sprs }, { data: sers }, { data: programs }, { data: sessionPrograms }] = await Promise.all([
     db().from("registrations").select("id, player_first_name, player_last_name, program_id, season_id, status, is_half_season, half_season_ends_on, is_trial, stripe_payment_intent_id, created_at").ilike("parent_email", e),
     db().from("session_program_registrations").select("id, player_first_name, player_last_name, program_slug, status, stripe_payment_intent_id, created_at").ilike("parent_email", e),

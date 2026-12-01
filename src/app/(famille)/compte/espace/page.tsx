@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CalendarClock, ChevronRight, ClipboardList, MessageSquareHeart, MessageSquareQuote } from "lucide-react";
+import { CalendarClock, ChevronRight, CircleCheck, MessageSquareHeart, MessageSquareQuote } from "lucide-react";
 import Link from "next/link";
 
 import { Container } from "@/components/container";
@@ -9,7 +9,7 @@ import { ChampionFeed, GirlPointsCard } from "@/components/family-champions";
 import { ChampionTitlesLink } from "@/components/family-champion-titles";
 import type { ChampionTitle } from "@/lib/champion-titles";
 import { getGirlPhotos } from "@/lib/family-photos";
-import { getSheetsForRegistrations } from "@/lib/player-sheet-repo";
+import { getFamilyTodos } from "@/lib/family-todo-repo";
 import { requireParentUserId } from "@/lib/parent-auth";
 import { progressOf } from "@/lib/player-points";
 import { CLUB } from "@/lib/club";
@@ -30,14 +30,14 @@ export default async function EspaceParentPage({ searchParams }: { searchParams:
   const [account, family, sp] = await Promise.all([getParentAccount(userId), getFamilyRegistrations(userId), searchParams]);
   const verified = account?.email ? await isParentEmailVerified(userId, account.email) : false;
   const ids = family.map((f) => f.registrationId);
-  const [summaries, rewards, feed, histories, photos, schedules, sheets, titles] = await Promise.all([
+  const [summaries, rewards, feed, histories, photos, schedules, todos, titles] = await Promise.all([
     getPointsSummaries(ids),
     getRewards(),
     getFamilyFeed(ids),
     Promise.all(ids.map((id) => getPointsHistory(id).catch(() => []))),
     getGirlPhotos(ids).catch(() => new Map<string, string>()),
     getFamilySchedule(ids).catch(() => []),
-    getSheetsForRegistrations(ids).catch(() => new Map()),
+    getFamilyTodos(family, verified ? account!.email : null).catch(() => []),
     getChampionTitles(ids).catch(() => new Map<string, ChampionTitle[]>())
   ]);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: CLUB.timezone });
@@ -59,6 +59,24 @@ export default async function EspaceParentPage({ searchParams }: { searchParams:
           {sp.courriel === "invalide" ? <p style={{ margin: 0, color: "var(--adm-bad)" }}>Ce lien de confirmation n&apos;est plus valide : demandez-en un nouveau ci-dessous.</p> : null}
           {!verified ? <EmailCheckBanner /> : null}
         </div>
+
+        {todos.length ? (
+          <>
+            <h2 className="fam-h2" style={{ marginTop: 0 }}>À faire</h2>
+            <ul className="fam-list" style={{ marginBottom: "1.25rem" }}>
+              {todos.map((t) => (
+                <li key={t.key}>
+                  <CircleCheck aria-hidden strokeWidth={1.75} style={t.urgent ? { color: "var(--adm-bad)" } : undefined} />
+                  <span>
+                    <Link href={t.href} className="parent-link" style={{ whiteSpace: "normal" }}>{t.title}</Link>
+                    <small>{t.text}</small>
+                  </span>
+                  <ChevronRight aria-hidden strokeWidth={1.75} />
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
 
         {family.length ? (
           <div style={{ display: "grid", gap: "0.75rem" }}>
@@ -100,7 +118,7 @@ export default async function EspaceParentPage({ searchParams }: { searchParams:
                   <li key={s.registrationId}>
                     <CalendarClock aria-hidden strokeWidth={1.75} />
                     <span>
-                      <Link href="/compte/horaire" className="parent-link">
+                      <Link href="/compte/horaire" className="parent-link" style={{ whiteSpace: "normal" }}>
                         {schedules.length > 1 ? `${s.firstName} : ` : ""}
                         {n ? `${fmtDay(n.date, today)}${hours ? ` · ${hours}` : ""}` : "Aucune pratique dans les 14 prochains jours"}
                       </Link>
@@ -132,17 +150,6 @@ export default async function EspaceParentPage({ searchParams }: { searchParams:
             </ul>
           </>
         ) : null}
-        {family.some((f) => !sheets.has(f.registrationId)) ? (
-          <div className="parent-card" style={{ marginTop: "1.5rem", display: "flex", gap: 12, alignItems: "center", boxShadow: "inset 3px 0 0 var(--adm-accent-strong)" }}>
-            <ClipboardList aria-hidden strokeWidth={1.75} style={{ color: "var(--adm-accent)", flex: "0 0 auto" }} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={{ margin: 0, fontWeight: 600 }}>Aidez les éducatrices à connaître votre fille</p>
-              <p className="parent-muted" style={{ margin: "2px 0 0", fontSize: "0.9rem" }}>Deux minutes : ce qu&apos;elle aime, ce qui la stresse, comment l&apos;encourager. Elles la lisent avant la pratique.</p>
-            </div>
-            <Link href="/compte/fiche" className="parent-link">Remplir la fiche →</Link>
-          </div>
-        ) : null}
-
         <h2 className="fam-h2">Votre voix compte</h2>
         <ul className="fam-list">
           <li>

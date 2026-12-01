@@ -99,7 +99,7 @@ export type SeasonWaitlistPayload = z.infer<typeof seasonWaitlistSchema>;
 export const parentSignUpSchema = z.object({
   fullName: z.string().min(2, "Nom requis"),
   email: z.string().email("Courriel invalide"),
-  password: z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères")
+  password: z.string().min(8, "Le mot de passe doit contenir au moins 8 caractères").max(72, "72 caractères au maximum").regex(/[0-9]/, "Le mot de passe doit contenir au moins un chiffre").regex(/\p{L}/u, "Le mot de passe doit contenir au moins une lettre")
 });
 
 export const parentSignInSchema = z.object({

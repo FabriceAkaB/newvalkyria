@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, ClipboardList, FlaskConical, Globe, Handshake, MessageSquareQuote, House, LogOut, Menu, MessageSquareHeart, Receipt, Star, TrendingUp, Trophy, Users, Video, type LucideIcon } from "lucide-react";
+import { CalendarClock, ClipboardList, FlaskConical, Globe, Handshake, LifeBuoy, Settings, MessageSquareQuote, House, LogOut, Menu, MessageSquareHeart, Receipt, Star, TrendingUp, Trophy, Users, Video, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -20,9 +20,11 @@ export const FAMILY_TABS: { href: string; label: string; icon: LucideIcon; main:
   { href: "/compte/lab", label: "Valkyria Lab", icon: FlaskConical, main: false },
   { href: "/compte/factures", label: "Programmes et factures", icon: Receipt, main: false },
   { href: "/compte/enfants", label: "Mes enfants", icon: Users, main: false },
+  { href: "/compte/reglages", label: "Mon compte", icon: Settings, main: false },
   { href: "/compte/recommandations", label: "Recommandations", icon: Handshake, main: false },
   { href: "/compte/avis", label: "Votre avis", icon: MessageSquareQuote, main: false },
-  { href: "/compte/idees", label: "Boîte à suggestions", icon: MessageSquareHeart, main: false }
+  { href: "/compte/idees", label: "Boîte à suggestions", icon: MessageSquareHeart, main: false },
+  { href: "/compte/aide", label: "Nous joindre", icon: LifeBuoy, main: false }
 ];
 
 function isActive(path: string, href: string) {

@@ -3,6 +3,7 @@ import { randomBytes } from "crypto";
 import { createClient } from "@supabase/supabase-js";
 
 import { env } from "@/lib/env";
+import { exactEmail } from "@/lib/parent-password";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 function db() {
@@ -275,7 +276,7 @@ export async function uploadChildPhoto(id: string, userId: string, file: File): 
 
 export async function isParentEmailVerified(userId: string, email: string): Promise<boolean> {
   if (!email) return false;
-  const { data } = await db().from("parent_email_checks").select("token").eq("user_id", userId).ilike("email", email).not("verified_at", "is", null).limit(1);
+  const { data } = await db().from("parent_email_checks").select("token").eq("user_id", userId).ilike("email", exactEmail(email)).not("verified_at", "is", null).limit(1);
   return Boolean(data?.length);
 }
 

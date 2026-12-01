@@ -11762,6 +11762,14 @@ img { max-width: 100%; height: auto; }
 .fam-app .insc-input::placeholder { color: var(--adm-text-3); }
 .fam-app .nv27-btn-primary { background: var(--adm-accent-strong); color: var(--adm-on-accent); border-radius: 8px; font-weight: 600; }
 .fam-app .nv27-btn-primary:hover:not(:disabled) { background: var(--adm-accent-strong); filter: brightness(1.08); }
+.fam-app .nv27-tab { color: var(--adm-text-2); }
+.fam-app .nv27-tab:hover { color: var(--adm-text); }
+.fam-app .nv27-tab-active, .fam-app .nv27-tab-active:hover { background: var(--adm-accent-strong); color: var(--adm-on-accent); }
+.fam-app .nvb-lock > .nvb-switch a { border-color: var(--adm-border); color: var(--adm-text-2); }
+.fam-app .nvb-lock > .nvb-switch { margin: 0 0 12px; padding: 0; }
+.fam-app .nvb-lock > .nvb-switch a[data-on] { background: var(--adm-accent-strong); border-color: var(--adm-accent-strong); color: var(--adm-on-accent); }
+.fam-list li > span .parent-link { white-space: normal; }
+.fam-sheet__panel { max-height: 88vh; overflow-y: auto; }
 .fam-app .nv27-btn-ghost { border-color: var(--adm-border); color: var(--adm-text); border-radius: 8px; background: var(--adm-surface); }
 .fam-app .nv27-btn-ghost:hover { border-color: var(--adm-text-3); color: var(--adm-text); }
 

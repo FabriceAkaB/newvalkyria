@@ -7,6 +7,7 @@ import { Container } from "@/components/container";
 import { EmailCheckBanner } from "@/components/email-check-banner";
 import { MatchBubbles } from "@/components/match-bubbles";
 import { MatchPlayer } from "@/components/match-player";
+import { fmtTime } from "@/lib/family-schedule-core";
 import { matchesForParent } from "@/lib/match-videos";
 import { durationLabel } from "@/lib/match-videos-core";
 import { requireParentUserId } from "@/lib/parent-auth";
@@ -35,8 +36,8 @@ export default async function MatchsPage() {
                     {m.opponent ? ` contre ${m.opponent}` : ""}
                   </p>
                   <p style={{ margin: "2px 0 0", fontSize: "0.85rem", color: "var(--adm-text-2)" }}>
-                    {day(m.date)}
-                    {m.start ? `, ${m.start.replace(":", " h ")}` : ""}
+                    {day(m.date).replace(/^./, (c) => c.toUpperCase())}
+                    {m.start ? `, ${fmtTime(m.start)}` : ""}
                     {m.location ? ` · ${m.location.split(/[,–]/)[0].trim()}` : ""}
                   </p>
                   <p style={{ margin: "2px 0 0", fontSize: "0.8rem", color: "var(--adm-text-3)" }}>{m.because}</p>
@@ -59,7 +60,7 @@ export default async function MatchsPage() {
     <section className="insc-hero">
       <Container className="max-w-2xl">
         <div className="insc-hero-inner">
-          <p className="text-xs uppercase tracking-[0.2em] text-accent-soft">Espace parent</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-accent-soft">Espace famille</p>
           <h1 className="insc-hero-title">Ses matchs</h1>
           <p className="insc-hero-sub">Les matchs de votre fille, leurs vidéos quand ils ont été filmés, et les prochains dont l&apos;adversaire est confirmé. Tout le reste de son calendrier est dans MonClubSportif.</p>
         </div>

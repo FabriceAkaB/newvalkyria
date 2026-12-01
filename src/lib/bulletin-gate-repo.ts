@@ -1,3 +1,4 @@
+import { exactEmail } from "@/lib/parent-password";
 import { createHash, randomBytes } from "node:crypto";
 
 import { GATE_INTRO, GATE_QUESTIONS, gateKey, gateTitle, hasEarlyAccess, isGoogleReviewUrl } from "@/lib/bulletin-gate";
@@ -97,7 +98,7 @@ export async function getGateForParent(input: { seasonId: string; period: Bullet
   const survey = await getGateSurvey(input.seasonId, input.period, { create: true });
   if (!survey) return null;
   const find = async () => {
-    const { data } = await db().from("survey_invites").select("*").eq("survey_id", survey.id).ilike("parent_email", email).limit(1).maybeSingle();
+    const { data } = await db().from("survey_invites").select("*").eq("survey_id", survey.id).ilike("parent_email", exactEmail(email)).limit(1).maybeSingle();
     return (data as SurveyInvite | null) ?? null;
   };
   let invite = await find();

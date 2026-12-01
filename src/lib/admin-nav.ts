@@ -559,7 +559,10 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: "Espaces des familles",
         icon: "list",
         description: "Ce que chaque famille voit dans son espace et pourquoi (matchs, vidéos, pratiques), et le portail d'une famille ou d'un éducateur exactement comme la personne le voit.",
-        tabs: [{ href: "/admin/apercu", label: "Espaces des familles et portails", adminOnly: true }]
+        tabs: [
+          { href: "/admin/apercu", label: "Espaces des familles et portails", adminOnly: true },
+          { href: "/admin/apercu/validation", label: "Valider l'espace client", adminOnly: true }
+        ]
       },
       {
         key: "audit",

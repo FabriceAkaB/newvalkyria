@@ -71,7 +71,7 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
     opts.audience === "parent" ? { ...m, coaches: m.coaches.map((c) => ({ ...c, comment: null })) } : m
   );
   const readiness = bulletinReadiness(summary.evaluated);
-  return {
+  const report: BulletinReportData = {
     registrationId,
     player: {
       firstName: String(reg.player_first_name ?? "").trim(),
@@ -100,6 +100,21 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
         : evaluations
             .filter((e: any) => e.comment && inRange(day(e.activity?.activity_date)))
             .map((e: any) => ({ date: day(e.activity?.activity_date), coach: `${e.coach?.first_name ?? ""} ${e.coach?.last_name ?? ""}`.trim(), text: e.comment }))
+  };
+  return opts.audience === "parent" && !report.released ? hideUnreleased(report) : report;
+}
+
+/** Un bulletin pas encore remis (JP, 1er déc. 2026) : la famille en voit l'annonce, jamais le contenu. Avant, les notes,
+ *  les mots des éducatrices et les présences partaient au navigateur derrière un flou. */
+export function hideUnreleased(d: BulletinReportData): BulletinReportData {
+  return {
+    ...d,
+    summary: summarize({ evaluations: [], attendance: [], captaincies: [], from: d.range.from, to: d.range.to, mid: null }),
+    objectives: [],
+    familyComments: [],
+    matches: [],
+    notes: [],
+    readiness: bulletinReadiness(0)
   };
 }
 
