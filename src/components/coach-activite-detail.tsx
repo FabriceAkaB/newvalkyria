@@ -37,7 +37,7 @@ import type { ChampionPost } from "@/lib/player-points-repo";
 import { blockKey, practiceReadStatus, type ReadItem } from "@/lib/practice-read";
 import { themeForGroup } from "@/lib/practice-teams-core";
 import { isAnswered, type SurveyAnswer } from "@/lib/practice-survey";
-import { countWords, hasReportHour, isBoysActivity, isDebriefComplete, isQuickEvaluationComplete, NOTE_MIN_WORDS, PARTICIPATED, QUICK_CRITERIA, QUICK_SCALE, REPORT_REQUIRED_TYPES, REPORT_RULE_START, REPORT_RULE_V2_START } from "@/lib/coach-report";
+import { missingForEvaluation, countWords, hasReportHour, isBoysActivity, isDebriefComplete, isQuickEvaluationComplete, NOTE_MIN_WORDS, PARTICIPATED, QUICK_CRITERIA, QUICK_SCALE, REPORT_REQUIRED_TYPES, REPORT_RULE_START, REPORT_RULE_V2_START } from "@/lib/coach-report";
 import type { AssignmentStatus, CoachActivity } from "@/lib/coaches-repo";
 import type { Exercise } from "@/lib/exercises-repo";
 import type { MatchConvocation, MatchDetails, MatchLineupSlot, MatchPlayerEvaluation, MatchRosterPlayer, PlaytimeSegment } from "@/lib/match-repo";
@@ -608,7 +608,8 @@ function QuickEvaluation({
   const done = isQuickEvaluationComplete(mine, activityDate);
   const doneByOther = others.find((o) => isQuickEvaluationComplete(o.evaluation, activityDate));
   const length = countWords(note);
-  const ready = QUICK_CRITERIA.every((c) => ratings[c]) && length >= NOTE_MIN_WORDS && gestureChoices.every((g) => scores[g]);
+  const missingNow = missingForEvaluation({ ratings, scores, note }, gestureChoices).labels;
+  const ready = missingNow.length === 0;
 
   const save = async () => {
     setSaving(true);
@@ -736,6 +737,7 @@ function QuickEvaluation({
             </div>
           </div>
           {error && <p className="coach-error" role="alert">{error}</p>}
+          {missingNow.length ? <p className="coach-muted" style={{ margin: "0 0 8px", color: "var(--adm-warn)" }}>Il manque : {missingNow.join(", ")}.</p> : null}
           <button className="coach-primary" disabled={!ready || saving} onClick={save}>
             {saving ? "Enregistrement…" : done ? "Mettre à jour" : "Enregistrer et passer à la suivante"}
           </button>

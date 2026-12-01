@@ -202,6 +202,19 @@ export function isQuickEvaluationComplete(ev: { ratings?: Record<string, number>
   return QUICK_CRITERIA.every((c) => Number(r[c]) >= 1 && Number(r[c]) <= 5) && long;
 }
 
+/** Ce qui manque encore pour qu'une évaluation s'enregistre, nommé un par un (JP, 1er déc. 2026 : une éducatrice avait
+ *  30 mots sur 25 et lisait seulement « À compléter », sans savoir qu'il manquait une note plus haut dans la page). */
+export function missingForEvaluation(
+  d: { ratings?: Record<string, number> | null; scores?: Record<string, number> | null; note?: string | null },
+  gestures: string[] = []
+): { ratings: QuickCriterion[]; gestures: string[]; words: number; labels: string[] } {
+  const has = (v: unknown, max: number) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= max;
+  const ratings = QUICK_CRITERIA.filter((c) => !has(d.ratings?.[c], 5));
+  const missing = gestures.filter((g) => !has(d.scores?.[g], 10));
+  const words = Math.max(0, NOTE_MIN_WORDS - countWords(d.note));
+  return { ratings, gestures: missing, words, labels: [...ratings, ...missing, ...(words ? [`${words} mot${words > 1 ? "s" : ""}`] : [])] };
+}
+
 /* ── Rapport d'une activité ─────────────────────────────────────────── */
 
 export interface ReportPlayer {

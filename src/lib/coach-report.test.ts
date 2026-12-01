@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activityEndMs, checkNote, computeReport, countWords, debriefPoints, feedbackByWeek, isDebriefComplete, isQuickEvaluationComplete, noteSimilarity, dailyReportHours, payHold, reportHour, reportMissing } from "@/lib/coach-report";
+import { activityEndMs, checkNote, computeReport, countWords, debriefPoints, feedbackByWeek, isDebriefComplete, isQuickEvaluationComplete, missingForEvaluation, noteSimilarity, dailyReportHours, payHold, reportHour, reportMissing } from "@/lib/coach-report";
 
 const fullRatings = { "Ball mastery": 4, Prestation: 3, Attitude: 5 };
 
@@ -256,5 +256,21 @@ describe("règle du rapport complet du 19 nov. 2026", () => {
     const r = computeReport({ activity: { activity_type: "Pratique", activity_date: "2026-11-18" }, roster, attendance: [{ registration_id: "a", status: "present" }], evaluations: [{ registration_id: "a", ratings: fullRatings, comment: "Concentrée et souriante, belle progression au contrôle." }] });
     expect(r.complete).toBe(true);
     expect(payHold({ activityDate: "2026-11-18", status: "present", confirmed: true, report: r, coachId: "c1" })).toBeNull();
+  });
+});
+
+describe("ce qui manque à une évaluation", () => {
+  const note = Array.from({ length: 30 }, (_, i) => `mot${i}`).join(" ");
+  it("30 mots mais un critère et un geste oubliés : les deux sont nommés", () => {
+    const m = missingForEvaluation({ ratings: { "Ball mastery": 3, Prestation: 4 }, scores: { Weave: 7 }, note }, ["Weave", "Infinity"]);
+    expect(m.labels).toEqual(["Attitude", "Infinity"]);
+    expect(m.words).toBe(0);
+  });
+  it("complète : rien ne manque ; sans gestes du jour, ils ne sont pas demandés", () => {
+    expect(missingForEvaluation({ ratings: { "Ball mastery": 3, Prestation: 4, Attitude: 5 }, note }).labels).toEqual([]);
+  });
+  it("brouillon vide ou abîmé, note hors échelle", () => {
+    expect(missingForEvaluation({}, ["Weave"]).labels).toEqual(["Ball mastery", "Prestation", "Attitude", "Weave", "25 mots"]);
+    expect(missingForEvaluation({ ratings: { "Ball mastery": 3, Prestation: 4, Attitude: 9 }, note }).labels).toEqual(["Attitude"]);
   });
 });

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Mic, MicOff } from "lucide-react";
 
-import { countWords, NOTE_MIN_WORDS, QUICK_CRITERIA } from "@/lib/coach-report";
+import { countWords, missingForEvaluation, NOTE_MIN_WORDS, QUICK_CRITERIA } from "@/lib/coach-report";
 import type { PlayerEvaluation, RosterPlayer } from "@/lib/coach-portal-repo";
 
 /** Rapport plus simple et plus fluide (JP, 27 nov. 2026) : au lieu d'ouvrir chaque fille une à une, l'éducateur note
@@ -101,38 +101,53 @@ export function CoachGroupEvaluation({
   onSaved: (ev: PlayerEvaluation) => void;
 }) {
   const storeKey = `nv-eval-groupe-${activityId}`;
-  const [drafts, setDrafts] = useState<Record<string, Draft>>(() => {
-    const base: Record<string, Draft> = {};
-    for (const p of players) {
-      const m = mine[p.registrationId];
-      base[p.registrationId] = { ratings: { ...(m?.ratings ?? {}) }, scores: { ...(m?.gesture_scores ?? {}) }, note: m?.comment ?? "" };
-    }
+  const fromMine = (id: string): Draft => ({ ratings: { ...(mine[id]?.ratings ?? {}) }, scores: { ...(mine[id]?.gesture_scores ?? {}) }, note: mine[id]?.comment ?? "" });
+  const [drafts, setDrafts] = useState<Record<string, Draft>>(() => Object.fromEntries(players.map((p) => [p.registrationId, fromMine(p.registrationId)])));
+  const [status, setStatus] = useState<Record<string, Status>>(() => Object.fromEntries(players.map((p) => [p.registrationId, mine[p.registrationId] ? "saved" : "draft"])));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [loaded, setLoaded] = useState(false);
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const savedSig = useRef<Record<string, string>>({});
+  // Ce qui est à l'écran, lu par les envois : toujours la dernière version, jamais celle d'il y a deux secondes.
+  const draftsRef = useRef(drafts);
+  // Filles modifiées ici et pas encore confirmées par le serveur (gardées sur l'appareil, rechargement compris).
+  const dirty = useRef(new Set<string>());
+  const sending = useRef(new Set<string>());
+  // Envois manqués par le réseau : repartent seuls au retour du réseau et toutes les 10 secondes.
+  const toRetry = useRef(new Set<string>());
+
+  const draftOf = (id: string): Draft => draftsRef.current[id] ?? fromMine(id);
+  const missing = (d: Draft) => missingForEvaluation(d, bmSkipped ? [] : gestureChoices);
+  const complete = (d: Draft) => missing(d).labels.length === 0;
+  const signature = (d: Draft) => JSON.stringify([QUICK_CRITERIA.map((c) => d.ratings[c]), Object.entries(d.scores).sort(), d.note]);
+
+  const persist = () => {
     try {
-      const saved = JSON.parse(localStorage.getItem(storeKey) ?? "{}") as Record<string, Draft>;
-      for (const [id, d] of Object.entries(saved)) if (base[id] && !mine[id]) base[id] = d;
+      localStorage.setItem(storeKey, JSON.stringify(draftsRef.current));
+      localStorage.setItem(`${storeKey}-en-attente`, JSON.stringify([...dirty.current]));
     } catch {
       /* stockage indisponible */
     }
-    return base;
-  });
-  const [status, setStatus] = useState<Record<string, Status>>(() => Object.fromEntries(players.map((p) => [p.registrationId, mine[p.registrationId] ? "saved" : "draft"])));
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
-  const savedSig = useRef<Record<string, string>>({});
+  };
+  const put = (id: string, d: Draft) => {
+    draftsRef.current = { ...draftsRef.current, [id]: d };
+    setDrafts(draftsRef.current);
+  };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(storeKey, JSON.stringify(drafts));
-    } catch {
-      /* rien */
+  const save = async (id: string) => {
+    const d = draftOf(id);
+    if (!complete(d)) return;
+    // Un seul envoi à la fois par fille : la version plus récente part juste après (elle ne peut pas être écrasée par l'ancienne).
+    if (sending.current.has(id)) return;
+    const sig = signature(d);
+    if (savedSig.current[id] === sig) {
+      dirty.current.delete(id);
+      persist();
+      setStatus((s) => ({ ...s, [id]: "saved" }));
+      return;
     }
-  }, [drafts, storeKey]);
-
-  const complete = (d: Draft) => QUICK_CRITERIA.every((c) => d.ratings[c] >= 1) && countWords(d.note) >= NOTE_MIN_WORDS && (bmSkipped || gestureChoices.every((g) => d.scores[g]));
-
-  const save = async (id: string, d: Draft) => {
-    const sig = JSON.stringify(d);
-    if (savedSig.current[id] === sig) return;
+    sending.current.add(id);
+    toRetry.current.delete(id);
     setStatus((s) => ({ ...s, [id]: "saving" }));
     const res = await fetch("/api/coach/evaluations", {
       method: "POST",
@@ -140,29 +155,120 @@ export function CoachGroupEvaluation({
       body: JSON.stringify({ activityId, registrationId: id, ratings: d.ratings, comment: d.note, gestureScores: bmSkipped ? {} : d.scores })
     }).catch(() => null);
     const data = res ? await res.json().catch(() => ({})) : {};
+    sending.current.delete(id);
+    const newer = signature(draftOf(id)) !== sig;
     if (!res || !res.ok) {
+      const network = !res || res.status >= 500;
+      if (network) toRetry.current.add(id);
       setStatus((s) => ({ ...s, [id]: "error" }));
-      setErrors((e) => ({ ...e, [id]: data?.error ?? "Pas enregistrée (réseau). Elle repart dès que tu touches sa note." }));
+      setErrors((e) => ({ ...e, [id]: network ? "Pas encore envoyée (réseau). Elle est gardée sur ton appareil et repart toute seule." : (data?.error ?? "Pas enregistrée. Réessaie.") }));
+      if (newer) schedule(id);
       return;
     }
     savedSig.current[id] = sig;
-    setStatus((s) => ({ ...s, [id]: "saved" }));
     setErrors((e) => ({ ...e, [id]: "" }));
     onSaved({ id: mine[id]?.id ?? "", activity_id: activityId, registration_id: id, coach_id: "", ratings: data.ratings, comment: data.comment, gestures: data.gestures ?? [], gesture_scores: data.gestureScores ?? d.scores, created_at: new Date().toISOString() });
+    if (newer) {
+      setStatus((s) => ({ ...s, [id]: "draft" }));
+      schedule(id);
+    } else {
+      dirty.current.delete(id);
+      persist();
+      setStatus((s) => ({ ...s, [id]: "saved" }));
+    }
   };
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
+  function schedule(id: string, ms = 1200) {
+    clearTimeout(timers.current[id]);
+    timers.current[id] = setTimeout(() => void saveRef.current(id), ms);
+  }
 
   const update = (id: string, patch: (d: Draft) => Draft) => {
-    setDrafts((all) => {
-      const next = patch(all[id]);
-      clearTimeout(timers.current[id]);
-      if (complete(next)) timers.current[id] = setTimeout(() => save(id, next), 1200);
-      else setStatus((s) => ({ ...s, [id]: s[id] === "saved" ? "draft" : s[id] }));
-      return { ...all, [id]: next };
-    });
+    const next = patch(draftOf(id));
+    dirty.current.add(id);
+    put(id, next);
+    persist();
+    clearTimeout(timers.current[id]);
+    setStatus((s) => ({ ...s, [id]: sending.current.has(id) ? "saving" : "draft" }));
+    if (complete(next)) schedule(id);
   };
+
+  // Le brouillon gardé sur l'appareil se relit après l'affichage (sinon l'écran peut montrer un bouton éteint alors que
+  // la note est là), et une fille déjà complète part tout de suite, sans avoir à retoucher sa note.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storeKey) ?? "{}") as Record<string, Partial<Draft>>;
+      const waiting = new Set(JSON.parse(localStorage.getItem(`${storeKey}-en-attente`) ?? "[]") as string[]);
+      for (const p of players) {
+        const id = p.registrationId;
+        const d = saved[id];
+        if (!d || (mine[id] && !waiting.has(id))) continue;
+        const draft: Draft = { ratings: { ...(d.ratings ?? {}) }, scores: { ...(d.scores ?? {}) }, note: String(d.note ?? "") };
+        draftsRef.current = { ...draftsRef.current, [id]: draft };
+        if (mine[id] && signature(draft) === signature(fromMine(id))) continue;
+        dirty.current.add(id);
+        setStatus((s) => ({ ...s, [id]: "draft" }));
+        if (complete(draft)) schedule(id, 400);
+      }
+      setDrafts(draftsRef.current);
+    } catch {
+      /* stockage indisponible */
+    }
+    setLoaded(true);
+    // Une seule fois, à l'ouverture.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Les gestes demandés changent (« Exercices prévus : faits ? ») : celles qui deviennent complètes partent seules.
+  const need = bmSkipped ? "" : gestureChoices.join("|");
+  useEffect(() => {
+    if (!loaded) return;
+    for (const id of dirty.current) if (complete(draftOf(id))) schedule(id, 400);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [need, loaded]);
+
+  useEffect(() => {
+    const again = () => {
+      for (const id of [...toRetry.current]) void saveRef.current(id);
+    };
+    window.addEventListener("online", again);
+    const t = setInterval(again, 10_000);
+    return () => {
+      window.removeEventListener("online", again);
+      clearInterval(t);
+    };
+  }, []);
 
   const first = (p: RosterPlayer) => p.firstName.trim().replace(/^./, (c) => c.toUpperCase());
   const doneCount = players.filter((p) => status[p.registrationId] === "saved").length;
+  const scale = (name: string, label: string, max: number, v: number | undefined, onPick: (n: number) => void) => (
+    <div style={{ display: "grid", gridTemplateColumns: `repeat(${max}, minmax(0, 1fr))`, gap: 4 }} role="radiogroup" aria-label={`${label} : ${name}`}>
+      {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
+        <button
+          key={n}
+          type="button"
+          role="radio"
+          aria-checked={v === n}
+          onClick={() => onPick(n)}
+          style={{
+            minHeight: 38,
+            borderRadius: 8,
+            padding: 0,
+            fontWeight: 700,
+            cursor: "pointer",
+            border: v === n ? "2px solid var(--adm-accent)" : "1px solid var(--adm-line)",
+            background: v === n ? (max === 10 ? `hsl(${Math.round(((n - 1) / 9) * 120)}, 65%, 45%)` : "var(--adm-accent)") : "var(--adm-surface)",
+            color: v === n ? "var(--adm-on-accent)" : "var(--adm-text)"
+          }}
+        >
+          {n}
+        </button>
+      ))}
+    </div>
+  );
   const rows = (label: string, help: string, max: number, get: (d: Draft) => number | undefined, set: (d: Draft, v: number) => Draft) => (
     <section key={label} className="coach-card" style={{ marginBottom: 12 }}>
       <p className="coach-field__label" style={{ marginBottom: 8 }}>
@@ -171,33 +277,11 @@ export function CoachGroupEvaluation({
       </p>
       <div style={{ display: "grid", gap: 6 }}>
         {players.map((p) => {
-          const v = get(drafts[p.registrationId]);
+          const v = get(drafts[p.registrationId] ?? fromMine(p.registrationId));
           return (
             <div key={p.registrationId} style={{ display: "grid", gridTemplateColumns: "minmax(72px, 110px) 1fr", gap: 8, alignItems: "center" }}>
               <span style={{ fontWeight: 600, color: "var(--adm-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{first(p)}</span>
-              <div style={{ display: "grid", gridTemplateColumns: `repeat(${max}, minmax(0, 1fr))`, gap: 4 }} role="radiogroup" aria-label={`${label} : ${first(p)}`}>
-                {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    role="radio"
-                    aria-checked={v === n}
-                    onClick={() => update(p.registrationId, (d) => set(d, n))}
-                    style={{
-                      minHeight: 38,
-                      borderRadius: 8,
-                      padding: 0,
-                      fontWeight: 700,
-                      cursor: "pointer",
-                      border: v === n ? "2px solid var(--adm-accent)" : "1px solid var(--adm-line)",
-                      background: v === n ? (max === 10 ? `hsl(${Math.round(((n - 1) / 9) * 120)}, 65%, 45%)` : "var(--adm-accent)") : "var(--adm-surface)",
-                      color: v === n ? "var(--adm-on-accent)" : "var(--adm-text)"
-                    }}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
+              {scale(first(p), label, max, v, (n) => update(p.registrationId, (d) => set(d, n)))}
             </div>
           );
         })}
@@ -211,7 +295,7 @@ export function CoachGroupEvaluation({
     <div>
       {pending.length ? (
         <p className="coach-card" style={{ margin: "0 0 12px", padding: "10px 14px", boxShadow: "inset 3px 0 0 var(--adm-warn)", color: "var(--adm-text)" }}>
-          Pas encore enregistrée{pending.length > 1 ? "s" : ""} : {pending.map((p) => `${first(p)} ${p.lastName.trim().charAt(0)}.${errors[p.registrationId] ? " (à corriger)" : ""}`).join(", ")}. Une fille s&apos;enregistre dès qu&apos;elle a ses 3 notes{!bmSkipped && gestureChoices.length ? ", chaque geste" : ""} et une note de {NOTE_MIN_WORDS} mots.
+          Pas encore enregistrée{pending.length > 1 ? "s" : ""} : {pending.map((p) => `${first(p)} ${p.lastName.trim().charAt(0)}.${errors[p.registrationId] ? " (à corriger)" : ""}`).join(", ")}. Ce qui manque est écrit à côté de son nom, plus bas. Une fille s&apos;enregistre dès qu&apos;elle a ses 3 notes{!bmSkipped && gestureChoices.length ? ", chaque geste" : ""} et une note de {NOTE_MIN_WORDS} mots.
         </p>
       ) : null}
       <p className="coach-muted" style={{ margin: "0 0 12px" }}>
@@ -230,7 +314,9 @@ export function CoachGroupEvaluation({
         <div style={{ display: "grid", gap: 14 }}>
           {players.map((p) => {
             const id = p.registrationId;
-            const d = drafts[id];
+            const d = drafts[id] ?? fromMine(id);
+            const m = missing(d);
+            const started = Boolean(d.note.trim()) || Object.keys(d.ratings).length > 0 || Object.keys(d.scores).length > 0;
             const words = countWords(d.note);
             const st = status[id];
             return (
@@ -246,7 +332,7 @@ export function CoachGroupEvaluation({
                     ) : st === "saving" ? (
                       <span className="coach-pill">Enregistrement…</span>
                     ) : (
-                      <span className="coach-pill" data-tone="warn">{complete(d) ? "Prête" : "À compléter"}</span>
+                      <span className="coach-pill" data-tone="warn">{m.labels.length ? (m.labels.length === 1 ? `Il manque : ${m.labels[0]}` : `Il manque ${m.labels.length} choses`) : st === "error" ? "À corriger" : "Envoi…"}</span>
                     )}
                   </span>
                 </div>
@@ -265,9 +351,28 @@ export function CoachGroupEvaluation({
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                   <DictateButton onText={(t) => update(id, (x) => ({ ...x, note: joinText(x.note, t) }))} />
                   {st === "error" && complete(d) ? (
-                    <button type="button" className="coach-secondary" style={{ marginTop: 0 }} onClick={() => save(id, d)}>Réessayer</button>
+                    <button type="button" className="coach-secondary" style={{ marginTop: 0 }} onClick={() => save(id)}>Réessayer</button>
                   ) : null}
                 </div>
+                {started && m.ratings.length + m.gestures.length > 0 ? (
+                  <div style={{ display: "grid", gap: 8, padding: "10px 12px", borderRadius: 10, boxShadow: "inset 3px 0 0 var(--adm-warn)", background: "var(--adm-surface)" }}>
+                    <p className="coach-muted" style={{ margin: 0, color: "var(--adm-text)" }}>
+                      Il manque pour l&apos;enregistrer{m.words ? ` (et ${m.words} mot${m.words > 1 ? "s" : ""})` : ""} :
+                    </p>
+                    {m.ratings.map((c) => (
+                      <div key={c} style={{ display: "grid", gap: 4 }}>
+                        <span style={{ fontWeight: 600, color: "var(--adm-text)" }}>{c} <span className="coach-muted">sur 5</span></span>
+                        {scale(first(p), c, 5, d.ratings[c], (n) => update(id, (x) => ({ ...x, ratings: { ...x.ratings, [c]: n } })))}
+                      </div>
+                    ))}
+                    {m.gestures.map((g) => (
+                      <div key={g} style={{ display: "grid", gap: 4 }}>
+                        <span style={{ fontWeight: 600, color: "var(--adm-text)" }}>{g} <span className="coach-muted">sur 10</span></span>
+                        {scale(first(p), g, 10, d.scores[g], (n) => update(id, (x) => ({ ...x, scores: { ...x.scores, [g]: n } })))}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
                 {errors[id] ? <p className="coach-error" role="alert" style={{ margin: 0 }}>{errors[id]}</p> : null}
               </div>
             );
