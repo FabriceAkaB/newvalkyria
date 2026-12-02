@@ -174,11 +174,21 @@ Scénario réaliste : remplissage de 70 à 80 %, prix de la grille.
 
 ## 5. Valider l'intérêt des familles avant de dépenser
 
-Déjà connu (sondage « Nos projets 2027 », 30 familles) :
-- 27 veulent les Roses ;
-- 25 veulent la haute performance ;
-- 15 veulent le camp d'été ;
-- 5 voulaient le camp des Fêtes, qui a été écarté.
+Déjà connu (sondage « Nos projets 2027 », 72 réponses au 2 déc. 2026) :
+
+| Projet | Réponses intéressées |
+|---|---|
+| Continuer la saison 2027-2028 | 65 |
+| Camp ou séances avec les Roses | 61 |
+| Programme haute performance | 46 |
+| Tournée de tournois en Ontario, été | 43 |
+| Tournée de tournois en Ontario, automne | 38 |
+| Camp de jour d'été | 35 |
+| Camp de la relâche (mars 2027) | 20 |
+| Préparation au Sport-Études | 8 |
+| Camp des Fêtes (écarté) | 7 |
+
+Idées écrites par les parents : séances individuelles de rétroaction avec les coachs, travail du mental et de la confiance, conditionnement physique (vitesse, puissance), futsal et matchs contre d'autres académies, tournois à l'extérieur.
 
 À faire avant d'engager les lieux (Projets à lancer, `/admin/revenus/projets`) :
 1. Trancher les 4 questions de la grille : sites des camps, âges, jours de Valkyria Été, programmes gardés.
@@ -186,3 +196,107 @@ Déjà connu (sondage « Nos projets 2027 », 30 familles) :
    - Inscrites probables = 50 % des « oui » + 15 % des « peut-être ».
 3. Préventes avec un prix hâtif (avant le 31 mars) : c'est le vrai test, l'argent encaissé.
 4. Chaque programme passe par le calculateur de lancement (seuil de survie, valeur de l'heure de JP) avant d'ouvrir.
+
+## 6. L'argent potentiel et ce qu'on vend (2 déc. 2026)
+
+JP veut voir tout l'argent possible au même endroit : les matchs à vendre, le privé, le semi-privé aux familles déjà intéressées, les cliniques de finition. Ensuite, une grille de prix qui se tient pour l'été 2027 et l'hiver 2027-2028.
+
+### Ce qu'on a ce soir à vendre (décembre à avril)
+
+| Quoi | Ce qu'il reste | Prix | Si on vend 70 % |
+|---|---|---|---|
+| **Plages de match aux clubs** (`/admin/plages`) | 28 plages libres de décembre à avril (et 4 « en attente ») : déc. 2, janv. 8, févr. 6, mars 9, avril 3 | 120 $ à 240 $, surtout 150 $ (4 200 $ au prix affiché) | environ 2 900 $ |
+| **Commandites 2027** | 10 sur 13 | 22 200 $ au prix affiché | environ 11 000 $ si 5 sont vendues |
+| **Places libres de la saison** (demi-saison) | 14 places dans les groupes | environ 437 $ | environ 2 200 $ (5 filles) |
+| **Solo samedi 19 h** (8 séances individuelles) | 1 place | 598 $ | 598 $ |
+| **Garçons** (2014 : 2 places, 2015 : 8 places) | 10 places | environ 292 $ | environ 1 500 $ |
+| **Privé et semi-privé à la carte** (nouveau, voir plus bas) | les familles Solo, Privilège Valkyria et les sœurs | 8 séances : 598 $ ; semi-privé : 360 $ par joueuse | environ 4 000 $ (8 forfaits) |
+| **Cliniques de finition** (nouveau) | 4 cliniques de décembre à février | 45 $ ; 16 places | environ 2 000 $ |
+| **Camp de la relâche** (mars, 20 familles intéressées) | prévente en janvier | 299 $ ; 30 places | environ 6 300 $, dont la moitié encaissée avant le 28 févr. |
+| **Total possible d'ici mars** | | | **environ 30 000 $** |
+
+Le trou de trésorerie d'ici fin février est d'environ 13 800 $ (section 2). Les deux plus gros morceaux sont les **commandites** et la **prévente de la relâche** ; les matchs, le privé et les cliniques bouchent le reste.
+
+**Les matchs :** chaque plage a déjà ses coûts engagés (terrain et arbitres, environ 9 360 $ pour les 32 plages). Une plage vendue, c'est de l'argent qui revient sur une dépense déjà faite. Une plage pas vendue avant 10 jours peut devenir un match à l'interne (0 $) : mieux que rien, mais c'est la dernière option.
+
+### Le privé et le semi-privé : une échelle simple
+
+Aujourd'hui, le privé se vend seulement dans Solo Valkyria (1 455 $, 5 séances individuelles comprises) et dans Solo samedi (598 $ pour 8 séances). Il n'y a aucune séance privée à l'unité en vente (`private_session_slots` est vide après septembre).
+
+| Offre | Pour qui | Prix proposé | Prix par séance |
+|---|---|---|---|
+| Séance privée d'essai (1 h) | Toute famille inscrite | 85 $ | 85 $ |
+| **Forfait privé 8 séances** (le Solo samedi actuel) | Joueuses qui veulent aller plus loin | 598 $ | 75 $ |
+| **Semi-privé 2 à 3 joueuses** (sœurs, amies) | Familles avec 2 filles, duos d'amies | 360 $ par joueuse pour 8 séances | 45 $ par joueuse, 90 $ à 135 $ l'heure pour l'académie |
+| **Rencontre de rétroaction individuelle** (30 min, plan d'action, demandé par une joueuse dans le sondage) | Grandes filles (2012 à 2015) | 49 $, ou comprise dans le Solo | |
+
+Les premières familles à qui l'offrir (déjà inscrites, déjà intéressées par plus) :
+- les 5 familles Solo Valkyria et Solo Avancé ;
+- les 5 familles Privilège Valkyria (dont 2 sœurs, 2012 et 2013) ;
+- les 7 familles qui ont 2 filles inscrites (le semi-privé entre sœurs) ;
+- la famille de la grande fille dont la sœur est déjà au semi-privé : **JP, dis-moi son nom** et je prépare son offre personnelle.
+
+Règle : une heure de privé à 75 $ rapporte environ 50 $ après la paie de l'éducatrice (25 $ l'heure) et un gymnase déjà payé. Le semi-privé rapporte 2 à 3 fois plus pour la même heure. **Vendre d'abord le semi-privé, le privé seul en dernier.**
+
+### Les cliniques de finition (et autres cliniques courtes)
+
+Une clinique, c'est 90 minutes sur un seul thème, ouverte aux inscrites et aux nouvelles (c'est aussi un aimant à prospects).
+
+| Clinique | Prix | Places | Revenu | Coût (gymnase et 2 éducatrices) | Marge |
+|---|---|---|---|---|---|
+| Finition (tirs et 1 contre 1 devant le but) | 45 $ ; 4 cliniques pour 160 $ | 16 | 720 $ | environ 175 $ | environ 545 $ (75 %) |
+| Vitesse et puissance (demandé par les parents) | 45 $ | 16 | 720 $ | environ 175 $ | environ 545 $ |
+| Gardiennes | 55 $ | 8 | 440 $ | environ 120 $ | environ 320 $ |
+| Mental et confiance (atelier en salle) | 35 $ | 20 | 700 $ | environ 100 $ | environ 600 $ |
+
+Les cliniques ont la meilleure marge de toute l'académie, parce qu'elles remplissent des heures de gymnase déjà réservées ou des trous d'horaire (fin de semaine, congés scolaires, Fêtes).
+
+### La grille proposée : été 2027
+
+Logique d'Alex Hormozi : une entrée bon marché (clinique), un programme de base, une offre premium. Chaque famille doit pouvoir monter d'une marche.
+
+| Marche | Programme | Prix proposé | Places | Ventes à 70-80 % |
+|---|---|---|---|---|
+| Entrée | Cliniques de finition et de vitesse (mai à août) | 45 $ | 16 × 10 cliniques | environ 5 000 $ |
+| Entrée | Clinique ou camp avec les Roses (61 familles intéressées) | 149 $ la journée (à confirmer avec le club) | 60 | environ 6 300 $ |
+| Base | Camp de jour, site 1 | 359 $ ; 329 $ pour les membres avant le 31 mars | 30 × 8 semaines | environ 60 000 $ |
+| Base | Camp de jour, site 2 (s'il ouvre au 1er avril) | même prix | 30 × 8 semaines | environ 60 000 $ |
+| Base | Valkyria Été (soir, 15 séances) | 595 $ ; 549 $ en réinscription | 100 | environ 47 600 $ |
+| Premium | Solo Été (8 privées) ou semi-privé | 598 $ ou 360 $ par joueuse | 20 forfaits | environ 9 000 $ |
+| Premium | Tournée de tournois en Ontario (43 familles intéressées) | coût réel + 20 % (hôtel, inscription, coach) | 2 équipes | environ 6 000 $ de marge |
+| Autre | Sport-Études d'août | 399 $ | 20 | environ 8 000 $ |
+| Autre | Tournoi Valkyria d'été (clubs) | 500 $ par équipe | 30 équipes | environ 9 000 $ |
+| **Total été** | | | | **environ 210 000 $** |
+
+### La grille proposée : hiver 2027-2028
+
+On garde la même échelle que cette année (New Valkyria 653 $, Team 875 $, Solo 1 455 $), un peu plus haut, avec des noms plus clairs.
+
+| Marche | Programme | 2026-2027 | Prix 2027-2028 proposé | Places | Ventes à 80 % |
+|---|---|---|---|---|---|
+| Entrée | Cliniques (finition, vitesse, gardiennes, mental) | — | 45 $ ; 4 pour 160 $ | 16 × 12 cliniques | environ 6 900 $ |
+| Entrée | Parascolaire (écoles) | — | 250 $ | 6 écoles × 30 | environ 36 000 $ |
+| Base | Pré-académie (sans matchs) | New Valkyria 653 $ | 690 $ | 90 (3 villes) | environ 49 700 $ |
+| Base | Team Valkyria (avec matchs) | 875 $ | 950 $ | 48 | environ 36 500 $ |
+| Premium | **Académie haute performance** (46 familles intéressées : matchs, tournois, vidéo, bulletin) | Team Avancé 875 $ | 1 100 $ | 3 groupes de 16 | environ 42 200 $ |
+| Premium | Solo Valkyria (5 privées comprises) | 1 455 $ | 1 595 $ | 12 | environ 15 300 $ |
+| Premium | Semi-privé (6 joueuses, Club des Recrues) | — | 850 $ | 12 | environ 8 200 $ |
+| À la carte | Privé et semi-privé, rencontre de rétroaction | — | 75 $ / 45 $ par séance | 30 forfaits | environ 12 000 $ |
+| À côté | Tournée en Ontario (automne, 38 familles) | — | coût réel + 20 % | 2 équipes | environ 6 000 $ de marge |
+| À côté | Matchs vendus aux clubs | 150 $ | 175 $ la plage | 40 plages | environ 4 900 $ |
+| À côté | Commandites 2028 | 22 200 $ affichés | même grille | 13 | environ 20 000 $ |
+| **Total hiver** | | | | | **environ 238 000 $** |
+
+### Ce que ça donne pour JP
+
+- Avec ces prix, 2027 monte à **environ 450 000 $** de ventes (été 210 000 $ + l'automne de l'hiver 2027-2028, environ 120 000 $, + janvier à avril 2027 et la fin de la saison actuelle).
+- À 45 % de marge, c'est environ **200 000 $ de profit** : les 100 000 $ de l'été pour JP, et une réserve qui commence. Pas encore les 200 000 $ + 100 000 $.
+- Pour y arriver, il faut un des deux grands leviers de la section 4 : **le parascolaire à 12 écoles** ou **un 3e site de camp**. Les deux se décident au printemps, après la prévente.
+- **Ce qui ne change pas :** aucune offre ne sort sans passer par le calculateur de lancement, et les prix se confirment par le sondage (section 5) et la prévente avant le 31 mars.
+
+### Ordre de vente (décembre à mars)
+
+1. **Cette semaine :** les commandites (liste de prospects et courriel), le semi-privé aux familles Solo, Privilège et sœurs.
+2. **Avant les Fêtes :** 2 cliniques de finition (semaine du 28 déc.), les matchs de décembre et janvier aux clubs.
+3. **Janvier :** prévente de la relâche et de la clinique Roses, sondage de réinscription 2027-2028 avec les vrais prix.
+4. **Février :** prévente du camp d'été et de Valkyria Été (prix membres avant le 31 mars).
