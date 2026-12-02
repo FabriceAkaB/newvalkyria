@@ -6,7 +6,8 @@ import { sameSecret } from "@/lib/login-guard";
 import { verifyPassword } from "@/lib/password";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
-export const ADMIN_COOKIE_NAME = "nv_admin_session";
+export { ADMIN_COOKIE_NAME } from "@/lib/admin-session-cookie";
+import { ADMIN_COOKIE_NAME } from "@/lib/admin-session-cookie";
 export const ADMIN_SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 heures
 
 const MAX_FAILED_ATTEMPTS = 5;

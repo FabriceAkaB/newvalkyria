@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Apple, Archive, Check, ChevronsUpDown, BookOpen, Brain, BriefcaseBusiness, CalendarCheck, CalendarDays, Camera, ChartColumn, ChartLine, ChevronRight, Clapperboard,
   ClipboardCheck, School, Tent, Download, Dumbbell, Eye, FlaskConical, GraduationCap, Handshake, History, House, LayoutGrid, ListChecks, LogOut, Mail, MapPin,
@@ -138,7 +138,6 @@ export function AdminChrome() {
 }
 
 function AdminChromeInner({ pathname }: { pathname: string }) {
-  const router = useRouter();
   const [sessionRole, setRole] = useState<"admin" | "gerante" | "borne" | null>(rememberedRole);
   // La borne (tablette du sondage) ne voit aucun menu ; pour les onglets, elle compte comme sans rôle.
   const role = sessionRole === "borne" ? null : sessionRole;
@@ -179,7 +178,9 @@ function AdminChromeInner({ pathname }: { pathname: string }) {
 
   const handleLogout = async () => {
     await fetch("/api/admin/auth", { method: "DELETE" });
-    router.push("/admin");
+    rememberedRole = null;
+    // Chargement complet (pas de navigation douce) : rien de l'admin ne reste en mémoire dans l'onglet.
+    window.location.replace("/admin");
   };
 
   const renderHubLink = (hub: AdminHub) => {

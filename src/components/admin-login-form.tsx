@@ -1,13 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 export function AdminLoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,7 +20,8 @@ export function AdminLoginForm() {
 
     if (res.ok) {
       const data = await res.json().catch(() => null);
-      router.push(data?.role === "borne" ? "/admin/borne" : "/admin/aujourdhui");
+      // Chargement complet : la mise en page de l'admin vérifie la session et n'affiche le menu qu'à ce moment.
+      window.location.assign(data?.role === "borne" ? "/admin/borne" : "/admin/aujourdhui");
     } else {
       const data = await res.json().catch(() => null);
       setError(data?.error ?? "Mot de passe incorrect");
