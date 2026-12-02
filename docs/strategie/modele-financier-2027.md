@@ -50,7 +50,59 @@ Rédigé le 2 déc. 2026 à partir des relevés BMO de janvier à novembre 2026,
    - **Si c'est surtout de la paie et des lieux :** les vraies dépenses sont bien plus hautes que les 48 871 $ notés dans le site, et la marge réelle de 2026 est plus mince que les 56 % affichés.
    - **Si c'est en partie pour JP :** il se paie déjà sans le savoir.
 
-Tant que ces 4 points ne sont pas clairs, la marge réelle de 2026 n'est pas connue. **Hypothèse de travail : 45 % de marge avant la paie de JP.**
+**Précision de JP (2 déc. 2026) :**
+- Tout ce qui est parti en virement a été dépensé.
+- Une voiture de 13 500 $ a été payée avec l'argent de l'académie.
+- Les terrains déjà payés sont compris dans les sorties.
+- Il ne reste rien en banque, et l'académie doit environ 1 100 $ à Stripe.
+
+Les 57 853 $ versés au compte …4689 reviennent presque au dollar près en virements Interac reçus (57 899 $). C'est le même argent qui fait l'aller-retour : il ne faut pas le compter deux fois.
+
+### La vraie année 2026 (avril à novembre, argent réel)
+
+| | Montant |
+|---|---|
+| Ventes encaissées | environ 111 000 $ |
+| Terrains et gymnases (payés à ce jour) | environ 30 300 $ |
+| Paie des éducateurs, arbitres et autres virements non détaillés | environ 37 000 $ |
+| Uniformes, équipement, téléphone | environ 8 600 $ |
+| Remboursements aux familles | 5 800 $ |
+| Assurances | 3 300 $ |
+| Frais Stripe et frais bancaires | 3 600 $ |
+| Chambre de commerce, logiciels, CPA, Azimut | environ 3 200 $ |
+| **Résultat de l'académie (avant JP)** | **environ 17 000 $, soit 15 % de marge** |
+| Voiture | 13 500 $ |
+| Achats personnels | environ 4 800 $ |
+| **Reste** | **0 $, et 1 100 $ dus à Stripe** |
+
+**La marge réelle est d'environ 15 %, pas les 56 % que montre le site.**
+- Le site ne connaît pas la plus grande partie de la paie et des virements.
+- **Les terrains (27 % des ventes) et la paie (33 %) mangent tout.**
+
+### De décembre à février : la saison continue, la caisse est vide
+
+| À payer d'ici la fin de la saison | Montant |
+|---|---|
+| École de Chambéry (5 janv.) | 3 245 $ |
+| Club des Recrues (22 janv.) | 2 250 $ |
+| Centre multisports de Rosemère (1er févr.) | 1 614 $ |
+| Paie des éducateurs, décembre à février (environ 550 $ par semaine, 12 semaines) | environ 6 600 $ |
+| Dette Stripe | 1 110 $ |
+| **Total** | **environ 14 800 $** |
+
+| Déjà prévu à encaisser | Montant |
+|---|---|
+| Versements des familles (décembre à février) | environ 955 $ |
+
+Il manque donc environ **13 800 $** avant la fin février.
+
+Sources rapides, dans l'ordre :
+1. **Les 10 commandites 2027 encore libres** (22 200 $ au prix affiché) : c'est le plus gros montant, et les commanditaires paient d'avance.
+2. **Les essais gratuits à convertir** : environ 900 $ par fille convertie en saison ou demi-saison.
+3. **Le camp de la relâche (mars)** et la **clinique avec les Roses**, en prévente dès janvier.
+4. **Les plages de match vendues aux clubs** (150 $ la plage).
+
+**Nouvelle hypothèse de travail : 15 % de marge aujourd'hui.** L'objectif est de la monter à 45 % en 2027 avant de compter sur les chiffres de la section 3.
 
 ### Alerte trésorerie (2 déc. 2026)
 
@@ -75,6 +127,14 @@ Tant que ces 4 points ne sont pas clairs, la marge réelle de 2026 n'est pas con
 |---|---|---|
 | 45 % | 733 000 $ | 1 000 000 $ |
 | 55 % | 600 000 $ | 818 000 $ |
+
+À 15 % de marge (celle de 2026), il faudrait 2,2 M$ de ventes : **la marge est le premier chantier, avant le volume.**
+
+Monter la marge vers 45 % :
+- **Remplir chaque heure de terrain payée jusqu'à son maximum :** il reste 14 places libres cette saison. Un gymnase coûte le même prix, plein ou à moitié vide. Mettre 2 groupes à la même heure dans le même gymnase quand c'est possible.
+- **Faire livrer les pratiques par des éducatrices payées à l'heure**, et non par JP. C'est aussi la contrainte n°1.
+- **Prix :** passer du programme le moins cher (550 $ l'été) aux offres de la grille (595 $ à 950 $).
+- **Moins de remboursements :** encaisser seulement après l'essai, et garder un coussin de 2 000 $ dans Stripe.
 
 Comparaison : 2026 a fait 110 879 $. Il faut donc multiplier les ventes par **5,5 à 9**. La trajectoire du Mandalart (1,5 M$ en 2028) suppose déjà environ 600 000 $ à 750 000 $ en 2027 : l'objectif de JP est cohérent avec le plan, mais il dépend de l'été.
 
