@@ -49,6 +49,35 @@ export interface CoachLine {
 }
 
 export const MAX_COACH_LINES = 20;
+
+/** Ce qu'on remet à chaque nouvelle joueuse (JP, 4 déc. 2026) : uniforme, cadeau de bienvenue… */
+export interface WelcomeItem {
+  label: string;
+  cents: number;
+}
+
+export const MAX_WELCOME_ITEMS = 10;
+export const MAX_SKIP_DATES = 60;
+
+/** Périodes proposées en haut du calculateur (JP, 4 déc. 2026 : « hiver 27, été 27 ») ; on peut aussi en écrire une. */
+export const SEASON_CHOICES = ["Hiver 2027", "Printemps 2027", "Été 2027", "Automne 2027", "Hiver 2027-2028", "Été 2028"];
+
+/** Titres proposés pour un projet (grille d'offres 2027, docs/strategie/offres-ete-2027-hiver-2028.md) ; on peut aussi en écrire un. */
+export const PROGRAM_TITLES = [
+  "Pré-académie",
+  "Académie",
+  "Camp de jour Valkyria",
+  "Valkyria Été (soir)",
+  "Semaine haute performance",
+  "Semi-privé",
+  "Privé (Solo)",
+  "Parascolaire",
+  "Camp de la relâche",
+  "Sport-Études d'août",
+  "Clinique avec les Roses",
+  "Tournoi Valkyria"
+];
+
 export type Verdict = "go" | "risque" | "no-go";
 
 export interface LaunchInputs {
@@ -56,6 +85,22 @@ export interface LaunchInputs {
   format: ProgramFormat;
   /** Saison du cumul, ex. « Été 2027 » ou « Hiver 2027-2028 » (vide = sans saison). */
   season: string;
+  /** Horaire (JP, 4 déc. 2026) : du `startDate` au `endDate`, les jours cochés (1 = lundi … 7 = dimanche), de `startTime` à
+   *  `endTime`, au `location`, sauf les `skipDates` (congés, relâche). Sert au calendrier des projets : conflits avec
+   *  l'académie et entre projets, heures de terrain et réservations à faire (launch-schedule.ts). Vide = pas d'horaire. */
+  endDate: string | null;
+  days: number[];
+  startTime: string | null;
+  endTime: string | null;
+  location: string;
+  skipDates: string[];
+  /** Accueil des nouvelles joueuses (JP, 4 déc. 2026) : part des inscrites qui sont nouvelles (0 à 1) et ce qu'on remet à
+   *  chacune. Coût moyen par inscrite = part × total d'accueil. Camp : une inscription = une semaine d'une enfant, et une
+   *  enfant ne reçoit son accueil qu'une fois ; le coût se divise donc par `weeksPerChild` (semaines par enfant en moyenne). */
+  newShare: number;
+  welcomeItems: WelcomeItem[];
+  /** Camp seulement : semaines qu'une enfant fait en moyenne (1 à `weeks`) ; toujours 1 pour un programme. */
+  weeksPerChild: number;
   /** Camp : nombre de semaines, maximum d'enfants par semaine et jours de camp par semaine. */
   weeks: number;
   perWeek: number;
@@ -110,6 +155,15 @@ export interface LaunchInputs {
 export const EMPTY_INPUTS: LaunchInputs = {
   format: "program",
   season: "",
+  endDate: null,
+  days: [],
+  startTime: null,
+  endTime: null,
+  location: "",
+  skipDates: [],
+  newShare: 0,
+  welcomeItems: [],
+  weeksPerChild: 1,
   weeks: 0,
   perWeek: 0,
   daysPerWeek: 5,
@@ -202,6 +256,10 @@ export interface LaunchResults {
   coachPay: CoachPay[];
   coachBudget: CoachBudget;
   stripeCents: number;
+  /** Accueil d'une nouvelle joueuse (total des articles remis) et coût moyen par inscrite (part de nouvelles × total,
+   *  divisé par les semaines par enfant pour un camp). */
+  welcomePerNewCents: number;
+  welcomeAvgCents: number;
   /** Frais de versements moyens par inscrite (frais × part des familles en versements). */
   installmentExtraCents: number;
   /** Ce que rapporte une inscrite : prix + frais de versements moyens. */
@@ -261,6 +319,16 @@ export function torontoDay(ts: string | Date): string {
   return d.toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 }
 
+/** Heure « HH:MM » valide (00:00 à 23:59), sinon null. */
+export function cleanTime(x: unknown): string | null {
+  if (typeof x !== "string") return null;
+  const m = x.trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return h <= 23 && min <= 59 ? `${String(h).padStart(2, "0")}:${m[2]}` : null;
+}
+
 /** Ramène des entrées venues d'un formulaire ou de la base à des valeurs sûres (jamais négatives, entiers où il faut). */
 export function normalizeInputs(raw: Partial<LaunchInputs> | null | undefined): LaunchInputs {
   const r = { ...EMPTY_INPUTS, ...(raw ?? {}) };
@@ -275,6 +343,18 @@ export function normalizeInputs(raw: Partial<LaunchInputs> | null | undefined): 
   return {
     format,
     season: String(r.season ?? "").trim().slice(0, 40),
+    endDate: isIsoDate(r.endDate) ? r.endDate : null,
+    days: [...new Set((Array.isArray(r.days) ? r.days : []).map((d) => Math.floor(num(d))).filter((d) => d >= 1 && d <= 7))].sort((a, b) => a - b),
+    startTime: cleanTime(r.startTime),
+    endTime: cleanTime(r.endTime),
+    location: String(r.location ?? "").trim().slice(0, 120),
+    skipDates: [...new Set((Array.isArray(r.skipDates) ? r.skipDates : []).filter(isIsoDate))].sort().slice(0, MAX_SKIP_DATES),
+    newShare: Math.min(1, nonNeg(r.newShare)),
+    welcomeItems: (Array.isArray(r.welcomeItems) ? r.welcomeItems : []).slice(0, MAX_WELCOME_ITEMS).map((w) => ({
+      label: String(w?.label ?? "").trim().slice(0, 60),
+      cents: cents(w?.cents)
+    })),
+    weeksPerChild: camp ? Math.round(Math.min(Math.max(1, weeks), Math.max(1, num(r.weeksPerChild ?? 1))) * 100) / 100 : 1,
     weeks,
     perWeek,
     daysPerWeek,
@@ -409,8 +489,12 @@ export function computeLaunch(raw: Partial<LaunchInputs>, today?: string): Launc
   // Frais de versements : X de plus par inscrite en moyenne ; Pe = P + X est ce que rapporte une inscrite.
   const X = i.installmentFeeCents * i.installmentShare;
   const Pe = P + X;
+  // Accueil des nouvelles : ce qu'on remet à une nouvelle × la part de nouvelles = coût moyen par inscrite.
+  const welcomePerNewCents = i.welcomeItems.reduce((sum, w) => sum + w.cents, 0);
+  // Camp : chaque semaine vendue n'est pas une nouvelle enfant ; l'accueil se répartit sur ses semaines.
+  const welcomeAvgCents = Math.round((welcomePerNewCents * i.newShare) / (i.format === "camp" ? i.weeksPerChild : 1));
   // V = Vbase + r × Pe : la part fixe des frais Stripe (0,30 $ par paiement) va dans Vbase.
-  const Vbase = i.kitCents + i.otherVariableCents + STRIPE_FIXED_CENTS * i.paymentsPerFamily;
+  const Vbase = i.kitCents + i.otherVariableCents + welcomeAvgCents + STRIPE_FIXED_CENTS * i.paymentsPerFamily;
   const stripe = r * Pe + STRIPE_FIXED_CENTS * i.paymentsPerFamily;
   const V = Vbase + r * Pe;
   const contribution = Pe - V;
@@ -460,7 +544,7 @@ export function computeLaunch(raw: Partial<LaunchInputs>, today?: string): Launc
   const maxFixedForGoCents = n70 > 0 && maxFixed > 0 ? Math.floor(maxFixed) : null;
 
   // Sans aucun coût saisi (terrain, éducateurs, kit…), tout programme serait GO : on attend au moins un coût.
-  const costsEntered = F > 0 || i.kitCents + i.otherVariableCents > 0;
+  const costsEntered = F > 0 || i.kitCents + i.otherVariableCents + welcomeAvgCents > 0;
   const missing: LaunchResults["missing"] = !(P > 0 && N > 0) ? "price-capacity" : !costsEntered ? "costs" : null;
   const ready = missing === null;
   const margin70 = pessimistic.margin;
@@ -543,6 +627,8 @@ export function computeLaunch(raw: Partial<LaunchInputs>, today?: string): Launc
     coachPay,
     coachBudget,
     stripeCents: Math.round(stripe),
+    welcomePerNewCents,
+    welcomeAvgCents,
     installmentExtraCents: Math.round(X),
     revenuePerSignupCents: Math.round(Pe),
     variableCents: Math.round(V),

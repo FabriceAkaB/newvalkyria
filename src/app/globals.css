@@ -10787,6 +10787,16 @@ img { max-width: 100%; height: auto; }
   /* Courbes à deux séries (sondage de fin) : paire vérifiée daltonisme + contraste (skill dataviz). */
   --adm-series-1: #6d3fc0;
   --adm-series-2: #c2410c;
+  /* Un projet = une couleur, dans cet ordre, jamais recyclée (calendrier des projets) : palette du skill dataviz,
+     validée daltonisme et écart normal sur #ffffff ; contraste < 3:1 pour 4 teintes, compensé par légende et tableau. */
+  --adm-prog-1: #257de0;
+  --adm-prog-2: #f47230;
+  --adm-prog-3: #00b894;
+  --adm-prog-4: #f2a600;
+  --adm-prog-5: #ee7fac;
+  --adm-prog-6: #008a17;
+  --adm-prog-7: #6a4ce2;
+  --adm-prog-8: #ec4647;
   --adm-info-soft: #e9f0fd;
   --adm-radius: 12px;
   --adm-radius-sm: 8px;
@@ -10828,6 +10838,15 @@ img { max-width: 100%; height: auto; }
   --adm-info: #8cc0ff;
   --adm-series-1: #9f7aea;
   --adm-series-2: #e0701f;
+  /* Mêmes rangs, teintes choisies pour la nuit (validées sur #17151d, contraste ≥ 3:1). */
+  --adm-prog-1: #338ced;
+  --adm-prog-2: #e76624;
+  --adm-prog-3: #00a888;
+  --adm-prog-4: #d28e05;
+  --adm-prog-5: #e24d8b;
+  --adm-prog-6: #0aac23;
+  --adm-prog-7: #9887ef;
+  --adm-prog-8: #eb6263;
   --adm-info-soft: rgba(124, 184, 255, 0.13);
   --adm-shadow: none;
   --adm-hover: rgba(255, 255, 255, 0.06);

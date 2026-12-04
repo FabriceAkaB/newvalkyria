@@ -67,4 +67,12 @@ describe("budget de la saison et coût d'opportunité", () => {
     expect(terrain.leftCents).toBe(terrain.budgetCents - 100_000);
     expect(rows.find((r) => r.category === "Assurance")!.budgetCents).toBe(0);
   });
+
+  it("l'accueil des nouvelles va avec les kits, pas dans les frais Stripe", () => {
+    const sans = seasonTotals([sc("a", { season: "Hiver 2027", newShare: 1 })], DEFAULT_SEASON_SETTINGS);
+    const avec = seasonTotals([sc("a", { season: "Hiver 2027", newShare: 1, welcomeItems: [{ label: "Uniforme", cents: 4_000 }] })], DEFAULT_SEASON_SETTINGS);
+    const post = (t: typeof sans, k: string) => t.budget.find((b) => b.key === k)!.cents;
+    expect(post(avec, "stripe")).toBe(post(sans, "stripe"));
+    expect(post(avec, "kit") - post(sans, "kit")).toBe(avec.signups * 4_000);
+  });
 });

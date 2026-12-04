@@ -73,11 +73,14 @@ const minutes = (t: string) => {
   return h * 60 + (m || 0);
 };
 
-export async function listPractices(opts: { from?: string; to?: string } = {}): Promise<Practice[]> {
+/** `strict` : une lecture qui donne les séances (créneaux, programmes, dates, activités) et qui échoue lance une erreur
+ *  au lieu de donner une liste incomplète (calendrier des projets : jamais de « aucun conflit » faute de données).
+ *  Sans `strict`, la page Pratiques reste tolérante. */
+export async function listPractices(opts: { from?: string; to?: string; strict?: boolean } = {}): Promise<Practice[]> {
   const today = todayIso();
   const from = opts.from ?? addDays(today, -7);
   const to = opts.to ?? addDays(today, 28);
-  const [{ data: templates }, { data: tplCats }, { data: tplProgs }, { data: programs }, { data: progDates }, { data: acts }, { data: themes }] = await Promise.all([
+  const base = await Promise.all([
     db().from("time_slot_templates").select("id, day, start_time, end_time, location").eq("active", true),
     db().from("time_slot_template_categories").select("time_slot_template_id, category_id"),
     db().from("time_slot_template_programs").select("time_slot_template_id, program:programs(name)"),
@@ -86,6 +89,10 @@ export async function listPractices(opts: { from?: string; to?: string } = {}): 
     db().from("coach_activities").select("id, activity_date, start_time, end_time, location, category, activity_type, title, organization").gte("activity_date", from).lte("activity_date", to),
     db().from("season_themes").select("week_start_date, theme").gte("week_start_date", addDays(from, -7)).lte("week_start_date", to)
   ]);
+  // Lectures qui donnent les jours, les heures et les lieux (créneaux, programmes, dates, activités). Les autres
+  // (catégories, programmes liés, thèmes) ne servent qu'aux libellés : un échec ne cache aucune séance.
+  if (opts.strict) for (const r of [base[0], base[3], base[4], base[5]]) if (r.error) throw new Error(r.error.message);
+  const [{ data: templates }, { data: tplCats }, { data: tplProgs }, { data: programs }, { data: progDates }, { data: acts }, { data: themes }] = base;
   // MonClubSportif fait foi pour le lieu et l'heure de fin d'une pratique de la saison (JP, 16 nov. 2026) :
   // l'événement de l'équipe MCS qui porte cette plage, le même jour, à 15 minutes près.
   const [{ data: mcsTeams }, { data: mcsEvents }] = await Promise.all([

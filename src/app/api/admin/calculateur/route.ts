@@ -3,7 +3,7 @@ import { z, ZodError } from "zod";
 
 import { getCurrentAdminRole } from "@/lib/admin-auth";
 import { jsonError } from "@/lib/http";
-import { isIsoDate } from "@/lib/launch-calculator";
+import { MAX_SKIP_DATES, MAX_WELCOME_ITEMS, isIsoDate } from "@/lib/launch-calculator";
 import { deleteScenario, saveScenario, saveSeasonSettings } from "@/lib/launch-scenarios-repo";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +45,20 @@ const inputs = z.object({
   perWeek: z.number().int().min(0).max(2_000).optional(),
   daysPerWeek: z.number().min(0).max(7).optional(),
   installmentFeeCents: cents.optional(),
-  installmentShare: z.number().min(0).max(1).optional()
+  installmentShare: z.number().min(0).max(1).optional(),
+  // Horaire et accueil des nouvelles (JP, 4 déc. 2026) : sans ces lignes, zod les retirerait à l'enregistrement.
+  endDate: z.string().refine(isIsoDate, "Date de fin invalide.").nullable().optional(),
+  days: z.array(z.number().int().min(1).max(7)).max(7).optional(),
+  startTime: z.string().regex(/^\d{2}:\d{2}$/, "Heure de début invalide.").nullable().optional(),
+  endTime: z.string().regex(/^\d{2}:\d{2}$/, "Heure de fin invalide.").nullable().optional(),
+  location: z.string().max(120).optional(),
+  skipDates: z.array(z.string().refine(isIsoDate, "Date sans séance invalide.")).max(MAX_SKIP_DATES, `${MAX_SKIP_DATES} dates sans séance au maximum.`).optional(),
+  newShare: z.number().min(0).max(1).optional(),
+  welcomeItems: z
+    .array(z.object({ label: z.string().max(60), cents }))
+    .max(MAX_WELCOME_ITEMS, `${MAX_WELCOME_ITEMS} articles d'accueil au maximum.`)
+    .optional(),
+  weeksPerChild: z.number().min(1).max(60).optional()
 });
 
 const schema = z.discriminatedUnion("action", [

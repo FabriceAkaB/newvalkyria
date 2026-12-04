@@ -1,13 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Plus, X } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckCircle2, MapPin, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Pill } from "@/components/mandalart/ui";
 import {
   EMPTY_INPUTS,
+  MAX_SKIP_DATES,
+  MAX_WELCOME_ITEMS,
   METHOD_FILL,
+  PROGRAM_TITLES,
+  SEASON_CHOICES,
   STRIPE_FIXED_CENTS,
   SALES_TAX_RATE,
   STRIPE_PERCENT,
@@ -33,6 +37,7 @@ import {
   type Verdict
 } from "@/lib/launch-calculator";
 import type { LaunchScenario } from "@/lib/launch-scenarios-repo";
+import { DAY_NAMES, DAY_SHORT, dayLabel, findConflicts, hoursLabelOf, groupConflicts, scenarioItems, scheduleInfo, scheduleSuggestion, timeLabel, type BusyItem, type ConflictGroup } from "@/lib/launch-schedule";
 import { DEFAULT_SEASON_SETTINGS, NO_SEASON, SEASON_FILLS, seasonLabels, seasonOf, seasonTotals, type SeasonSettings } from "@/lib/season-budget";
 
 /** Calculateur de lancement GO / NO-GO : le verdict se recalcule à chaque frappe (fonctions pures de
@@ -52,6 +57,13 @@ interface Form {
   sessions: string;
   hoursPerSession: string;
   startDate: string;
+  endDate: string;
+  /** 1 = lundi … 7 = dimanche. */
+  days: number[];
+  startTime: string;
+  endTime: string;
+  location: string;
+  skipDates: string[];
   presales: string;
   fieldMode: FieldMode;
   fieldHours: string;
@@ -68,9 +80,20 @@ interface Form {
   otherVariable: string;
   installmentFee: string;
   installmentShare: string;
+  /** Part des inscrites qui sont nouvelles (en %), et ce que l'accueil d'une nouvelle coûte. */
+  newShare: string;
+  welcome: WelcomeRow[];
+  /** Camp : semaines par enfant en moyenne (vide = 1). */
+  weeksPerChild: string;
   jpHours: string;
   grant: string;
   grantCounted: boolean;
+}
+
+/** Un article d'accueil d'une nouvelle joueuse : uniforme, chandail, cadeau de bienvenue… */
+interface WelcomeRow {
+  label: string;
+  amount: string;
 }
 
 /** Un éducateur tel que tapé : nom, heures (vide = heures du programme), taux horaire. */
@@ -122,6 +145,15 @@ function toInputs(f: Form): LaunchInputs {
     installmentShare: parse(f.installmentShare) / 100,
     presales: f.presales.trim() === "" ? null : parse(f.presales),
     startDate: f.startDate || null,
+    endDate: f.endDate || null,
+    days: f.days,
+    startTime: f.startTime || null,
+    endTime: f.endTime || null,
+    location: f.location,
+    skipDates: f.skipDates,
+    newShare: parse(f.newShare) / 100,
+    welcomeItems: f.welcome.map((w) => ({ label: w.label, cents: toCents(w.amount) })),
+    weeksPerChild: f.weeksPerChild.trim() === "" ? 1 : parse(f.weeksPerChild),
     jpHours: parse(f.jpHours),
     grantCents: toCents(f.grant),
     grantCounted: f.grantCounted
@@ -141,6 +173,12 @@ function toForm(i: LaunchInputs, name: string): Form {
     sessions: i.sessions ? String(i.sessions) : "",
     hoursPerSession: i.hoursPerSession ? showNum(i.hoursPerSession) : "",
     startDate: i.startDate ?? "",
+    endDate: i.endDate ?? "",
+    days: i.days,
+    startTime: i.startTime ?? "",
+    endTime: i.endTime ?? "",
+    location: i.location,
+    skipDates: i.skipDates,
     presales: i.presales === null ? "" : String(i.presales),
     fieldMode: i.fieldMode,
     fieldHours: i.fieldHours === null ? "" : showNum(i.fieldHours),
@@ -157,6 +195,9 @@ function toForm(i: LaunchInputs, name: string): Form {
     otherVariable: showCents(i.otherVariableCents),
     installmentFee: showCents(i.installmentFeeCents),
     installmentShare: i.installmentShare ? showNum(i.installmentShare * 100) : "",
+    newShare: i.newShare ? showNum(i.newShare * 100) : "",
+    welcome: i.welcomeItems.map((w) => ({ label: w.label, amount: showCents(w.cents) })),
+    weeksPerChild: i.weeksPerChild === 1 ? "" : showNum(i.weeksPerChild),
     jpHours: i.jpHours ? showNum(i.jpHours) : "",
     grant: showCents(i.grantCents),
     grantCounted: i.grantCounted
@@ -169,6 +210,9 @@ function coachRowsOf(i: LaunchInputs): CoachRow[] {
   if (i.coachLines.length) return i.coachLines.map(toRow);
   return Array.from({ length: i.coachCount }, () => toRow({ name: "", hours: i.coachHours, hourlyCents: i.coachHourlyCents }));
 }
+
+/** Articles d'accueil proposés d'un clic (le montant reste à entrer). */
+const WELCOME_PRESETS = ["Uniforme", "Chandail", "Cadeau de bienvenue"];
 
 /** « Maéva · pratique » → « Maéva » : le nom de l'éducateur d'un taux connu. */
 const coachNameOf = (label: string) => label.split(" · ")[0];
@@ -202,7 +246,10 @@ export function LaunchCalculator({
   initialSeason,
   loadError,
   initialProgramKey,
-  initialScenarioId
+  initialScenarioId,
+  academyBusy,
+  academyError,
+  places
 }: {
   today: string;
   sources: PrefillSources;
@@ -214,6 +261,12 @@ export function LaunchCalculator({
   loadError: string | null;
   initialProgramKey: string | null;
   initialScenarioId: string | null;
+  /** Activités déjà prévues à l'académie (et de JP hors académie), pour voir les conflits d'horaire en direct. */
+  academyBusy: BusyItem[];
+  /** L'horaire de l'académie n'a pas pu être lu : les conflits avec l'académie ne sont pas vérifiés. */
+  academyError: string | null;
+  /** Lieux déjà utilisés, proposés dans « Lieu ». */
+  places: string[];
 }) {
   const router = useRouter();
   const programByKey = useMemo(() => new Map(sources.programs.map((p) => [p.key, p])), [sources.programs]);
@@ -260,6 +313,61 @@ export function LaunchCalculator({
     setForm((f) => ({ ...f, coaches: f.coaches.filter((_, j) => j !== idx) }));
     setMsg(null);
   }
+
+  function toggleDay(d: number) {
+    setForm((f) => ({ ...f, days: f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d].sort((a, b) => a - b) }));
+    setMsg(null);
+  }
+  const [skipDraft, setSkipDraft] = useState("");
+  function addSkip() {
+    if (!skipDraft) return;
+    setForm((f) => (f.skipDates.includes(skipDraft) || f.skipDates.length >= MAX_SKIP_DATES ? f : { ...f, skipDates: [...f.skipDates, skipDraft].sort() }));
+    setSkipDraft("");
+    setMsg(null);
+  }
+  function removeSkip(d: string) {
+    setForm((f) => ({ ...f, skipDates: f.skipDates.filter((x) => x !== d) }));
+    setMsg(null);
+  }
+  function setWelcome(idx: number, k: keyof WelcomeRow, v: string) {
+    setForm((f) => ({ ...f, welcome: f.welcome.map((w, j) => (j === idx ? { ...w, [k]: v } : w)) }));
+    setMsg(null);
+  }
+  function addWelcome(row: WelcomeRow = { label: "", amount: "" }) {
+    setForm((f) => (f.welcome.length >= MAX_WELCOME_ITEMS ? f : { ...f, welcome: [...f.welcome, row] }));
+    setMsg(null);
+  }
+  function removeWelcome(idx: number) {
+    setForm((f) => ({ ...f, welcome: f.welcome.filter((_, j) => j !== idx) }));
+    setMsg(null);
+  }
+  /** Reprend dans le calcul les séances et la durée que donne l'horaire (semaines et jours pour un camp). */
+  function applySchedule() {
+    if (!suggestion) return;
+    setForm((f) => ({
+      ...f,
+      ...(suggestion.sessions !== undefined ? { sessions: String(suggestion.sessions) } : {}),
+      ...(suggestion.weeks !== undefined ? { weeks: String(suggestion.weeks) } : {}),
+      ...(suggestion.daysPerWeek !== undefined ? { daysPerWeek: suggestion.daysPerWeek === 5 ? "" : showNum(suggestion.daysPerWeek) } : {}),
+      ...(suggestion.hoursPerSession !== undefined ? { hoursPerSession: showNum(suggestion.hoursPerSession) } : {})
+    }));
+    setMsg(null);
+  }
+
+  // Horaire du programme : séances placées, chiffres à reprendre et conflits avec l'académie et les autres projets.
+  const info = useMemo(() => scheduleInfo(inputs), [inputs]);
+  const suggestion = useMemo(() => scheduleSuggestion(inputs), [inputs]);
+  const conflictGroups = useMemo(() => {
+    if (!info.complete) return [] as ConflictGroup[];
+    const selfId = loadedId ?? "calcul-en-cours";
+    // Seulement les séances à venir : une séance passée ne se réserve plus.
+    const mine = scenarioItems({ id: selfId, name: form.name.trim() || "Ce programme", inputs }).filter((x) => x.date >= today);
+    const others = scenarios.filter((x) => x.id !== loadedId).flatMap((x) => scenarioItems(x));
+    const first = mine[0]?.date ?? "";
+    const last = mine[mine.length - 1]?.date ?? "";
+    const near = [...academyBusy, ...others].filter((x) => x.date >= first && x.date <= last);
+    return groupConflicts(findConflicts([...mine, ...near], { onlyGroup: selfId }));
+  }, [info.complete, inputs, loadedId, form.name, scenarios, academyBusy, today]);
 
   function chooseProgram(key: string) {
     setProgramKey(key);
@@ -349,6 +457,7 @@ export function LaunchCalculator({
     for (const p of sources.programs) m.set(p.group, [...(m.get(p.group) ?? []), p]);
     return [...m.entries()];
   }, [sources.programs]);
+  const periodChoices = useMemo(() => [...new Set([...SEASON_CHOICES, ...scenarios.map((x) => x.inputs.season?.trim()).filter((x): x is string => !!x)])], [scenarios]);
   const tone = VERDICT_TONE[r.verdict];
   const toneColor = r.ready ? `var(--adm-${tone})` : "var(--adm-text)";
   const fieldLine = r.fixedLines.find((l) => l.key === "field")!.cents;
@@ -413,6 +522,39 @@ export function LaunchCalculator({
         </section>
       ) : null}
 
+      <section className="mda-card lc-intro">
+        <div>
+          <h2 className="mda-h2">Quel programme simulez-vous ?</h2>
+          <p className="mda-sub" style={{ margin: 0 }}>La période et le titre rangent le scénario dans sa saison et dans le calendrier des projets.</p>
+        </div>
+        <div className="lc-pick">
+          <label className="lc-field-label" htmlFor="lc-season">Période</label>
+          <div className="lc-chips" role="group" aria-label="Choisir la période">
+            {periodChoices.map((x) => (
+              <button key={x} type="button" className="lc-chip" aria-pressed={form.season.trim() === x} onClick={() => set("season")(form.season.trim() === x ? "" : x)}>
+                {x}
+              </button>
+            ))}
+          </div>
+          <span className="lc-input-wrap lc-pick-input">
+            <input id="lc-season" className="admin-input" value={form.season} placeholder="Autre période, ex. Printemps 2028" onChange={(e) => set("season")(e.target.value)} autoComplete="off" maxLength={40} />
+          </span>
+        </div>
+        <div className="lc-pick">
+          <label className="lc-field-label" htmlFor="lc-title">Titre du programme</label>
+          <div className="lc-chips" role="group" aria-label="Choisir un titre">
+            {PROGRAM_TITLES.map((x) => (
+              <button key={x} type="button" className="lc-chip" aria-pressed={form.name.trim() === x} onClick={() => set("name")(x)}>
+                {x}
+              </button>
+            ))}
+          </div>
+          <span className="lc-input-wrap lc-pick-input">
+            <input id="lc-title" className="admin-input" value={form.name} placeholder={`Ou un nom à vous, ex. Camp des Fêtes · ${shortDate(today)}`} onChange={(e) => set("name")(e.target.value)} autoComplete="off" maxLength={120} />
+          </span>
+        </div>
+      </section>
+
       <section className="mda-card lc-start">
         <label className="lc-field">
           <span className="lc-field-label">Partir d’un programme existant</span>
@@ -444,7 +586,6 @@ export function LaunchCalculator({
             <h2 className="mda-h2">Le programme</h2>
             <p className="mda-sub">Ce que la famille paie et combien de places vous ouvrez.</p>
             <div className="lc-fields">
-              <Field wide label="Nom du scénario" value={form.name} onChange={set("name")} placeholder={`Ex. Camp des Fêtes · ${shortDate(today)}`} inputMode="text" />
               <div className="lc-field" data-wide="">
                 <span className="lc-field-label">Format</span>
                 <div className="lc-seg" role="group" aria-label="Format du programme">
@@ -479,19 +620,6 @@ export function LaunchCalculator({
                   <Field label="Durée d'une séance" unit="h" value={form.hoursPerSession} onChange={set("hoursPerSession")} placeholder="0" hint={programHours ? `= ${hoursLabel(programHours)} de programme` : "Ex. 1,5 pour 1 h 30"} />
                 </>
               )}
-              <label className="lc-field">
-                <span className="lc-field-label">Saison</span>
-                <span className="lc-input-wrap">
-                  <input className="admin-input" list="lc-seasons" value={form.season} placeholder="Ex. Été 2027" onChange={(e) => set("season")(e.target.value)} autoComplete="off" />
-                </span>
-                <span className="lc-hint">Pour l'additionner aux autres programmes de la saison</span>
-                <datalist id="lc-seasons">
-                  {[...new Set(["Été 2027", "Hiver 2027-2028", "Automne 2027", ...scenarios.map((x) => x.inputs.season).filter(Boolean)])].map((x) => (
-                    <option key={x} value={x} />
-                  ))}
-                </datalist>
-              </label>
-              <Field label="Date de début" type="date" value={form.startDate} onChange={set("startDate")} inputMode="text" hint={r.presalesCheckDate ? `Préventes vérifiées le ${shortDate(r.presalesCheckDate)}` : "Pour l'alerte 2 semaines avant"} />
               <Field
                 label="Inscrites à ce jour"
                 value={form.presales}
@@ -524,6 +652,109 @@ export function LaunchCalculator({
                 <Pill tone="info">Relié à {source.label}</Pill>
               </p>
             ) : null}
+          </section>
+
+          <section className="mda-card" id="lc-horaire">
+            <div className="lc-block-head" style={{ marginBottom: 4 }}>
+              <h2 className="mda-h2">Horaire et lieu</h2>
+              <a className="lc-link" href="/admin/revenus/calendrier-projets">
+                <CalendarDays size={16} aria-hidden="true" />
+                Calendrier des projets
+              </a>
+            </div>
+            <p className="mda-sub">Les jours et les heures remplissent le calendrier de l’année et montrent les conflits avec l’académie et les autres projets.</p>
+            <div className="lc-fields">
+              <Field label="Date de début" type="date" value={form.startDate} onChange={set("startDate")} inputMode="text" hint={r.presalesCheckDate ? `Préventes vérifiées le ${shortDate(r.presalesCheckDate)}` : "Aussi pour l'alerte 2 semaines avant"} />
+              <Field label="Date de fin" type="date" value={form.endDate} onChange={set("endDate")} inputMode="text" hint="Dernière séance" />
+              <div className="lc-field" data-wide="">
+                <span className="lc-field-label" id="lc-days-label">Jours</span>
+                <div className="lc-seg lc-days" role="group" aria-labelledby="lc-days-label">
+                  {DAY_SHORT.map((d, idx) => (
+                    <button key={d} type="button" aria-pressed={form.days.includes(idx + 1)} aria-label={DAY_NAMES[idx]} onClick={() => toggleDay(idx + 1)}>
+                      {d}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <Field label="Heure de début" type="time" value={form.startTime} onChange={set("startTime")} inputMode="text" />
+              <Field label="Heure de fin" type="time" value={form.endTime} onChange={set("endTime")} inputMode="text" hint={info.hoursPerSession !== null ? `= ${hoursLabelOf(info.hoursPerSession)} par séance` : undefined} />
+              <label className="lc-field" data-wide="">
+                <span className="lc-field-label">Lieu</span>
+                <span className="lc-input-wrap">
+                  <input className="admin-input" list="lc-places" value={form.location} placeholder="Ex. Centre multisports de Rosemère" onChange={(e) => set("location")(e.target.value)} autoComplete="off" maxLength={120} />
+                </span>
+                <span className="lc-hint">Le même nom que dans l’horaire de l’académie : un terrain pris deux fois à la même heure se voit tout de suite.</span>
+                <datalist id="lc-places">
+                  {places.map((x) => (
+                    <option key={x} value={x} />
+                  ))}
+                </datalist>
+              </label>
+              <div className="lc-field" data-wide="">
+                <span className="lc-field-label">Dates sans séance</span>
+                <div className="lc-skip">
+                  <span className="lc-input-wrap">
+                    <input className="admin-input" type="date" aria-label="Date sans séance" value={skipDraft} min={form.startDate || undefined} max={form.endDate || undefined} onChange={(e) => setSkipDraft(e.target.value)} />
+                  </span>
+                  <button type="button" className="admin-btn-ghost" onClick={addSkip} disabled={!skipDraft || form.skipDates.length >= MAX_SKIP_DATES}>
+                    Ajouter
+                  </button>
+                </div>
+                {form.skipDates.length ? (
+                  <div className="lc-chips">
+                    {form.skipDates.map((d) => (
+                      <button key={d} type="button" className="lc-chip" onClick={() => removeSkip(d)} aria-label={`Retirer le ${dayLabel(d)}`}>
+                        {dayLabel(d)}
+                        <X size={14} aria-hidden="true" />
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <span className="lc-hint">Fêtes, relâche, congés : ces jours-là, aucune séance.</span>
+              </div>
+            </div>
+
+            {info.label || info.issues.length ? (
+              <div className="lc-sched">
+                {info.label ? (
+                  <p className="lc-sched-line">
+                    <CalendarDays size={16} aria-hidden="true" />
+                    <span>
+                      {info.label}
+                      {info.complete && info.hoursPerSession !== null ? ` · ${hoursLabel(info.totalHours)} de terrain` : ""}
+                      {info.skipped ? ` · ${count(info.skipped, "date")} sans séance` : ""}
+                    </span>
+                  </p>
+                ) : null}
+                {info.label ? (
+                  <p className="lc-sched-line" data-tone={inputs.location ? undefined : "warn"}>
+                    <MapPin size={16} aria-hidden="true" />
+                    <span>{inputs.location || "Lieu à choisir : sans lieu, la réservation ne peut pas se faire."}</span>
+                  </p>
+                ) : null}
+                {info.truncated ? <p className="lc-hint" style={{ margin: 0 }}>Horaire coupé à {info.dates.length} séances.</p> : null}
+                {info.issues.map((x) => (
+                  <p key={x} className="lc-sched-line" data-tone="warn">
+                    <AlertTriangle size={16} aria-hidden="true" />
+                    <span>{x}</span>
+                  </p>
+                ))}
+                {suggestion ? (
+                  <div className="lc-suggest">
+                    <span>
+                      {inputs.format === "camp"
+                        ? `L’horaire donne ${count(info.weeks, "semaine")} de ${showNum(Math.round((info.dates.length / Math.max(1, info.weeks)) * 100) / 100)} jour${info.dates.length / Math.max(1, info.weeks) > 1 ? "s" : ""}${info.hoursPerSession !== null ? ` et ${hoursLabelOf(info.hoursPerSession)} par jour` : ""} ; le calcul compte ${count(inputs.weeks, "semaine")} de ${showNum(inputs.daysPerWeek)} jour${inputs.daysPerWeek > 1 ? "s" : ""} et ${hoursLabelOf(inputs.hoursPerSession)} par jour.`
+                        : `L’horaire donne ${count(info.dates.length, "séance")}${info.hoursPerSession !== null ? ` de ${hoursLabelOf(info.hoursPerSession)}` : ""} ; le calcul compte ${count(inputs.sessions, "séance")} de ${hoursLabelOf(inputs.hoursPerSession)}.`}
+                    </span>
+                    <button type="button" className="admin-btn-ghost" onClick={applySchedule}>
+                      Utiliser l’horaire dans le calcul
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {info.complete ? <ConflictList groups={conflictGroups} academyError={academyError} projectsError={loadError} /> : null}
           </section>
 
           <section className="mda-card">
@@ -669,12 +900,66 @@ export function LaunchCalculator({
             <h2 className="mda-h2">Coûts par participante</h2>
             <p className="mda-sub">Ce que chaque inscrite ajoute aux coûts.</p>
             <div className="lc-fields">
-              <Field label="Uniforme ou kit" unit="$" value={form.kit} onChange={set("kit")} placeholder="0" />
+              <Field label="Kit remis à chaque inscrite" unit="$" value={form.kit} onChange={set("kit")} placeholder="0" hint="Ce que toutes reçoivent, anciennes comme nouvelles" />
               <Field label="Paiements par famille" value={form.payments} onChange={set("payments")} placeholder="1" hint="1 = en une fois ; 3 = trois versements" />
               <Field label="Autres" unit="$" value={form.otherVariable} onChange={set("otherVariable")} placeholder="0" />
               <Field label="Frais pour payer en versements" unit="$" value={form.installmentFee} onChange={set("installmentFee")} placeholder="0" hint="Ajoutés à la famille qui paie en 2 ou 3 fois : un revenu de plus" />
               <Field label="Familles en versements" unit="%" value={form.installmentShare} onChange={set("installmentShare")} placeholder="0" hint="Part des familles qui choisiront les versements" />
             </div>
+
+            <div className="lc-block" style={{ marginTop: 16 }}>
+              <div className="lc-block-head">
+                <h3 className="lc-block-title">Accueil des nouvelles joueuses</h3>
+                <span className="lc-amount">{r.welcomePerNewCents ? `${money2(r.welcomePerNewCents)} par nouvelle` : "aucun coût"}</span>
+              </div>
+              <p className="lc-hint" style={{ margin: 0 }}>Ce qu’une nouvelle reçoit en arrivant (uniforme, chandails, cadeau de bienvenue) ; les anciennes l’ont déjà.</p>
+              <div className="lc-chips" aria-label="Ajouter un article d'accueil">
+                {WELCOME_PRESETS.map((label) => (
+                  <button key={label} type="button" className="lc-chip" aria-pressed={form.welcome.some((w) => w.label.trim() === label)} onClick={() => addWelcome({ label, amount: "" })} disabled={form.welcome.length >= MAX_WELCOME_ITEMS}>
+                    <Plus size={14} aria-hidden="true" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {form.welcome.length ? (
+                <ul className="lc-coaches">
+                  {form.welcome.map((w, idx) => (
+                    <li key={idx} className="lc-welcome">
+                      <input className="admin-input" aria-label={`Article d'accueil ${idx + 1}`} value={w.label} placeholder={`Article ${idx + 1}`} onChange={(e) => setWelcome(idx, "label", e.target.value)} autoComplete="off" maxLength={60} />
+                      <span className="lc-input-wrap" data-unit="1">
+                        <input className="admin-input" aria-label={`Coût de ${w.label || `l'article ${idx + 1}`}`} inputMode="decimal" value={w.amount} placeholder="0" onChange={(e) => setWelcome(idx, "amount", e.target.value)} autoComplete="off" />
+                        <span className="lc-unit">$</span>
+                      </span>
+                      <button type="button" className="lc-icon-btn" aria-label={`Retirer ${w.label || `l'article ${idx + 1}`}`} onClick={() => removeWelcome(idx)}>
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <div className="lc-fields">
+                <Field
+                  label={inputs.format === "camp" ? "Part de nouvelles enfants" : "Part de nouvelles"}
+                  unit="%"
+                  value={form.newShare}
+                  onChange={set("newShare")}
+                  placeholder="0"
+                  hint={inputs.format === "camp" ? "Enfants qui viennent pour la 1re fois (100 pour un nouveau camp)" : "100 pour un nouveau programme ; 30 si 7 sur 10 reviennent"}
+                />
+                {inputs.format === "camp" ? (
+                  <Field label="Semaines par enfant" value={form.weeksPerChild} onChange={set("weeksPerChild")} placeholder="1" hint="En moyenne : une enfant qui fait 2 semaines ne reçoit son accueil qu'une fois" />
+                ) : null}
+              </div>
+              {r.welcomePerNewCents > 0 ? (
+                <p className="lc-hint" style={{ margin: 0 }}>
+                  Accueil : {money2(r.welcomePerNewCents)} × {showNum(Math.round(inputs.newShare * 1000) / 10)} % de nouvelles
+                  {inputs.format === "camp" && inputs.weeksPerChild > 1 ? ` ÷ ${showNum(inputs.weeksPerChild)} semaines par enfant` : ""} = <strong className="mda-tnum">{money2(r.welcomeAvgCents)}</strong>{" "}
+                  {inputs.format === "camp" ? "par semaine vendue" : "par inscrite"} en moyenne
+                  {inputs.newShare === 0 ? " (entrez la part de nouvelles pour le compter)" : ""}.
+                </p>
+              ) : null}
+            </div>
+
             {r.installmentExtraCents > 0 ? (
               <p className="lc-hint" style={{ marginTop: 12 }}>
                 Frais de versements : {money2(r.installmentExtraCents)} de plus par inscrite en moyenne. Une inscrite rapporte {money2(r.revenuePerSignupCents)}.
@@ -910,18 +1195,90 @@ function Field({
   unit?: string;
   hint?: string;
   wide?: boolean;
-  type?: "text" | "date";
+  type?: "text" | "date" | "time";
   inputMode?: "decimal" | "numeric" | "text";
 }) {
   return (
     <label className="lc-field" data-wide={wide ? "" : undefined}>
       <span className="lc-field-label">{label}</span>
       <span className="lc-input-wrap" data-unit={unit ? unit.length : undefined}>
-        <input className="admin-input" type={type} inputMode={type === "date" ? undefined : inputMode} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} autoComplete="off" />
+        <input className="admin-input" type={type} inputMode={type === "text" ? inputMode : undefined} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} autoComplete="off" />
         {unit ? <span className="lc-unit">{unit}</span> : null}
       </span>
       {hint ? <span className="lc-hint">{hint}</span> : null}
     </label>
+  );
+}
+
+const SOURCE_LABEL = { academie: "horaire de l’académie", jp: "activité de JP", projet: "autre projet" } as const;
+
+/** Conflits du programme ouvert : même lieu à la même heure (terrain pris deux fois) ou même heure ailleurs
+ *  (les éducateurs, JP et les familles ne peuvent pas être aux deux). */
+function ConflictList({ groups, academyError, projectsError }: { groups: ConflictGroup[]; academyError: string | null; projectsError: string | null }) {
+  // Une lecture manquée n'est jamais un « aucun conflit » : on dit ce qui n'a pas été vérifié.
+  const errors = [academyError, projectsError].filter(Boolean).join(" ; ");
+  const missed =
+    academyError && projectsError
+      ? "L’horaire de l’académie et les autres projets n’ont pas pu être lus"
+      : academyError
+        ? "L’horaire de l’académie n’a pas pu être lu"
+        : projectsError
+          ? "Les autres projets n’ont pas pu être lus"
+          : null;
+  const unchecked = missed ? (
+    <p className="lc-sched-line" data-tone="warn" style={{ marginTop: 16 }}>
+      <AlertTriangle size={16} aria-hidden="true" />
+      <span>
+        {missed} ({errors}) : ces conflits-là ne sont pas vérifiés. Rechargez la page dans un moment.
+      </span>
+    </p>
+  ) : null;
+  if (!groups.length) {
+    if (unchecked) return unchecked;
+    return (
+      <p className="lc-sched-line" data-tone="good" style={{ marginTop: 16 }}>
+        <CheckCircle2 size={16} aria-hidden="true" />
+        <span>Aucun conflit : rien d’autre à l’académie ni dans les autres projets à ces heures-là.</span>
+      </p>
+    );
+  }
+  const dates = new Set(groups.flatMap((g) => g.dates)).size;
+  const same = groups.some((g) => g.sameLocation);
+  const shown = groups.slice(0, 6);
+  return (
+    <div className="lc-conflicts">
+      {unchecked}
+      <p className="lc-sched-line" data-tone={same ? "bad" : "warn"}>
+        <AlertTriangle size={16} aria-hidden="true" />
+        <span>
+          <strong>{count(dates, "journée")} en conflit</strong>
+          {same ? " : le même terrain serait pris deux fois à la même heure." : " : une autre activité a lieu à la même heure, ailleurs."}
+        </span>
+      </p>
+      <ul>
+        {shown.map((g) => (
+          <li key={g.key}>
+            <Pill tone={g.sameLocation ? "bad" : "warn"}>{g.sameLocation ? "Même lieu" : "Même heure"}</Pill>
+            <div style={{ minWidth: 0 }}>
+              <p className="lc-conflict-title">{g.b.title}</p>
+              <p className="lc-hint" style={{ margin: 0 }}>
+                {timeLabel(g.b.start)} à {timeLabel(g.b.end)}
+                {g.b.location ? ` · ${g.b.location}` : ""} · {SOURCE_LABEL[g.b.source]}
+              </p>
+              <p className="lc-hint" style={{ margin: 0 }}>
+                {count(g.dates.length, "date")} : {g.dates.slice(0, 4).map((d) => dayLabel(d, false)).join(", ")}
+                {g.dates.length > 4 ? "…" : ""}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {groups.length > shown.length ? (
+        <p className="lc-hint" style={{ margin: 0 }}>
+          Et {count(groups.length - shown.length, "autre activité", "autres activités")} : voir le <a href="/admin/revenus/calendrier-projets">calendrier des projets</a>.
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -1331,10 +1688,13 @@ function ScenarioTable({
 }
 
 function Row({ name, meta, inputs, results, actions, highlight }: { name: string; meta: string; inputs: LaunchInputs; results: LaunchResults; actions?: React.ReactNode; highlight?: boolean }) {
+  const sched = scheduleInfo(inputs);
+  const when = [inputs.season?.trim(), sched.complete ? sched.label : null].filter(Boolean).join(" · ");
   return (
     <tr data-now={highlight ? "true" : undefined}>
-      <td style={{ minWidth: 200, maxWidth: 280 }}>
+      <td style={{ minWidth: 220, maxWidth: 320 }}>
         <span style={{ fontWeight: 600 }}>{name}</span>
+        {when ? <span style={{ display: "block", fontSize: "0.78rem", color: "var(--adm-text-2)" }}>{when}</span> : null}
         <span className="mda-muted" style={{ display: "block", fontSize: "0.75rem" }}>{meta}</span>
       </td>
       <td className="r">{dollars(inputs.priceCents)}</td>
@@ -1437,6 +1797,33 @@ const CSS = `
 .admin-shell .lc-actions .admin-btn-primary:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
 .admin-shell .lc-msg { margin: 8px 0 0; font-size: 0.82rem; }
 .admin-shell .lc .mda-table th, .admin-shell .lc .mda-table td.r { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.admin-shell .lc-intro { display: flex; flex-direction: column; gap: 20px; }
+.admin-shell .lc-pick { display: flex; flex-direction: column; gap: 8px; }
+.admin-shell .lc-pick-input { max-width: 420px; }
+.admin-shell .lc-pick-input .admin-input { width: 100%; min-height: 44px; padding: 0 12px; font-size: 0.95rem; }
+.admin-shell .lc-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+.admin-shell .lc-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-size: 0.85rem; font-weight: 500; color: var(--adm-accent); text-decoration: none; }
+.admin-shell .lc-link:hover { text-decoration: underline; }
+.admin-shell .lc-days button { min-width: 48px; padding: 0 10px; }
+.admin-shell .lc-skip { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.admin-shell .lc-skip .lc-input-wrap { width: 200px; }
+.admin-shell .lc-skip .admin-btn-ghost { min-height: 44px; padding: 0 16px; }
+.admin-shell .lc-sched { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--adm-line); }
+.admin-shell .lc-sched-line { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 0.88rem; line-height: 1.45; color: var(--adm-text); }
+.admin-shell .lc-sched-line > svg { flex: none; margin-top: 2px; color: var(--adm-text-3); }
+.admin-shell .lc-sched-line[data-tone="good"] > svg { color: var(--adm-good); }
+.admin-shell .lc-sched-line[data-tone="warn"] > svg { color: var(--adm-warn); }
+.admin-shell .lc-sched-line[data-tone="bad"] > svg { color: var(--adm-bad); }
+.admin-shell .lc-suggest { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: var(--adm-radius-sm); background: var(--adm-surface-2); font-size: 0.85rem; color: var(--adm-text-2); }
+.admin-shell .lc-suggest .admin-btn-ghost { min-height: 40px; padding: 0 14px; }
+.admin-shell .lc-conflicts { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.admin-shell .lc-conflicts ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.admin-shell .lc-conflicts li { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--adm-line); }
+.admin-shell .lc-conflicts li .mda-pill { justify-self: start; }
+.admin-shell .lc-conflict-title { margin: 0 0 2px; font-size: 0.88rem; font-weight: 500; color: var(--adm-text); overflow-wrap: anywhere; }
+.admin-shell .lc-conflicts a { color: var(--adm-accent); }
+.admin-shell .lc-welcome { display: grid; grid-template-columns: minmax(0, 1fr) 120px 44px; gap: 8px; align-items: center; }
+.admin-shell .lc-welcome > .admin-input { width: 100%; min-height: 44px; padding: 0 12px; font-size: 0.95rem; }
 .admin-shell .lc-dock { display: none; }
 @media (max-width: 960px) {
   .admin-shell .lc-layout { grid-template-columns: minmax(0, 1fr); }
@@ -1457,5 +1844,9 @@ const CSS = `
   .admin-shell .lc-coach > :nth-child(3) { grid-column: 2; grid-row: 2; }
   .admin-shell .lc-coach > :nth-child(4) { grid-column: 1 / 4; grid-row: 3; flex-direction: row; justify-content: space-between; align-items: baseline; }
   .admin-shell .lc-coach-head { display: none; }
+  .admin-shell .lc-conflicts li { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .admin-shell .lc-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: 100%; }
+  .admin-shell .lc-days button { min-width: 0; padding: 0 2px; font-size: 0.8rem; }
+  .admin-shell .lc-welcome { grid-template-columns: minmax(0, 1fr) 96px 44px; }
 }
 `;

@@ -190,9 +190,11 @@ export function seasonTotals(list: { id: string; name: string; inputs: LaunchInp
     post.marketing += fixed("marketing");
     post.insurance += fixed("insurance");
     post.other += fixed("other") + line.count * s.inputs.otherVariableCents;
-    post.kit += line.count * s.inputs.kitCents;
+    // Accueil des nouvelles (uniforme, chandail, cadeau) : avec les kits, pas dans les frais Stripe.
+    const welcome = s.results.welcomeAvgCents ?? 0;
+    post.kit += line.count * (s.inputs.kitCents + welcome);
     // Frais Stripe : le reste des coûts du programme (évite l'écart d'arrondi par inscrite).
-    post.stripe += line.costCents - s.results.fixedCents - line.count * (s.inputs.kitCents + s.inputs.otherVariableCents);
+    post.stripe += line.costCents - s.results.fixedCents - line.count * (s.inputs.kitCents + s.inputs.otherVariableCents + welcome);
   }
   const budget: BudgetLine[] = BUDGET_POSTS.map((p) => ({ key: p.key, label: p.label, category: p.category, cents: Math.round(post[p.key]) }));
   return {

@@ -1,6 +1,7 @@
 import { LaunchCalculator } from "@/components/launch-calculator";
 import { requireAdmin } from "@/lib/admin-auth";
-import { getAccountingSeasons, getLaunchAlerts, getPrefillSources, getSeasonSettings, listScenarios, torontoToday, type LaunchAlert, type LaunchScenario } from "@/lib/launch-scenarios-repo";
+import { getAcademyBusy, getAccountingSeasons, getKnownPlaces, getLaunchAlerts, getPrefillSources, getSeasonSettings, listScenarios, torontoToday, type LaunchAlert, type LaunchScenario } from "@/lib/launch-scenarios-repo";
+import { addDaysIso, type BusyItem } from "@/lib/launch-schedule";
 import type { SeasonSettings } from "@/lib/season-budget";
 
 export const metadata = { title: "Calculateur de lancement — Admin", robots: "noindex" };
@@ -24,7 +25,16 @@ export default async function LaunchCalculatorPage({ searchParams }: { searchPar
   } catch (err) {
     loadError = err instanceof Error ? err.message : "Erreur";
   }
-  const [sources, accountingSeasons] = await Promise.all([sourcesPromise, getAccountingSeasons().catch(() => [])]);
+  // Horaire de l'académie sur 18 mois : les conflits d'un projet se voient pendant qu'on tape son horaire.
+  // Une erreur de lecture se dit à l'écran (« conflits non vérifiés »), jamais un « aucun conflit » faute de données.
+  const [sources, accountingSeasons, academy, places] = await Promise.all([
+    sourcesPromise,
+    getAccountingSeasons().catch(() => []),
+    getAcademyBusy(today, addDaysIso(today, 550))
+      .then((items) => ({ items, error: null as string | null }))
+      .catch((err) => ({ items: [] as BusyItem[], error: err instanceof Error ? err.message : "Erreur" })),
+    getKnownPlaces(today).catch(() => [])
+  ]);
 
   return (
     <div className="admin-content">
@@ -40,6 +50,9 @@ export default async function LaunchCalculatorPage({ searchParams }: { searchPar
           loadError={loadError}
           initialProgramKey={sp.programme ?? null}
           initialScenarioId={sp.scenario ?? null}
+          academyBusy={academy.items}
+          academyError={academy.error}
+          places={places}
         />
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { CLUB_ID } from "@/lib/club";
+import { listPractices, mergeSameSlot } from "@/lib/practices-repo";
 import {
   averageSessionHours,
   computeLaunch,
@@ -14,6 +15,7 @@ import {
   type Verdict,
   type VenueSource
 } from "@/lib/launch-calculator";
+import { samePlace } from "@/lib/launch-schedule";
 import { normalizeSeasonSettings, parseSeasonSettingsMap, type SeasonSettings } from "@/lib/season-budget";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -387,4 +389,101 @@ export async function getSpentBySeason(): Promise<Record<string, Record<string, 
     }
   }
   return out;
+}
+
+// ── Calendrier des projets (JP, 4 déc. 2026) ───────────────────
+
+/** L'horaire de l'académie entre deux dates, pour voir les conflits d'un projet : le même horaire que la page Pratiques
+ *  (`listPractices` : créneaux hebdomadaires de la saison filles, dates des programmes garçons et privés, activités
+ *  entrées, dont les pratiques de JP hors académie ; deux groupes à la même heure au même endroit = une seule pratique,
+ *  `mergeSameSlot`), les séances de Sport-Études et les plages de matchs louées (`match_slots` actives, vendues ou non :
+ *  le terrain est pris). Seulement le groupe, l'heure et le lieu : aucune donnée d'enfant. Une activité annulée dans
+ *  MonClubSportif ne compte pas. Lance une erreur si une lecture échoue (jamais de « aucun conflit » faute de données). */
+export async function getAcademyBusy(from: string, to: string): Promise<import("@/lib/launch-schedule").BusyItem[]> {
+  const [raw, cancelled, se, slots] = await Promise.all([
+    listPractices({ from, to, strict: true }),
+    db().from("coach_activities").select("id").eq("mcs_cancelled", true).gte("activity_date", from).lte("activity_date", to),
+    db().from("sport_etudes_sessions").select("id, session_date, start_time, end_time, location, label").eq("active", true).gte("session_date", from).lte("session_date", to).not("start_time", "is", null),
+    db().from("match_slots").select("id, slot_date, start_time, end_time, location, field_label, opponent, internal_teams").eq("active", true).gte("slot_date", from).lte("slot_date", to).not("start_time", "is", null)
+  ]);
+  if (cancelled.error) throw new Error(cancelled.error.message);
+  if (se.error) throw new Error(se.error.message);
+  if (slots.error) throw new Error(slots.error.message);
+  const off = new Set(((cancelled.data ?? []) as any[]).map((a) => a.id));
+  const hhmm = (t: unknown) => (t ? String(t).slice(0, 5) : null);
+  const mins = (t: string | null) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : 0);
+  // Deux créneaux de la saison au même gymnase à la même heure (deux groupes ensemble) ne prennent le terrain qu'une
+  // fois ; la pratique fusionnée garde l'heure de fin la plus tardive des deux.
+  const twinsOf = (p: (typeof raw)[number]) => raw.filter((q) => q.source === "saison" && q.date === p.date && q.location === p.location && Math.abs(mins(q.start) - mins(p.start)) <= 15);
+  const practices = mergeSameSlot(raw).map((p) => {
+    if (p.source !== "saison") return p;
+    const end = twinsOf(p).reduce<string | null>((m, q) => (q.end && (!m || q.end > m) ? q.end : m), p.end);
+    return { ...p, end };
+  });
+  const out: import("@/lib/launch-schedule").BusyItem[] = [];
+  for (const p of practices) {
+    if (!p.start || (p.activityId && off.has(p.activityId))) continue;
+    const jp = !!p.organization;
+    out.push({
+      id: `p:${p.key}`,
+      groupId: jp ? "jp" : "academie",
+      date: p.date,
+      start: p.start,
+      end: p.end,
+      title: jp ? `JP · ${p.organization}${p.group ? ` · ${p.group}` : ""}` : p.group || p.activityType || "Activité",
+      location: p.location || null,
+      source: jp ? "jp" : "academie"
+    });
+  }
+  for (const s of (se.data ?? []) as any[]) {
+    out.push({ id: `se:${s.id}`, groupId: "academie", date: String(s.session_date).slice(0, 10), start: hhmm(s.start_time), end: hhmm(s.end_time), title: `Sport-Études${s.label ? ` · ${s.label}` : ""}`, location: s.location ?? null, source: "academie" });
+  }
+  // Plages de matchs : le robot ne crée l'activité du match que le jour même. Une plage déjà reprise par une activité de
+  // l'académie (match à la même heure, ou séance au même lieu à 15 min près) n'est pas comptée deux fois : l'activité
+  // garde son nom et prend l'heure de fin la plus tardive (le terrain est loué jusque-là).
+  const matchActs = practices.filter((p) => !p.organization && /match/i.test(p.activityType || ""));
+  for (const m of (slots.data ?? []) as any[]) {
+    const date = String(m.slot_date).slice(0, 10);
+    const start = hhmm(m.start_time);
+    const end = hhmm(m.end_time);
+    const near = (t: string | null) => Math.abs(mins(t) - mins(start)) <= 15;
+    const twin = out.find((i) => i.source === "academie" && i.date === date && near(i.start) && samePlace(i.location, m.location ?? null));
+    if (twin) {
+      if (end && (!twin.end || end > twin.end)) twin.end = end;
+      continue;
+    }
+    if (matchActs.some((a) => a.date === date && near(a.start))) continue;
+    const team = String(m.internal_teams || m.opponent || "").replace(/^New Valkyria\s*[—–-]\s*/i, "").trim();
+    out.push({
+      id: `ms:${m.id}`,
+      groupId: "academie",
+      date,
+      start,
+      end,
+      title: `Plage de match${team ? ` · ${team}` : ""}${m.field_label ? ` · ${m.field_label}` : ""}`,
+      location: m.location ?? null,
+      source: "academie"
+    });
+  }
+  return out.sort((x, y) => x.date.localeCompare(y.date) || String(x.start).localeCompare(String(y.start)));
+}
+
+/** Les lieux déjà utilisés (activités des 6 derniers mois et à venir, terrains, contrats), pour choisir le lieu d'un
+ *  projet sans le retaper : le même nom partout = les conflits de lieu se voient. */
+export async function getKnownPlaces(today = torontoToday()): Promise<string[]> {
+  const since = new Date(Date.parse(`${today}T12:00:00Z`) - 183 * 86_400_000).toISOString().slice(0, 10);
+  const [acts, terrains, venues] = await Promise.all([
+    db().from("coach_activities").select("location").gte("activity_date", since).is("organization", null).not("location", "is", null),
+    db().from("terrains").select("name").eq("active", true),
+    db().from("venue_rentals").select("venue")
+  ]);
+  const count = new Map<string, number>();
+  const add = (x: unknown, w = 1) => {
+    const v = String(x ?? "").trim();
+    if (v && !/^démo/i.test(v)) count.set(v, (count.get(v) ?? 0) + w);
+  };
+  for (const a of (acts.data ?? []) as any[]) add(a.location);
+  for (const t of (terrains.data ?? []) as any[]) add(t.name, 5);
+  for (const v of (venues.data ?? []) as any[]) add(v.venue, 5);
+  return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr")).map(([v]) => v).slice(0, 40);
 }
