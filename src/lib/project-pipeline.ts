@@ -3,7 +3,7 @@ import type { LaunchInputs, LaunchResults } from "@/lib/launch-calculator";
 /** Projets à lancer (JP, 17 nov. 2026) : « savoir ce qui peut potentiellement marcher » avant de lancer.
  *  Chaque projet est une question du sondage d'intérêt aux familles ; son scénario du calculateur de lancement
  *  (prix, places, coûts, heures de JP) dit s'il vaut la peine. Ici, rien que des règles pures : la page
- *  /admin/revenus/projets croise les réponses, le calcul et les heures de JP, puis place les étapes dans les tâches de JP. */
+ *  /admin/lancement/interet croise les réponses, le calcul et les heures de JP, puis place les étapes dans les tâches de JP. */
 
 export interface Project {
   key: string;
@@ -106,7 +106,7 @@ export interface ProjectEvaluation {
   /** Bénéfice si les inscrites probables paient (avant le salaire de JP). */
   profitCents: number | null;
   profitPerJpHourCents: number | null;
-  /** Bénéfice probable + subvention attendue, quand elle n'est pas comptée dans le calcul (« Compter la subvention » décoché). */
+  /** Bénéfice probable + le financement espéré (à demander ou demandé), qui ne compte pas tant qu'il n'est pas accordé. */
   profitWithGrantCents: number | null;
   sentence: string;
 }
@@ -131,10 +131,10 @@ export function evaluateProject(interest: Interest, scenario: { inputs: LaunchIn
   }
   const { inputs, results } = scenario;
   const probable = probableSignups(interest, inputs.capacity);
-  // La subvention comptée (grantCounted) est un revenu fixe de plus, déjà dans le verdict du calculateur.
+  // Le financement accordé ou reçu est un revenu fixe de plus, déjà dans le verdict du calculateur ; l'espéré se montre à part.
   const profit = probable * results.contributionCents - results.fixedCents + results.grantCents;
   const perHour = inputs.jpHours > 0 ? Math.round(profit / inputs.jpHours) : null;
-  const base = { probable, breakEven: results.breakEvenCount, profitCents: profit, profitPerJpHourCents: perHour, profitWithGrantCents: inputs.grantCents && !inputs.grantCounted ? profit + inputs.grantCents : null };
+  const base = { probable, breakEven: results.breakEvenCount, profitCents: profit, profitPerJpHourCents: perHour, profitWithGrantCents: results.fundingExpectedCents > 0 ? profit + results.fundingExpectedCents : null };
   if (results.economicVerdict === "no-go" || results.breakEvenCount === null) {
     return { ...base, decision: "non", sentence: "Même à 70 % de remplissage, la marge n'y est pas : monter le prix, baisser les coûts ou laisser tomber." };
   }

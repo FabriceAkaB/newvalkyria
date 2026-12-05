@@ -250,11 +250,28 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/revenus/budget", label: "Budget annuel", adminOnly: true },
           { href: "/admin/inventaire", label: "Inventaire du matériel", adminOnly: true },
           { href: "/admin/registre-contrats", label: "Échéances des contrats", adminOnly: true },
-          { href: "/admin/revenus/annuel", label: "Vue annuelle", adminOnly: true },
-          { href: "/admin/revenus/calculateur", label: "Calculateur de lancement", adminOnly: true },
-          { href: "/admin/revenus/calendrier-projets", label: "Calendrier des projets", adminOnly: true },
-          { href: "/admin/revenus/saisons", label: "Plans de saison", adminOnly: true },
-          { href: "/admin/revenus/projets", label: "Projets à lancer", adminOnly: true }
+          { href: "/admin/revenus/annuel", label: "Vue annuelle", adminOnly: true }
+        ]
+      }
+    ]
+  },
+  {
+    // Lancer un projet (JP, 4 déc. 2026) : « nécessaire avant le lancement de n'importe quel projet ». La fiche d'un
+    // projet (/admin/lancement/projet) s'ouvre depuis Mes projets : ce n'est pas un onglet.
+    key: "lancement",
+    label: "Lancer un projet",
+    dotColor: "#c9a7ff",
+    hubs: [
+      {
+        key: "lancement",
+        label: "Lancer un projet",
+        icon: "flask",
+        description: "Avant de lancer quoi que ce soit : l'idée, ce que ça coûte, qui paie, si les familles en veulent, puis on décide.",
+        tabs: [
+          { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
+          { href: "/admin/lancement/calendrier", label: "Calendrier", adminOnly: true },
+          { href: "/admin/lancement/interet", label: "Intérêt des familles", adminOnly: true },
+          { href: "/admin/lancement/saisons", label: "Plans de saison", adminOnly: true }
         ]
       }
     ]

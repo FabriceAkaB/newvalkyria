@@ -239,7 +239,7 @@ export const PILLAR_MODULES: PillarModule[] = [
     title: "Calculateur de lancement (GO / NO-GO)",
     question: "Ce nouveau programme est-il rentable avant de le lancer ?",
     status: "actif",
-    href: "/admin/revenus/calculateur",
+    href: "/admin/lancement",
     objectives: ["P2.5", "P7.2"],
     links: ["AU11", "A04"],
     planned: [

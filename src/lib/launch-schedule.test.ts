@@ -111,9 +111,10 @@ describe("horaire d'un scénario", () => {
 
 describe("accueil des nouvelles joueuses", () => {
   const base = { ...EMPTY_INPUTS, priceCents: 69_000, capacity: 20, sessions: 20, hoursPerSession: 1.5, fieldHourlyCents: 5_000 };
+  const forNew = (label: string, costCents: number) => ({ label, for: "nouvelle" as const, costCents, optionPriceCents: null, optionShare: 0 });
   it("ajoute part de nouvelles × total d'accueil au coût par inscrite", () => {
     const without = computeLaunch(base);
-    const withWelcome = computeLaunch({ ...base, newShare: 0.4, welcomeItems: [{ label: "Uniforme", cents: 4_500 }, { label: "Cadeau de bienvenue", cents: 1_500 }] });
+    const withWelcome = computeLaunch({ ...base, newShare: 0.4, includedItems: [forNew("Uniforme", 4_500), forNew("Cadeau de bienvenue", 1_500)] });
     expect(withWelcome.welcomePerNewCents).toBe(6_000);
     expect(withWelcome.welcomeAvgCents).toBe(2_400);
     expect(withWelcome.variableCents - without.variableCents).toBe(2_400);
@@ -121,14 +122,15 @@ describe("accueil des nouvelles joueuses", () => {
     expect(withWelcome.methodFloorCents!).toBeGreaterThan(without.methodFloorCents!);
   });
   it("sans part de nouvelles, l'accueil ne coûte rien ; il compte comme un coût saisi", () => {
-    expect(computeLaunch({ ...base, welcomeItems: [{ label: "Uniforme", cents: 4_500 }] }).welcomeAvgCents).toBe(0);
-    const onlyWelcome = computeLaunch({ ...EMPTY_INPUTS, priceCents: 10_000, capacity: 10, newShare: 1, welcomeItems: [{ label: "Uniforme", cents: 4_500 }] });
+    expect(computeLaunch({ ...base, includedItems: [forNew("Uniforme", 4_500)] }).welcomeAvgCents).toBe(0);
+    const onlyWelcome = computeLaunch({ ...EMPTY_INPUTS, priceCents: 10_000, capacity: 10, newShare: 1, includedItems: [forNew("Uniforme", 4_500)] });
     expect(onlyWelcome.ready).toBe(true);
   });
-  it("normalise la part (0 à 100 %) et les articles", () => {
-    const i = normalizeInputs({ newShare: 1.7, welcomeItems: [{ label: "  Uniforme ", cents: -5 }] as never });
+  it("normalise la part (0 à 100 %) et les articles ; les anciens articles d'accueil sont repris", () => {
+    const i = normalizeInputs({ newShare: 1.7, includedItems: [{ label: "  Uniforme ", for: "nouvelle", costCents: -5, optionPriceCents: null, optionShare: 0 }] as never });
     expect(i.newShare).toBe(1);
-    expect(i.welcomeItems).toEqual([{ label: "Uniforme", cents: 0 }]);
+    expect(i.includedItems).toEqual([forNew("Uniforme", 0)]);
+    expect(normalizeInputs({ welcomeItems: [{ label: "Chandail", cents: 3_000 }] } as never).includedItems).toEqual([forNew("Chandail", 3_000)]);
   });
 });
 
@@ -296,7 +298,7 @@ describe("corrections de la revue", () => {
   });
 
   it("camp : l'accueil se répartit sur les semaines d'une enfant", () => {
-    const base = { ...EMPTY_INPUTS, format: "camp" as const, weeks: 8, perWeek: 30, daysPerWeek: 5, hoursPerSession: 7, priceCents: 27_500, newShare: 1, welcomeItems: [{ label: "Chandail", cents: 3_000 }] };
+    const base = { ...EMPTY_INPUTS, format: "camp" as const, weeks: 8, perWeek: 30, daysPerWeek: 5, hoursPerSession: 7, priceCents: 27_500, newShare: 1, includedItems: [{ label: "Chandail", for: "nouvelle" as const, costCents: 3_000, optionPriceCents: null, optionShare: 0 }] };
     expect(computeLaunch(normalizeInputs(base), "2026-12-04").welcomeAvgCents).toBe(3_000);
     expect(computeLaunch(normalizeInputs({ ...base, weeksPerChild: 2 }), "2026-12-04").welcomeAvgCents).toBe(1_500);
     // Jamais plus de semaines par enfant que de semaines de camp, jamais moins d'une ; toujours 1 pour un programme.

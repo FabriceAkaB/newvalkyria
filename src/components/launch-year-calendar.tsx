@@ -238,7 +238,7 @@ export function ProjectYearCalendar({
         </section>
       ) : (
         <p style={{ margin: 0 }}>
-          <Link href="/admin/revenus/calculateur#lc-horaire" className="admin-btn-primary" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 18px" }}>
+          <Link href="/admin/lancement/projet#lc-horaire" className="admin-btn-primary" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 18px" }}>
             Ouvrir le calculateur
           </Link>
         </p>
@@ -383,7 +383,7 @@ export function ProjectYearCalendar({
                       )}
                     </td>
                     <td className="r">
-                      <Link className="admin-btn-ghost" style={{ display: "inline-flex", alignItems: "center", minHeight: 36, padding: "0 12px" }} href={`/admin/revenus/calculateur?scenario=${p.id}#lc-horaire`}>
+                      <Link className="admin-btn-ghost" style={{ display: "inline-flex", alignItems: "center", minHeight: 36, padding: "0 12px" }} href={`/admin/lancement/projet?scenario=${p.id}#lc-horaire`}>
                         Ouvrir
                       </Link>
                     </td>

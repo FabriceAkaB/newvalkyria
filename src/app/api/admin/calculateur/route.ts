@@ -3,74 +3,40 @@ import { z, ZodError } from "zod";
 
 import { getCurrentAdminRole } from "@/lib/admin-auth";
 import { jsonError } from "@/lib/http";
-import { MAX_SKIP_DATES, MAX_WELCOME_ITEMS, isIsoDate } from "@/lib/launch-calculator";
-import { deleteScenario, saveScenario, saveSeasonSettings } from "@/lib/launch-scenarios-repo";
+import { calculatorInputsSchema, centsSchema } from "@/lib/launch-inputs-schema";
+import { PLAN_CHECK_KEYS } from "@/lib/launch-plan";
+import { decideProject, deleteProject, linkProject, retainVersion, saveProject, setPlanCheck, setProjectActuals } from "@/lib/launch-project-repo";
+import { ScenarioConflictError, saveSeasonSettings } from "@/lib/launch-scenarios-repo";
 
 export const dynamic = "force-dynamic";
 
-const cents = z.number().int().min(0).max(100_000_000);
-const hours = z.number().min(0).max(100_000);
-const inputs = z.object({
-  priceCents: cents,
-  capacity: z.number().int().min(0).max(10_000),
-  sessions: z.number().int().min(0).max(1_000),
-  hoursPerSession: z.number().min(0).max(24),
-  fieldMode: z.enum(["hourly", "contract"]),
-  fieldHours: hours.nullable(),
-  fieldHourlyCents: cents,
-  fieldContractCents: cents,
-  coachCount: z.number().int().min(0).max(100),
-  coachHours: hours.nullable(),
-  coachHourlyCents: cents,
-  coachLines: z
-    .array(z.object({ name: z.string().max(80), hours: hours.nullable(), hourlyCents: cents }))
-    .max(20, "20 éducateurs au maximum.")
-    .optional(),
-  coachBudgetCents: cents.optional(),
-  equipmentCents: cents,
-  insuranceCents: cents,
-  marketingCents: cents,
-  otherFixedCents: cents,
-  kitCents: cents,
-  paymentsPerFamily: z.number().min(0).max(24),
-  otherVariableCents: cents,
-  presales: z.number().int().min(0).max(10_000).nullable(),
-  startDate: z.string().refine(isIsoDate, "Date de début invalide.").nullable(),
-  jpHours: hours.optional(),
-  grantCents: cents.optional(),
-  grantCounted: z.boolean().optional(),
-  format: z.enum(["program", "camp"]).optional(),
-  season: z.string().max(40).optional(),
-  weeks: z.number().int().min(0).max(60).optional(),
-  perWeek: z.number().int().min(0).max(2_000).optional(),
-  daysPerWeek: z.number().min(0).max(7).optional(),
-  installmentFeeCents: cents.optional(),
-  installmentShare: z.number().min(0).max(1).optional(),
-  // Horaire et accueil des nouvelles (JP, 4 déc. 2026) : sans ces lignes, zod les retirerait à l'enregistrement.
-  endDate: z.string().refine(isIsoDate, "Date de fin invalide.").nullable().optional(),
-  days: z.array(z.number().int().min(1).max(7)).max(7).optional(),
-  startTime: z.string().regex(/^\d{2}:\d{2}$/, "Heure de début invalide.").nullable().optional(),
-  endTime: z.string().regex(/^\d{2}:\d{2}$/, "Heure de fin invalide.").nullable().optional(),
-  location: z.string().max(120).optional(),
-  skipDates: z.array(z.string().refine(isIsoDate, "Date sans séance invalide.")).max(MAX_SKIP_DATES, `${MAX_SKIP_DATES} dates sans séance au maximum.`).optional(),
-  newShare: z.number().min(0).max(1).optional(),
-  welcomeItems: z
-    .array(z.object({ label: z.string().max(60), cents }))
-    .max(MAX_WELCOME_ITEMS, `${MAX_WELCOME_ITEMS} articles d'accueil au maximum.`)
-    .optional(),
-  weeksPerChild: z.number().min(1).max(60).optional()
-});
+const cents = centsSchema;
+const inputs = calculatorInputsSchema;
 
+const id = z.string().uuid();
 const schema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("save"),
-    id: z.string().uuid().nullable().optional(),
-    name: z.string().trim().min(1, "Donnez un nom au scénario.").max(120, "Nom trop long (120 caractères au maximum)."),
+    id: id.nullable().optional(),
+    name: z.string().trim().min(1, "Donnez un nom au projet.").max(120, "Nom trop long (120 caractères au maximum)."),
     sourceKind: z.enum(["saison", "session"]).nullable(),
     sourceId: z.string().min(1).max(120).nullable(),
+    projectKey: z.string().min(2).max(60).nullable().optional(),
+    expectedUpdatedAt: z.string().max(40).nullable().optional(),
     inputs
   }),
-  z.object({ action: z.literal("delete"), id: z.string().uuid() }),
+  z.object({ action: z.literal("delete"), id }),
+  z.object({ action: z.literal("decide"), id, status: z.enum(["go", "reporte", "annule"]).nullable(), note: z.string().max(300).default("") }),
+  z.object({
+    action: z.literal("actuals"),
+    id,
+    actuals: z
+      .object({ signups: z.number().int().min(0).max(100_000).nullable(), revenueCents: cents.nullable(), costCents: cents.nullable(), lesson: z.string().max(600) })
+      .nullable()
+  }),
+  z.object({ action: z.literal("check"), id, key: z.enum(PLAN_CHECK_KEYS as [string, ...string[]]), done: z.boolean() }),
+  z.object({ action: z.literal("link"), id, projectKey: z.string().min(2).max(60).nullable() }),
+  z.object({ action: z.literal("retain"), id }),
   z.object({
     action: z.literal("season"),
     season: z.string().trim().min(1).max(40),
@@ -85,8 +51,8 @@ const schema = z.discriminatedUnion("action", [
   })
 ]);
 
-/** Calculateur de lancement (admin seulement) : enregistrer, mettre à jour ou supprimer un scénario.
- *  Les résultats sont recalculés par le serveur à partir des entrées. */
+/** Fiche d'un projet (admin seulement) : enregistrer, décider, bilan, plan de lancement, lien au sondage, versions,
+ *  supprimer ; et les réglages des Plans de saison. Les résultats sont toujours recalculés par le serveur. */
 export async function POST(request: Request) {
   const role = await getCurrentAdminRole();
   if (!role) return jsonError("Non autorisé", 401);
@@ -95,13 +61,31 @@ export async function POST(request: Request) {
     const b = schema.parse(await request.json());
     switch (b.action) {
       case "save": {
-        const scenario = await saveScenario({ id: b.id ?? null, name: b.name, sourceKind: b.sourceKind, sourceId: b.sourceId, inputs: b.inputs });
-        if (!scenario) return jsonError("Ce scénario n'existe plus : utilisez « Enregistrer comme nouveau ».", 404);
-        return NextResponse.json({ ok: true, scenario });
+        const { scenario, movedFrom } = await saveProject({
+          id: b.id ?? null,
+          name: b.name,
+          sourceKind: b.sourceKind,
+          sourceId: b.sourceId,
+          inputs: b.inputs,
+          projectKey: b.projectKey,
+          expectedUpdatedAt: b.expectedUpdatedAt ?? null
+        });
+        if (!scenario) return jsonError("Cette fiche n'existe plus : utilisez « Nouvelle version ».", 404);
+        return NextResponse.json({ ok: true, scenario, movedFrom });
       }
       case "delete":
-        await deleteScenario(b.id);
+        await deleteProject(b.id);
         return NextResponse.json({ ok: true });
+      case "decide":
+        return NextResponse.json({ ok: true, scenario: await decideProject(b.id, b.status, b.note) });
+      case "actuals":
+        return NextResponse.json({ ok: true, scenario: await setProjectActuals(b.id, b.actuals) });
+      case "check":
+        return NextResponse.json({ ok: true, scenario: await setPlanCheck(b.id, b.key, b.done) });
+      case "link":
+        return NextResponse.json({ ok: true, ...(await linkProject(b.id, b.projectKey)) });
+      case "retain":
+        return NextResponse.json({ ok: true, scenario: await retainVersion(b.id) });
       case "season":
         return NextResponse.json({ ok: true, seasons: await saveSeasonSettings(b.season, b.settings) });
     }
@@ -110,7 +94,9 @@ export async function POST(request: Request) {
       const named = err.issues.find((i) => i.path[0] === "name" || i.path[i.path.length - 1] === "startDate");
       return jsonError(named?.message ?? "Données invalides : vérifiez les montants et les nombres.", 400);
     }
+    if (err instanceof ScenarioConflictError) return jsonError(err.message, 409);
     console.error("Calculateur POST failed", err);
-    return jsonError(err instanceof Error ? err.message : "Erreur", 500);
+    // Les refus attendus (raison manquante, verdict absent, fiche supprimée) se lisent tels quels.
+    return jsonError(err instanceof Error ? err.message : "Erreur", 400);
   }
 }

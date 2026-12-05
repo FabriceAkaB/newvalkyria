@@ -417,7 +417,7 @@ export const TASK_GUIDES: Record<string, TaskGuide> = {
   "P2.4.07": {
     how: ["Créer les programmes Académie (3 groupes de 16) et Pré-académie (3 villes, 2 groupes de 15) dans l'admin, aux prix de 950 $ et 690 $.", "Réserver les 3 gymnases de la pré-académie au printemps.", "Prévente en mai et juin aux familles actuelles, avant la fin de la saison."],
     done: "Les deux programmes sont en vente et la prévente est lancée.",
-    link: { href: "/admin/revenus/calculateur", label: "Calculateur de lancement" }
+    link: { href: "/admin/lancement", label: "Lancer un projet" }
   },
   "P5.1.06": {
     how: ["Liste de 50 écoles et services de garde, 100 contacts par semaine.", "Une démo gratuite par école intéressée.", "Signer l'entente : 30 jeunes au plus, 250 $ pour 10 semaines, 2 sessions."],
@@ -501,7 +501,7 @@ export const TASK_GUIDES: Record<string, TaskGuide> = {
       "Passe le tout au calculateur de lancement : prix plancher, seuil, GO ou NO-GO."
     ],
     done: "La décision go/no-go de la ligue d'hiver est prise, avec son prix plancher.",
-    link: { href: "/admin/revenus/calculateur", label: "Calculateur de lancement" }
+    link: { href: "/admin/lancement", label: "Lancer un projet" }
   },
   "P5.6.05": {
     how: [
@@ -714,7 +714,7 @@ export const TASK_GUIDES: Record<string, TaskGuide> = {
       "Écris ce qu'on refuse désormais (demandes qui ne nous ressemblent pas)."
     ],
     done: "Le portrait des meilleures familles est fait et l'offre 2027-2028 est ajustée.",
-    link: { href: "/admin/revenus/calculateur", label: "Calculateur de lancement" }
+    link: { href: "/admin/lancement", label: "Lancer un projet" }
   },
   // ── Contrainte n°1 jusqu'au 28 févr. 2027 : les prospects de l'été et une équipe qui livre sans JP (22 nov. 2026) ──
   "P2.4.08": {

@@ -1,12 +1,12 @@
 import { CLUB_ID } from "@/lib/club";
-import { listScenarios, saveScenario, torontoToday, type LaunchScenario } from "@/lib/launch-scenarios-repo";
-import { PROJECTS_2027, PROJECT_CHECKLIST_ID, agendaSteps, projectOption, countInterest, evaluateProject, sortByDecision, type Interest, type Project, type ProjectEvaluation } from "@/lib/project-pipeline";
+import { listScenarios, type LaunchScenario } from "@/lib/launch-scenarios-repo";
+import { PROJECTS_2027, PROJECT_CHECKLIST_ID, projectOption, countInterest, evaluateProject, sortByDecision, type Interest, type Project, type ProjectEvaluation } from "@/lib/project-pipeline";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
-import { syncRefTask } from "@/lib/team-tasks-repo";
 
-/** Projets à lancer : réponses du sondage d'intérêt (surveys de type « interet » qui contiennent les questions des
- *  projets), scénarios du calculateur reliés (launch_scenarios.project_key) et étapes déjà placées dans les tâches de JP
- *  (team_tasks.ref = « projet:<clé>:<étape> »). Lecture seule, sauf la création d'un scénario et le placement des étapes. */
+/** Intérêt des familles : réponses du sondage d'intérêt (surveys de type « interet » qui contiennent les questions des
+ *  projets), fiches de « Lancer un projet » reliées (launch_scenarios.project_key) et anciennes étapes placées dans les
+ *  tâches de JP (team_tasks.ref = « projet:<clé>:<étape> », avant le 4 déc. 2026 : depuis, « On y va » dans la fiche
+ *  place le plan « lancement:<fiche>:<étape> »). Lecture seule. */
 
 const db = () => getSupabaseAdminClient() as any;
 
@@ -21,7 +21,8 @@ export interface ProjectRow {
 
 export interface ProjectBoard {
   rows: ProjectRow[];
-  surveys: { id: string; title: string; status: string; invited: number; responded: number }[];
+  /** `checklist` = le sondage « Nos projets 2027 » (la liste à cocher commune) ; les autres sondent un seul projet. */
+  surveys: { id: string; title: string; status: string; invited: number; responded: number; checklist: boolean }[];
 }
 
 export async function getProjectBoard(): Promise<ProjectBoard> {
@@ -71,30 +72,7 @@ export async function getProjectBoard(): Promise<ProjectBoard> {
     rows: sortByDecision(rows),
     surveys: projectSurveys.map((s) => {
       const inv = ((invites ?? []) as any[]).filter((i) => i.survey_id === s.id);
-      return { id: s.id, title: s.title, status: s.status, invited: inv.length, responded: inv.filter((i) => i.responded_at).length };
+      return { id: s.id, title: s.title, status: s.status, invited: inv.length, responded: inv.filter((i) => i.responded_at).length, checklist: (s.questions ?? []).some((q: any) => q.id === PROJECT_CHECKLIST_ID) };
     })
   };
-}
-
-/** Crée le scénario du calculateur d'un projet (nom et date de début proposés), ou rend celui qui existe déjà. */
-export async function ensureProjectScenario(key: string): Promise<string> {
-  const project = PROJECTS_2027.find((p) => p.key === key);
-  if (!project) throw new Error("Projet inconnu");
-  const existing = (await listScenarios(200)).find((s) => s.projectKey === key);
-  if (existing) return existing.id;
-  const s = await saveScenario({ name: project.label, sourceKind: null, sourceId: null, inputs: { startDate: project.start }, projectKey: key });
-  if (!s) throw new Error("Scénario non créé");
-  return s.id;
-}
-
-/** Place les trois étapes du projet (préparer, ouvrir la vente, vérifier les préventes) dans les tâches de JP. */
-export async function scheduleProject(key: string): Promise<number> {
-  const project = PROJECTS_2027.find((p) => p.key === key);
-  if (!project) throw new Error("Projet inconnu");
-  const scenario = (await listScenarios(200)).find((s) => s.projectKey === key);
-  const start = scenario?.inputs.startDate ?? project.start;
-  if (!start) throw new Error("Mettre d'abord la date de début dans le calculateur");
-  const steps = agendaSteps(project.label, start, torontoToday());
-  for (const step of steps) await syncRefTask(`projet:${key}:${step.key}`, { title: step.title, details: step.details, due: step.due });
-  return steps.length;
 }

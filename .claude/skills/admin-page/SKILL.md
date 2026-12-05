@@ -1,6 +1,6 @@
 ---
 name: admin-page
-description: Règles pour ajouter ou modifier un écran de l'espace administrateur New Valkyria (/admin) sans le désorganiser : où le ranger (6 sections + Outils), en-tête et onglets communs, rôles admin/gérante, page « Aujourd'hui ». À utiliser dès qu'une demande de JP touche l'admin : nouvelle page, nouvel onglet, nouveau tableau, nouvelle alerte.
+description: Règles pour ajouter ou modifier un écran de l'espace administrateur New Valkyria (/admin) sans le désorganiser : où le ranger (7 sections + Outils), en-tête et onglets communs, rôles admin/gérante, page « Aujourd'hui ». À utiliser dès qu'une demande de JP touche l'admin : nouvelle page, nouvel onglet, nouveau tableau, nouvelle alerte.
 ---
 
 # Ajouter quelque chose à l'admin
@@ -23,6 +23,7 @@ Chaque ajout doit garder cette structure.
 | Communications | Messages aux familles, relances, références, Voix des familles (sondages) |
 | Espace « Marketing et création de contenu » | Réseaux sociaux, d'où viennent nos familles, tournages, captation, entrevues |
 | Finances | Revenus & paiements (admin seulement) |
+| Lancer un projet | Une fiche par projet avant tout lancement (`/admin/lancement`) : idée, inclus, coûts, qui paie, verdict, décision ; calendrier, intérêt des familles, plans de saison (admin seulement) |
 | Équipe & partenaires | Entraîneurs, contrats, commandites, vente de matchs |
 | Outils (replié) | Historique, audit, exports, saisons passées |
 

@@ -200,11 +200,27 @@ async function getTeamTaskById(id: string): Promise<TeamTask | null> {
   return data ? norm(data) : null;
 }
 
-/** JP reprend une tâche confiée : elle est fermée pour la personne et revient à JP dans le Mandalart. */
+/** Début de la note d'une tâche reliée au site que JP a reprise : `syncRefTask` ne la redonne plus à la même personne. */
+export const TAKEN_BACK_NOTE = "Reprise par JP";
+
+/** JP reprend une tâche confiée : elle est fermée pour la personne et revient à JP (dans le Mandalart, ou, pour une
+ *  tâche reliée au site comme une étape d'un lancement, tout de suite dans ses tâches avec la même échéance). */
 export async function takeBackTeamTask(id: string): Promise<void> {
   const t = await getTeamTaskById(id);
   if (!t) throw new Error("Tâche introuvable");
-  await db().from("team_tasks").update({ status: "abandonne", updated_at: new Date().toISOString() }).eq("id", id);
+  const { data: extra } = await db().from("team_tasks").select("ref").eq("id", id).maybeSingle();
+  const ref = (extra?.ref as string | null) ?? null;
+  const wasOpen = t.status === "a_faire" || t.status === "en_cours";
+  const now = new Date().toISOString();
+  // La note de la personne reste, précédée de la marque de reprise (seulement pour une tâche reliée au site).
+  const note = ref ? (t.done_note ? `${TAKEN_BACK_NOTE} : ${t.done_note}` : TAKEN_BACK_NOTE) : t.done_note;
+  await db().from("team_tasks").update({ status: "abandonne", done_note: note, updated_at: now }).eq("id", id);
+  if (ref && wasOpen && (t.assignee ?? JP) !== JP) {
+    const { error } = await db()
+      .from("team_tasks")
+      .insert({ club_id: CLUB_ID, ref, title: t.title, details: t.details, due: t.due, assignee: JP, assignee_email: null, created_by: "Site", token: null });
+    if (error && !/duplicate/i.test(error.message)) throw error;
+  }
   if (t.mandalart_code) await setTaskOwner(t.mandalart_code, null, JP);
 }
 
@@ -352,18 +368,95 @@ export async function sendJpMonthlyList(opts: { today?: string; force?: boolean 
 }
 
 /** Tâche de JP reliée à une chose du site (ex. « shop_order:<id> ») : créée ou mise à jour tant que c'est à faire,
- *  cochée toute seule quand c'est réglé (done). Règle de JP (15 nov. 2026) : toute commande doit être dans ses tâches. */
-export async function syncRefTask(ref: string, input: { title: string; details?: string | null; due?: string | null; done?: boolean; doneNote?: string | null }): Promise<void> {
-  const { data: open } = await db().from("team_tasks").select("id, title, details").eq("club_id", CLUB_ID).eq("ref", ref).in("status", ["a_faire", "en_cours"]).limit(1).maybeSingle();
+ *  cochée toute seule quand c'est réglé (done). Règle de JP (15 nov. 2026) : toute commande doit être dans ses tâches.
+ *  Options (lancement de projets, 4 déc. 2026) : `updateDue` change l'échéance d'une tâche ouverte (à passer seulement
+ *  quand la date source a changé, sinon une échéance déplacée par JP serait écrasée) ; `skipIfDone` ne recrée jamais une
+ *  tâche que JP a déjà cochée ; `assignee` + `assigneeEmail` confient la tâche (courriel avec son lien, comme « Confier »). */
+export async function syncRefTask(
+  ref: string,
+  input: { title: string; details?: string | null; due?: string | null; done?: boolean; doneNote?: string | null; updateDue?: boolean; skipIfDone?: boolean; assignee?: string; assigneeEmail?: string | null }
+): Promise<void> {
+  const { data: open } = await db().from("team_tasks").select("id, title, details, due, assignee").eq("club_id", CLUB_ID).eq("ref", ref).in("status", ["a_faire", "en_cours"]).limit(1).maybeSingle();
   const now = new Date().toISOString();
   if (input.done) {
     if (open) await db().from("team_tasks").update({ status: "fait", done_at: now, done_note: input.doneNote ?? null, updated_at: now }).eq("id", open.id);
     return;
   }
-  if (open) {
-    if (open.title !== input.title || (open.details ?? null) !== (input.details ?? null)) await db().from("team_tasks").update({ title: input.title, details: input.details ?? null, updated_at: now }).eq("id", open.id);
+  let assignee = input.assignee?.trim() || JP;
+  // Une tâche que JP a reprise à cette personne ne lui revient pas : elle reste à JP (aucun courriel).
+  if (assignee !== JP) {
+    const { data: back } = await db().from("team_tasks").select("id").eq("club_id", CLUB_ID).eq("ref", ref).eq("assignee", assignee).eq("status", "abandonne").like("done_note", `${TAKEN_BACK_NOTE}%`).limit(1).maybeSingle();
+    if (back) assignee = JP;
+  }
+  // Changement de personne : l'ancienne tâche est abandonnée, la nouvelle part avec son courriel.
+  if (open && (open.assignee ?? JP) !== assignee) {
+    await db().from("team_tasks").update({ status: "abandonne", done_note: `Confiée à ${assignee}`, updated_at: now }).eq("id", open.id);
+  } else if (open) {
+    const patch: Record<string, unknown> = {};
+    if (open.title !== input.title) patch.title = input.title;
+    if ((open.details ?? null) !== (input.details ?? null)) patch.details = input.details ?? null;
+    if (input.updateDue && String(open.due ?? "").slice(0, 10) !== String(input.due ?? "")) patch.due = input.due ?? null;
+    if (Object.keys(patch).length) await db().from("team_tasks").update({ ...patch, updated_at: now }).eq("id", open.id);
     return;
   }
-  const { error } = await db().from("team_tasks").insert({ club_id: CLUB_ID, ref, title: input.title, details: input.details ?? null, due: input.due ?? null, assignee: JP, created_by: "Site" });
+  if (input.skipIfDone) {
+    const { data: done } = await db().from("team_tasks").select("id").eq("club_id", CLUB_ID).eq("ref", ref).eq("status", "fait").limit(1).maybeSingle();
+    if (done) return;
+  }
+  const toJp = assignee === JP;
+  const email = toJp ? null : input.assigneeEmail?.trim() || null;
+  if (!toJp && !email) throw new Error(`Il faut le courriel de ${assignee} pour lui confier la tâche`);
+  // La même tâche, déjà envoyée à cette personne puis fermée par le site (projet reporté puis repris, décision retirée
+  // puis redonnée) : elle est rouverte avec son lien, sans deuxième courriel, sauf si elle était fermée depuis plus de
+  // 7 jours (le courriel sert alors de rappel). Une tâche reprise par JP ou confiée à quelqu'un d'autre ne revient pas ainsi.
+  if (!toJp) {
+    const { data: prior } = await db()
+      .from("team_tasks")
+      .select(`${COLS}, updated_at`)
+      .eq("club_id", CLUB_ID)
+      .eq("ref", ref)
+      .eq("assignee", assignee)
+      .eq("status", "abandonne")
+      .not("sent_at", "is", null)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const note = String(prior?.done_note ?? "");
+    if (prior && !note.startsWith(TAKEN_BACK_NOTE) && !note.startsWith("Confiée à")) {
+      const closedLongAgo = Date.now() - new Date(prior.updated_at).getTime() > 7 * 86_400_000;
+      const { data: reopened, error: reopenError } = await db()
+        .from("team_tasks")
+        .update({ status: "a_faire", done_at: null, done_note: null, title: input.title, details: input.details ?? null, due: input.due ?? null, assignee_email: email, updated_at: now })
+        .eq("id", prior.id)
+        .select(COLS)
+        .maybeSingle();
+      if (reopenError && !/duplicate/i.test(reopenError.message)) throw reopenError;
+      if (reopened && closedLongAgo && email) {
+        await sendMail(email, `Tâche de JP : ${input.title}`, taskEmail(norm(reopened), "JP te confie une tâche pour l'académie :"));
+        await db().from("team_tasks").update({ sent_at: new Date().toISOString() }).eq("id", reopened.id);
+      }
+      return;
+    }
+  }
+  const { data: created, error } = await db()
+    .from("team_tasks")
+    .insert({ club_id: CLUB_ID, ref, title: input.title, details: input.details ?? null, due: input.due ?? null, assignee, assignee_email: email, created_by: "Site", token: toJp ? null : randomBytes(15).toString("base64url") })
+    .select(COLS)
+    .maybeSingle();
   if (error && !/duplicate/i.test(error.message)) throw error;
+  if (created && !toJp && email) {
+    await sendMail(email, `Tâche de JP : ${input.title}`, taskEmail(norm(created), "JP te confie une tâche pour l'académie :"));
+    await db().from("team_tasks").update({ sent_at: new Date().toISOString() }).eq("id", created.id);
+  }
+}
+
+/** Ferme (abandonnée, avec la raison) les tâches ouvertes dont le repère commence par `prefix`, sauf celles de `keep`. */
+export async function closeRefTasks(prefix: string, keep: string[], note: string): Promise<number> {
+  const { data } = await db().from("team_tasks").select("id, ref").eq("club_id", CLUB_ID).like("ref", `${prefix}%`).in("status", ["a_faire", "en_cours"]);
+  const ids = ((data ?? []) as { id: string; ref: string }[]).filter((t) => !keep.includes(t.ref)).map((t) => t.id);
+  if (!ids.length) return 0;
+  const now = new Date().toISOString();
+  const { error } = await db().from("team_tasks").update({ status: "abandonne", done_note: note, updated_at: now }).in("id", ids);
+  if (error) throw error;
+  return ids.length;
 }

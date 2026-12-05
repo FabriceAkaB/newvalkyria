@@ -190,7 +190,7 @@ Déjà connu (sondage « Nos projets 2027 », 72 réponses au 2 déc. 2026) :
 
 Idées écrites par les parents : séances individuelles de rétroaction avec les coachs, travail du mental et de la confiance, conditionnement physique (vitesse, puissance), futsal et matchs contre d'autres académies, tournois à l'extérieur.
 
-À faire avant d'engager les lieux (Projets à lancer, `/admin/revenus/projets`) :
+À faire avant d'engager les lieux (Lancer un projet, `/admin/lancement`) :
 1. Trancher les 4 questions de la grille : sites des camps, âges, jours de Valkyria Été, programmes gardés.
 2. Un sondage court de réinscription 2027-2028 et d'intérêt pour l'été, avec les vrais prix, aux familles actuelles et à la liste chaude. Le montrer à JP avant l'envoi.
    - Inscrites probables = 50 % des « oui » + 15 % des « peut-être ».

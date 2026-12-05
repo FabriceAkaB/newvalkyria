@@ -85,8 +85,17 @@ export interface SaveScenarioInput {
   sourceKind: SourceKind | null;
   sourceId: string | null;
   inputs: Partial<LaunchInputs>;
-  /** Seulement à la création depuis la page Projets ; une mise à jour garde le lien existant. */
+  /** Projet du sondage relié ; absent = le lien existant est gardé. */
   projectKey?: string | null;
+  /** Mise à jour protégée : la date de modification lue par la fiche ; une autre valeur = modifié ailleurs. */
+  expectedUpdatedAt?: string | null;
+}
+
+/** La fiche a été modifiée ailleurs (autre onglet, Mes projets) depuis qu'elle a été ouverte. */
+export class ScenarioConflictError extends Error {
+  constructor() {
+    super("Cette fiche a été modifiée ailleurs depuis que vous l'avez ouverte : rechargez la page pour voir la dernière version.");
+  }
 }
 
 /** Enregistre (ou met à jour) un scénario. Les résultats sont toujours recalculés ici, jamais repris du navigateur.
@@ -107,11 +116,35 @@ export async function saveScenario(input: SaveScenarioInput): Promise<LaunchScen
     updated_at: new Date().toISOString(),
     ...(input.projectKey !== undefined ? { project_key: input.projectKey } : {})
   };
-  const query = input.id
-    ? db().from("launch_scenarios").update(row).eq("id", input.id).eq("club_id", CLUB_ID).select("*").maybeSingle()
-    : db().from("launch_scenarios").insert(row).select("*").single();
-  const { data, error } = await query;
+  let query = input.id ? db().from("launch_scenarios").update(row).eq("id", input.id).eq("club_id", CLUB_ID) : null;
+  if (query && input.expectedUpdatedAt) query = query.eq("updated_at", input.expectedUpdatedAt);
+  const { data, error } = await (query ? query.select("*").maybeSingle() : db().from("launch_scenarios").insert(row).select("*").single());
+  if (error) throw new Error(/launch_scenarios_project_unique/.test(error.message) ? "Ce projet du sondage est déjà relié à une autre fiche." : error.message);
+  if (!data && input.id && input.expectedUpdatedAt) {
+    const { data: still } = await db().from("launch_scenarios").select("id").eq("id", input.id).eq("club_id", CLUB_ID).maybeSingle();
+    if (still) throw new ScenarioConflictError();
+  }
+  return data ? toScenario(data) : null;
+}
+
+export async function getScenario(id: string, today = torontoToday()): Promise<LaunchScenario | null> {
+  const { data, error } = await db().from("launch_scenarios").select("*").eq("id", id).eq("club_id", CLUB_ID).maybeSingle();
   if (error) throw new Error(error.message);
+  return data ? toScenario(data, today) : null;
+}
+
+/** Met à jour des colonnes d'un scénario sans toucher aux entrées du formulaire (décision, bilan, cases, lien, version). */
+export async function patchScenario(id: string, patch: { inputs?: LaunchInputs; checks?: Record<string, boolean>; projectKey?: string | null }): Promise<LaunchScenario | null> {
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (patch.inputs) {
+    const inputs = normalizeInputs(patch.inputs);
+    const results = computeLaunch(inputs, torontoToday());
+    Object.assign(row, { inputs, results, start_date: inputs.startDate, verdict: results.verdict, margin_at_70: results.margin70 === null ? null : Math.round(results.margin70 * 10_000) / 10_000 });
+  }
+  if (patch.checks) row.checks = patch.checks;
+  if (patch.projectKey !== undefined) row.project_key = patch.projectKey;
+  const { data, error } = await db().from("launch_scenarios").update(row).eq("id", id).eq("club_id", CLUB_ID).select("*").maybeSingle();
+  if (error) throw new Error(/launch_scenarios_project_unique/.test(error.message) ? "Ce projet du sondage est déjà relié à une autre fiche." : error.message);
   return data ? toScenario(data) : null;
 }
 

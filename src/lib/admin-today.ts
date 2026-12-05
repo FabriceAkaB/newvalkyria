@@ -750,7 +750,7 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
           title: "Lancements sous le seuil de survie",
           level: "rouge",
           emptyText: "Aucun lancement sous le seuil de survie.",
-          href: "/admin/revenus/calculateur",
+          href: "/admin/lancement",
           hrefLabel: "Calculateur de lancement",
           items: launches.map((a) => ({
             title:
@@ -761,7 +761,7 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
                   : `${a.name} : ${a.presales} inscrite${a.presales > 1 ? "s" : ""} sur ${a.breakEvenCount} nécessaires`,
             detail: "Remplir, reporter, fusionner avec un autre groupe ou annuler",
             meta: `Début ${shortDay(`${a.startDate}T12:00:00`)}${a.daysToStart === 0 ? " (aujourd'hui)" : ` (dans ${a.daysToStart} j)`}`,
-            href: `/admin/revenus/calculateur?scenario=${a.scenarioId}`
+            href: `/admin/lancement/projet?scenario=${a.scenarioId}`
           }))
         })
       );

@@ -34,16 +34,18 @@ describe("projets à lancer", () => {
     expect(e.profitPerJpHourCents).toBeGreaterThan(5_000);
   });
 
-  it("la subvention comptée est un vrai revenu de plus dans le bénéfice probable", () => {
+  const grant = (status: "accorde" | "demande") => ({ fundingLines: [{ id: "f1", kind: "subvention" as const, name: "EÉC", amountCents: 400_000, per: "fixe" as const, covers: null, status, deadline: null, note: "" }] });
+
+  it("le financement confirmé est un vrai revenu de plus dans le bénéfice probable", () => {
     const sans = evaluateProject({ yes: 4, maybe: 0, no: 5, answered: 9 }, camp());
-    const avec = evaluateProject({ yes: 4, maybe: 0, no: 5, answered: 9 }, camp({ grantCents: 400_000 }));
+    const avec = evaluateProject({ yes: 4, maybe: 0, no: 5, answered: 9 }, camp(grant("accorde")));
     expect(avec.profitCents).toBe((sans.profitCents ?? 0) + 400_000);
     expect(avec.profitWithGrantCents).toBeNull();
   });
 
-  it("décochée, la subvention reste montrée à part sans changer le verdict", () => {
+  it("pas encore confirmé, le financement reste montré à part sans changer le verdict", () => {
     const sans = evaluateProject({ yes: 4, maybe: 0, no: 5, answered: 9 }, camp());
-    const aPart = evaluateProject({ yes: 4, maybe: 0, no: 5, answered: 9 }, camp({ grantCents: 400_000, grantCounted: false }));
+    const aPart = evaluateProject({ yes: 4, maybe: 0, no: 5, answered: 9 }, camp(grant("demande")));
     expect(aPart.decision).toBe(sans.decision);
     expect(aPart.profitWithGrantCents).toBe((sans.profitCents ?? 0) + 400_000);
   });

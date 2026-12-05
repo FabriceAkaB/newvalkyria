@@ -154,7 +154,7 @@ export default async function FinanceOfficerPage() {
             ? `Intérêt des familles : ${f.surveyInfo.responded} réponse${f.surveyInfo.responded > 1 ? "s" : ""} sur ${f.surveyInfo.invited} (${f.surveyInfo.status === "brouillon" ? "envoi programmé" : "envoyé"}). `
             : ""}
           Un projet se lance quand tout est coché. Détail des chiffres :{" "}
-          <Link href="/admin/revenus/projets">Projets à lancer</Link>.
+          <Link href="/admin/lancement">Lancer un projet</Link>.
         </p>
         <div className="mda-cols-2">
           {f.projects
@@ -284,10 +284,6 @@ export default async function FinanceOfficerPage() {
                   <ProjectActions
                     projectKey={project.key}
                     scenarioId={scenario?.id ?? null}
-                    canSchedule={
-                      evaluation.decision === "lancer" ||
-                      evaluation.decision === "a-risque"
-                    }
                     scheduled={scheduled}
                   />
                 </section>

@@ -26,7 +26,16 @@ const nextConfig: NextConfig = {
   },
   // Ancienne page cachée « Qualification » : l'essai gratuit est maintenant dans le site (/inscription/essai).
   async redirects() {
-    return [{ source: "/qualification", destination: "/inscription/essai", permanent: true }];
+    return [
+      { source: "/qualification", destination: "/inscription/essai", permanent: true },
+      // Lancer un projet (4 déc. 2026) : le calculateur, le calendrier des projets, les plans de saison et les projets
+      // à lancer ont quitté Revenus. Les paramètres suivent ; « calculateur?saison=X » menait au cumul de la saison.
+      { source: "/admin/revenus/calculateur", has: [{ type: "query", key: "saison" }], destination: "/admin/lancement/saisons", permanent: false },
+      { source: "/admin/revenus/calculateur", destination: "/admin/lancement/projet", permanent: false },
+      { source: "/admin/revenus/calendrier-projets", destination: "/admin/lancement/calendrier", permanent: false },
+      { source: "/admin/revenus/saisons", destination: "/admin/lancement/saisons", permanent: false },
+      { source: "/admin/revenus/projets", destination: "/admin/lancement/interet", permanent: false }
+    ];
   },
   // pdfkit charge ses fichiers de police (.afm) via __dirname au moment de
   // l'exécution — le bundler casse ce chemin s'il essaie de l'empaqueter.

@@ -2,7 +2,7 @@
  *  « Hiver 2027-2028 ») additionnés, au remplissage choisi ; puis le salaire de JP pour la saison et les autres charges
  *  de la saison, pour savoir ce qu'il peut se verser et ce qui reste dans l'entreprise. Règles pures, sans base. */
 
-import type { LaunchInputs, LaunchResults } from "@/lib/launch-calculator";
+import { projectIsLive, type LaunchInputs, type LaunchResults } from "@/lib/launch-calculator";
 
 /** Valeur d'une heure de JP par défaut (même cible que les Projets à lancer : 50 $ par heure). */
 export const DEFAULT_JP_HOUR_VALUE_CENTS = 5_000;
@@ -82,7 +82,11 @@ export interface SeasonLine {
   costCents: number;
   profitCents: number;
   grantCents: number;
+  /** Financement espéré (pas encore confirmé) : ne compte pas, se montre « si c'est confirmé ». */
+  fundingExpectedCents: number;
   jpHours: number;
+  /** false = reporté, laissé tomber ou autre version d'un projet : jamais compté. */
+  live: boolean;
 }
 
 export interface SeasonTotals {
@@ -91,6 +95,8 @@ export interface SeasonTotals {
   signups: number;
   revenueCents: number;
   grantCents: number;
+  /** Financement espéré des programmes comptés : ce qui s'ajouterait au bénéfice si tout était confirmé. */
+  fundingExpectedCents: number;
   costCents: number;
   /** Bénéfice des programmes (revenus − coûts), avant le salaire de JP et les autres charges. */
   programProfitCents: number;
@@ -159,7 +165,7 @@ export function seasonTotals(list: { id: string; name: string; inputs: LaunchInp
     return {
       id: s.id,
       name: s.name,
-      included: !excluded.has(s.id) && s.results.ready,
+      included: !excluded.has(s.id) && s.results.ready && projectIsLive(s.inputs),
       format: s.inputs.format,
       count: sc?.count ?? 0,
       capacity: s.inputs.capacity,
@@ -167,11 +173,13 @@ export function seasonTotals(list: { id: string; name: string; inputs: LaunchInp
       costCents: sc?.costCents ?? 0,
       profitCents: sc?.profitCents ?? 0,
       grantCents: s.results.grantCents,
-      jpHours: s.inputs.jpHours
+      fundingExpectedCents: s.results.fundingExpectedCents,
+      jpHours: s.inputs.jpHours,
+      live: projectIsLive(s.inputs)
     };
   });
   const inc = lines.filter((l) => l.included);
-  const sum = (k: "revenueCents" | "costCents" | "profitCents" | "grantCents" | "count" | "jpHours") => inc.reduce((t, l) => t + l[k], 0);
+  const sum = (k: "revenueCents" | "costCents" | "profitCents" | "grantCents" | "fundingExpectedCents" | "count" | "jpHours") => inc.reduce((t, l) => t + l[k], 0);
   const revenueCents = sum("revenueCents");
   const costCents = sum("costCents");
   const programProfitCents = sum("profitCents");
@@ -189,12 +197,13 @@ export function seasonTotals(list: { id: string; name: string; inputs: LaunchInp
     post.equipment += fixed("equipment");
     post.marketing += fixed("marketing");
     post.insurance += fixed("insurance");
-    post.other += fixed("other") + line.count * s.inputs.otherVariableCents;
-    // Accueil des nouvelles (uniforme, chandail, cadeau) : avec les kits, pas dans les frais Stripe.
+    // Coûts libres (fixes, par séance, par inscrite) et imprévus.
+    post.other += fixed("other") + fixed("contingency") + line.count * s.results.otherPerSignupCents;
+    // Ce qui est inclus pour les familles (par inscrite, accueil des nouvelles, pour le groupe) : avec les uniformes et kits.
     const welcome = s.results.welcomeAvgCents ?? 0;
-    post.kit += line.count * (s.inputs.kitCents + welcome);
+    post.kit += fixed("included") + line.count * (s.results.includedPerSignupCents + welcome);
     // Frais Stripe : le reste des coûts du programme (évite l'écart d'arrondi par inscrite).
-    post.stripe += line.costCents - s.results.fixedCents - line.count * (s.inputs.kitCents + s.inputs.otherVariableCents + welcome);
+    post.stripe += line.costCents - s.results.fixedCents - line.count * (s.results.includedPerSignupCents + s.results.otherPerSignupCents + welcome);
   }
   const budget: BudgetLine[] = BUDGET_POSTS.map((p) => ({ key: p.key, label: p.label, category: p.category, cents: Math.round(post[p.key]) }));
   return {
@@ -203,6 +212,7 @@ export function seasonTotals(list: { id: string; name: string; inputs: LaunchInp
     signups: sum("count"),
     revenueCents,
     grantCents: sum("grantCents"),
+    fundingExpectedCents: sum("fundingExpectedCents"),
     costCents,
     programProfitCents,
     jpSalaryCents: settings.jpSalaryCents,

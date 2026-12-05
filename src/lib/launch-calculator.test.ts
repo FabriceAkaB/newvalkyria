@@ -10,15 +10,20 @@ import {
   daysBetween,
   dollars,
   fillCount,
+  gapsSentence,
   isIsoDate,
   marginLabel,
   needsPresalesAlert,
   normalizeInputs,
+  PROGRAM_COSTS_LABEL,
   selectLaunchAlerts,
   torontoDay,
   venueHourlyCents,
   verdictFromMargin,
+  type FundingLine,
+  type IncludedItem,
   type LaunchInputs,
+  type LegacyLaunchInputs,
   type ProgramSource,
   type WatchedScenario
 } from "@/lib/launch-calculator";
@@ -36,7 +41,7 @@ const base: LaunchInputs = {
   coachHourlyCents: 4_000,
   equipmentCents: 20_000,
   marketingCents: 30_000,
-  kitCents: 5_000,
+  includedItems: [{ label: "Uniforme", for: "inscrite", costCents: 5_000, optionPriceCents: null, optionShare: 0 }],
   paymentsPerFamily: 1
 };
 const at = (priceCents: number, extra: Partial<LaunchInputs> = {}, today?: string) => computeLaunch({ ...base, priceCents, ...extra }, today);
@@ -124,10 +129,21 @@ describe("prix planchers et seuils", () => {
     expect(r.ready).toBe(false);
     expect(r.missing).toBe("costs");
     expect(r.verdict).toBe("no-go");
-    expect(r.headline).toBe("Entrez les coûts du programme");
+    expect(r.headline).toBe("Entre les coûts du projet");
     expect(r.rules.every((x) => x.ok === null)).toBe(true);
     expect(at(40_000).missing).toBeNull();
     expect(at(0).missing).toBe("price-capacity");
+  });
+
+  it("terrain et éducateurs confirmés à 0 $ (un partenaire fournit tout) : le verdict se calcule", () => {
+    const base = { ...EMPTY_INPUTS, priceCents: 29_500, capacity: 10, sessions: 12, hoursPerSession: 1.5 };
+    expect(computeLaunch({ ...base, zeroOk: ["field"] }).missing).toBe("costs");
+    const r = computeLaunch({ ...base, zeroOk: ["field", "coaches"] });
+    expect(r.missing).toBeNull();
+    expect(r.ready).toBe(true);
+    // Un financement en nature confirmé pour le marketing seulement ne suffit pas à donner un verdict.
+    const marketingOnly: FundingLine = { id: "m", kind: "partenaire", name: "Partenaire", amountCents: 0, per: "nature", covers: "marketing", status: "accorde", deadline: null, note: "" };
+    expect(computeLaunch({ ...base, fundingLines: [marketingOnly] }).missing).toBe("costs");
   });
 });
 
@@ -190,7 +206,7 @@ describe("bornes", () => {
     expect(r.pessimisticCount).toBe(0);
     expect(r.margin70).toBeNull();
     expect(r.verdict).toBe("no-go");
-    expect(r.headline).toBe("Entrez un prix et un nombre de places");
+    expect(r.headline).toBe("Entre un prix et un nombre de places");
     expect(r.rules.every((x) => x.ok === null)).toBe(true);
   });
 
@@ -300,9 +316,13 @@ describe("préremplissage et comparaison", () => {
   };
 
   it("reprend le prix, les places, les séances, les préventes et la date d'un programme", () => {
-    const r = applyProgram({ ...base, otherFixedCents: 12_300 }, program);
-    expect(r).toMatchObject({ priceCents: 29_500, capacity: 10, sessions: 12, hoursPerSession: 1.5, presales: 6, startDate: "2026-10-31", otherFixedCents: 12_300 });
-    expect(applyProgram(base, { ...program, capacity: null, sessions: null, otherFixedCents: 4_000 })).toMatchObject({ capacity: 20, sessions: 10, otherFixedCents: 4_000 });
+    const r = applyProgram(base, { ...program, otherFixedCents: 12_300 });
+    expect(r).toMatchObject({ priceCents: 29_500, capacity: 10, sessions: 12, hoursPerSession: 1.5, presales: 6, startDate: "2026-10-31" });
+    expect(r.costLines).toEqual([{ label: PROGRAM_COSTS_LABEL, cents: 12_300, per: "fixe" }]);
+    const again = applyProgram(r, { ...program, capacity: null, sessions: null, otherFixedCents: 4_000 });
+    expect(again).toMatchObject({ capacity: 10, sessions: 12 });
+    // Reprendre un autre programme remplace la ligne, sans l'additionner.
+    expect(again.costLines).toEqual([{ label: PROGRAM_COSTS_LABEL, cents: 4_000, per: "fixe" }]);
   });
 
   it("reprend le coût horaire et le montant d'un contrat de terrain", () => {
@@ -383,12 +403,41 @@ describe("alerte des préventes dans Aujourd'hui", () => {
     expect(selectLaunchAlerts([old, postponed], () => 2, "2026-11-10")).toEqual([]);
     expect(selectLaunchAlerts([old], () => 2, "2026-11-10").map((a) => a.scenarioId)).toEqual(["old"]);
   });
+
+  it("une autre version plus récente du même programme ne cache pas l'alerte de la version retenue (revue du 4 déc. 2026)", () => {
+    const main = scenario({ id: "main", sourceKey: "session:garcons-2014", inputs: { presales: 2 }, updatedAt: "2026-11-01T12:00:00+00:00" });
+    const variant = { ...scenario({ id: "var", sourceKey: "session:garcons-2014", updatedAt: "2026-11-08T12:00:00+00:00" }) };
+    variant.inputs = { ...variant.inputs, variantOf: "main", priceCents: 90_000 };
+    expect(selectLaunchAlerts([main, variant], none, "2026-11-10").map((a) => a.scenarioId)).toEqual(["main"]);
+  });
+
+  it("un projet reporté, laissé tomber ou une autre version n'alerte pas (critique du 4 déc. 2026)", () => {
+    const s = scenario({ id: "x", sourceKey: null, startDate: "2026-11-20", updatedAt: "2026-11-01T12:00:00+00:00" });
+    const withInputs = (extra: Partial<LaunchInputs>) => ({ ...s, inputs: { ...s.inputs, ...extra } });
+    expect(selectLaunchAlerts([s], () => null, "2026-11-10").length).toBe(selectLaunchAlerts([s], () => null, "2026-11-10").length);
+    for (const extra of [{ decision: { status: "annule" as const, date: "2026-11-05", note: "pas assez" } }, { decision: { status: "reporte" as const, date: "2026-11-05", note: "" } }, { variantOf: "00000000-0000-4000-8000-000000000000" }]) {
+      expect(selectLaunchAlerts([withInputs(extra)], () => null, "2026-11-10")).toEqual([]);
+    }
+  });
 });
 
-describe("subvention comptée comme revenu (JP, 26 nov. 2026)", () => {
+const fund = (amountCents: number, status: FundingLine["status"] = "accorde", extra: Partial<FundingLine> = {}): FundingLine => ({
+  id: extra.id ?? "f1",
+  kind: "subvention",
+  name: "Emplois d'été Canada",
+  amountCents,
+  per: "fixe",
+  covers: null,
+  status,
+  deadline: null,
+  note: "",
+  ...extra
+});
+
+describe("financement confirmé compté comme revenu (JP, 26 nov. et 4 déc. 2026)", () => {
   it("s'ajoute aux revenus de chaque remplissage et améliore la marge", () => {
     const sans = at(40_000);
-    const avec = at(40_000, { grantCents: 100_000 });
+    const avec = at(40_000, { fundingLines: [fund(100_000)] });
     const p70 = (r: ReturnType<typeof at>) => r.scenarios.find((s) => s.key === "pessimistic")!;
     expect(p70(avec).revenueCents).toBe(p70(sans).revenueCents + 100_000);
     expect(avec.profit70Cents).toBe(sans.profit70Cents + 100_000);
@@ -398,26 +447,147 @@ describe("subvention comptée comme revenu (JP, 26 nov. 2026)", () => {
 
   it("baisse le seuil de survie et le prix plancher", () => {
     const sans = at(40_000);
-    const avec = at(40_000, { grantCents: 100_000 });
+    const avec = at(40_000, { fundingLines: [fund(100_000)] });
     expect(avec.breakEvenCount!).toBeLessThan(sans.breakEvenCount!);
     expect(avec.methodFloorCents!).toBeLessThan(sans.methodFloorCents!);
-    // Au prix plancher, la marge à 80 % est bien d'au moins 50 %, subvention comprise.
-    const check = at(avec.methodFloorCents!, { grantCents: 100_000 }).scenarios.find((s) => s.key === "method")!;
+    // Au prix plancher, la marge à 80 % est bien d'au moins 50 %, financement compris.
+    const check = at(avec.methodFloorCents!, { fundingLines: [fund(100_000)] }).scenarios.find((s) => s.key === "method")!;
     expect(check.margin!).toBeGreaterThanOrEqual(0.5 - 1e-6);
   });
 
-  it("une subvention qui couvre tous les coûts fixes : aucune inscrite nécessaire pour survivre", () => {
-    const r = at(40_000, { grantCents: 400_000 });
+  it("un financement qui couvre tous les coûts fixes : aucune inscrite nécessaire pour survivre", () => {
+    const r = at(40_000, { fundingLines: [fund(400_000, "recu")] });
     expect(r.breakEvenCount).toBe(0);
-    expect(flat(r.sentence)).toContain("La subvention couvre déjà les coûts fixes");
+    expect(flat(r.sentence)).toContain("Le financement confirmé couvre déjà les coûts fixes");
   });
 
-  it("décochée, elle ne change rien au calcul", () => {
+  it("pas encore confirmé (à demander, demandé), il ne compte pas : il donne le verdict « si c'est confirmé »", () => {
     const sans = at(40_000);
-    const off = at(40_000, { grantCents: 100_000, grantCounted: false });
-    expect(off.margin70).toBe(sans.margin70);
-    expect(off.breakEvenCount).toBe(sans.breakEvenCount);
-    expect(off.grantCents).toBe(0);
+    for (const status of ["a_demander", "demande"] as const) {
+      const r = at(40_000, { fundingLines: [fund(100_000, status)] });
+      expect(r.margin70).toBe(sans.margin70);
+      expect(r.breakEvenCount).toBe(sans.breakEvenCount);
+      expect(r.grantCents).toBe(0);
+      expect(r.fundingExpectedCents).toBe(100_000);
+      const confirmed = at(40_000, { fundingLines: [fund(100_000)] });
+      expect(r.ifFunded).toEqual({ verdict: confirmed.economicVerdict, margin70: confirmed.margin70, profit70Cents: confirmed.profit70Cents, breakEvenCount: confirmed.breakEvenCount });
+    }
+    const refused = at(40_000, { fundingLines: [fund(100_000, "refuse")] });
+    expect(refused.margin70).toBe(sans.margin70);
+    expect(refused.fundingExpectedCents).toBe(0);
+    expect(refused.ifFunded).toBeNull();
+  });
+
+  it("l'ancienne subvention devient une ligne « à demander » : elle ne compte plus tant qu'elle n'est pas confirmée", () => {
+    const legacy = normalizeInputs({ ...base, priceCents: 40_000, grantCents: 100_000, grantCounted: true } as Partial<LaunchInputs> & LegacyLaunchInputs);
+    expect(legacy.fundingLines).toEqual([fund(100_000, "a_demander", { name: "Subvention (à préciser)" })]);
+    expect(computeLaunch(legacy).grantCents).toBe(0);
+    expect(computeLaunch(legacy).ifFunded?.margin70).toBe(at(40_000, { fundingLines: [fund(100_000)] }).margin70);
+  });
+});
+
+describe("qui d'autre paie : par inscrite, en nature, ou tout (critique du 4 déc. 2026)", () => {
+  it("par inscrite : un revenu de plus par inscrite qui ne passe pas par Stripe", () => {
+    const sans = at(40_000);
+    const r = at(40_000, { fundingLines: [fund(5_000, "accorde", { per: "inscrite", kind: "ecole" })] });
+    expect(r.fundingPerSignupCents).toBe(5_000);
+    expect(r.revenuePerSignupCents).toBe(45_000);
+    expect(r.stripeCents).toBe(sans.stripeCents);
+    expect(r.contributionCents).toBe(sans.contributionCents + 5_000);
+    // Le prix minimal pour un GO baisse d'environ 5 000 × (1 − 0,5) ÷ (1 − 0,5 − 2,9 %).
+    expect(Math.abs(sans.goPriceCents! - r.goPriceCents! - Math.round((5_000 * 0.5) / (0.5 - 0.029)))).toBeLessThanOrEqual(1);
+    const check = at(r.goPriceCents!, { fundingLines: [fund(5_000, "accorde", { per: "inscrite" })] });
+    expect(check.margin70!).toBeGreaterThanOrEqual(0.5 - 1e-6);
+  });
+
+  it("en nature : le coût fourni tombe à 0 $ (le terrain prêté par l'école), le montant saisi reste affiché", () => {
+    const r = at(40_000, { fundingLines: [fund(0, "accorde", { per: "nature", covers: "field", kind: "ecole", name: "École Hubert-Maisonneuve" })] });
+    const field = r.fixedLines.find((l) => l.key === "field")!;
+    expect(field).toMatchObject({ cents: 0, coveredBy: "École Hubert-Maisonneuve", grossCents: 150_000 });
+    expect(r.fixedCents).toBe(320_000 - 150_000);
+    expect(r.gaps).not.toContain("field");
+    // Espéré seulement : le coût reste, l'espéré vaut le coût fourni.
+    const hoped = at(40_000, { fundingLines: [fund(0, "demande", { per: "nature", covers: "field" })] });
+    expect(hoped.fixedCents).toBe(320_000);
+    expect(hoped.fundingExpectedCents).toBe(150_000);
+    expect(hoped.ifFunded?.margin70).toBe(r.margin70);
+  });
+
+  it("deux demandes en nature pour le même coût (l'école ou la ville) : l'espéré ne le compte qu'une fois", () => {
+    const two = at(40_000, {
+      fundingLines: [fund(0, "demande", { id: "a", per: "nature", covers: "field", kind: "ecole" }), fund(0, "a_demander", { id: "b", per: "nature", covers: "field", kind: "ville" })]
+    });
+    expect(two.fundingExpectedCents).toBe(150_000);
+  });
+
+  it("un organisme paie tout : un prix de 0 $ aux familles donne quand même un verdict, sans frais Stripe", () => {
+    const contract = at(0, { fundingLines: [fund(800_000, "accorde", { kind: "ecole", name: "Contrat de l'école" })] });
+    expect(contract.ready).toBe(true);
+    expect(contract.stripeCents).toBe(0);
+    expect(contract.verdict).toBe("go");
+    const notSigned = at(0, { fundingLines: [fund(800_000, "demande", { kind: "ecole" })] });
+    expect(notSigned.ready).toBe(true);
+    expect(notSigned.verdict).toBe("no-go");
+    expect(notSigned.ifFunded?.verdict).toBe("go");
+    // Sans aucun financement, un prix de 0 $ attend toujours le prix.
+    expect(at(0).missing).toBe("price-capacity");
+  });
+});
+
+describe("ce qui est inclus, options à part, coûts libres et imprévus (JP, 4 déc. 2026)", () => {
+  const item = (x: Partial<IncludedItem>): IncludedItem => ({ label: "Article", for: "inscrite", costCents: 0, optionPriceCents: null, optionShare: 0, ...x });
+
+  it("les anciens champs deviennent des lignes sans changer un seul chiffre", () => {
+    const old = { ...base, priceCents: 40_000, includedItems: undefined, kitCents: 5_000, welcomeItems: [{ label: "Chandail", cents: 2_000 }], newShare: 0.5, otherFixedCents: 10_000, otherVariableCents: 300 } as unknown as Partial<LaunchInputs> & LegacyLaunchInputs;
+    const i = normalizeInputs(old);
+    expect(i.includedItems).toEqual([item({ label: "Kit remis à chaque inscrite", costCents: 5_000 }), item({ label: "Chandail", for: "nouvelle", costCents: 2_000 })]);
+    expect(i.costLines).toEqual([
+      { label: "Autres coûts fixes", cents: 10_000, per: "fixe" },
+      { label: "Autres coûts par inscrite", cents: 300, per: "inscrite" }
+    ]);
+    const r = computeLaunch(i);
+    expect(r.fixedCents).toBe(330_000);
+    expect(r.variableCents).toBe(5_000 + 1_000 + 300 + 30 + Math.round(0.029 * 40_000));
+    // Relire ce qu'on a enregistré ne change rien (idempotent).
+    expect(normalizeInputs(JSON.parse(JSON.stringify(i)))).toEqual(i);
+  });
+
+  it("une option payante ne compte pas dans le verdict : elle se montre à part", () => {
+    const sans = at(40_000);
+    const r = at(40_000, { includedItems: [...base.includedItems, item({ label: "Garde prolongée", costCents: 2_000, optionPriceCents: 6_000, optionShare: 0.5 })] });
+    expect(r.margin70).toBe(sans.margin70);
+    expect(r.goPriceCents).toBe(sans.goPriceCents);
+    expect(r.optionRevenueCents).toBe(3_000);
+    expect(r.optionProfitPerSignupCents).toBe(Math.round(0.5 * (6_000 * (1 - 0.029) - 2_000)));
+  });
+
+  it("camp : un article « chaque enfant, une fois » se répartit sur ses semaines", () => {
+    const camp: Partial<LaunchInputs> = { format: "camp", weeks: 4, perWeek: 20, daysPerWeek: 5, weeksPerChild: 2, includedItems: [item({ label: "Chandail", for: "enfant", costCents: 2_000 })] };
+    expect(at(30_000, camp).includedPerSignupCents).toBe(1_000);
+    expect(at(30_000, { ...camp, includedItems: [item({ label: "Collation", costCents: 2_000 })] }).includedPerSignupCents).toBe(2_000);
+  });
+
+  it("un coût par séance se multiplie par les séances ; les imprévus prennent un % des coûts fixes", () => {
+    const r = at(40_000, { costLines: [{ label: "Arbitre", cents: 5_000, per: "seance" }], contingencyPct: 0.05 });
+    expect(r.fixedLines.find((l) => l.key === "other")?.cents).toBe(50_000);
+    expect(r.fixedLines.find((l) => l.key === "contingency")?.cents).toBe(Math.round(370_000 * 0.05));
+    expect(r.fixedCents).toBe(370_000 + 18_500);
+  });
+});
+
+describe("vide n'est pas 0 $ : verdict provisoire (critique du 4 déc. 2026)", () => {
+  it("liste ce qui manque : assurance, lieu, heures de JP", () => {
+    const r = at(40_000);
+    expect(r.ready).toBe(true);
+    expect(r.gaps).toEqual(["insurance", "location", "jpHours"]);
+    expect(r.provisional).toBe(true);
+    expect(gapsSentence(r.gaps)).toBe("il manque l’assurance, le lieu et tes heures");
+  });
+
+  it("un 0 $ confirmé, le lieu et les heures enlèvent l'avertissement", () => {
+    const r = at(40_000, { zeroOk: ["insurance"], location: "Gymnase de l'école", jpHours: 10 });
+    expect(r.gaps).toEqual([]);
+    expect(r.provisional).toBe(false);
   });
 });
 

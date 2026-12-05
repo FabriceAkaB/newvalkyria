@@ -20,7 +20,6 @@ export const MANUAL_REQUIREMENTS: { key: string; label: string; hint: string }[]
   { key: "educateurs", label: "Éducateurs confirmés (au moins 2 par groupe)", hint: "Règle de deux : jamais un adulte seul avec une mineure." },
   { key: "assurance", label: "Assurance qui couvre l'activité", hint: "Demander à l'assureur si le camp, le voyage ou le tournoi est couvert." },
   { key: "taxes", label: "Taxes validées avec le comptable", hint: "TPS/TVQ facturée ou exonérée pour ce projet." },
-  { key: "subvention", label: "Subvention demandée (ou aucune possible)", hint: "Emplois d'été Canada, subvention salariale, Bon départ pour les familles." },
   { key: "page", label: "Page d'inscription et paiement prêts", hint: "Programme créé dans l'admin, prix et places, lien de paiement testé." }
 ];
 
@@ -34,7 +33,15 @@ export function projectRequirements(
     { key: "rentable", label: "Rentable : 50 % de marge à 70 % de remplissage", auto: true, done: scenario?.results.verdict === "go", hint: ready && scenario?.results.goPriceCents ? `Prix minimum : ${Math.ceil(scenario.results.goPriceCents / 100)} $` : undefined },
     { key: "interet", label: "Assez de familles intéressées", auto: true, done: evaluation.breakEven !== null && evaluation.probable >= evaluation.breakEven, hint: evaluation.breakEven !== null ? `${evaluation.probable} probables pour ${evaluation.breakEven} nécessaires` : undefined },
     { key: "date", label: "Date de début fixée", auto: true, done: !!scenario?.inputs.startDate },
-    { key: "heures", label: "Tes heures comptées", auto: true, done: (scenario?.inputs.jpHours ?? 0) > 0, hint: "Pour savoir ce que rapporte une heure de ton temps." }
+    { key: "heures", label: "Tes heures comptées", auto: true, done: (scenario?.inputs.jpHours ?? 0) > 0, hint: "Pour savoir ce que rapporte une heure de ton temps." },
+    // Lu dans « Qui d'autre paie ? » de la fiche : aucune demande encore « à demander », ou aucun financement possible.
+    {
+      key: "subvention",
+      label: "Financement demandé (ou aucun possible)",
+      auto: true,
+      done: !!scenario && (scenario.inputs.fundingNone ? true : scenario.inputs.fundingLines.length > 0 && !scenario.inputs.fundingLines.some((f) => f.status === "a_demander")) || !!scenario?.checks?.subvention,
+      hint: "Emplois d'été Canada, subvention salariale, école, commanditaire : dans « Qui d'autre paie ? » de la fiche."
+    }
   ];
   const manual = MANUAL_REQUIREMENTS.map((m) => ({ key: m.key, label: m.label, auto: false, done: !!scenario?.checks?.[m.key], hint: m.hint }));
   return [...auto, ...manual];

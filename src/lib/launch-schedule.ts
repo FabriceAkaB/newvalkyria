@@ -9,7 +9,7 @@
  *  - les heures de terrain par semaine, pour le graphique.
  *  Ce fichier est pur (aucun accès à la base) : la page, le calculateur et les tests l'utilisent tels quels. */
 
-import { normalizeInputs, type LaunchInputs } from "@/lib/launch-calculator";
+import { normalizeInputs, projectIsLive, type LaunchInputs } from "@/lib/launch-calculator";
 
 export const DAY_SHORT = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
 export const DAY_NAMES = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
@@ -217,7 +217,8 @@ export interface ScenarioLike {
 export function scenarioItems(s: ScenarioLike): BusyItem[] {
   const i = normalizeInputs(s.inputs);
   const info = scheduleInfo(i);
-  if (!info.complete) return [];
+  // Un projet reporté, laissé tomber ou une autre version ne prend pas de place dans l'horaire.
+  if (!info.complete || !projectIsLive(i)) return [];
   return info.dates.map((date) => ({
     id: `${s.id}:${date}`,
     groupId: s.id,

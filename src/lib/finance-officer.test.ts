@@ -9,11 +9,17 @@ const camp = (checks: Record<string, boolean> = {}) => {
 };
 
 describe("responsable financier", () => {
-  it("les conditions automatiques suivent le calculateur et l'intérêt", () => {
+  it("les conditions automatiques suivent la fiche et l'intérêt ; le financement se règle dans « Qui d'autre paie ? »", () => {
     const s = camp();
     const items = projectRequirements(s, evaluateProject({ yes: 30, maybe: 0, no: 0, answered: 30 }, s));
-    expect(items.filter((i) => i.auto).every((i) => i.done)).toBe(true);
+    expect(items.filter((i) => i.auto && !i.done).map((i) => i.key)).toEqual(["subvention"]);
     expect(requirementsDone(items)).toBe(5);
+    const none = { ...s, inputs: { ...s.inputs, fundingNone: true } };
+    expect(projectRequirements(none, evaluateProject({ yes: 30, maybe: 0, no: 0, answered: 30 }, none)).filter((i) => i.auto).every((i) => i.done)).toBe(true);
+    const line = (status: "a_demander" | "demande") => ({ ...s, inputs: { ...s.inputs, fundingLines: [{ id: "f1", kind: "salariale" as const, name: "EÉC", amountCents: 900_000, per: "fixe" as const, covers: null, status, deadline: null, note: "" }] } });
+    const req = (x: ReturnType<typeof line>) => projectRequirements(x, evaluateProject({ yes: 30, maybe: 0, no: 0, answered: 30 }, x)).find((i) => i.key === "subvention")!.done;
+    expect(req(line("a_demander"))).toBe(false);
+    expect(req(line("demande"))).toBe(true);
   });
   it("les conditions à la main se cochent", () => {
     const s = camp({ lieu: true, assurance: true });

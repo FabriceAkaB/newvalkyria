@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Pill } from "@/components/mandalart/ui";
+import { SeasonPlanSettings } from "@/components/season-plan-settings";
 import { requireAdmin } from "@/lib/admin-auth";
 import { VERDICT_LABEL, VERDICT_TONE, dollars, marginLabel } from "@/lib/launch-calculator";
 import { getAccountingSeasons, getSeasonSettings, getSpentBySeason, listScenarios, torontoToday } from "@/lib/launch-scenarios-repo";
@@ -11,8 +12,9 @@ export const dynamic = "force-dynamic";
 
 const hours = (h: number) => `${String(Math.round(h * 10) / 10).replace(".", ",")} h`;
 
-/** « Que va rapporter cette saison, et avec quel budget ? » Les hypothèses viennent des scénarios du calculateur de
- *  lancement (champ Saison) ; le budget par poste est l'enveloppe à respecter, comparée aux dépenses entrées dans Revenus. */
+/** « Que va rapporter cette saison, et avec quel budget ? » Les hypothèses viennent des fiches de « Lancer un projet »
+ *  (période choisie à l'étape 1) ; les réglages (projets comptés, remplissage, salaire, charges) se changent ici ; le
+ *  budget par poste est l'enveloppe à respecter, comparée aux dépenses entrées dans Revenus. */
 export default async function SeasonPlansPage({ searchParams }: { searchParams: Promise<{ saison?: string }> }) {
   await requireAdmin({ roles: ["admin"] });
   const sp = await searchParams;
@@ -31,9 +33,9 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
         <div className="admin-section mda">
           <section className="mda-card">
             <h1 className="mda-h1">Aucun plan de saison pour l’instant</h1>
-            <p className="mda-lead">Chiffrez un programme dans le calculateur de lancement et donnez-lui une saison (ex. « Été 2027 ») : son plan apparaît ici.</p>
-            <Link className="admin-btn-primary" href="/admin/revenus/calculateur">
-              Ouvrir le calculateur
+            <p className="mda-lead">Chiffre un projet et choisis sa période (ex. « Été 2027 ») : le plan de la saison apparaît ici.</p>
+            <Link className="admin-btn-primary" href="/admin/lancement/projet">
+              Nouveau projet
             </Link>
           </section>
         </div>
@@ -53,7 +55,9 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
   const totalSpent = rows.reduce((s, r) => s + r.spentCents, 0);
   const byId = new Map(list.map((s) => [s.id, s]));
   const leftTone = t.leftCents >= 0 ? "var(--adm-good)" : "var(--adm-bad)";
-  const calcHref = `/admin/revenus/calculateur?saison=${encodeURIComponent(season)}`;
+  const whyOut = (s: (typeof list)[number]) =>
+    s.inputs.variantOf ? "Autre version d’un projet : pas comptée" : s.inputs.decision?.status === "reporte" ? "Reporté : pas compté" : s.inputs.decision?.status === "annule" ? "Laissé tomber : pas compté" : null;
+  const settingLines = t.lines.map((l) => ({ ...l, why: byId.get(l.id) ? whyOut(byId.get(l.id)!) : null }));
 
   return (
     <div className="admin-content">
@@ -61,7 +65,7 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
         <style>{CSS}</style>
         <header className="sp-head">
           <div>
-            <p className="mda-eyebrow">Plan de saison · hypothèses du calculateur · {fill.label}</p>
+            <p className="mda-eyebrow">Plan de saison · hypothèses des fiches projet · {fill.label}</p>
             <h1 className="mda-h1" style={{ color: leftTone }}>
               {season} : {dollars(t.leftCents)} dans l’entreprise
             </h1>
@@ -69,17 +73,18 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
               {t.included} programme{t.included > 1 ? "s" : ""} compté{t.included > 1 ? "s" : ""}, {t.signups.toLocaleString("fr-CA")} inscriptions, {dollars(t.programProfitCents)} de bénéfice des programmes
               {t.jpSalaryCents ? `, moins ton salaire de ${dollars(t.jpSalaryCents)}` : ""}
               {t.otherChargesCents ? ` et ${dollars(t.otherChargesCents)} d’autres charges` : ""}.
+              {t.fundingExpectedCents > 0 ? ` Si le financement demandé est confirmé : ${dollars(t.leftCents + t.fundingExpectedCents)}.` : ""}
             </p>
           </div>
-          <Link className="admin-btn-ghost sp-btn" href={calcHref}>
-            Modifier les hypothèses
-          </Link>
+          <a className="admin-btn-ghost sp-btn" href="#sp-settings">
+            Mes réglages
+          </a>
         </header>
 
         {labels.length > 1 ? (
           <nav className="sp-seasons" aria-label="Saisons">
             {labels.map((l) => (
-              <Link key={l} href={`/admin/revenus/saisons?saison=${encodeURIComponent(l)}`} aria-current={l === season ? "page" : undefined}>
+              <Link key={l} href={`/admin/lancement/saisons?saison=${encodeURIComponent(l)}`} aria-current={l === season ? "page" : undefined}>
                 {l}
               </Link>
             ))}
@@ -87,7 +92,17 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
         ) : null}
 
         <div className="sp-kpis">
-          <Kpi label="Revenus" value={dollars(t.revenueCents)} detail={t.grantCents ? `dont ${dollars(t.grantCents)} de subventions` : "inscriptions et frais"} />
+          <Kpi
+            label="Revenus"
+            value={dollars(t.revenueCents)}
+            detail={
+              t.grantCents
+                ? `dont ${dollars(t.grantCents)} de financement confirmé${t.fundingExpectedCents ? `, ${dollars(t.fundingExpectedCents)} en attente` : ""}`
+                : t.fundingExpectedCents
+                  ? `+ ${dollars(t.fundingExpectedCents)} si le financement est confirmé`
+                  : "inscriptions et frais"
+            }
+          />
           <Kpi label="Bénéfice des programmes" value={dollars(t.programProfitCents)} detail={t.margin === null ? "—" : `${marginLabel(t.margin)} de marge`} />
           <Kpi label="Ton salaire" value={dollars(t.jpSalaryCents)} detail={`au plus ${dollars(t.maxSalaryCents)} sans être dans le rouge`} />
           <Kpi
@@ -102,7 +117,7 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
           <div className="mda-card-head">
             <div>
               <h2 className="mda-h2">Les hypothèses</h2>
-              <p className="mda-sub" style={{ margin: 0 }}>Chaque programme tel que chiffré dans le calculateur, au remplissage de {fill.label}.</p>
+              <p className="mda-sub" style={{ margin: 0 }}>Chaque projet tel que chiffré dans sa fiche, au remplissage de {fill.label}.</p>
             </div>
           </div>
           <div className="mda-scroll">
@@ -128,13 +143,14 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
                   return (
                     <tr key={l.id} style={l.included ? undefined : { opacity: 0.5 }}>
                       <td>
-                        <Link href={`/admin/revenus/calculateur?scenario=${l.id}`} style={{ color: "var(--adm-text)", fontWeight: 500 }}>
+                        <Link href={`/admin/lancement/projet?scenario=${l.id}`} style={{ color: "var(--adm-text)", fontWeight: 500 }}>
                           {l.name}
                         </Link>
                         <span className="mda-muted" style={{ display: "block", fontSize: "0.75rem" }}>
-                          {l.included ? "" : "Pas compté · "}
+                          {l.included ? "" : `${whyOut(s) ?? "Pas compté"} · `}
                           {i.format === "camp" ? `Camp : ${i.weeks} sem. × ${i.perWeek} places` : `${i.sessions} séances de ${hours(i.hoursPerSession)}`}
-                          {s.results.grantCents ? ` · subvention ${dollars(s.results.grantCents)}` : ""}
+                          {s.results.grantCents ? ` · financement ${dollars(s.results.grantCents)}` : ""}
+                          {s.results.fundingExpectedCents ? ` · ${dollars(s.results.fundingExpectedCents)} si confirmé` : ""}
                           {s.results.installmentExtraCents ? ` · frais de versements` : ""}
                         </span>
                       </td>
@@ -168,7 +184,7 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
                 <h2 className="mda-h2">Le budget de la saison</h2>
                 <p className="mda-sub" style={{ margin: 0 }}>
                   L’enveloppe pour réussir la saison : on avance avec, et on la réduit sur le moment quand c’est possible.
-                  {linked ? ` Dépensé : dépenses de « ${linked.label} » entrées dans Revenus.` : " Liez une saison comptable dans le calculateur pour voir le dépensé."}
+                  {linked ? ` Dépensé : dépenses de « ${linked.label} » entrées dans Revenus.` : " Lie une saison comptable dans tes réglages (plus bas) pour voir le dépensé."}
                 </p>
               </div>
             </div>
@@ -245,6 +261,8 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
             </dl>
           </section>
         </div>
+
+        <SeasonPlanSettings key={season} season={season} initial={allSettings[season] ?? null} lines={settingLines} accountingSeasons={accounting.map((a) => ({ id: a.id, label: a.label }))} />
       </div>
     </div>
   );

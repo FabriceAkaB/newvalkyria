@@ -27,7 +27,7 @@ export interface FinanceOfficer {
   tasks: FinanceTask[];
 }
 
-const FINANCE_REFS = ["azimut:%", "compta:%", "subventions:%", "projet:%"];
+const FINANCE_REFS = ["azimut:%", "compta:%", "subventions:%", "projet:%", "financement:%", "lancement:%"];
 
 export async function getFinanceOfficer(): Promise<FinanceOfficer> {
   const today = torontoToday();

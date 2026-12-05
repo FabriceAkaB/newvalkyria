@@ -2,7 +2,7 @@
 
 Dossier tenu par l'agent A07 (analyse de la concurrence, `src/lib/agents-blueprint.ts`) : une fiche par concurrent,
 datée, avec ses offres, ses prix, son remplissage dans nos villes, son marketing, ses forces et faiblesses, et ce que
-New Valkyria copie, évite ou attaque. Les idées retenues passent au calculateur de lancement (`/admin/revenus/calculateur`).
+New Valkyria copie, évite ou attaque. Les idées retenues passent au calculateur de lancement (`/admin/lancement`).
 
 | Concurrent | Fiche | Relevé |
 | --- | --- | --- |

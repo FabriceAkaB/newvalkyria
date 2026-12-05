@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { DECISION_LABEL, JP_HOUR_TARGET_CENTS, MAYBE_CONVERSION, YES_CONVERSION, type Decision } from "@/lib/project-pipeline";
 import { getProjectBoard } from "@/lib/project-pipeline-repo";
 
-export const metadata = { title: "Projets à lancer — Admin New Valkyria", robots: "noindex" };
+export const metadata = { title: "Intérêt des familles — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
 
 const TONE: Record<Decision, string> = { lancer: "good", "a-risque": "warn", "pas-assez": "bad", non: "bad", "a-chiffrer": "info", "en-attente": "" };
@@ -13,23 +13,25 @@ const money = (c: number | null) => (c === null ? "—" : `${Math.round(c / 100)
 const pct = (x: number) => `${Math.round(x * 100)} %`;
 
 /** « Quels projets valent la peine ? » (JP, 17 nov. 2026). Pour chaque projet du sondage d'intérêt : les familles
- *  intéressées, les inscrites probables, le seuil de survie et le bénéfice du calculateur de lancement, ce que rapporte
- *  une heure de JP, puis les étapes placées dans ses tâches. */
+ *  intéressées, les inscrites probables, le nombre pour ne rien perdre et le bénéfice de sa fiche, ce que rapporte
+ *  une heure de JP. La décision se prend dans la fiche (Lancer un projet). */
 export default async function ProjectsPage() {
   await requireAdmin({ roles: ["admin"] });
   const { rows, surveys } = await getProjectBoard();
   const toLaunch = rows.filter((r) => r.evaluation.decision === "lancer");
-  const survey = surveys[0] ?? null;
+  // Le sondage « Nos projets 2027 » (la liste à cocher commune), pas le plus récent : celui des tournois sonde un seul projet.
+  const survey = surveys.find((s) => s.checklist) ?? surveys[0] ?? null;
+  const others = surveys.filter((s) => s.id !== survey?.id);
 
   return (
     <div className="admin-content">
       <div className="admin-section mda">
         <header>
-          <p className="mda-eyebrow">Projets 2027 · intérêt des familles × calculateur de lancement</p>
+          <p className="mda-eyebrow">Projets 2027 · intérêt des familles × fiche du projet</p>
           <h1 className="mda-h1">{toLaunch.length ? `${toLaunch.length} projet${toLaunch.length > 1 ? "s" : ""} à lancer` : "Aucun projet prêt à lancer pour l'instant"}</h1>
           <p className="mda-lead">
             Un projet est à lancer quand les familles intéressées dépassent son seuil de survie et qu&apos;une heure de ton temps y rapporte au moins {money(JP_HOUR_TARGET_CENTS)}.
-            Inscrites probables = {pct(YES_CONVERSION)} des « oui » + {pct(MAYBE_CONVERSION)} des « peut-être ». Chiffre chaque projet (prix, places, coûts, tes heures), puis mets les retenus dans ton agenda.
+            Inscrites probables = {pct(YES_CONVERSION)} des « oui » + {pct(MAYBE_CONVERSION)} des « peut-être ». Chiffre chaque projet dans sa fiche (prix, places, coûts, tes heures), puis décide : « On y va » place le plan de lancement dans tes tâches.
           </p>
           <p className="mda-muted" style={{ marginTop: 8 }}>
             {survey ? (
@@ -39,6 +41,16 @@ export default async function ProjectsPage() {
             ) : (
               <>Aucun sondage des projets : en créer un dans <Link href="/admin/sondages">Voix des familles</Link> (modèle « Intérêt »).</>
             )}
+            {others.length ? (
+              <>
+                {" "}· Aussi : {others.map((o, k) => (
+                  <span key={o.id}>
+                    {k ? ", " : ""}
+                    <Link href={`/admin/sondages/${o.id}`}>{o.title}</Link>
+                  </span>
+                ))}
+              </>
+            ) : null}
           </p>
         </header>
 
@@ -51,7 +63,7 @@ export default async function ProjectsPage() {
                   <th style={{ textAlign: "right" }}>Oui</th>
                   <th style={{ textAlign: "right" }}>Peut-être</th>
                   <th style={{ textAlign: "right" }}>Probables</th>
-                  <th style={{ textAlign: "right" }}>Seuil</th>
+                  <th style={{ textAlign: "right" }}>Pour ne rien perdre</th>
                   <th style={{ textAlign: "right" }}>Bénéfice probable</th>
                   <th style={{ textAlign: "right" }}>Par heure de JP</th>
                   <th>Verdict</th>
@@ -80,12 +92,12 @@ export default async function ProjectsPage() {
                     <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{evaluation.probable}</td>
                     <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{evaluation.breakEven ?? "—"}</td>
                     <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: (evaluation.profitCents ?? 0) < 0 ? "var(--adm-bad)" : "var(--adm-text)" }}>{money(evaluation.profitCents)}
-                      {evaluation.profitWithGrantCents !== null ? <span style={{ display: "block", fontSize: "0.75rem", color: "var(--adm-good)" }}>{money(evaluation.profitWithGrantCents)} avec subvention</span> : null}
+                      {evaluation.profitWithGrantCents !== null ? <span style={{ display: "block", fontSize: "0.75rem", color: "var(--adm-good)" }}>{money(evaluation.profitWithGrantCents)} si le financement est confirmé</span> : null}
                     </td>
                     <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{evaluation.profitPerJpHourCents === null ? (scenario?.results.ready ? "heures à mettre" : "—") : money(evaluation.profitPerJpHourCents)}</td>
                     <td><span className="mda-pill" data-tone={TONE[evaluation.decision] || undefined}>{DECISION_LABEL[evaluation.decision]}</span></td>
                     <td>
-                      <ProjectActions projectKey={project.key} scenarioId={scenario?.id ?? null} canSchedule={!project.existing && (evaluation.decision === "lancer" || evaluation.decision === "a-risque")} scheduled={scheduled} />
+                      <ProjectActions projectKey={project.key} scenarioId={scenario?.id ?? null} scheduled={scheduled} />
                     </td>
                   </tr>
                 ))}
