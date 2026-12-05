@@ -39,10 +39,13 @@ export async function GET(request: Request) {
   // Équipes préparées d'avance (JP, 20 nov. 2026) : les pratiques des 3 prochains jours reçoivent des équipes
   // nouvelles et leurs capitaines ; l'éducateur ou JP les confirme ou les corrige dans le rapport.
   const teams = await import("@/lib/practice-teams-repo").then((m) => m.planUpcomingTeams()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
+  // Maillot de la saison (JP, 4 déc. 2026) : 45 jours avant la date limite, la tâche « Commander les maillots » de la
+  // saison (couleur, quantité, coût) arrive dans la journée de JP ; cochée, elle n'est jamais recréée.
+  const jerseys = await import("@/lib/season-jersey-repo").then((m) => m.syncJerseyOrderTasks()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
   const practices = mergeSameSlot(await listPractices());
   const red = practices.filter((p) => p.readiness === "rouge");
   const yellow = practices.filter((p) => p.readiness === "jaune");
-  if (!red.length || !isEmailConfigured()) return NextResponse.json({ ok: true, red: red.length, emailed: false, staffing, points, eve, journey, teams });
+  if (!red.length || !isEmailConfigured()) return NextResponse.json({ ok: true, red: red.length, emailed: false, staffing, points, eve, journey, teams, jerseys });
   const li = (p: (typeof red)[number]) => `<li><strong>${p.date} ${p.start}</strong> — ${p.group}${p.organization ? ` (${p.organization})` : ""} · ${p.daysLeft === 0 ? "aujourd'hui" : `dans ${p.daysLeft} jour(s)`}</li>`;
   await getResendClient().emails.send({
     from: env.resendFrom,
@@ -57,5 +60,5 @@ export async function GET(request: Request) {
         <p style="color:#666;font-size:13px">Objectif : chaque pratique prête 2 semaines d'avance.</p>
       </div>`
   });
-  return NextResponse.json({ ok: true, red: red.length, emailed: true, staffing, points, eve, journey, teams });
+  return NextResponse.json({ ok: true, red: red.length, emailed: true, staffing, points, eve, journey, teams, jerseys });
 }

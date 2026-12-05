@@ -900,7 +900,7 @@ export function LaunchCalculator({
             <h2 className="mda-h2">Coûts par participante</h2>
             <p className="mda-sub">Ce que chaque inscrite ajoute aux coûts.</p>
             <div className="lc-fields">
-              <Field label="Kit remis à chaque inscrite" unit="$" value={form.kit} onChange={set("kit")} placeholder="0" hint="Ce que toutes reçoivent, anciennes comme nouvelles" />
+              <Field label="Kit remis à chaque inscrite" unit="$" value={form.kit} onChange={set("kit")} placeholder="0" hint="Ce que toutes reçoivent, anciennes comme nouvelles, dont le maillot de la saison offert" />
               <Field label="Paiements par famille" value={form.payments} onChange={set("payments")} placeholder="1" hint="1 = en une fois ; 3 = trois versements" />
               <Field label="Autres" unit="$" value={form.otherVariable} onChange={set("otherVariable")} placeholder="0" />
               <Field label="Frais pour payer en versements" unit="$" value={form.installmentFee} onChange={set("installmentFee")} placeholder="0" hint="Ajoutés à la famille qui paie en 2 ou 3 fois : un revenu de plus" />

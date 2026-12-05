@@ -6,13 +6,16 @@ import { logAudit } from "@/lib/audit-repo";
 import { endContract, removeRegistryRow, renewContract, reopenContract, saveContract, type ContractRef } from "@/lib/contracts-registry";
 import { jsonError } from "@/lib/http";
 import { addInventoryItem, adjustQuantity, archiveItem, markReplaced, updateInventoryItem } from "@/lib/inventory-repo";
+import { isMonthDay } from "@/lib/season-jersey";
+import { saveJerseySettings } from "@/lib/season-jersey-repo";
 
 export const dynamic = "force-dynamic";
 
 /** Contrôle des dépenses (Mandalart P7.6), admin seulement :
  *  - inventaire du matériel (/admin/inventaire) : ajout, modification, quantité, remplacé, retiré ;
  *  - registre des contrats (/admin/registre-contrats) : contrat saisi à la main, précisions d'un contrat
- *    existant, renouvelé, non renouvelé, remis dans le suivi, supprimé. */
+ *    existant, renouvelé, non renouvelé, remis dans le suivi, supprimé ;
+ *  - maillot de la saison (JP, 4 déc. 2026) : couleur de l'été et de l'hiver, coût, dates limites de commande. */
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide");
 const cents = z.number().int().min(0).max(100_000_000);
@@ -55,7 +58,16 @@ const contractInput = z.object({
   notes: shortText(1000)
 });
 
+const monthDay = z.string().refine(isMonthDay, "Date limite invalide : choisissez un mois et un jour qui existent chaque année.");
+const jerseyColor = z.string().max(40, "Couleur trop longue (40 caractères au maximum).");
+
 const schema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("jersey-settings"),
+    colors: z.object({ ete: jerseyColor, hiver: jerseyColor }),
+    unitCostCents: cents.nullable(),
+    orderBy: z.object({ ete: monthDay, hiver: monthDay })
+  }),
   itemInput.extend({ action: z.literal("item-add") }),
   itemInput.extend({ action: z.literal("item-update"), id: z.string().uuid() }),
   z.object({ action: z.literal("item-qty"), id: z.string().uuid(), delta: z.number().int().min(-10_000).max(10_000) }),
@@ -87,6 +99,12 @@ export async function POST(request: Request) {
       logAudit({ actorRole: role, actorLabel: "JP", action, entityType, entityId, entityLabel, before, after });
 
     switch (b.action) {
+      case "jersey-settings": {
+        const { action: _action, ...input } = b;
+        const r = await saveJerseySettings(input);
+        await audit("jersey_settings", "app_settings", "maillots_saison", "Maillot de la saison", r.before, r.after);
+        return NextResponse.json({ ok: true, settings: r.after });
+      }
       case "item-add": {
         const { action: _action, ...input } = b;
         const id = await addInventoryItem(input);

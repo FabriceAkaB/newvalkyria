@@ -103,7 +103,7 @@ export function AdminUniformesKitInscription({ initialRows, initialSeasonFilter 
             <p className="admin-section-title" style={{ margin: 0 }}>Kit d&apos;inscription</p>
           </div>
           <p style={{ fontSize: "0.78rem", color: "var(--adm-text-3)", marginBottom: "1.25rem" }}>
-            Chandail + short + bas inclus avec chaque inscription payée (+ sac pour les 30 premières payantes en Automne/Hiver et saisons suivantes) —
+            Maillot de la saison (une couleur l&apos;été, une autre l&apos;hiver : deux maillots par année, offerts) + short + bas inclus avec chaque inscription payée (+ sac pour les 30 premières payantes en Automne/Hiver et saisons suivantes) —
             {" "}<strong style={{ color: "var(--adm-text)" }}>{delivered} / {total}</strong> remis sur la sélection actuelle.
           </p>
 

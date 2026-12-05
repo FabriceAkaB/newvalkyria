@@ -1,7 +1,9 @@
 import { InventoryAddForm, InventoryItemRow, ReplacedButton, type ItemView, type ReplacementView } from "@/components/inventory-admin";
+import { SeasonJerseyCard, type JerseyCardData } from "@/components/season-jersey-card";
 import { Bar, moneyCents } from "@/components/mandalart/ui";
 import { requireAdmin } from "@/lib/admin-auth";
 import { CONDITIONS, CONDITION_LABEL, INVENTORY_CATEGORIES, getInventoryOverview, monthFr, type PlannedItem } from "@/lib/inventory-repo";
+import { getJerseyOverview } from "@/lib/season-jersey-repo";
 
 export const metadata = { title: "Inventaire du matériel — Admin", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -38,7 +40,24 @@ function replacementView(p: PlannedItem, thisYear: number): ReplacementView {
 /** « Quel matériel avons-nous, où, et quoi remplacer ? » */
 export default async function InventoryPage({ searchParams }: { searchParams: Promise<{ site?: string }> }) {
   await requireAdmin({ roles: ["admin"] });
-  const [{ site }, o] = await Promise.all([searchParams, getInventoryOverview()]);
+  const [{ site }, o, jerseyResult] = await Promise.all([
+    searchParams,
+    getInventoryOverview(),
+    // Maillot de la saison (JP, 4 déc. 2026) : une erreur ici ne cache jamais l'inventaire.
+    getJerseyOverview().then(
+      (overview) => ({ overview, error: null as string | null }),
+      (err) => ({ overview: null, error: err instanceof Error ? err.message : "Erreur" })
+    )
+  ]);
+  const jersey = jerseyResult.overview;
+  const jerseyError = jerseyResult.error;
+  const jerseyData: JerseyCardData | null = jersey
+    ? {
+        settings: jersey.settings,
+        current: jersey.current ? { seasonLabel: jersey.current.seasonLabel, kind: jersey.current.kind, girls: jersey.current.girls, delivered: jersey.current.delivered } : null,
+        orders: jersey.orders.map((x) => ({ kind: x.kind, seasonLabel: x.seasonLabel, orderBy: x.orderBy, taskFrom: x.taskFrom, quantity: x.quantity }))
+      }
+    : null;
   const year = Number(o.today.slice(0, 4));
   const empty = o.items.length === 0;
   const shared = { categories: INVENTORY_CATEGORIES, conditions: CONDITIONS, locations: o.locations, assignees: o.assignees };
@@ -76,6 +95,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
               : "L'année de remplacement se calcule toute seule : date d'achat + durée de vie. Un article noté « usé » se remplace dans les 12 mois, « à remplacer » tout de suite. Le total devient le fonds de remplacement du budget."}
           </p>
         </header>
+
+        <SeasonJerseyCard data={jerseyData} error={jerseyError} />
 
         {!empty && (
           <section className="mda-cols-3">

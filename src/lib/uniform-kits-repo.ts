@@ -1,6 +1,8 @@
 import { getAllLeads } from "@/lib/repositories";
 import { ETE_SEASON_KEY, ETE_SEASON_LABEL } from "@/lib/revenue-calc";
 import { getSeasonRegistrations, getSeasons } from "@/lib/season-admin-repo";
+import { jerseyLabel, jerseySeasonOf } from "@/lib/season-jersey";
+import { getJerseySettings } from "@/lib/season-jersey-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 function db() {
@@ -35,14 +37,18 @@ function childNameFromGoal(goal: string): string {
   return match?.[1]?.trim() || "";
 }
 
-/** Le kit de base (chandail + short + bas) est inclus avec toute inscription
- *  payée — jamais un achat boutique séparé. La saison Été n'offre pas de sac ;
- *  les saisons du système multi-saisons (hiver et suivantes) offrent un sac
- *  gratuit aux 30 premiers payants, selon leur ordre d'inscription. */
+/** Le kit de base (maillot + short + bas) est inclus avec toute inscription
+ *  payée — jamais un achat boutique séparé. Le maillot est celui de la saison
+ *  (JP, 4 déc. 2026) : une couleur l'été, une autre l'hiver, offert à chaque
+ *  fille à chaque saison (réglages dans Inventaire du matériel). La saison Été
+ *  n'offre pas de sac ; les saisons du système multi-saisons (hiver et
+ *  suivantes) offrent un sac gratuit aux 30 premiers payants, selon leur ordre
+ *  d'inscription. */
 export async function getBaseUniformList(filterSeasonKey?: string): Promise<UniformKitRow[]> {
-  const [seasons, kitRows] = await Promise.all([
+  const [seasons, kitRows, jerseys] = await Promise.all([
     getSeasons(),
-    db().from("registration_uniform_kits").select("*")
+    db().from("registration_uniform_kits").select("*"),
+    getJerseySettings()
   ]);
   if (kitRows.error) throw new Error(kitRows.error.message);
 
@@ -65,7 +71,7 @@ export async function getBaseUniformList(filterSeasonKey?: string): Promise<Unif
         ageLabel: lead.player_age,
         parentName: lead.parent_name,
         parentPhone: lead.phone,
-        items: ["Chandail", "Short", "Bas"],
+        items: [jerseyLabel("ete", jerseys), "Short", "Bas"],
         includesSac: false,
         delivered: Boolean(kit?.delivered),
         deliveredAt: kit?.delivered_at ?? null,
@@ -78,6 +84,7 @@ export async function getBaseUniformList(filterSeasonKey?: string): Promise<Unif
   for (const season of seasons.filter((s) => s.id !== ETE_SEASON_KEY)) {
     if (filterSeasonKey && season.id !== filterSeasonKey) continue;
     const registrations = await getSeasonRegistrations(season.id);
+    const jersey = jerseyLabel(jerseySeasonOf(season.id, season.label), jerseys);
     const paid = registrations.filter((r) => r.status === "paid" && !r.is_trial).sort((a, b) => a.created_at.localeCompare(b.created_at));
     paid.forEach((r, index) => {
       const kit = kitBySource.get(`registration:${r.id}`);
@@ -91,7 +98,7 @@ export async function getBaseUniformList(filterSeasonKey?: string): Promise<Unif
         ageLabel: r.category_id ?? "—",
         parentName: r.parent_name,
         parentPhone: r.parent_phone,
-        items: includesSac ? ["Chandail", "Short", "Bas", "Sac"] : ["Chandail", "Short", "Bas"],
+        items: includesSac ? [jersey, "Short", "Bas", "Sac"] : [jersey, "Short", "Bas"],
         includesSac,
         delivered: Boolean(kit?.delivered),
         deliveredAt: kit?.delivered_at ?? null,
