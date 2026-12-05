@@ -129,7 +129,7 @@ export function SeasonJerseyCard({ data, error }: { data: JerseyCardData | null;
                 {s.unitCostCents !== null ? (
                   <>
                     {unitMoney(s.unitCostCents)} par maillot, soit {unitMoney(s.unitCostCents * 2)} par fille par année
-                    {current ? `, environ ${money(s.unitCostCents * current.girls)} pour la saison en cours` : ""}. Payé par l’académie, jamais facturé aux parents : il compte dans le « kit remis à chaque inscrite » du calculateur.
+                    {current ? `, environ ${money(s.unitCostCents * current.girls)} pour la saison en cours` : ""}. Payé par l’académie, jamais facturé aux parents : à compter dans ce qui est inclus pour chaque inscrite, dans le calculateur de lancement.
                   </>
                 ) : (
                   <span style={{ color: "var(--adm-text-2)" }}>Coût d’un maillot à préciser avec « Modifier » : il sert au budget de chaque saison.</span>

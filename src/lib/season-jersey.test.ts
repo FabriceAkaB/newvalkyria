@@ -7,7 +7,9 @@ import {
   jerseyLabel,
   jerseyOrderQuantity,
   jerseyOrderTask,
+  jerseySeasonEnded,
   jerseySeasonOf,
+  jerseySeasonYear,
   normalizeJerseySettings,
   upcomingJerseyOrders
 } from "@/lib/season-jersey";
@@ -28,6 +30,11 @@ describe("maillot de la saison", () => {
     expect(jerseyLabel("ete", settings)).toBe("Maillot d’été bleu royal");
     expect(jerseyLabel("hiver", settings)).toBe("Maillot d’hiver noir");
     expect(jerseyLabel("ete", DEFAULT_JERSEY_SETTINGS)).toBe("Maillot d’été (couleur à choisir)");
+    // Une saison terminée garde son nom : la couleur d'aujourd'hui ne réécrit pas ce qui a été remis avant.
+    expect(jerseyLabel("hiver", settings, { ended: true })).toBe("Chandail");
+    expect(jerseySeasonEnded("2027-04-18", "2027-04-19")).toBe(true);
+    expect(jerseySeasonEnded("2027-04-18T04:00:00.000Z", "2027-04-18")).toBe(false);
+    expect(jerseySeasonEnded(null, "2030-01-01")).toBe(false);
   });
 
   it("garde des réglages valides même quand la base contient n'importe quoi", () => {
@@ -58,6 +65,18 @@ describe("maillot de la saison", () => {
     // Le jour même de la date limite, la commande de cette année reste la bonne.
     expect(upcomingJerseyOrders("2027-04-15", settings)[0].orderBy).toBe("2027-04-15");
     expect(upcomingJerseyOrders("2027-04-16", settings).find((o) => o.kind === "ete")!.orderBy).toBe("2028-04-15");
+  });
+
+  it("nomme la saison servie, même quand la commande se passe l'automne d'avant", () => {
+    expect(jerseySeasonYear("ete", "2026-12-15")).toBe(2027);
+    expect(jerseySeasonYear("ete", "2027-04-15")).toBe(2027);
+    expect(jerseySeasonYear("hiver", "2027-07-15")).toBe(2027);
+    expect(jerseySeasonYear("hiver", "2027-11-01")).toBe(2028);
+    const early = normalizeJerseySettings({ ...settings, orderBy: { ete: "12-15", hiver: "07-15" } });
+    const ete = upcomingJerseyOrders("2026-12-04", early).find((o) => o.kind === "ete")!;
+    expect([ete.orderBy, ete.seasonLabel, ete.ref]).toEqual(["2026-12-15", "Été 2027", "maillots:ete:2027"]);
+    // Commande d'avril 2027 déjà cochée, puis la date passe au 15 décembre : c'est l'été 2028, une autre tâche.
+    expect(upcomingJerseyOrders("2027-05-01", early).find((o) => o.kind === "ete")!.ref).toBe("maillots:ete:2028");
   });
 
   it("crée la tâche 45 jours avant la date limite, avec la couleur, la quantité et le coût", () => {

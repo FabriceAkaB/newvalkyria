@@ -67,11 +67,16 @@ export function jerseySeasonOf(seasonKey: string, label = ""): JerseySeason {
 
 export const jerseyName = (kind: JerseySeason) => JERSEY_SEASONS.find((s) => s.kind === kind)!.name;
 
-/** « Maillot d'été bleu royal », ou « Maillot d'été (couleur à choisir) ». */
-export function jerseyLabel(kind: JerseySeason, s: JerseySettings): string {
+/** « Maillot d'été bleu royal », ou « Maillot d'été (couleur à choisir) ». Une saison terminée garde « Chandail » :
+ *  les couleurs réglées sont celles d'aujourd'hui et ne doivent pas réécrire ce qui a été remis avant. */
+export function jerseyLabel(kind: JerseySeason, s: JerseySettings, opts: { ended?: boolean } = {}): string {
+  if (opts.ended) return "Chandail";
   const color = s.colors[kind];
   return color ? `${jerseyName(kind)} ${color}` : `${jerseyName(kind)} (couleur à choisir)`;
 }
+
+/** Saison terminée : sa date de fin est passée. Sans date de fin, on ne peut pas le dire (fausse). */
+export const jerseySeasonEnded = (endsOn: string | null | undefined, today: string) => Boolean(endsOn) && String(endsOn).slice(0, 10) < today;
 
 /** Le nombre de maillots à commander : les filles de la saison + la marge, arrondi à la dizaine supérieure. */
 export function jerseyOrderQuantity(girls: number): number {
@@ -93,16 +98,28 @@ export interface JerseyOrder {
   ref: string;
 }
 
+/** Dernier mois où une commande sert encore la saison de la même année : l'été commence en juin, l'automne en
+ *  septembre. Une commande passée après (ex. un 15 décembre) sert la saison de l'année suivante. */
+const LAST_ORDER_MONTH: Record<JerseySeason, number> = { ete: 6, hiver: 9 };
+
+/** Année de la saison servie par une commande à cette date (« 2026-12-15 » d'été = été 2027). */
+export function jerseySeasonYear(kind: JerseySeason, orderBy: string): number {
+  const y = Number(orderBy.slice(0, 4));
+  return Number(orderBy.slice(5, 7)) > LAST_ORDER_MONTH[kind] ? y + 1 : y;
+}
+
 /** Les prochaines commandes de maillots (une par saison) : la date limite de cette année si elle n'est pas passée,
- *  sinon celle de l'an prochain. Triées par date. */
+ *  sinon celle de l'an prochain. Le libellé et la référence suivent la saison servie, pas l'année de la commande :
+ *  déplacer la date ne recrée jamais la tâche d'une saison déjà commandée. Triées par date. */
 export function upcomingJerseyOrders(today: string, s: JerseySettings): JerseyOrder[] {
   const year = Number(today.slice(0, 4));
   return JERSEY_SEASONS.map(({ kind }) => {
     const y = `${year}-${s.orderBy[kind]}` >= today ? year : year + 1;
     const orderBy = `${y}-${s.orderBy[kind]}`;
-    // La commande d'hiver de juillet sert la saison qui commence à l'automne et finit au printemps suivant.
-    const seasonLabel = kind === "ete" ? `Été ${y}` : `Automne / Hiver ${y}-${y + 1}`;
-    return { kind, seasonLabel, orderBy, taskFrom: addDays(orderBy, -JERSEY_TASK_LEAD_DAYS), ref: `maillots:${kind}:${y}` };
+    const sy = jerseySeasonYear(kind, orderBy);
+    // La commande d'hiver sert la saison qui commence à l'automne et finit au printemps suivant.
+    const seasonLabel = kind === "ete" ? `Été ${sy}` : `Automne / Hiver ${sy}-${sy + 1}`;
+    return { kind, seasonLabel, orderBy, taskFrom: addDays(orderBy, -JERSEY_TASK_LEAD_DAYS), ref: `maillots:${kind}:${sy}` };
   }).sort((a, b) => a.orderBy.localeCompare(b.orderBy));
 }
 

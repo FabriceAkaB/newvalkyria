@@ -82,6 +82,15 @@ export async function syncJerseyOrderTasks(today = torontoToday()): Promise<{ ta
   const o = await getJerseyOverview(today);
   const tasks: string[] = [];
   for (const order of o.orders) {
+    // La date limite a pu changer : une tâche déjà ouverte suit la nouvelle échéance (syncRefTask ne touche pas `due`).
+    const { error: dueError } = await db()
+      .from("team_tasks")
+      .update({ due: order.orderBy, updated_at: new Date().toISOString() })
+      .eq("club_id", CLUB_ID)
+      .eq("ref", order.ref)
+      .in("status", ["a_faire", "en_cours"])
+      .neq("due", order.orderBy);
+    if (dueError) throw new Error(dueError.message);
     const task = jerseyOrderTask(order, o.settings, o.current?.girls ?? 0, today);
     if (!task) continue;
     const { data: closed, error } = await db().from("team_tasks").select("id").eq("club_id", CLUB_ID).eq("ref", order.ref).not("status", "in", "(a_faire,en_cours)").limit(1);
