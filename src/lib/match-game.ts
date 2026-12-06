@@ -143,6 +143,29 @@ export interface GameState {
   events: GameEvent[];
   /** Moment de la dernière modification (ms) : la plus récente gagne entre l'appareil et le serveur. */
   rev: number;
+  /** Match à l'interne (JP, 6 déc. 2026) : deux équipes de nos filles, A contre B (null : match contre un adversaire). */
+  internal?: InternalTeams | null;
+  /** Notes prises pendant le match, sur une joueuse ou générales, avec le temps de match. */
+  notes?: GameNote[];
+}
+
+export interface InternalTeams {
+  a: string[];
+  b: string[];
+  labels: [string, string];
+  /** Garder les équipes de MonClubSportif telles quelles (match entre deux de nos équipes). */
+  keepMcs: boolean;
+}
+
+export interface GameNote {
+  id: string;
+  /** Temps de match (ms) et période au moment de la note. */
+  t: number;
+  period: number;
+  /** null : note générale. */
+  playerId: string | null;
+  text: string;
+  at: number;
 }
 
 export function newGame(settings: GameSettings, roster: string[], now: number, id?: string): GameState {
@@ -406,6 +429,10 @@ export interface GameSummary {
   players: { playerId: string; name: string; played: number; bench: number; entries: number; byPosition: { code: string; ms: number }[] }[];
   /** Les changements dans l'ordre (période, temps de match, qui entre, qui sort, poste). */
   changes: { t: number; period: number; kind: GameEventKind; inName: string | null; outName: string | null; code: string | null; note: string | null }[];
+  /** Match à l'interne : les deux équipes (noms) ; le pointage se lit A (us) contre B (them). */
+  internal?: { labels: [string, string]; a: { playerId: string; name: string }[]; b: { playerId: string; name: string }[] } | null;
+  /** Les notes prises pendant le match, dans l'ordre. */
+  notes?: { t: number; period: number; playerId: string | null; name: string | null; text: string }[];
 }
 
 export function summarizeGame(s: GameState, names: Record<string, string>, now: number): GameSummary {
@@ -423,7 +450,17 @@ export function summarizeGame(s: GameState, names: Record<string, string>, now: 
       .sort((a, b) => b.played - a.played || a.name.localeCompare(b.name, "fr")),
     changes: s.events
       .filter((e) => ["changement", "echange", "formation", "sortie", "but-nous", "but-eux", "periode"].includes(e.kind))
-      .map((e) => ({ t: e.t, period: e.period, kind: e.kind, inName: name(e.inId), outName: name(e.outId), code: e.code ?? null, note: e.note ?? null }))
+      .map((e) => ({ t: e.t, period: e.period, kind: e.kind, inName: name(e.inId), outName: name(e.outId), code: e.code ?? null, note: e.note ?? null })),
+    ...(s.internal
+      ? {
+          internal: {
+            labels: s.internal.labels,
+            a: s.internal.a.map((id) => ({ playerId: id, name: names[id] ?? "Joueuse" })),
+            b: s.internal.b.map((id) => ({ playerId: id, name: names[id] ?? "Joueuse" }))
+          }
+        }
+      : {}),
+    ...((s.notes ?? []).length ? { notes: [...(s.notes ?? [])].sort((x, y) => x.at - y.at).map((n) => ({ t: n.t, period: n.period, playerId: n.playerId, name: name(n.playerId), text: n.text })) } : {})
   };
 }
 
@@ -447,6 +484,84 @@ export function minuteSegments(s: GameState): { playerId: string; minuteIn: numb
     open.set(x.playerId, { seg, toMs });
   }
   return out;
+}
+
+/* ── Match à l'interne (JP, 6 déc. 2026) : nos filles en deux équipes, A contre B ── */
+
+/** Un match « à l'interne » se propose quand l'adversaire est une de nos équipes (« New Valkyria … ») ou pas encore
+ *  connu (« À déterminer », « Adversaire ») ; JP peut toujours changer ce choix dans les réglages. */
+export function suggestsInternal(opponent: string | null | undefined): boolean {
+  const o = String(opponent ?? "").trim();
+  return !o || /new\s*valkyria|valkyria|à déterminer|a determiner|adversaire|équipe extérieure/i.test(o);
+}
+
+/** Répartit les joueuses en deux équipes : celles de MonClubSportif telles quelles (`teamOf`), sinon des forces
+ *  équilibrées (`split`, ex. makeGroups avec la moyenne des évaluations). Une fille sans équipe MCS va dans la plus petite. */
+export function formInternalTeams(
+  roster: string[],
+  opts: { keepMcs: boolean; teamOf?: Record<string, string>; split: (ids: string[]) => string[][]; labels?: [string, string] }
+): InternalTeams {
+  if (opts.keepMcs && opts.teamOf) {
+    const names = [...new Set(roster.map((id) => opts.teamOf![id]).filter((x): x is string => !!x))].sort((x, y) => x.localeCompare(y, "fr"));
+    if (names.length >= 2) {
+      const [na, nb] = names;
+      const a = roster.filter((id) => opts.teamOf![id] === na);
+      const b = roster.filter((id) => opts.teamOf![id] === nb);
+      for (const id of roster) if (!a.includes(id) && !b.includes(id)) (a.length <= b.length ? a : b).push(id);
+      return { a, b, labels: [na, nb], keepMcs: true };
+    }
+  }
+  const groups = opts.split([...roster]);
+  return { a: groups[0] ?? [], b: groups.slice(1).flat(), labels: opts.labels ?? ["Équipe A", "Équipe B"], keepMcs: false };
+}
+
+/** Commence un match à l'interne : personne sur le terrain dessiné (pas de temps de jeu par poste), les deux équipes. */
+export function newInternalGame(settings: GameSettings, roster: string[], teams: InternalTeams, now: number, id?: string): GameState {
+  const g = newGame(settings, roster, now, id);
+  const slots = Object.fromEntries(Object.keys(g.slots).map((k) => [k, null]));
+  return { ...g, slots, internal: cleanTeams(teams, roster), notes: [] };
+}
+
+function cleanTeams(t: InternalTeams, roster: string[]): InternalTeams {
+  const a = [...new Set(t.a.filter((id) => roster.includes(id)))];
+  const b = [...new Set(t.b.filter((id) => roster.includes(id) && !a.includes(id)))];
+  for (const id of roster) if (!a.includes(id) && !b.includes(id)) (a.length <= b.length ? a : b).push(id);
+  return { a, b, labels: t.labels, keepMcs: t.keepMcs };
+}
+
+/** Remplace les deux équipes (nouveau tirage, ou équipes MCS). */
+export function setInternalTeams(s: GameState, teams: InternalTeams | null, now: number): GameState {
+  return { ...s, internal: teams ? cleanTeams(teams, s.roster) : null, rev: now };
+}
+
+/** Passe une joueuse dans l'autre équipe (glisser d'un côté à l'autre). */
+export function moveToTeam(s: GameState, playerId: string, side: "a" | "b", now: number): GameState {
+  if (!s.internal || !s.roster.includes(playerId) || s.internal[side].includes(playerId)) return s;
+  const other = side === "a" ? "b" : "a";
+  return { ...s, internal: { ...s.internal, [side]: [...s.internal[side], playerId], [other]: s.internal[other].filter((x) => x !== playerId), keepMcs: false }, rev: now };
+}
+
+/** Présente ou absente pendant un match à l'interne : une absente sort des équipes, une présente revient dans la plus petite. */
+export function setPresentInternal(s: GameState, playerId: string, present: boolean, now: number): GameState {
+  const base = present ? (s.roster.includes(playerId) ? s : { ...s, roster: [...s.roster, playerId] }) : { ...s, roster: s.roster.filter((x) => x !== playerId) };
+  if (base === s) return s;
+  return { ...base, internal: base.internal ? cleanTeams({ ...base.internal, a: base.internal.a.filter((x) => base.roster.includes(x)), b: base.internal.b.filter((x) => base.roster.includes(x)) }, base.roster) : base.internal, rev: now };
+}
+
+export const NOTE_MAX = 1000;
+
+/** Ajoute une note (joueuse ou générale) au temps de match actuel. */
+export function addNote(s: GameState, input: { id: string; playerId: string | null; text: string; t?: number; period?: number }, now: number): GameState {
+  const text = input.text.trim().slice(0, NOTE_MAX);
+  if (!text || (s.notes ?? []).some((n) => n.id === input.id)) return s;
+  // Le temps de match du moment où la note a été ouverte (on écrit ou dicte pendant que le jeu continue).
+  const note: GameNote = { id: input.id, t: input.t ?? clockAt(s, now), period: input.period ?? s.period, playerId: input.playerId, text, at: now };
+  return { ...s, notes: [...(s.notes ?? []), note], rev: now };
+}
+
+export function removeNote(s: GameState, id: string, now: number): GameState {
+  if (!(s.notes ?? []).some((n) => n.id === id)) return s;
+  return { ...s, notes: (s.notes ?? []).filter((n) => n.id !== id), rev: now };
 }
 
 /* ── Lecture prudente (appareil ou serveur) ── */
@@ -475,6 +590,15 @@ export function parseGameState(raw: unknown, known?: Set<string>): GameState | n
     .slice(0, 3000)
     .map((e: any) => ({ t: num(e.t), period: Math.max(1, Math.floor(num(e.period, 1))), kind: e.kind, inId: ok(e.inId) ? e.inId : null, outId: ok(e.outId) ? e.outId : null, code: typeof e.code === "string" ? e.code.slice(0, 20) : null, note: typeof e.note === "string" ? e.note.slice(0, 80) : null }));
   const pending = (Array.isArray(v.pending) ? v.pending : []).filter((p: any) => p && slotIds.has(p.slotId) && ok(p.inId) && roster.includes(p.inId));
+  const it = v.internal as Partial<InternalTeams> | null | undefined;
+  const ids = (x: unknown) => (Array.isArray(x) ? x.filter(ok).filter((id) => roster.includes(id)) : []);
+  const label = (x: unknown, d: string) => (typeof x === "string" && x.trim() ? x.trim().slice(0, 60) : d);
+  const internal: InternalTeams | null =
+    it && typeof it === "object" ? cleanTeams({ a: ids(it.a), b: ids(it.b), labels: [label(it.labels?.[0], "Équipe A"), label(it.labels?.[1], "Équipe B")], keepMcs: !!it.keepMcs }, roster) : null;
+  const notes = (Array.isArray(v.notes) ? v.notes : [])
+    .filter((n: any) => n && typeof n.id === "string" && typeof n.text === "string" && n.text.trim() && (n.playerId == null || ok(n.playerId)))
+    .slice(0, 500)
+    .map((n: any) => ({ id: String(n.id).slice(0, 64), t: num(n.t), period: Math.max(1, Math.floor(num(n.period, 1))), playerId: n.playerId == null ? null : n.playerId, text: String(n.text).trim().slice(0, NOTE_MAX), at: num(n.at) }));
   return {
     version: 1,
     id: typeof v.id === "string" ? v.id.slice(0, 64) : undefined,
@@ -491,7 +615,9 @@ export function parseGameState(raw: unknown, known?: Set<string>): GameState | n
     score: { us: Math.floor(num(v.score?.us)), them: Math.floor(num(v.score?.them)) },
     stints,
     events,
-    rev: v.rev
+    rev: v.rev,
+    ...(internal ? { internal } : {}),
+    ...(notes.length ? { notes } : {})
   };
 }
 
@@ -518,6 +644,8 @@ export interface BulletinMatch {
   /** Moyenne des notes sur 10 des éducateurs pour ce match. */
   scoreOn10: number | null;
   coaches: { coach: string; score: number | null; strengths: string | null; toImprove: string | null; comment: string | null }[];
+  /** Notes prises sur elle pendant le match (dossier de la joueuse seulement, jamais le bulletin des familles). */
+  notes?: { t: number; period: number; text: string }[];
 }
 
 /** Les matchs d'une joueuse dans une période : temps de jeu du sommaire et fiches des éducateurs, du plus récent au plus ancien. */
@@ -528,6 +656,8 @@ export function bulletinMatches(
     evaluations: { activityId: string; coach: string; score: number | null; strengths: string | null; toImprove: string | null; comment: string | null }[];
     from: string;
     to: string;
+    /** Ajoute les notes du match sur elle (dossier interne seulement). */
+    withNotes?: boolean;
   }
 ): BulletinMatch[] {
   return input.matches
@@ -544,9 +674,10 @@ export function bulletinMatches(
         minutes: line ? Math.round(line.played / 60000) : null,
         positions: line ? line.byPosition.map((x) => POSTE_NAMES[x.code] ?? x.code) : [],
         scoreOn10: scores.length ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10 : null,
-        coaches
+        coaches,
+        ...(input.withNotes ? { notes: (m.summary?.notes ?? []).filter((n) => n.playerId === playerId).map((n) => ({ t: n.t, period: n.period, text: n.text })) } : {})
       };
     })
-    .filter((m) => (m.minutes ?? 0) > 0 || m.coaches.length > 0)
+    .filter((m) => (m.minutes ?? 0) > 0 || m.coaches.length > 0 || (m.notes?.length ?? 0) > 0)
     .sort((a, b) => b.date.localeCompare(a.date));
 }

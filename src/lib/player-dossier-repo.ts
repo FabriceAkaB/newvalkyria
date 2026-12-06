@@ -310,7 +310,7 @@ export async function getPlayerDossier(registrationId: string): Promise<PlayerDo
       toImprove: m.to_improve ?? null,
       comment: m.comment ?? null
     })),
-    matchTimes: await getPlayerMatches(registrationId, new Date(Date.now() - 200 * 86400000).toISOString().slice(0, 10), "2100-01-01").catch(() => []),
+    matchTimes: await getPlayerMatches(registrationId, new Date(Date.now() - 200 * 86400000).toISOString().slice(0, 10), "2100-01-01", { withNotes: true }).catch(() => []),
     matchVideos,
     videos,
     familyVideos,

@@ -41,7 +41,7 @@ export interface TournamentContext {
 const nice = (s: string) => s.trim().toLowerCase().replace(/(^|[\s-])\p{L}/gu, (c) => c.toUpperCase());
 
 /** Note moyenne de chaque fille sur ses 10 dernières évaluations (Ball mastery, Prestation, Attitude, de 1 à 5). */
-async function ratingsOf(ids: string[]): Promise<Map<string, number>> {
+export async function ratingsOf(ids: string[]): Promise<Map<string, number>> {
   if (!ids.length) return new Map();
   const { data } = await db().from("player_evaluations").select("registration_id, ratings, created_at").in("registration_id", ids).order("created_at", { ascending: false }).limit(3000);
   const per = new Map<string, number[]>();

@@ -395,6 +395,27 @@ export function PlayerDossierView({ d, canEdit, isVideographer, exercises }: Pro
           </ul>
         </div>
       ) : null}
+      {d.matchTimes?.some((m) => m.notes?.length) ? (
+        <div className="pd-card">
+          <p className="pd-card__label">Notes prises pendant les matchs (borne, à l&apos;interne)</p>
+          <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 10 }}>
+            {d.matchTimes
+              .filter((m) => m.notes?.length)
+              .map((m) => (
+                <li key={m.activityId}>
+                  <b>{longDay(m.date)}{m.opponent ? ` contre ${m.opponent}` : ""}</b>
+                  <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                    {m.notes!.map((n, i) => (
+                      <li key={i}>
+                        <span style={{ fontVariantNumeric: "tabular-nums", color: "var(--adm-text-3)" }}>P{n.period} · {Math.floor(n.t / 60000)}:{String(Math.floor((n.t % 60000) / 1000)).padStart(2, "0")}</span> {n.text}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+          </ul>
+        </div>
+      ) : null}
       {d.matchEvals.length ? (
         d.matchEvals.map((m) => {
           const s10 = Object.keys(m.criteria).length ? scoreOn10(m.criteria) : m.score !== null ? (m.scale === 100 ? m.score / 10 : m.score) : null;

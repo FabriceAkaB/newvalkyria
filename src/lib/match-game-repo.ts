@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 
 import { getActivity } from "@/lib/coaches-repo";
 import { cleanCriteria, scoreOn10 } from "@/lib/match-evaluation";
-import { bulletinMatches, formationSlots, minuteSegments, parseGameState, summarizeGame, type BulletinMatch, type GameState, type GameSummary } from "@/lib/match-game";
+import { bulletinMatches, formationSlots, minuteSegments, parseGameState, suggestsInternal, summarizeGame, type BulletinMatch, type GameState, type GameSummary } from "@/lib/match-game";
+import { personKey } from "@/lib/mcs-rules";
 import { getConvocations, getMatchEvaluations, getMatchRoster, getRosterPlayersByIds, saveMatchEvaluation, setConvocation } from "@/lib/match-repo";
 import { signedPhotoUrl } from "@/lib/player-photos";
 import { createActivityFor, todayIso } from "@/lib/practices-repo";
@@ -115,6 +116,12 @@ export interface KioskMatchContext {
   evaluations: Record<string, Record<string, { positionCode: string | null; criteria: Record<string, number>; strengths: string; toImprove: string; comment: string }>>;
   game: GameState | null;
   summary: GameSummary | null;
+  /** Match à l'interne proposé (JP, 6 déc. 2026) : adversaire « New Valkyria … » ou pas encore connu. */
+  internalSuggested: boolean;
+  /** L'équipe MonClubSportif de chaque joueuse pour ce match (deux équipes = match entre deux de nos équipes). */
+  mcsTeamOf: Record<string, string>;
+  /** Moyenne de ses 10 dernières évaluations (1 à 5), pour former des équipes équilibrées. */
+  ratings: Record<string, number>;
 }
 
 /** Les éducateurs qui peuvent évaluer : ceux du match, puis ceux des pratiques du jour, puis JP ; sinon toute l'équipe active. */
@@ -188,6 +195,10 @@ export async function getMatchKioskContext(activityId: string): Promise<KioskMat
     (evals[e.coach_id] ??= {})[e.registration_id] = { positionCode: e.position_code, criteria: cleanCriteria(e.criteria), strengths: e.strengths ?? "", toImprove: e.to_improve ?? "", comment: e.comment ?? "" };
   }
   const team = String(activity.category || activity.title || "Notre équipe");
+  const [mcsTeamOf, ratings] = await Promise.all([
+    mcsTeamsOf(activity, players).catch(() => ({})),
+    import("@/lib/practice-tournament-repo").then((m) => m.ratingsOf(players.map((p) => p.id))).then((m) => Object.fromEntries(m)).catch(() => ({}))
+  ]);
   const when = `${new Date(`${date}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" })} · ${String(activity.start_time).slice(0, 5).replace(":", " h ")}`;
   return {
     activityId,
@@ -202,8 +213,31 @@ export async function getMatchKioskContext(activityId: string): Promise<KioskMat
     coaches,
     evaluations: evals,
     game: parseGameState(details?.game ?? null, new Set(players.map((p) => p.id))),
-    summary: (details?.game_summary ?? null) as GameSummary | null
+    summary: (details?.game_summary ?? null) as GameSummary | null,
+    internalSuggested: suggestsInternal(details?.opponent_name ?? null),
+    mcsTeamOf,
+    ratings
   };
+}
+
+/** L'équipe MonClubSportif de chaque joueuse du match : celle dont la fiche du roster porte un des événements MCS du
+ *  match (un match entre deux de nos équipes a un événement dans chacune). */
+async function mcsTeamsOf(activity: unknown, players: KioskMatchPlayer[]): Promise<Record<string, string>> {
+  const eventIds = ((activity as { mcs_event_ids?: unknown })?.mcs_event_ids as unknown[] | null | undefined)?.map((x) => Number(x)).filter((x) => Number.isFinite(x)) ?? [];
+  if (!eventIds.length) return {};
+  const { data } = await db().from("mcs_team_members").select("player_key, event_ids, section, team:mcs_teams(name)").overlaps("event_ids", eventIds);
+  const byKey = new Map<string, string>();
+  for (const m of (data ?? []) as any[]) {
+    if (!m.team?.name || !m.player_key) continue;
+    // Joueuse de l'équipe avant remplaçante, si elle est dans les deux.
+    if (!byKey.has(m.player_key) || m.section === "joueuse") byKey.set(m.player_key, String(m.team.name));
+  }
+  const out: Record<string, string> = {};
+  for (const p of players) {
+    const t = byKey.get(personKey(p.firstName, p.lastName));
+    if (t) out[p.id] = t;
+  }
+  return out;
 }
 
 /** Enregistre la partie telle qu'elle est sur l'appareil (la plus récente gagne). À la fin du match : sommaire,
@@ -241,7 +275,8 @@ export async function saveMatchGame(activityId: string, raw: unknown, by: string
     const segs = minuteSegments(game).map((x) => ({ activity_id: activityId, registration_id: x.playerId, minute_in: x.minuteIn, minute_out: x.minuteOut }));
     if (segs.length) await db().from("match_playtime_segments").insert(segs);
     // Les joueuses qui ont joué étaient là : leur convocation devient « confirmée » (MonClubSportif la corrige le soir s'il le faut).
-    for (const id of new Set(game.stints.map((x) => x.playerId))) await setConvocation(activityId, id, "confirmed").catch(() => null);
+    // À l'interne (pas de temps par poste) : toutes les présentes du match.
+    for (const id of new Set(game.internal ? game.roster : game.stints.map((x) => x.playerId))) await setConvocation(activityId, id, "confirmed").catch(() => null);
   }
   return { game, summary, kept: false };
 }
@@ -298,7 +333,7 @@ export async function getGameSummary(activityId: string): Promise<GameSummary | 
 export const slotCount = (g: GameState) => formationSlots(g.settings.formation).length;
 
 /** Les matchs d'une joueuse sur une période (bulletin, dossier) : temps de jeu de la gestion du match et fiches des éducateurs. */
-export async function getPlayerMatches(registrationId: string, from: string, to: string): Promise<BulletinMatch[]> {
+export async function getPlayerMatches(registrationId: string, from: string, to: string, opts: { withNotes?: boolean } = {}): Promise<BulletinMatch[]> {
   const [{ data: evals }, { data: acts }] = await Promise.all([
     db()
       .from("match_player_evaluations")
@@ -328,7 +363,8 @@ export async function getPlayerMatches(registrationId: string, from: string, to:
       comment: e.comment ?? null
     })),
     from,
-    to
+    to,
+    withNotes: opts.withNotes
   });
 }
 

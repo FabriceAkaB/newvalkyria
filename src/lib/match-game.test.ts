@@ -181,3 +181,52 @@ describe("bulletin", () => {
     expect(bulletinMatches("i", { matches: [{ activityId: "m1", date: "2026-11-29", opponent: null, summary }], evaluations: [], from: "2026-10-01", to: "2026-12-15" })).toHaveLength(0);
   });
 });
+
+describe("match à l'interne (JP, 6 déc. 2026)", () => {
+  it("propose l'interne pour nos équipes ou un adversaire inconnu, pas contre un autre club", async () => {
+    const { suggestsInternal } = await import("@/lib/match-game");
+    expect(suggestsInternal("New Valkyria 2015 INT")).toBe(true);
+    expect(suggestsInternal("Adversaire")).toBe(true);
+    expect(suggestsInternal(null)).toBe(true);
+    expect(suggestsInternal("À déterminer (équipe extérieure)")).toBe(true);
+    expect(suggestsInternal("FC Boisbriand")).toBe(false);
+  });
+
+  it("garde les équipes MCS ou équilibre, et une fille sans équipe va dans la plus petite", async () => {
+    const { formInternalTeams } = await import("@/lib/match-game");
+    const teamOf = { a1: "Équipe 2015 INT", a2: "Équipe 2015 INT", b1: "Équipe 2016-2017 AV" };
+    const kept = formInternalTeams(["a1", "a2", "b1", "x"], { keepMcs: true, teamOf, split: () => [] });
+    expect(kept.labels).toEqual(["Équipe 2015 INT", "Équipe 2016-2017 AV"]);
+    expect(kept.b).toEqual(["b1", "x"]);
+    const split = formInternalTeams(["a1", "a2", "b1", "x"], { keepMcs: false, teamOf, split: (ids) => [ids.slice(0, 2), ids.slice(2)] });
+    expect(split).toMatchObject({ a: ["a1", "a2"], b: ["b1", "x"], labels: ["Équipe A", "Équipe B"], keepMcs: false });
+  });
+
+  it("change d'équipe, retire une absente, la remet, et garde les notes au temps de match", async () => {
+    const m = await import("@/lib/match-game");
+    let g = m.newInternalGame({ format: 7, formation: "2-3-1", periods: 2, periodMinutes: 20 }, ["a", "b", "c", "d"], { a: ["a", "b"], b: ["c", "d"], labels: ["Équipe A", "Équipe B"], keepMcs: false }, 1000);
+    expect(Object.values(g.slots).every((x) => x === null)).toBe(true);
+    g = m.moveToTeam(g, "a", "b", 2000);
+    expect(g.internal).toMatchObject({ a: ["b"], b: ["c", "d", "a"] });
+    g = m.setPresentInternal(g, "c", false, 3000);
+    expect(g.roster).not.toContain("c");
+    expect(g.internal!.b).not.toContain("c");
+    g = m.setPresentInternal(g, "c", true, 4000);
+    expect(g.internal!.a).toContain("c");
+    g = m.startClock(g, 5000);
+    g = m.addNote(g, { id: "n1", playerId: "b", text: " beau appel de balle ", t: 60000, period: 1 }, 70000);
+    g = m.addNote(g, { id: "n1", playerId: "b", text: "doublon" }, 71000);
+    g = m.addNote(g, { id: "n2", playerId: null, text: "on presse trop haut" }, 80000);
+    expect(g.notes).toHaveLength(2);
+    expect(g.notes![0]).toMatchObject({ t: 60000, text: "beau appel de balle" });
+    const back = m.parseGameState(JSON.parse(JSON.stringify(g)));
+    expect(back?.internal).toEqual(g.internal);
+    expect(back?.notes).toEqual(g.notes);
+    const sum = m.summarizeGame(m.endGame(g, 90000), { a: "Alice", b: "Béa", c: "Cléo", d: "Dina" }, 90000);
+    expect(sum.internal?.a.map((p) => p.name)).toEqual(["Béa", "Cléo"]);
+    expect(sum.notes?.map((n) => n.name)).toEqual(["Béa", null]);
+    const dossier = m.bulletinMatches("b", { matches: [{ activityId: "m", date: "2026-12-06", opponent: null, summary: sum }], evaluations: [], from: "2026-12-01", to: "2026-12-31", withNotes: true });
+    expect(dossier[0].notes).toEqual([{ t: 60000, period: 1, text: "beau appel de balle" }]);
+    expect(m.bulletinMatches("b", { matches: [{ activityId: "m", date: "2026-12-06", opponent: null, summary: sum }], evaluations: [], from: "2026-12-01", to: "2026-12-31" })).toHaveLength(0);
+  });
+});

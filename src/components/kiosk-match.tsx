@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 import "@/app/(coach)/coach.css";
 import "./kiosk-match.css";
 import { MatchEvaluationSheet, type SheetPlayer } from "@/components/match-evaluation-sheet";
+import { InternalBoard, InternalTeamsPick, mcsTeamCount, teamsFor } from "@/components/kiosk-internal-match";
 import type { KioskMatchContext, KioskMatchPlayer } from "@/lib/match-game-repo";
 import {
   EVAL_CODE,
@@ -28,6 +29,7 @@ import {
   goal,
   mmss,
   newGame,
+  newInternalGame,
   newerGame,
   nextPeriod,
   parseGameState,
@@ -41,7 +43,8 @@ import {
   summarizeGame,
   swapSlots,
   type GameState,
-  type GameSummary
+  type GameSummary,
+  type InternalTeams
 } from "@/lib/match-game";
 
 /** La borne un jour de match (JP, 29 nov. 2026) : « Gestion du match » (temps de jeu) et « Évaluation du match »
@@ -366,8 +369,8 @@ function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchCont
     return (
       <GameSetup
         context={context}
-        onStart={(settings, roster) => {
-          const g = newGame(settings, roster, Date.now());
+        onStart={(settings, roster, internal) => {
+          const g = internal ? newInternalGame(settings, roster, internal, Date.now()) : newGame(settings, roster, Date.now());
           gameRef.current = g;
           setGameState(g);
           try {
@@ -409,6 +412,24 @@ function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchCont
     );
   }
 
+  const saveState = !online || netDown ? "Hors réseau : partie enregistrée sur la tablette, envoyée au retour du réseau" : syncError ? syncError : dirty ? "Enregistrement…" : "Enregistré";
+
+  // Match à l'interne (JP, 6 déc. 2026) : deux équipes de nos filles, notes en cours de match.
+  if (game.internal) {
+    return (
+      <InternalBoard
+        context={context}
+        game={game}
+        now={now}
+        update={update}
+        saveState={saveState}
+        onEnd={() => {
+          if (window.confirm(`Terminer le match ? Le chrono s'arrête et le sommaire (équipes, pointage ${game.score.us} à ${game.score.them}, notes) est enregistré.`)) update((g, t) => endGame(g, t));
+        }}
+      />
+    );
+  }
+
   const slots = formationSlots(game.settings.formation);
   const times = new Map(playerTimes(game, now).map((t) => [t.playerId, t]));
   const share = fairShare(game, now);
@@ -445,8 +466,6 @@ function MatchGame({ context, cle, onGame, onStatus }: { context: KioskMatchCont
     else if (selected.kind === "slot") drop(selected, { kind: "bench" });
     else setSelected(target);
   };
-
-  const saveState = !online || netDown ? "Hors réseau : partie enregistrée sur la tablette, envoyée au retour du réseau" : syncError ? syncError : dirty ? "Enregistrement…" : "Enregistré";
 
   return (
     <div style={{ display: "grid", gap: 12 }}>
@@ -827,8 +846,11 @@ function PlayerTimesList({ game, times, byId }: { game: GameState; times: Map<st
 const PERIOD_CHOICES = [1, 2, 3, 4];
 const MINUTE_CHOICES = [10, 12, 15, 20, 25, 30, 35, 40, 45];
 
-function GameSetup({ context, onStart }: { context: KioskMatchContext; onStart: (s: { format: number; formation: string; periods: number; periodMinutes: number }, roster: string[]) => void }) {
+function GameSetup({ context, onStart }: { context: KioskMatchContext; onStart: (s: { format: number; formation: string; periods: number; periodMinutes: number }, roster: string[], internal: InternalTeams | null) => void }) {
   const [format, setFormat] = useState(7);
+  // Match à l'interne proposé quand l'adversaire est une de nos équipes ou pas encore connu (JP, 6 déc. 2026).
+  const [internal, setInternal] = useState(context.internalSuggested);
+  const [keepMcs, setKeepMcs] = useState(false);
   const [formation, setFormation] = useState(defaultFormation(7));
   const [periods, setPeriods] = useState(2);
   const [minutes, setMinutes] = useState(25);
@@ -838,6 +860,23 @@ function GameSetup({ context, onStart }: { context: KioskMatchContext; onStart: 
     () => new Set(context.players.filter((p) => (context.mcsRead ? p.inMcs : true) && p.convocation !== "absent" && p.convocation !== "declined").map((p) => p.id))
   );
   const roster = context.players.filter((p) => present.has(p.id)).map((p) => p.id);
+  const toggle = (id: string) => setPresent((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const absents = context.players.filter((p) => !present.has(p.id));
+  const twoMcsTeams = mcsTeamCount(context, roster) >= 2;
+  const note = (p: KioskMatchPlayer) =>
+    p.convocation === "absent" || p.convocation === "declined" ? <small style={{ display: "block", color: "var(--adm-bad)", fontSize: "0.72rem" }}>Absente dans MCS</small> : context.mcsRead && !p.inMcs ? <small style={{ display: "block", color: "var(--adm-text-3)", fontSize: "0.72rem" }}>Pas au match dans MCS</small> : p.convocation === "confirmed" ? <small style={{ display: "block", color: "var(--adm-good)", fontSize: "0.72rem" }}>Présente dans MCS</small> : null;
+  const pick = (p: KioskMatchPlayer) => (
+    <button key={p.id} type="button" className="km-pick" aria-pressed={present.has(p.id)} onClick={() => toggle(p.id)}>
+      <span className="km-tok" style={{ ["--km-tok" as string]: "40px", borderWidth: 2, cursor: "pointer" }}>
+        <Face player={p} />
+      </span>
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+        {p.name}
+        {context.mcsTeamOf?.[p.id] && twoMcsTeams ? <small style={{ display: "block", color: "var(--adm-text-3)", fontSize: "0.72rem" }}>{context.mcsTeamOf[p.id]}</small> : null}
+        {note(p)}
+      </span>
+    </button>
+  );
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <div className="km-card">
@@ -848,7 +887,31 @@ function GameSetup({ context, onStart }: { context: KioskMatchContext; onStart: 
         </div>
         {context.location && <p className="km-muted">{context.location}</p>}
       </div>
-      <div className="km-card" style={{ display: "grid", gap: 14 }}>
+      <div className="km-card" style={{ display: "grid", gap: 8 }}>
+        <p className="km-label" style={{ margin: 0 }}>Type de match</p>
+        <div className="km-chips">
+          <button type="button" className="km-chip" aria-pressed={internal} onClick={() => setInternal(true)}>
+            À l&apos;interne : nos filles en 2 équipes
+          </button>
+          <button type="button" className="km-chip" aria-pressed={!internal} onClick={() => setInternal(false)}>
+            Contre un adversaire
+          </button>
+        </div>
+        {internal && (
+          <>
+            <p className="km-muted" style={{ margin: 0 }}>
+              « Créer la partie » forme deux équipes équilibrées d&apos;après les évaluations des filles présentes. Tu pourras glisser une joueuse d&apos;une équipe à l&apos;autre et prendre des notes pendant le match.
+            </p>
+            {twoMcsTeams && (
+              <label className="km-switch">
+                <input type="checkbox" checked={keepMcs} onChange={(e) => setKeepMcs(e.target.checked)} />
+                Garder les équipes de MonClubSportif telles quelles ({[...new Set(roster.map((id) => context.mcsTeamOf[id]).filter(Boolean))].join(" contre ")})
+              </label>
+            )}
+          </>
+        )}
+      </div>
+      <div className="km-card" style={{ display: internal ? "none" : "grid", gap: 14 }}>
         <div>
           <p className="km-label">Format de jeu (joueuses sur le terrain, gardienne comprise)</p>
           <div className="km-chips">
@@ -892,34 +955,51 @@ function GameSetup({ context, onStart }: { context: KioskMatchContext; onStart: 
           </div>
         </div>
       </div>
+      {internal && (
+        <div className="km-card" style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+          <div>
+            <p className="km-label">Périodes</p>
+            <div className="km-chips">
+              {PERIOD_CHOICES.map((n) => (
+                <button key={n} type="button" className="km-chip" aria-pressed={periods === n} onClick={() => setPeriods(n)}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="km-label">Minutes par période</p>
+            <div className="km-chips">
+              {MINUTE_CHOICES.map((n) => (
+                <button key={n} type="button" className="km-chip" aria-pressed={minutes === n} onClick={() => setMinutes(n)}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       <div className="km-card">
         <p className="km-label">
           Joueuses au match · {roster.length}{" "}
           {context.mcsRead ? "(d'après les présences de MonClubSportif ; touche une joueuse pour corriger)" : "(MonClubSportif pas encore lu pour ce match : touche pour retirer une absente)"}
         </p>
         {context.players.length === 0 && <p className="km-muted">Aucune joueuse trouvée pour cette équipe.</p>}
-        <div className="km-roster">
-          {context.players.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className="km-pick"
-              aria-pressed={present.has(p.id)}
-              onClick={() => setPresent((s) => { const n = new Set(s); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })}
-            >
-              <span className="km-tok" style={{ ["--km-tok" as string]: "40px", borderWidth: 2, cursor: "pointer" }}>
-                <Face player={p} />
-              </span>
-              <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
-                {p.name}
-                {p.convocation === "absent" || p.convocation === "declined" ? <small style={{ display: "block", color: "var(--adm-bad)", fontSize: "0.72rem" }}>Absente dans MCS</small> : context.mcsRead && !p.inMcs ? <small style={{ display: "block", color: "var(--adm-text-3)", fontSize: "0.72rem" }}>Pas au match dans MCS</small> : p.convocation === "confirmed" ? <small style={{ display: "block", color: "var(--adm-good)", fontSize: "0.72rem" }}>Présente dans MCS</small> : null}
-              </span>
-            </button>
-          ))}
-        </div>
+        <div className="km-roster">{context.players.filter((p) => present.has(p.id)).map(pick)}</div>
       </div>
-      <button type="button" className="km-btn km-btn--primary" disabled={roster.length < 2} onClick={() => onStart({ format, formation, periods, periodMinutes: minutes }, roster)} style={{ minHeight: 56, fontSize: "1.1rem" }}>
-        Créer la partie
+      {/* Les absentes restent visibles (JP, 6 déc. 2026) : un toucher les remet au match. */}
+      <div className="km-card">
+        <p className="km-label">Absentes et pas au match · {absents.length} (touche une joueuse pour l&apos;ajouter au match)</p>
+        {absents.length === 0 ? <p className="km-muted">Personne.</p> : <div className="km-roster">{absents.map(pick)}</div>}
+      </div>
+      <button
+        type="button"
+        className="km-btn km-btn--primary"
+        disabled={roster.length < 2}
+        onClick={() => onStart({ format, formation, periods, periodMinutes: minutes }, roster, internal ? teamsFor(context, roster, keepMcs && twoMcsTeams) : null)}
+        style={{ minHeight: 56, fontSize: "1.1rem" }}
+      >
+        {internal ? "Former les équipes et créer la partie" : "Créer la partie"}
       </button>
     </div>
   );
@@ -986,9 +1066,9 @@ function SettingsPanel({ context, game, onClose, update }: { context: KioskMatch
           </div>
         </div>
         <div>
-          <p className="km-label">Joueuses au match (une arrivée en retard s&apos;ajoute ici)</p>
+          <p className="km-label">Joueuses au match (une arrivée en retard s&apos;ajoute ici ; les absentes sont à la fin)</p>
           <div className="km-roster">
-            {context.players.map((p) => {
+            {[...context.players].sort((x, y) => Number(game.roster.includes(y.id)) - Number(game.roster.includes(x.id))).map((p) => {
               const inGame = game.roster.includes(p.id);
               const locked = inGame && (played.has(p.id) || Object.values(game.slots).includes(p.id));
               return (
@@ -1035,14 +1115,44 @@ export function GameSummaryTable({ summary, team, opponent, logo = null, ourName
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <MatchBubbles opponent={opponent} logo={logo} ourName={ourName} size={44} />
           <h2 style={{ margin: 0 }}>
-            {team} {summary.score.us} · {summary.score.them} {opponent ?? "Adversaire"}
+            {summary.internal ? `${summary.internal.labels[0]} ${summary.score.us} · ${summary.score.them} ${summary.internal.labels[1]}` : `${team} ${summary.score.us} · ${summary.score.them} ${opponent ?? "Adversaire"}`}
           </h2>
         </div>
         <p className="km-muted">
-          {summary.format} joueuses · {summary.formation} · {summary.periods} période{summary.periods > 1 ? "s" : ""} · {mmss(summary.durationMs)} de jeu
+          {summary.internal ? "Match à l'interne" : `${summary.format} joueuses · ${summary.formation}`} · {summary.periods} période{summary.periods > 1 ? "s" : ""} · {mmss(summary.durationMs)} de jeu
         </p>
       </div>
-      <div className="km-card" style={{ overflowX: "auto" }}>
+      {summary.internal ? (
+        <div className="km-card">
+          <p className="km-label">Match à l&apos;interne : les deux équipes</p>
+          <div className="km-teams" style={{ touchAction: "auto" }}>
+            {([0, 1] as const).map((i) => {
+              const list = i === 0 ? summary.internal!.a : summary.internal!.b;
+              return (
+                <div key={i}>
+                  <strong style={{ color: "var(--adm-text)" }}>
+                    {summary.internal!.labels[i]} · {i === 0 ? summary.score.us : summary.score.them}
+                  </strong>
+                  <p className="km-muted" style={{ margin: "4px 0 0" }}>{list.map((p) => p.name).join(", ") || "Personne"}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+      {summary.notes?.length ? (
+        <div className="km-card">
+          <p className="km-label">Notes du match · {summary.notes.length}</p>
+          <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 4, color: "var(--adm-text)" }}>
+            {summary.notes.map((n, i) => (
+              <li key={i}>
+                <span style={{ fontVariantNumeric: "tabular-nums", color: "var(--adm-text-3)" }}>P{n.period} · {mmss(n.t)}</span> <strong>{n.name ?? "Général"}</strong> : {n.text}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <div className="km-card" style={{ overflowX: "auto", display: summary.internal ? "none" : undefined }}>
         <table className="km-table">
           <thead>
             <tr>
@@ -1193,7 +1303,7 @@ function KioskMatchEvaluation({ context, cle, game, onNet }: { context: KioskMat
             Changer d&apos;éducateur
           </button>
         </div>
-        {game && <LiveField game={game} byId={byId} onPick={(id) => setOpenReq({ id, n: Date.now() })} />}
+        {game && (game.internal ? <InternalTeamsPick game={game} byId={byId} onPick={(id) => setOpenReq({ id, n: Date.now() })} /> : <LiveField game={game} byId={byId} onPick={(id) => setOpenReq({ id, n: Date.now() })} />)}
         </>
       }
     />

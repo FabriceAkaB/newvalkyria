@@ -141,3 +141,16 @@
 @media (max-width: 640px) {
   .km-bar { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Match à l'interne (JP, 6 déc. 2026) : deux équipes de nos filles, A contre B. */
+.km-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; touch-action: none; }
+@media (max-width: 640px) { .km-teams { grid-template-columns: 1fr; } }
+.km-team { display: grid; gap: 10px; align-content: start; min-height: 160px; border-top: 4px solid var(--adm-accent); }
+.km-team[data-side="b"] { border-top-color: var(--adm-warn, var(--adm-text-3)); }
+.km-team__head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; color: var(--adm-text); }
+.km-team__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+.km-team__p { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; cursor: grab; user-select: none; -webkit-user-select: none; color: var(--adm-text); }
+.km-team__name { font-size: 0.85rem; font-weight: 600; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.km-team__badge { font-size: 0.7rem; color: var(--adm-accent); font-weight: 600; }
+.km-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; color: var(--adm-text); font-weight: 500; }
+.km-switch input { width: 22px; height: 22px; accent-color: var(--adm-accent); }
