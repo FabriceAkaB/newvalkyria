@@ -83,7 +83,7 @@ export function TrialProspects({ items, owners, today }: { items: ProspectItem[]
       {inFunnel.length ? (
         <details id="fiches-reliees" style={{ borderTop: "1px solid var(--adm-line)" }}>
           <summary style={{ padding: "12px 20px", cursor: "pointer", minHeight: 44, fontSize: "0.85rem", color: "var(--adm-text-2)" }}>
-            <Link2 size={14} aria-hidden style={{ verticalAlign: "-2px", marginRight: 6 }} />
+            <Link2 size={14} aria-hidden style={{ display: "inline-block", verticalAlign: "-2px", margin: "0 6px 0 4px" }} />
             Déjà dans l&apos;entonnoir avec son formulaire :{" "}
             {inFunnel.map((i, n) => (
               <span key={i.fiche.id}>
