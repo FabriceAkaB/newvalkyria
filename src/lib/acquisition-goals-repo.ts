@@ -21,7 +21,9 @@ import { addChannelStat } from "@/lib/marketing-stats";
 import { addKpiValue } from "@/lib/mandalart-repo";
 import { logOutreach } from "@/lib/outreach";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
-import { buildFunnel, FUNNEL_CAMPAIGN, localDay, OPEN_STAGES, STEP_DEFS, type FunnelBoard, type FunnelLog, type FunnelRow, type FunnelTable, type FunnelTrial, type TrialStep } from "@/lib/trial-funnel";
+import { buildFunnel, FUNNEL_CAMPAIGN, localDay, OPEN_STAGES, stageLabel, STEP_DEFS, type FunnelBoard, type FunnelLog, type FunnelRow, type FunnelTable, type FunnelTrial, type TrialStep } from "@/lib/trial-funnel";
+import { isOpenProspect, prospectAlert, prospectEventsFromFiches, prospectName, resolveLinks, sortProspects, trialEventsFromFiches, type TrialProspect } from "@/lib/trial-prospects";
+import { listProspects, persistProspectLinks } from "@/lib/trial-prospects-repo";
 
 /** Objectifs d'acquisition (P3.8.20), entonnoir des essais (P3.6.10) et indicateurs Mandalart `essais_semaine`,
  *  `publications_semaine`, `prospects_semaine`. Lit les formulaires (essais filles et garçons, inscriptions,
@@ -50,11 +52,14 @@ const MANUAL_PREFIX = "Prospects notés à la main";
 interface Loaded {
   trials: FunnelTrial[];
   logs: FunnelLog[];
+  /** Filles à suivre (fiches à la main) et leur formulaire d'essai relié (enregistré ou trouvé). */
+  prospects: TrialProspect[];
+  links: Map<string, string | null>;
   events: Omit<AcqEvents, "trials">;
 }
 
 async function load(): Promise<Loaded> {
-  const [regs, converted, spRegs, boys, seRegs, leads, programs, log, reviews, posts, shoots, stats] = await Promise.all([
+  const [regs, converted, spRegs, boys, seRegs, leads, programs, log, reviews, posts, shoots, stats, prospects] = await Promise.all([
     rows(db().from("registrations").select("id, status, is_trial, trial_date, program_id, parent_name, parent_email, parent_phone, player_first_name, player_last_name, created_at, acquisition_source").limit(10000)),
     rows(db().from("audit_log").select("entity_id, created_at").eq("action", "trial_converted").limit(5000)),
     rows(db().from("session_program_registrations").select("id, program_slug, status, parent_name, parent_email, player_first_name, player_last_name, created_at, acquisition_source").limit(10000)),
@@ -66,7 +71,11 @@ async function load(): Promise<Loaded> {
     rows(db().from("mandalart_kpi_values").select("value, measured_at").eq("club_id", CLUB_ID).eq("kpi_id", "avis_google_total").order("measured_at")),
     rows(db().from("marketing_posts").select("group_id, posted_on, paid, spend_cents").eq("club_id", CLUB_ID).limit(10000)),
     rows(db().from("jp_video_shoots").select("status, publish_on, post_kind").eq("status", "publie").limit(5000)),
-    rows(db().from("marketing_channel_stats").select("channel, measured_at, spend_cents, leads, note").eq("club_id", CLUB_ID).limit(10000))
+    rows(db().from("marketing_channel_stats").select("channel, measured_at, spend_cents, leads, note").eq("club_id", CLUB_ID).limit(10000)),
+    listProspects().catch((e) => {
+      console.error("Filles à suivre illisibles", e);
+      return [] as TrialProspect[];
+    })
   ]);
   const programName = new Map<string, string>(programs.map((p: any) => [p.slug, p.name]));
   const convertedAt = new Map<string, string>(converted.map((c: any) => [String(c.entity_id), day(c.created_at)]));
@@ -178,9 +187,14 @@ async function load(): Promise<Loaded> {
     }
   }
   for (const p of posts) if (p.paid && p.spend_cents) spend.push({ day: dateOnly(p.posted_on) ?? "", cents: Number(p.spend_cents) });
+  // Filles à suivre : une fiche pas reliée à un formulaire compte comme prospect noté à la main (jamais deux fois).
+  const links = resolveLinks(prospects, trials);
+  manualProspects.push(...prospectEventsFromFiches(prospects, links));
 
   return {
     trials,
+    prospects,
+    links,
     logs: log.map((l: any) => ({ trialRef: l.trial_ref ?? null, step: l.trial_step ?? null, kind: l.kind, at: String(l.sent_at), parentEmail: l.parent_email ?? "", playerName: l.player_name ?? null, notes: l.notes ?? null })),
     events: {
       forms,
@@ -199,10 +213,14 @@ function eventsWithTrials(data: Loaded, board: FunnelBoard): AcqEvents {
   const stage = new Map(board.rows.map((r) => [r.ref, r]));
   return {
     ...data.events,
-    trials: data.trials.map((t) => {
-      const r = stage.get(t.ref);
-      return { day: day(t.createdAt), trialDate: t.trialDate, cancelled: t.cancelled, absent: r?.stage === "absente" || Boolean(r?.steps.absente && t.trialDate && r.steps.absente >= t.trialDate), source: t.source };
-    })
+    trials: [
+      ...data.trials.map((t) => {
+        const r = stage.get(t.ref);
+        return { day: day(t.createdAt), trialDate: t.trialDate, cancelled: t.cancelled, absent: r?.stage === "absente" || Boolean(r?.steps.absente && t.trialDate && r.steps.absente >= t.trialDate), source: t.source };
+      }),
+      // Essais fixés sur une fiche à la main (pas encore de formulaire).
+      ...trialEventsFromFiches(data.prospects, data.links)
+    ]
   };
 }
 
@@ -263,9 +281,32 @@ export async function addGoogleReviewTotal(input: { day: string; total: number }
    Entonnoir des essais (/admin/relances/essais)
    ════════════════════════════════════════════════════════════ */
 
+/** Une fiche « fille à suivre » telle qu'affichée, avec son formulaire d'essai s'il est relié. */
+export interface ProspectView {
+  fiche: TrialProspect;
+  name: string;
+  alert: { tone: "bad" | "warn"; text: string } | null;
+  linked: { ref: string; playerName: string; stage: string; visible: boolean } | null;
+}
+
+/** Ce que la fiche à la main ajoute à la ligne d'un essai de la plateforme (suivi, par qui, essai prévu, dernière note). */
+export interface FicheOnRow {
+  id: string;
+  owner: string;
+  via: string | null;
+  trialDetail: string | null;
+  lastNote: string | null;
+}
+
 export interface TrialFunnelView extends FunnelBoard {
   /** Saison filles active (lien vers la page où l'on fixe la date d'un essai). */
   seasonId: string;
+  /** Filles à suivre (hors plateforme) : fiches ouvertes d'abord ; une fiche reliée à un essai affiché est dans sa ligne. */
+  prospects: ProspectView[];
+  /** Fiche à la main reliée à une ligne de l'entonnoir, par `ref`. */
+  ficheByRef: Record<string, FicheOnRow>;
+  /** Courriel programmé (pas encore parti) à la famille d'un essai ouvert, par `ref`. */
+  scheduledByRef: Record<string, { sendAt: string; subject: string }>;
 }
 
 /** Les essais des 120 derniers jours, plus ceux encore ouverts ; un résultat (inscrite, fermée, liste chaude) disparaît
@@ -283,12 +324,50 @@ export async function getTrialFunnel(now = new Date()): Promise<TrialFunnelView>
   const rowsKept = board.rows.filter(keep);
   const counts = { ...board.counts };
   for (const k of Object.keys(counts) as (keyof typeof counts)[]) counts[k] = rowsKept.filter((r) => r.stage === k).length;
+
+  // Filles à suivre : liaisons trouvées enregistrées, fiche passée à « Inscrite » quand son essai l'est.
+  const byRef = new Map(board.rows.map((r) => [r.ref, r]));
+  const visible = new Set(rowsKept.map((r) => r.ref));
+  await persistProspectLinks(data.prospects, data.links, new Set(board.rows.filter((r) => r.stage === "inscrite").map((r) => r.ref)));
+  const today = localDay(now);
+  const ficheByRef: Record<string, FicheOnRow> = {};
+  const prospects: ProspectView[] = sortProspects(data.prospects).map((p) => {
+    const ref = data.links.get(p.id) ?? null;
+    const row = ref ? byRef.get(ref) : undefined;
+    if (ref && visible.has(ref)) ficheByRef[ref] = { id: p.id, owner: p.owner, via: p.via, trialDetail: p.trialDetail, lastNote: p.notes.at(-1)?.text ?? null };
+    return {
+      fiche: p,
+      name: prospectName(p),
+      // Reliée à un formulaire : l'entonnoir donne la prochaine étape, pas d'alerte « sans date ».
+      alert: ref && !p.nextStepOn ? null : prospectAlert(p, today),
+      linked: ref ? { ref, playerName: row?.playerName ?? "", stage: row ? stageLabel(row.stage) : "Formulaire d'essai", visible: visible.has(ref) } : null
+    };
+  });
+  // Un résultat (inscrite, fermée) fait à la main disparaît 45 jours après sa dernière mise à jour.
+  const shownProspects = prospects.filter((v) => isOpenProspect(v.fiche) || Date.parse(v.fiche.updatedAt) >= closedSince);
+
+  // Courriels programmés aux familles des essais ouverts (ex. la confirmation de l'essai de Jana).
+  const openRows = rowsKept.filter((r) => OPEN_STAGES.includes(r.stage) && r.parentEmail);
+  const scheduledByRef: Record<string, { sendAt: string; subject: string }> = {};
+  if (openRows.length) {
+    const pending = await rows(
+      db().from("scheduled_emails").select("to_email, send_at, subject").eq("status", "en_attente").in("to_email", [...new Set(openRows.map((r) => r.parentEmail))]).order("send_at").limit(500)
+    ).catch(() => []);
+    for (const r of openRows) {
+      const e = pending.find((x: any) => String(x.to_email).toLowerCase() === r.parentEmail.toLowerCase());
+      if (e) scheduledByRef[r.ref] = { sendAt: String(e.send_at), subject: String(e.subject ?? "") };
+    }
+  }
+
   return {
     rows: rowsKept,
     today: board.today.filter(keep),
     counts,
     contact24h: board.contact24h,
-    seasonId: seasons.find((s: any) => s.is_active)?.id ?? "automne-hiver-2026"
+    seasonId: seasons.find((s: any) => s.is_active)?.id ?? "automne-hiver-2026",
+    prospects: shownProspects,
+    ficheByRef,
+    scheduledByRef
   };
 }
 

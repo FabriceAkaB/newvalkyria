@@ -106,7 +106,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         key: "essais",
         label: "Essais",
         icon: "flask",
-        description: "Qui appeler ou relancer aujourd'hui (entonnoir des essais : contact en 24 h, offre, relances jour 3, 7, 14), les joueuses inscrites à un essai, les dates offertes et le calendrier.",
+        description: "Qui appeler ou relancer aujourd'hui (entonnoir des essais : contact en 24 h, offre, relances jour 3, 7, 14, et les filles à suivre hors plateforme), les joueuses inscrites à un essai, les dates offertes et le calendrier.",
         tabs: [
           { href: "/admin/relances/essais", label: "Entonnoir des essais" },
           { href: "/admin/saison/{saison}/essais", label: "Inscriptions aux essais" },

@@ -1,9 +1,11 @@
 import Link from "next/link";
 
 import { TrialFunnelRow } from "@/components/admin-trial-funnel";
+import { TrialProspects } from "@/components/admin-trial-prospects";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getTrialFunnel } from "@/lib/acquisition-goals-repo";
-import { OPEN_STAGES, STAGES, stageLabel, type FunnelRow } from "@/lib/trial-funnel";
+import { localDay, OPEN_STAGES, STAGES, stageLabel, type FunnelRow } from "@/lib/trial-funnel";
+import { getProspectOwners } from "@/lib/trial-prospects-repo";
 
 export const metadata = { title: "Entonnoir des essais — Admin", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -14,7 +16,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? man
  *  étape. Chaque bouton note l'étape dans le journal des relances (/admin/relances). Admin et gérante. */
 export default async function TrialFunnelPage() {
   const role = await requireAdmin();
-  const f = await getTrialFunnel();
+  const [f, owners] = await Promise.all([getTrialFunnel(), getProspectOwners()]);
+  const extra = (r: FunnelRow) => ({ fiche: f.ficheByRef[r.ref] ?? null, scheduled: f.scheduledByRef[r.ref] ?? null });
   const planHref = (r: FunnelRow) =>
     r.table === "registrations" ? `/admin/saison/${f.seasonId}/essais` : r.table === "boys_trials" ? "/admin/inscriptions-garcons" : "/admin/sport-etudes";
   const open = f.rows.filter((r) => OPEN_STAGES.includes(r.stage));
@@ -67,13 +70,15 @@ export default async function TrialFunnelPage() {
           {f.today.length ? (
             <ul className="mda-tasks">
               {f.today.map((r) => (
-                <TrialFunnelRow key={r.ref} row={r} planHref={planHref(r)} showStage={stageLabel(r.stage)} />
+                <TrialFunnelRow key={r.ref} row={r} planHref={planHref(r)} showStage={stageLabel(r.stage)} {...extra(r)} />
               ))}
             </ul>
           ) : (
             <p style={{ padding: "16px 20px", margin: 0, color: "var(--adm-text-3)" }}>Rien d&apos;autre aujourd&apos;hui : toutes les demandes ont une réponse et les relances sont à jour.</p>
           )}
         </section>
+
+        <TrialProspects items={f.prospects} owners={owners} today={localDay(new Date())} />
 
         <section className="mda-card">
           <h2 className="mda-h2">L&apos;entonnoir</h2>
@@ -113,7 +118,7 @@ export default async function TrialFunnelPage() {
             </div>
             <ul className="mda-tasks">
               {open.filter((r) => r.stage === s.id).map((r) => (
-                <TrialFunnelRow key={r.ref} row={r} planHref={planHref(r)} />
+                <TrialFunnelRow key={r.ref} row={r} planHref={planHref(r)} {...extra(r)} />
               ))}
             </ul>
           </section>
@@ -127,7 +132,7 @@ export default async function TrialFunnelPage() {
             </summary>
             <ul className="mda-tasks" style={{ borderTop: "1px solid var(--adm-line)" }} id="etape-liste-chaude">
               {results.map((r) => (
-                <TrialFunnelRow key={r.ref} row={r} planHref={null} showStage={stageLabel(r.stage)} />
+                <TrialFunnelRow key={r.ref} row={r} planHref={null} showStage={stageLabel(r.stage)} {...extra(r)} />
               ))}
             </ul>
           </details>

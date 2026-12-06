@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Mail, Phone } from "lucide-react";
+import { Check, ChevronDown, Mail, NotebookPen, Phone, Send } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -18,7 +18,21 @@ const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 const OTHER_STEPS: TrialStep[] = ["contact", "rappel", "offre", "relance-3", "relance-7", "relance-14", "absente", "liste-chaude", "refus"];
 
 /** Une ligne de l'entonnoir : qui, où elle en est, la prochaine action en un bouton et les autres étapes repliées. */
-export function TrialFunnelRow({ row, planHref, showStage }: { row: FunnelRow; planHref: string | null; showStage?: string }) {
+export function TrialFunnelRow({
+  row,
+  planHref,
+  showStage,
+  fiche,
+  scheduled
+}: {
+  row: FunnelRow;
+  planHref: string | null;
+  showStage?: string;
+  /** Fiche « fille à suivre » reliée à cet essai (suivi, par qui, essai prévu, dernière note). */
+  fiche?: { id: string; owner: string; via: string | null; trialDetail: string | null; lastNote: string | null } | null;
+  /** Courriel programmé à la famille, pas encore parti. */
+  scheduled?: { sendAt: string; subject: string } | null;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +61,7 @@ export function TrialFunnelRow({ row, planHref, showStage }: { row: FunnelRow; p
   const nextStep = next && next.step !== "planifier" ? next.step : null;
 
   return (
-    <li className="mda-task" style={{ display: "block" }}>
+    <li className="mda-task" style={{ display: "block" }} id={`essai-${row.id}`}>
       <div style={{ display: "flex", gap: 12, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, flex: "1 1 260px" }}>
           <p className="mda-task-title" style={{ fontWeight: 600 }}>
@@ -78,7 +92,36 @@ export function TrialFunnelRow({ row, planHref, showStage }: { row: FunnelRow; p
               </span>
             ))}
           </div>
-          {row.lastNote ? (
+          {fiche ? (
+            <p style={{ margin: "6px 0 0", fontSize: "0.82rem", color: "var(--adm-text-2)", display: "flex", gap: 6, alignItems: "flex-start" }}>
+              <NotebookPen size={13} aria-hidden style={{ marginTop: 3, flexShrink: 0 }} />
+              <span>
+                Suivi : {fiche.owner}
+                {fiche.via ? ` · par ${fiche.via}` : ""}
+                {fiche.trialDetail ? ` · ${fiche.trialDetail}` : ""}
+                {fiche.lastNote ? ` · « ${fiche.lastNote.length > 140 ? `${fiche.lastNote.slice(0, 139).trimEnd()}…` : fiche.lastNote} »` : ""}{" "}
+                <a
+                  href={`#fiche-${fiche.id}`}
+                  onClick={() => {
+                    const d = document.getElementById("fiches-reliees") as HTMLDetailsElement | null;
+                    if (d) d.open = true;
+                  }}
+                  style={{ color: "var(--adm-accent)" }}
+                >
+                  Voir la fiche
+                </a>
+              </span>
+            </p>
+          ) : null}
+          {scheduled ? (
+            <p style={{ margin: "4px 0 0", fontSize: "0.82rem", color: "var(--adm-text-2)", display: "flex", gap: 6, alignItems: "flex-start" }}>
+              <Send size={13} aria-hidden style={{ marginTop: 3, flexShrink: 0 }} />
+              <span>
+                Courriel programmé le {stamp(scheduled.sendAt)} : {scheduled.subject}
+              </span>
+            </p>
+          ) : null}
+          {row.lastNote && row.lastNote !== fiche?.lastNote ? (
             <p className="mda-muted" style={{ margin: "6px 0 0", fontSize: "0.8rem" }}>
               « {row.lastNote} »
             </p>
