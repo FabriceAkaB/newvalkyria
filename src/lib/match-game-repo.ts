@@ -72,6 +72,8 @@ export async function getKioskMatches(date = todayIso()): Promise<KioskMatch[]> 
   const face = await faceOf();
   for (const e of (data ?? []) as any[]) {
     if (!e.team?.name || /annul/i.test(String(e.title ?? ""))) continue;
+    // Pas un match de l'Académie (JP, 6 déc. 2026) : « Vendredi Solo » (horaire personnel de JP, cadets St-Gabriel).
+    if (/solo/i.test(String(e.team.name)) || /st-?gabriel/i.test(String(e.title ?? ""))) continue;
     const m = { date, start: String(e.start_time).slice(0, 5), end: e.end_time ? String(e.end_time).slice(0, 5) : null, location: String(e.location ?? ""), team: String(e.team.name), opponent: e.opponent ?? null };
     const activityId = await matchActivityFor(m).catch(() => null);
     if (activityId && !out.some((x) => x.activityId === activityId)) out.push({ activityId, ...m, opponent: face(activityId)?.opponent ?? (isUnknownOpponent(m.opponent) ? null : m.opponent), opponentLogo: face(activityId)?.logo ?? null });

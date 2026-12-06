@@ -17,7 +17,12 @@ export default async function KioskHome() {
   await requireAdmin({ roles: ["admin", "gerante", "borne"] });
   const [practices, matches] = await Promise.all([getKioskPractices(), getKioskMatches().catch(() => [])]);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
-  const dayLabel = (iso: string) => (iso === today ? "Aujourd'hui" : new Date(`${iso}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" }));
+  const longDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
+  const tomorrow = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  // L'en-tête montre toujours aujourd'hui (JP, 6 déc. 2026) ; les pratiques d'un autre jour sont sous leur propre titre.
+  const practicesDay = practices[0]?.date ?? today;
+  const later = practicesDay !== today;
+  const laterTitle = practicesDay === tomorrow ? `Demain · ${longDay(practicesDay)}` : longDay(practicesDay).replace(/^./, (c) => c.toUpperCase());
 
   return (
     <>
@@ -25,8 +30,8 @@ export default async function KioskHome() {
       <div className="admin-content">
         <div className="admin-section mda" style={{ maxWidth: 720 }}>
           <header>
-            <p className="mda-eyebrow" style={{ textTransform: "none" }}>{practices[0] ? dayLabel(practices[0].date) : "Aujourd'hui"}</p>
-            <h1 className="mda-h1">Pratiques du jour</h1>
+            <p className="mda-eyebrow" style={{ textTransform: "none" }}>Aujourd&apos;hui · {longDay(today)}</p>
+            <h1 className="mda-h1">{matches.length > 0 && (later || practices.length === 0) ? "Match du jour" : "Pratiques du jour"}</h1>
             <p className="mda-lead">Ouvre la pratique pendant que tu as du réseau. Ensuite, le plan, les diapos, le sondage des filles et le tournoi restent dans la page, même hors réseau : ne la ferme pas.</p>
           </header>
           {matches.length > 0 && (
@@ -53,7 +58,13 @@ export default async function KioskHome() {
                   </div>
                 </div>
               ))}
-              {practices.length > 0 && <h2 style={{ margin: "8px 0 0", fontSize: "1.05rem", fontWeight: 600, color: "var(--adm-text)" }}>Pratiques</h2>}
+              {practices.length > 0 && !later && <h2 style={{ margin: "8px 0 0", fontSize: "1.05rem", fontWeight: 600, color: "var(--adm-text)" }}>Pratiques</h2>}
+            </div>
+          )}
+          {practices.length > 0 && later && (
+            <div style={{ borderTop: "1px solid var(--adm-line)", paddingTop: 16, marginBottom: 12 }}>
+              <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 600, color: "var(--adm-text)" }}>{laterTitle}</h2>
+              <p style={{ margin: "2px 0 0", color: "var(--adm-text-2)" }}>Aucune pratique aujourd&apos;hui : voici les prochaines.</p>
             </div>
           )}
           {practices.length === 0 && matches.length > 0 ? null : practices.length === 0 ? (
