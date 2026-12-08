@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Crown, RefreshCw, Shuffle, Timer, Trophy, UserPlus } from "lucide-react";
+import { Crown, Plus, RefreshCw, Shuffle, Timer, Trophy, UserPlus, X } from "lucide-react";
 
 import { colorHex } from "@/lib/practice-teams-core";
 import {
   buildSchedule,
+  captainBonusOf,
   captainCounts,
   champion,
   defaultFields,
@@ -13,12 +14,16 @@ import {
   FINISHES,
   formatLabel,
   formTournamentTeams,
+  idealMatchMin,
+  MAX_TEAMS,
   outcome,
   pastTeamsByDate,
   poolDone,
   resolveSlot,
   standings,
-  teamPlan,
+  teamCountFor,
+  teamDisplayName,
+  teamSizesLabel,
   teamStrength,
   TOURNAMENT_COLORS,
   TOURNAMENT_FORMATS,
@@ -27,6 +32,7 @@ import {
   type ScheduledMatch,
   type TournamentFinish,
   type TournamentFormat,
+  type TournamentGuest,
   type TournamentSettings,
   type TournamentTeam
 } from "@/lib/practice-tournament";
@@ -191,7 +197,13 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
   const [duration, setDuration] = useState(30);
   const [fields, setFields] = useState<number | null>(null);
   const [changeover, setChangeover] = useState(1);
-  const [rounds, setRounds] = useState<1 | 2>(1);
+  const [rounds, setRounds] = useState(0);
+  const [teamMode, setTeamMode] = useState<"format" | "nombre">("format");
+  const [teamCount, setTeamCount] = useState(4);
+  const [subs, setSubs] = useState(0);
+  const [captainBonus, setCaptainBonus] = useState(1);
+  const [guests, setGuests] = useState<TournamentGuest[]>([]);
+  const [guestName, setGuestName] = useState("");
 
   const [editing, setEditing] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -300,7 +312,9 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
   }, [clock]);
 
   const players = useMemo(() => ctx?.players ?? [], [ctx]);
-  const nameOf = useMemo(() => new Map(players.map((p) => [p.id, p.name])), [players]);
+  // Joueuses ajoutées à la main : celles du tournoi en cours, sinon celles des réglages.
+  const allGuests = useMemo(() => state?.guests ?? guests, [state, guests]);
+  const nameOf = useMemo(() => new Map([...players.map((p) => [p.id, p.name] as const), ...allGuests.map((g) => [g.id, g.name] as const)]), [players, allGuests]);
   const ratingOf = useMemo(() => new Map(players.map((p) => [p.id, p.rating])), [players]);
 
   if (loadError) return <div className="tn"><style>{CSS}</style><div className="tn-card"><p className="tn-sub">{loadError}</p></div></div>;
@@ -311,17 +325,37 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
 
   /* ── Réglages : nouveau tournoi ── */
   if (!state) {
-    const here = players.filter((p) => present.has(p.id));
-    const plan = teamPlan(here.length, format);
+    const here = [...players.filter((p) => present.has(p.id)), ...guests.filter((g) => present.has(g.id)).map((g) => ({ id: g.id, name: g.name, rating: null, absent: false }))];
+    const teamOpts = teamMode === "nombre" ? { teamCount } : { subs };
+    const plan = { teams: teamCountFor(here.length, format, teamOpts) };
     const f = fields ?? defaultFields(plan.teams);
-    const settings: TournamentSettings = { format, finish: finishFor(plan.teams, finish), durationMin: duration, fields: f, changeoverMin: changeover, rounds };
+    const settings: TournamentSettings = {
+      format,
+      finish: finishFor(plan.teams, finish),
+      durationMin: duration,
+      fields: f,
+      changeoverMin: changeover,
+      rounds,
+      teamCount: teamMode === "nombre" ? teamCount : null,
+      subs: teamMode === "nombre" ? 0 : subs,
+      captainBonus
+    };
     const preview = plan.teams >= 2 ? buildSchedule(plan.teams, settings) : null;
     const poolCount = preview?.matches.filter((m) => m.phase === "poule").length ?? 0;
     const start = () => {
-      const teams = formTournamentTeams(here.map((p) => ({ id: p.id, rating: p.rating })), format, ctx.history, Date.now());
-      commit({ settings, teams, results: {}, present: here.map((p) => p.id), updatedAt: null }, true);
+      const teams = formTournamentTeams(here.map((p) => ({ id: p.id, rating: p.rating })), format, ctx.history, Date.now(), teamOpts);
+      commit({ settings, teams, results: {}, present: here.map((p) => p.id), guests: guests.filter((g) => present.has(g.id)), updatedAt: null }, true);
       setEditing(false);
     };
+    const addGuest = () => {
+      const name = guestName.replace(/\s+/g, " ").trim().slice(0, 40);
+      if (!name || guests.length >= 10) return;
+      const id = `invite-${Math.random().toString(36).slice(2, 10)}`;
+      setGuests((g) => [...g, { id, name }]);
+      setPresent((s) => new Set(s).add(id));
+      setGuestName("");
+    };
+    const maxFields = Math.max(3, Math.min(8, Math.floor(plan.teams / 2)));
     return (
       <div className="tn">
         <style>{CSS}</style>
@@ -334,7 +368,7 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
           <div style={{ display: "grid", gap: 8 }}>
             <p className="tn-label">Qui est là ? {here.length} fille{here.length > 1 ? "s" : ""} (touche une fille pour l&apos;enlever ou la remettre)</p>
             <div className="tn-seg">
-              {players.map((p) => (
+              {[...players, ...guests].map((p) => (
                 <button
                   key={p.id}
                   type="button"
@@ -353,6 +387,26 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
                 </button>
               ))}
             </div>
+            <form
+              style={{ display: "flex", gap: 6, flexWrap: "wrap" }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                addGuest();
+              }}
+            >
+              <input
+                className="tn-input"
+                style={{ width: 220, textAlign: "left", fontWeight: 500, padding: "0 12px" }}
+                placeholder="Ajouter une joueuse (prénom)"
+                aria-label="Prénom de la joueuse à ajouter"
+                value={guestName}
+                maxLength={40}
+                onChange={(e) => setGuestName(e.target.value)}
+              />
+              <button type="submit" className="tn-ghost" disabled={!guestName.trim() || guests.length >= 10}>
+                <Plus size={16} aria-hidden /> Ajouter
+              </button>
+            </form>
           </div>
 
           <div style={{ display: "grid", gap: 8 }}>
@@ -362,6 +416,42 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
                 <button key={x} type="button" aria-pressed={format === x} onClick={() => setFormat(x)}>{formatLabel(x)}</button>
               ))}
             </div>
+          </div>
+
+          <div style={{ display: "grid", gap: 8 }}>
+            <p className="tn-label">Les équipes</p>
+            <div className="tn-seg">
+              <button type="button" aria-pressed={teamMode === "format"} onClick={() => setTeamMode("format")}>Selon le format</button>
+              <button type="button" aria-pressed={teamMode === "nombre"} onClick={() => setTeamMode("nombre")}>Nombre d&apos;équipes</button>
+            </div>
+            {teamMode === "format" ? (
+              <div style={{ display: "grid", gap: 6 }}>
+                <span className="tn-label" style={{ fontWeight: 500 }}>Remplaçantes sur le banc par équipe</span>
+                <div className="tn-seg">
+                  {[0, 1, 2].map((n) => (
+                    <button key={n} type="button" aria-pressed={subs === n} onClick={() => setSubs(n)}>{n === 0 ? "Aucune" : n}</button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                <input
+                  className="tn-input"
+                  type="number"
+                  inputMode="numeric"
+                  min={2}
+                  max={MAX_TEAMS}
+                  aria-label="Nombre d'équipes"
+                  value={teamCount}
+                  onChange={(e) => setTeamCount(Math.max(2, Math.min(MAX_TEAMS, Math.round(Number(e.target.value)) || 2)))}
+                />
+                <span className="tn-seg">
+                  {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                    <button key={n} type="button" aria-pressed={teamCount === n} onClick={() => setTeamCount(n)}>{n}</button>
+                  ))}
+                </span>
+              </div>
+            )}
           </div>
 
           <div style={{ display: "grid", gap: 8 }}>
@@ -377,9 +467,9 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
             <label style={{ display: "grid", gap: 6 }}>
               <span className="tn-label">Durée du tournoi (minutes)</span>
               <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <input className="tn-input" type="number" inputMode="numeric" min={4} max={180} value={duration} onChange={(e) => setDuration(Math.max(0, Number(e.target.value) || 0))} />
+                <input className="tn-input" type="number" inputMode="numeric" min={4} max={180} value={duration} onChange={(e) => setDuration(Math.max(0, Math.min(180, Number(e.target.value) || 0)))} />
                 <span className="tn-seg">
-                  {[15, 20, 25, 30, 40].map((m) => (
+                  {[15, 20, 30, 45, 60, 90].map((m) => (
                     <button key={m} type="button" aria-pressed={duration === m} onClick={() => setDuration(m)}>{m}</button>
                   ))}
                 </span>
@@ -391,7 +481,7 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
             <div style={{ display: "grid", gap: 6 }}>
               <span className="tn-label">Matchs en même temps (terrains)</span>
               <div className="tn-seg">
-                {[1, 2, 3].map((n) => (
+                {Array.from({ length: maxFields }, (_, i) => i + 1).map((n) => (
                   <button key={n} type="button" aria-pressed={f === n} onClick={() => setFields(n)}>{n}</button>
                 ))}
               </div>
@@ -407,8 +497,18 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
             <div style={{ display: "grid", gap: 6 }}>
               <span className="tn-label">Chaque équipe affronte les autres</span>
               <div className="tn-seg">
-                <button type="button" aria-pressed={rounds === 1} onClick={() => setRounds(1)}>1 fois</button>
-                <button type="button" aria-pressed={rounds === 2} onClick={() => setRounds(2)}>2 fois</button>
+                <button type="button" aria-pressed={rounds === 0} onClick={() => setRounds(0)}>Selon la durée</button>
+                {[1, 2, 3].map((n) => (
+                  <button key={n} type="button" aria-pressed={rounds === n} onClick={() => setRounds(n)}>{n} fois</button>
+                ))}
+              </div>
+            </div>
+            <div style={{ display: "grid", gap: 6 }}>
+              <span className="tn-label">Meilleure capitaine de chaque match</span>
+              <div className="tn-seg">
+                {[0, 1, 2].map((n) => (
+                  <button key={n} type="button" aria-pressed={captainBonus === n} onClick={() => setCaptainBonus(n)}>{n === 0 ? "Pas de points" : `+${n} point${n > 1 ? "s" : ""}`}</button>
+                ))}
               </div>
             </div>
           </div>
@@ -416,14 +516,16 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
           {plan.teams >= 2 && preview ? (
             <div style={{ display: "grid", gap: 6, padding: "12px 14px", borderRadius: 12, background: "var(--t-surface-2)" }}>
               <p style={{ margin: 0, fontWeight: 700 }}>
-                {plan.teams} équipes de {Math.floor(here.length / plan.teams)}
-                {plan.jokers ? ` · ${plan.jokers} équipe${plan.jokers > 1 ? "s" : ""} avec une joker (une fille de plus)` : ""}
-                {plan.short ? ` · ${plan.short} équipe${plan.short > 1 ? "s" : ""} avec une fille de moins` : ""}
+                {plan.teams} équipes · {teamSizesLabel(here.length, plan.teams, format)}
               </p>
               <p className="tn-sub">
                 {poolCount} match{poolCount > 1 ? "s" : ""} de classement
+                {preview.legs > 1 ? ` (chaque équipe affronte les autres ${preview.legs} fois)` : ""}
                 {settings.finish === "finale" ? " + la finale" : settings.finish === "demi-finales" ? " + demi-finales et finale" : ""} · {preview.waves} manche{preview.waves > 1 ? "s" : ""} · <strong style={{ color: "var(--t-text)" }}>matchs de {minLabel(preview.matchMin)}</strong>
               </p>
+              {rounds === 0 && preview.legs === 1 && preview.matchMin > idealMatchMin(format) * 2 ? (
+                <p className="tn-sub" style={{ fontSize: "0.82rem" }}>Matchs longs : ajoute « Demi-finales et finale » ou moins de terrains pour plus de matchs.</p>
+              ) : null}
               {preview.tooShort ? <p className="tn-note">Trop court : moins de 2 minutes par match. Allonge le tournoi, ajoute un terrain ou joue 1 fois.</p> : null}
             </div>
           ) : (
@@ -446,12 +548,47 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
   const s = state.settings;
   const teams = state.teams;
   const schedule = buildSchedule(teams.length, s);
-  const table = standings(teams.length, schedule.matches, state.results);
+  const bonusPts = captainBonusOf(s);
+  const table = standings(teams.length, schedule.matches, state.results, bonusPts);
   const done = poolDone(schedule.matches, state.results);
   const champ = champion(schedule.matches, state.results, table);
   const teamOf = (i: number | null) => (i == null ? null : teams[i] ?? null);
 
-  const setTeams = (next: TournamentTeam[]) => commit({ ...state, teams: next.map((t) => ({ ...t, label: t.color, joker: t.members.length > s.format })) });
+  const setTeams = (next: TournamentTeam[], extra: Partial<TournamentState> = {}) => {
+    const members = new Set(next.flatMap((t) => t.members));
+    // Une fille mise dans une équipe compte comme présente ; une fille retirée ne l'est plus.
+    const present = [...new Set([...state.present.filter((p) => members.has(p)), ...members])];
+    commit({ ...state, ...extra, present, teams: next.map((t) => ({ ...t, label: t.color, joker: t.members.length > s.format })) });
+  };
+  const label = (i: number) => teamDisplayName(teams, i, s.format, (id) => nameOf.get(id));
+  const placed = new Set(teams.flatMap((t) => t.members));
+  const bench = [...players.map((p) => ({ id: p.id, name: p.name })), ...allGuests].filter((p) => !placed.has(p.id));
+  const removeMember = (ti: number, m: string) => {
+    const next = teams.map((t, i) => (i === ti ? { ...t, members: t.members.filter((x) => x !== m), captain: t.captain === m ? t.members.find((x) => x !== m) ?? null : t.captain } : t));
+    setTeams(next);
+    if (picked === m) setPicked(null);
+  };
+  const addTeam = () => {
+    if (teams.length >= MAX_TEAMS) return;
+    if (Object.keys(state.results).length && !window.confirm("Ajouter une équipe change qui affronte qui : les scores déjà entrés seront effacés. On continue ?")) return;
+    const used = new Set(teams.map((t) => t.color));
+    const color = TOURNAMENT_COLORS.find((c) => !used.has(c)) ?? TOURNAMENT_COLORS[teams.length % TOURNAMENT_COLORS.length];
+    setTeams([...teams, { label: color, color, members: [], captain: null, joker: false }], { results: {} });
+  };
+  const removeTeam = (ti: number) => {
+    if (teams.length <= 2) return;
+    if (Object.keys(state.results).length && !window.confirm("Retirer cette équipe change qui affronte qui : les scores déjà entrés seront effacés. On continue ?")) return;
+    setTeams(teams.filter((_, i) => i !== ti), { results: {} });
+  };
+  const addGuestLive = () => {
+    const name = guestName.replace(/\s+/g, " ").trim().slice(0, 40);
+    const list = state.guests ?? [];
+    if (!name || list.length >= 10) return;
+    const id = `invite-${Math.random().toString(36).slice(2, 10)}`;
+    commit({ ...state, guests: [...list, { id, name }] });
+    setGuestName("");
+    setPicked(id);
+  };
   const setResult = (id: string, r: MatchResult) => commit({ ...state, results: { ...state.results, [id]: r } });
 
   const swap = (id: string) => {
@@ -470,6 +607,7 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
     const next = teams.map((t, i) => ({ ...t, members: i === ti ? [...t.members.filter((m) => m !== picked), picked] : t.members.filter((m) => m !== picked) }));
     next.forEach((t) => {
       if (t.captain && !t.members.includes(t.captain)) t.captain = t.members[0] ?? null;
+      if (!t.captain && t.members.length) t.captain = t.members[0];
     });
     setTeams(next);
     setPicked(null);
@@ -484,8 +622,9 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
   };
   const reshuffle = () => {
     if (Object.keys(state.results).length && !window.confirm("Refaire les équipes efface les scores déjà entrés. On continue ?")) return;
-    const here = players.filter((p) => state.present.includes(p.id));
-    commit({ ...state, teams: formTournamentTeams(here.map((p) => ({ id: p.id, rating: p.rating })), s.format, ctx.history, Date.now()), results: {} }, true);
+    const here = [...players.filter((p) => state.present.includes(p.id)), ...(state.guests ?? []).filter((g) => state.present.includes(g.id)).map((g) => ({ id: g.id, rating: null }))];
+    const opts = s.teamCount ? { teamCount: s.teamCount } : { subs: s.subs ?? 0 };
+    commit({ ...state, teams: formTournamentTeams(here.map((p) => ({ id: p.id, rating: p.rating })), s.format, ctx.history, Date.now(), opts), results: {} }, true);
   };
   const restart = () => {
     if (!window.confirm("Recommencer un nouveau tournoi ? Les scores de celui-ci seront effacés (les équipes restent dans l'historique).")) return;
@@ -496,6 +635,11 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
     setChangeover(s.changeoverMin);
     setRounds(s.rounds);
     setFields(s.fields);
+    setTeamMode(s.teamCount ? "nombre" : "format");
+    if (s.teamCount) setTeamCount(s.teamCount);
+    setSubs(s.subs ?? 0);
+    setCaptainBonus(captainBonusOf(s));
+    setGuests(state.guests ?? []);
     commit(null, true);
   };
 
@@ -507,7 +651,7 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
     return t ? (
       <>
         <Dot color={t.color} />
-        <span className="n">{t.label}</span>
+        <span className="n">{label(i as number)}</span>
         {provisional ? <span style={{ fontWeight: 500, fontSize: "0.75rem", color: "var(--t-text-3)" }}>(pour l&apos;instant)</span> : null}
       </>
     ) : (
@@ -524,16 +668,21 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
     const o = outcome(r);
     const knockout = m.phase !== "poule";
     const tie = knockout && r.a != null && r.b != null && r.a === r.b;
-    const tap = (w: "a" | "b" | "nul") => setResult(m.id, { a: r.a, b: r.b, winner: r.winner === w ? null : w });
+    const tap = (w: "a" | "b" | "nul") => setResult(m.id, { ...r, winner: r.winner === w ? null : w });
     const score = (side: "a" | "b", v: string) => {
       const n = v === "" ? null : Math.max(0, Math.min(99, Math.round(Number(v)) || 0));
       setResult(m.id, { ...r, [side]: n, winner: null });
     };
+    const capOf = (i: number | null) => {
+      const t = teamOf(i);
+      return t?.captain ? nameOf.get(t.captain) ?? null : null;
+    };
+    const pickCaptain = (side: "a" | "b") => setResult(m.id, { ...r, bestCaptain: r.bestCaptain === side ? null : side });
     return (
       <div className="tn-match">
         <p className="tn-label" style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
           <span>{m.phase === "poule" ? `Match ${index}` : PHASE_TITLE[m.phase]}{schedule.waves && s.fields > 1 ? ` · terrain ${m.field}` : ""}</span>
-          {o ? <span style={{ color: "var(--t-good)" }}>{o === "nul" ? "Nul" : `Victoire : ${teamOf(o === "a" ? a : b)?.label ?? ""}`}</span> : null}
+          {o ? <span style={{ color: "var(--t-good)" }}>{o === "nul" ? "Nul" : `Victoire : ${(o === "a" ? a : b) != null ? label((o === "a" ? a : b) as number) : ""}`}</span> : null}
         </p>
         <div className="tn-row">
           <button type="button" className="tn-team-btn ta" data-win={o === "a"} disabled={!ready} onClick={() => tap("a")} aria-label={`${teamOf(a)?.label ?? "Équipe"} gagne`}>
@@ -550,6 +699,21 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
           <button type="button" className="tn-nul" aria-pressed={o === "nul"} disabled={!ready} onClick={() => tap("nul")}>Match nul</button>
         ) : tie && !r.winner ? (
           <p className="tn-note" style={{ textAlign: "center" }}>Égalité : touche l&apos;équipe qui gagne aux tirs au but.</p>
+        ) : null}
+        {ready && s.format > 1 && (capOf(a) || capOf(b)) ? (
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", justifyContent: "center" }}>
+            <span className="tn-label" style={{ fontWeight: 500 }}>
+              Meilleure capitaine{!knockout && bonusPts ? ` (+${bonusPts} pt${bonusPts > 1 ? "s" : ""})` : knockout ? " (pour l'honneur)" : ""} :
+            </span>
+            {(["a", "b"] as const).map((side) => {
+              const who = capOf(side === "a" ? a : b);
+              return who ? (
+                <button key={side} type="button" className="tn-nul" aria-pressed={r.bestCaptain === side} onClick={() => pickCaptain(side)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Crown size={14} aria-hidden /> {who}
+                </button>
+              ) : null;
+            })}
+          </div>
         ) : null}
       </div>
     );
@@ -593,7 +757,7 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
 
       {champTeam ? (
         <div className="tn-banner" role="status">
-          <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "1.2rem", fontWeight: 800 }}><Trophy size={22} aria-hidden /> Championnes : {champTeam.label}</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "1.2rem", fontWeight: 800 }}><Trophy size={22} aria-hidden /> {s.format === 1 ? "Championne" : "Championnes"} : {label(champ as number)}</span>
           <span>{champTeam.members.map((m) => nameOf.get(m) ?? "?").join(", ")}</span>
         </div>
       ) : null}
@@ -602,7 +766,7 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
         <div>
           <h3 className="tn-h" style={{ fontSize: "1.05rem" }}>Les équipes</h3>
           {editing ? (
-            <p className="tn-sub">Touche une fille, puis une fille d&apos;une autre équipe pour les échanger, ou le nom d&apos;une équipe pour l&apos;y envoyer. Touche la pastille pour changer la couleur.</p>
+            <p className="tn-sub">Touche une fille, puis une fille d&apos;une autre équipe pour les échanger, ou le nom d&apos;une équipe pour l&apos;y envoyer. Touche la pastille pour changer la couleur, le X pour retirer une fille.</p>
           ) : null}
         </div>
         <div className="tn-teams">
@@ -613,12 +777,16 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
                 <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "space-between" }}>
                   {editing ? (
                     <button type="button" className="tn-member" style={{ width: "auto", margin: 0, fontWeight: 700 }} onClick={() => (picked ? moveTo(ti) : nextColor(ti))}>
-                      <Dot color={t.color} /> {t.label}
+                      <Dot color={t.color} /> {label(ti)}
                     </button>
                   ) : (
-                    <span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><Dot color={t.color} /> {t.label}</span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700 }}><Dot color={t.color} /> {label(ti)}</span>
                   )}
-                  {t.joker ? <span className="tn-pill">+1 joker</span> : null}
+                  {t.members.length > s.format ? (
+                    <span className="tn-pill">+{t.members.length - s.format} sur le banc</span>
+                  ) : t.members.length && t.members.length < s.format ? (
+                    <span className="tn-pill">{s.format - t.members.length} de moins</span>
+                  ) : null}
                 </div>
                 <ul>
                   {[...t.members].sort((x, y) => Number(y === t.captain) - Number(x === t.captain)).map((m) => (
@@ -627,6 +795,9 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
                         <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
                           <button type="button" className="tn-member" data-picked={picked === m} onClick={() => swap(m)}>
                             {nameOf.get(m) ?? "?"}
+                          </button>
+                          <button type="button" className="tn-ghost danger" style={{ minHeight: 32, padding: "0 8px" }} aria-label={`Retirer ${nameOf.get(m) ?? "cette fille"}`} title="Retirer" onClick={() => removeMember(ti, m)}>
+                            <X size={14} aria-hidden />
                           </button>
                           <button
                             type="button"
@@ -650,10 +821,52 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
                   ))}
                 </ul>
                 {strength != null ? <p className="tn-label" style={{ fontWeight: 500 }}>Force moyenne {String(strength).replace(".", ",")} sur 5</p> : null}
+                {editing && !t.members.length && teams.length > 2 ? (
+                  <button type="button" className="tn-ghost danger" style={{ justifySelf: "start", minHeight: 36 }} onClick={() => removeTeam(ti)}>Retirer cette équipe</button>
+                ) : null}
               </div>
             );
           })}
         </div>
+        {editing ? (
+          <div style={{ display: "grid", gap: 8, padding: "12px 14px", borderRadius: 12, background: "var(--t-surface-2)" }}>
+            <p className="tn-label">Pas dans une équipe : touche une fille, puis le nom d&apos;une équipe</p>
+            {bench.length ? (
+              <div className="tn-seg">
+                {bench.map((p) => (
+                  <button key={p.id} type="button" className="tn-chip" aria-pressed={picked === p.id} onClick={() => setPicked(picked === p.id ? null : p.id)} style={{ textDecoration: "none" }}>
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="tn-sub" style={{ fontSize: "0.85rem" }}>Toutes les filles sont dans une équipe.</p>
+            )}
+            <form
+              style={{ display: "flex", gap: 6, flexWrap: "wrap" }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                addGuestLive();
+              }}
+            >
+              <input
+                className="tn-input"
+                style={{ width: 220, textAlign: "left", fontWeight: 500, padding: "0 12px" }}
+                placeholder="Ajouter une joueuse (prénom)"
+                aria-label="Prénom de la joueuse à ajouter"
+                value={guestName}
+                maxLength={40}
+                onChange={(e) => setGuestName(e.target.value)}
+              />
+              <button type="submit" className="tn-ghost" disabled={!guestName.trim()}>
+                <Plus size={16} aria-hidden /> Ajouter
+              </button>
+              <button type="button" className="tn-ghost" disabled={teams.length >= MAX_TEAMS} onClick={addTeam}>
+                <Plus size={16} aria-hidden /> Ajouter une équipe
+              </button>
+            </form>
+          </div>
+        ) : null}
         <div style={{ padding: "12px 14px", borderRadius: 12, background: "var(--t-accent-soft)" }}>
           <p className="tn-label" style={{ color: "var(--t-accent)" }}>Ce qu&apos;on demande aux capitaines{ctx.theme ? ` · thème : ${ctx.theme}` : ""}</p>
           <p style={{ margin: "4px 0 0", fontWeight: 600 }}>{ctx.captainTask}</p>
@@ -672,7 +885,7 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
               <div className="tn-wave-head">
                 <p className="tn-label" style={{ fontSize: "0.85rem" }}>
                   {minLabel(first.start)} à {minLabel(first.end)}
-                  {first.phase === "poule" && rest.length ? ` · au repos : ${rest.map((i) => teams[i]?.label).join(", ")}` : ""}
+                  {first.phase === "poule" && rest.length ? ` · au repos : ${rest.map((i) => label(i)).join(", ")}` : ""}
                 </p>
                 <button type="button" className="tn-ghost" style={{ minHeight: 36 }} onClick={() => { setNow(Date.now()); setClock({ wave: w, endsAt: Date.now() + schedule.matchMin * 60000 }); }}>
                   <Timer size={15} aria-hidden /> Chrono {minLabel(schedule.matchMin)}
@@ -697,6 +910,7 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
                 <th className="r">N</th>
                 <th className="r">D</th>
                 <th className="r">Diff.</th>
+                {bonusPts ? <th className="r" title="Points de la meilleure capitaine">Cap.</th> : null}
                 <th className="r">Pts</th>
               </tr>
             </thead>
@@ -704,19 +918,22 @@ export function PracticeTournament({ endpoint, query = "", initial = null, title
               {table.map((row, i) => (
                 <tr key={row.team}>
                   <td>{i + 1}</td>
-                  <td><span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 600 }}><Dot color={teams[row.team]?.color} /> {teams[row.team]?.label}</span></td>
+                  <td><span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 600 }}><Dot color={teams[row.team]?.color} /> {label(row.team)}</span></td>
                   <td className="r">{row.played}</td>
                   <td className="r">{row.won}</td>
                   <td className="r">{row.drawn}</td>
                   <td className="r">{row.lost}</td>
                   <td className="r">{row.diff > 0 ? `+${row.diff}` : row.diff}</td>
+                  {bonusPts ? <td className="r">{row.bonus ? `+${row.bonus}` : 0}</td> : null}
                   <td className="r" style={{ fontWeight: 800 }}>{row.points}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="tn-sub" style={{ fontSize: "0.8rem" }}>Victoire = 2 points · Nul = 1 point · Défaite = 0. Égalité départagée par la différence de buts, puis les buts marqués.</p>
+        <p className="tn-sub" style={{ fontSize: "0.8rem" }}>
+          Victoire = 2 points · Nul = 1 point · Défaite = 0{bonusPts ? ` · Meilleure capitaine du match = +${bonusPts} point${bonusPts > 1 ? "s" : ""} à son équipe` : ""}. Égalité départagée par la différence de buts, puis les buts marqués.
+        </p>
         <button
           type="button"
           className="tn-ghost danger"

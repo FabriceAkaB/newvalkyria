@@ -4,7 +4,7 @@ import { QUICK_CRITERIA } from "@/lib/coach-report";
 import { captainTaskFor, type PastTeam } from "@/lib/practice-teams-core";
 import { getTeamHistory, saveTeams } from "@/lib/practice-teams-repo";
 import { getSurveyData } from "@/lib/practice-survey-repo";
-import { parseResult, parseSettings, TOURNAMENT_COLORS, type Results, type TournamentSettings, type TournamentTeam } from "@/lib/practice-tournament";
+import { isGuestId, MAX_TEAMS, parseGuests, parseResult, parseSettings, TOURNAMENT_COLORS, type Results, type TournamentGuest, type TournamentSettings, type TournamentTeam } from "@/lib/practice-tournament";
 import { SEASON_DB_ID } from "@/lib/season-2027-db-map";
 import { getThemeForDate } from "@/lib/season-themes-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -23,6 +23,8 @@ export interface TournamentState {
   teams: TournamentTeam[];
   results: Results;
   present: string[];
+  /** Joueuses ajoutées à la main (pas sur la liste de la pratique). */
+  guests?: TournamentGuest[];
   updatedAt: string | null;
 }
 
@@ -56,7 +58,7 @@ export async function ratingsOf(ids: string[]): Promise<Map<string, number>> {
 }
 
 const toState = (row: any): TournamentState | null =>
-  row ? { settings: row.settings, teams: row.teams ?? [], results: row.results ?? {}, present: row.present ?? [], updatedAt: row.updated_at ?? null } : null;
+  row ? { settings: parseSettings(row.settings) ?? row.settings, teams: row.teams ?? [], results: row.results ?? {}, present: row.present ?? [], guests: parseGuests(row.settings?.guests), updatedAt: row.updated_at ?? null } : null;
 
 export async function getTournament(activityId: string): Promise<TournamentState | null> {
   const { data, error } = await db().from("practice_tournaments").select("*").eq("activity_id", activityId).maybeSingle();
@@ -104,9 +106,11 @@ export async function saveTournament(activityId: string, raw: unknown, by: strin
   if (!settings) throw new Error("Réglages du tournoi invalides.");
   const data = await getSurveyData(activityId);
   if (!data) throw new Error("Pratique introuvable.");
-  const known = new Set(data.roster.map((p) => p.registrationId));
+  const guests = parseGuests(body.guests);
+  const roster = new Set(data.roster.map((p) => p.registrationId));
+  const known = new Set([...roster, ...guests.map((g) => g.id)]);
   const used = new Set<string>();
-  const teams: TournamentTeam[] = (Array.isArray(body.teams) ? body.teams : []).slice(0, 12).map((t: any, i: number) => {
+  const teams: TournamentTeam[] = (Array.isArray(body.teams) ? body.teams : []).slice(0, MAX_TEAMS).map((t: any, i: number) => {
     const members = (Array.isArray(t?.members) ? t.members : []).filter((m: unknown): m is string => typeof m === "string" && known.has(m) && !used.has(m));
     members.forEach((m: string) => used.add(m));
     const color = TOURNAMENT_COLORS.includes(String(t?.color)) ? String(t.color) : TOURNAMENT_COLORS[i % TOURNAMENT_COLORS.length];
@@ -122,7 +126,8 @@ export async function saveTournament(activityId: string, raw: unknown, by: strin
   const before = await getTournament(activityId);
   const theme = typeof body.theme === "string" ? body.theme.slice(0, 200) : null;
   const captainTask = captainTaskFor(theme);
-  const row = { activity_id: activityId, settings, teams, results, present, theme, captain_task: captainTask, updated_by: by, updated_at: new Date().toISOString() };
+  // Les joueuses ajoutées à la main sont gardées avec les réglages (pas de nouvelle colonne).
+  const row = { activity_id: activityId, settings: { ...settings, guests }, teams, results, present, theme, captain_task: captainTask, updated_by: by, updated_at: new Date().toISOString() };
   const { error } = await db()
     .from("practice_tournaments")
     .upsert(before ? row : { ...row, created_by: by }, { onConflict: "activity_id" });
@@ -132,7 +137,11 @@ export async function saveTournament(activityId: string, raw: unknown, by: strin
     await saveTeams(
       activityId,
       "equipe",
-      teams.filter((t) => t.members.length).map((t) => ({ label: t.label, members: t.members, captain: t.captain, captainTask, color: t.color })),
+      // Historique de qui était avec qui : seulement les filles de la liste (une invitée n'a pas de dossier).
+      teams
+        .map((t) => ({ ...t, members: t.members.filter((m) => roster.has(m) && !isGuestId(m)) }))
+        .filter((t) => t.members.length)
+        .map((t) => ({ label: t.label, members: t.members, captain: t.captain && t.members.includes(t.captain) ? t.captain : null, captainTask, color: t.color })),
       by
     );
   }

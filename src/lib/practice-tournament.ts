@@ -7,7 +7,8 @@
 
 import { captainTaskFor, makeGroups, matchups, pickCaptains, TEAM_COLORS, type PastTeam } from "@/lib/practice-teams-core";
 
-export const TOURNAMENT_FORMATS = [3, 4, 5, 6] as const;
+/** 1 contre 1 jusqu'à 6 contre 6 (JP, 8 déc. 2026 : aussi le 1 contre 1 et le 2 contre 2). */
+export const TOURNAMENT_FORMATS = [1, 2, 3, 4, 5, 6] as const;
 export type TournamentFormat = (typeof TOURNAMENT_FORMATS)[number];
 export const formatLabel = (f: number) => `${f} contre ${f}`;
 
@@ -33,16 +34,30 @@ export interface TournamentSettings {
   fields: number;
   /** Temps de changement entre deux matchs, en minutes. */
   changeoverMin: number;
-  /** 1 = chaque équipe affronte chaque autre une fois ; 2 = aller-retour. */
-  rounds: 1 | 2;
+  /** Combien de fois chaque équipe affronte chaque autre (1 à 4) ; 0 = automatique : autant de fois que la durée
+   *  le permet avec des matchs d'au moins `idealMatchMin` (JP, 8 déc. 2026 : un tournoi de 60 ou 90 minutes). */
+  rounds: number;
+  /** Nombre d'équipes choisi à la main (JP, 8 déc. 2026 : « on veut 7 équipes ») ; null = d'après le format. */
+  teamCount?: number | null;
+  /** Remplaçantes sur le banc par équipe quand le site forme les équipes d'après le format (0 à 3). */
+  subs?: number;
+  /** Points de plus au classement pour l'équipe de la meilleure capitaine de chaque match (0, 1 ou 2). */
+  captainBonus?: number;
 }
+
+/** Une joueuse ajoutée à la main (pas sur la liste de la pratique : invitée, essai). Jamais dans l'historique. */
+export interface TournamentGuest {
+  id: string;
+  name: string;
+}
+export const isGuestId = (id: string) => /^invite-[a-z0-9]{1,12}$/.test(id);
 
 export interface TournamentTeam {
   label: string;
   color: string;
   members: string[];
   captain: string | null;
-  /** Une fille de plus que le format (joker) : l'équipe a une remplaçante de plus. */
+  /** Plus de filles que le format : l'équipe a au moins une remplaçante sur le banc. */
   joker: boolean;
 }
 
@@ -88,10 +103,44 @@ export function pairSaturation(players: string[], history: PastTeam[]): number {
  *  « si ces équipes-là ont déjà toutes été faites, tiens plus compte des notes »). */
 export const balanceWeight = (saturation: number) => 3 + 12 * Math.min(1, Math.max(0, saturation));
 
+export interface TeamOptions {
+  teamCount?: number | null;
+  subs?: number;
+}
+
+/** Combien d'équipes : le nombre choisi à la main (entre 2 et une par fille), sinon d'après le format plus les
+ *  remplaçantes voulues (une équipe de 3 contre 3 avec 1 remplaçante = 4 filles). */
+export function teamCountFor(players: number, format: number, opts: TeamOptions = {}): number {
+  if (players < 2) return 0;
+  if (opts.teamCount) return Math.max(2, Math.min(players, Math.round(opts.teamCount)));
+  const subs = Math.max(0, Math.min(3, Math.round(opts.subs ?? 0)));
+  return teamPlan(players, format + subs).teams;
+}
+
+/** Taille de chaque équipe quand les filles sont réparties le plus également possible (les plus grosses d'abord). */
+export function teamSizes(players: number, teams: number): number[] {
+  if (teams < 1) return [];
+  const base = Math.floor(players / teams);
+  return Array.from({ length: teams }, (_, i) => base + (i < players % teams ? 1 : 0));
+}
+
+/** « 4 équipes de 4 (3 sur le terrain + 1 remplaçante) et 3 équipes de 3 » : ce que donnera la répartition. */
+export function teamSizesLabel(players: number, teams: number, format: number): string {
+  const sizes = teamSizes(players, teams);
+  const groups = [...new Set(sizes)].map((size) => ({ size, n: sizes.filter((x) => x === size).length }));
+  const one = ({ size, n }: { size: number; n: number }) => {
+    const what = n > 1 ? `${n} équipes de ${size}` : `1 équipe de ${size}`;
+    if (size > format) return `${what} (${format} sur le terrain + ${size - format} remplaçante${size - format > 1 ? "s" : ""})`;
+    if (size < format) return `${what} (${format - size === 1 ? "une" : format - size} de moins sur le terrain)`;
+    return what;
+  };
+  return groups.map(one).join(" et ");
+}
+
 /** Forme les équipes du tournoi : nouvelles (le moins de filles déjà ensemble), forces équilibrées par les notes,
  *  une capitaine par équipe (celle qui l'a été le moins), couleur de dossard. */
-export function formTournamentTeams(players: TournamentPlayer[], format: number, history: PastTeam[], seed = Date.now()): TournamentTeam[] {
-  const plan = teamPlan(players.length, format);
+export function formTournamentTeams(players: TournamentPlayer[], format: number, history: PastTeam[], seed = Date.now(), opts: TeamOptions = {}): TournamentTeam[] {
+  const plan = { teams: teamCountFor(players.length, format, opts) };
   if (!plan.teams) return [];
   const ids = players.map((p) => p.id);
   const known = players.filter((p) => p.rating != null).map((p) => p.rating as number);
@@ -100,8 +149,8 @@ export function formTournamentTeams(players: TournamentPlayer[], format: number,
   const groups = makeGroups(ids, plan.teams, history, seed, { ratings, balanceWeight: balanceWeight(pairSaturation(ids, history)) });
   const captains = pickCaptains(groups, history);
   return groups.map((members, i) => ({
-    label: TOURNAMENT_COLORS[i] ?? `Équipe ${i + 1}`,
-    color: TOURNAMENT_COLORS[i] ?? TOURNAMENT_COLORS[i % TOURNAMENT_COLORS.length],
+    label: TOURNAMENT_COLORS[i % TOURNAMENT_COLORS.length],
+    color: TOURNAMENT_COLORS[i % TOURNAMENT_COLORS.length],
     members,
     captain: captains[i],
     joker: members.length > format
@@ -142,6 +191,8 @@ export interface Schedule {
   matchMin: number;
   /** Équipes au repos à chaque vague de la poule. */
   rest: Record<number, number[]>;
+  /** Combien de fois chaque équipe affronte chaque autre (calculé quand `rounds` vaut 0). */
+  legs: number;
   /** Le tournoi ne tient pas dans le temps donné (matchs de moins de 2 minutes). */
   tooShort: boolean;
 }
@@ -153,15 +204,34 @@ export function finishFor(teams: number, finish: TournamentFinish): TournamentFi
   return finish;
 }
 
+/** Durée de match visée par format quand le site remplit la durée tout seul (1 contre 1 court, 6 contre 6 plus long). */
+export const idealMatchMin = (format: number) => ({ 1: 2, 2: 3, 3: 5, 4: 6, 5: 7, 6: 8 } as Record<number, number>)[format] ?? 6;
+
+export const MAX_FIELDS = 8;
+export const MAX_TEAMS = 16;
+
 /** Qui contre qui et pendant combien de temps : la poule (chaque équipe contre chaque autre, tour par tour, sur
  *  les terrains disponibles), puis la finale ou les demi-finales. La durée d'un match = le temps total partagé
- *  entre les vagues, moins les changements. */
+ *  entre les vagues, moins les changements. Avec `rounds` à 0, la poule est rejouée autant de fois que la durée le
+ *  permet sans descendre sous la durée de match visée du format (60 ou 90 minutes se remplissent toutes seules). */
 export function buildSchedule(teamCount: number, s: TournamentSettings): Schedule {
-  const fields = Math.max(1, Math.min(4, Math.round(s.fields) || 1));
+  const fixed = Math.round(Number(s.rounds));
+  if (fixed >= 1) return scheduleFor(teamCount, s, Math.min(4, fixed));
+  let best = scheduleFor(teamCount, s, 1);
+  for (let legs = 2; legs <= 8; legs++) {
+    const next = scheduleFor(teamCount, s, legs);
+    if (next.matchMin < idealMatchMin(s.format)) break;
+    best = next;
+  }
+  return best;
+}
+
+function scheduleFor(teamCount: number, s: TournamentSettings, legs: number): Schedule {
+  const fields = Math.max(1, Math.min(MAX_FIELDS, Math.round(s.fields) || 1));
   const rounds = matchups(Array.from({ length: teamCount }, (_, i) => String(i)));
   const pool: { a: number; b: number; round: number }[] = [];
-  for (let leg = 0; leg < (s.rounds === 2 ? 2 : 1); leg++)
-    rounds.forEach((r, ri) => r.games.forEach(([a, b]) => pool.push({ a: Number(leg ? b : a), b: Number(leg ? a : b), round: leg * rounds.length + ri })));
+  for (let leg = 0; leg < legs; leg++)
+    rounds.forEach((r, ri) => r.games.forEach(([a, b]) => pool.push({ a: Number(leg % 2 ? b : a), b: Number(leg % 2 ? a : b), round: leg * rounds.length + ri })));
 
   // Vagues de la poule : un tour à la fois, en paquets de `fields` matchs.
   const waves: { a: Slot; b: Slot; id: string; phase: MatchPhase }[][] = [];
@@ -200,7 +270,7 @@ export function buildSchedule(teamCount: number, s: TournamentSettings): Schedul
     const start = wi * (matchMin + changeover);
     w.forEach((m, fi) => matches.push({ ...m, wave: wi, field: fi + 1, start, end: start + matchMin }));
   });
-  return { matches, waves: waves.length, matchMin, rest, tooShort: waves.length > 0 && (total - changeover * (waves.length - 1)) / waves.length < 2 };
+  return { matches, waves: waves.length, matchMin, rest, legs, tooShort: waves.length > 0 && (total - changeover * (waves.length - 1)) / waves.length < 2 };
 }
 
 /* ── Résultats et classement ─────────────────────────────────────── */
@@ -210,6 +280,8 @@ export interface MatchResult {
   b: number | null;
   /** Touché sur l'écran (sans score) ou choisi aux tirs au but après une égalité en finale. */
   winner: "a" | "b" | "nul" | null;
+  /** L'équipe dont la capitaine s'est le plus démarquée pendant ce match (JP, 8 déc. 2026) : points de plus. */
+  bestCaptain?: "a" | "b" | null;
 }
 export type Results = Record<string, MatchResult>;
 
@@ -230,7 +302,8 @@ export function parseResult(raw: unknown): MatchResult | null {
   const b = goal(r.b);
   if (a === undefined || b === undefined) return null;
   const winner = r.winner === "a" || r.winner === "b" || r.winner === "nul" ? r.winner : null;
-  return { a, b, winner };
+  const bestCaptain = r.bestCaptain === "a" || r.bestCaptain === "b" ? r.bestCaptain : null;
+  return bestCaptain ? { a, b, winner, bestCaptain } : { a, b, winner };
 }
 
 export interface StandingRow {
@@ -242,12 +315,19 @@ export interface StandingRow {
   goalsFor: number;
   goalsAgainst: number;
   diff: number;
+  /** Points gagnés par la meilleure capitaine (déjà comptés dans `points`). */
+  bonus: number;
   points: number;
 }
 
-/** Classement en direct de la poule : points (2, 1, 0), puis différence de buts, puis buts marqués. */
-export function standings(teamCount: number, matches: ScheduledMatch[], results: Results): StandingRow[] {
-  const rows: StandingRow[] = Array.from({ length: teamCount }, (_, team) => ({ team, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, diff: 0, points: 0 }));
+/** Points de la meilleure capitaine par défaut (JP n'a pas encore tranché entre 1 et 2). */
+export const DEFAULT_CAPTAIN_BONUS = 1;
+export const captainBonusOf = (s: Pick<TournamentSettings, "captainBonus">) => Math.max(0, Math.min(2, Math.round(s.captainBonus ?? DEFAULT_CAPTAIN_BONUS)));
+
+/** Classement en direct de la poule : points (2, 1, 0, plus la meilleure capitaine de chaque match), puis
+ *  différence de buts, puis buts marqués. */
+export function standings(teamCount: number, matches: ScheduledMatch[], results: Results, captainBonus = 0): StandingRow[] {
+  const rows: StandingRow[] = Array.from({ length: teamCount }, (_, team) => ({ team, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, diff: 0, bonus: 0, points: 0 }));
   for (const m of matches) {
     if (m.phase !== "poule" || !("team" in m.a) || !("team" in m.b)) continue;
     const r = results[m.id];
@@ -256,6 +336,11 @@ export function standings(teamCount: number, matches: ScheduledMatch[], results:
     const A = rows[m.a.team];
     const B = rows[m.b.team];
     if (!A || !B) continue;
+    if (r?.bestCaptain && captainBonus) {
+      const C = r.bestCaptain === "a" ? A : B;
+      C.bonus += captainBonus;
+      C.points += captainBonus;
+    }
     A.played++;
     B.played++;
     if (r && r.a != null && r.b != null) {
@@ -318,6 +403,7 @@ export function parseSettings(raw: unknown): TournamentSettings | null {
   const r = raw as Record<string, unknown>;
   const format = Number(r.format);
   if (!(TOURNAMENT_FORMATS as readonly number[]).includes(format)) return null;
+  const teamCount = Math.round(Number(r.teamCount));
   const finish = FINISHES.some((f) => f.key === r.finish) ? (r.finish as TournamentFinish) : "poule";
   const durationMin = Math.round(Number(r.durationMin));
   if (!Number.isFinite(durationMin) || durationMin < 4 || durationMin > 180) return null;
@@ -325,14 +411,43 @@ export function parseSettings(raw: unknown): TournamentSettings | null {
     format: format as TournamentFormat,
     finish,
     durationMin,
-    fields: Math.max(1, Math.min(4, Math.round(Number(r.fields)) || 1)),
+    fields: Math.max(1, Math.min(MAX_FIELDS, Math.round(Number(r.fields)) || 1)),
     changeoverMin: Math.max(0, Math.min(5, Math.round(Number(r.changeoverMin)) || 0)),
-    rounds: Number(r.rounds) === 2 ? 2 : 1
+    // Anciens tournois : 1 ou 2 ; 0 = automatique.
+    rounds: r.rounds === undefined || r.rounds === null ? 1 : Math.max(0, Math.min(4, Math.round(Number(r.rounds)) || 0)),
+    teamCount: Number.isFinite(teamCount) && teamCount >= 2 ? Math.min(MAX_TEAMS, teamCount) : null,
+    subs: Math.max(0, Math.min(3, Math.round(Number(r.subs)) || 0)),
+    captainBonus: r.captainBonus === undefined || r.captainBonus === null ? DEFAULT_CAPTAIN_BONUS : Math.max(0, Math.min(2, Math.round(Number(r.captainBonus)) || 0))
   };
 }
 
 /** Terrains proposés par défaut : toutes les équipes jouent en même temps (une au repos si impair), 3 au plus. */
 export const defaultFields = (teams: number) => Math.max(1, Math.min(3, Math.floor(teams / 2)));
+
+/** Nom d'une équipe à l'écran : la fille elle-même en 1 contre 1, sinon la couleur (numérotée si deux équipes
+ *  ont la même couleur, au-delà de 9 équipes). */
+export function teamDisplayName(teams: Pick<TournamentTeam, "color" | "members">[], index: number, format: number, nameOf: (id: string) => string | undefined): string {
+  const t = teams[index];
+  if (!t) return "";
+  if (format === 1 && t.members.length === 1) return nameOf(t.members[0]) ?? t.color;
+  const same = teams.map((x, i) => ({ c: x.color, i })).filter((x) => x.c === t.color);
+  return same.length > 1 ? `${t.color} ${same.findIndex((x) => x.i === index) + 1}` : t.color;
+}
+
+/** Nettoie les joueuses ajoutées à la main (10 au plus, nom de 40 caractères). */
+export function parseGuests(raw: unknown): TournamentGuest[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: TournamentGuest[] = [];
+  for (const g of raw.slice(0, 10)) {
+    const id = typeof g?.id === "string" ? g.id : "";
+    const name = typeof g?.name === "string" ? g.name.replace(/\s+/g, " ").trim().slice(0, 40) : "";
+    if (!isGuestId(id) || !name || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, name });
+  }
+  return out;
+}
 
 /** « 0 h 04 » → « 4 min », minutes depuis le début en « 12:00 » style chrono. */
 export const clock = (min: number) => `${Math.floor(min / 60) ? `${Math.floor(min / 60)} h ` : ""}${String(min % 60).padStart(Math.floor(min / 60) ? 2 : 1, "0")} min`;

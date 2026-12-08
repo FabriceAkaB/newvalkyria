@@ -14,6 +14,10 @@ import {
   resolveSlot,
   standings,
   teamPlan,
+  teamCountFor,
+  teamSizes,
+  teamSizesLabel,
+  parseGuests,
   type TournamentSettings
 } from "@/lib/practice-tournament";
 
@@ -151,7 +155,7 @@ describe("réglages et capitaine", () => {
   it("refuse un format inconnu ou une durée absurde", () => {
     expect(parseSettings({ format: 7, durationMin: 20 })).toBeNull();
     expect(parseSettings({ format: 4, durationMin: 2 })).toBeNull();
-    expect(parseSettings({ format: 4, durationMin: 25, fields: 9, finish: "finale" })).toMatchObject({ fields: 4, finish: "finale", rounds: 1 });
+    expect(parseSettings({ format: 4, durationMin: 25, fields: 12, finish: "finale" })).toMatchObject({ fields: 8, finish: "finale", rounds: 1 });
   });
   it("tâche de la capitaine pour la prise d'info", () => {
     expect(captainTaskFor("Prise d'information")).toMatch(/disponible/);
@@ -170,5 +174,50 @@ describe("équipes déjà faites", () => {
     const out = pastTeamsByDate(history, ["j1", "j3"]);
     expect(out.map((d) => d.date)).toEqual(["2026-11-24", "2026-11-20"]);
     expect(captainCounts(history, ["j1", "j3"]).get("j1")).toBe(1);
+  });
+});
+
+describe("tournoi, suite (JP, 8 déc. 2026)", () => {
+  it("accepte le 1 contre 1 et le 2 contre 2", () => {
+    expect(parseSettings({ format: 1, durationMin: 20 })).toMatchObject({ format: 1 });
+    expect(parseSettings({ format: 2, durationMin: 20 })).toMatchObject({ format: 2 });
+    const teams = formTournamentTeams(ids(5).map((id) => ({ id, rating: 3 })), 1, [], 3);
+    expect(teams).toHaveLength(5);
+    expect(teams.every((t) => t.members.length === 1)).toBe(true);
+  });
+
+  it("fait le nombre d'équipes demandé, même si ça ne tombe pas juste", () => {
+    expect(teamCountFor(20, 3, { teamCount: 7 })).toBe(7);
+    expect(teamSizes(20, 7)).toEqual([3, 3, 3, 3, 3, 3, 2]);
+    expect(teamSizesLabel(20, 7, 3)).toBe("6 équipes de 3 et 1 équipe de 2 (une de moins sur le terrain)");
+    const teams = formTournamentTeams(ids(20).map((id) => ({ id, rating: 3 })), 3, [], 5, { teamCount: 7 });
+    expect(teams).toHaveLength(7);
+    expect(teams.flatMap((t) => t.members).sort()).toEqual(ids(20).sort());
+  });
+
+  it("compte les remplaçantes sur le banc", () => {
+    expect(teamCountFor(16, 3, { subs: 1 })).toBe(4);
+    expect(teamSizesLabel(16, 4, 3)).toBe("4 équipes de 4 (3 sur le terrain + 1 remplaçante)");
+  });
+
+  it("remplit 90 minutes avec plusieurs tours de poule", () => {
+    const s = { ...base, durationMin: 90, fields: 2, changeoverMin: 1, rounds: 0, finish: "finale" as const };
+    const sc = buildSchedule(4, s);
+    expect(sc.legs).toBeGreaterThan(1);
+    expect(sc.matchMin).toBeGreaterThanOrEqual(6);
+    expect(buildSchedule(4, { ...s, durationMin: 20 }).legs).toBe(1);
+  });
+
+  it("donne les points de la meilleure capitaine à son équipe", () => {
+    const sc = buildSchedule(2, { ...base, rounds: 1 });
+    const id = sc.matches[0].id;
+    const t = standings(2, sc.matches, { [id]: { a: 1, b: 1, winner: null, bestCaptain: "b" } }, 2);
+    expect(t[0]).toMatchObject({ team: 1, points: 3, bonus: 2 });
+    expect(t[1]).toMatchObject({ team: 0, points: 1, bonus: 0 });
+    expect(parseResult({ a: 1, b: 0, bestCaptain: "a" })).toEqual({ a: 1, b: 0, winner: null, bestCaptain: "a" });
+  });
+
+  it("garde les joueuses ajoutées à la main, propres", () => {
+    expect(parseGuests([{ id: "invite-ab12", name: "  Léa  " }, { id: "x", name: "Bad" }])).toEqual([{ id: "invite-ab12", name: "Léa" }]);
   });
 });
