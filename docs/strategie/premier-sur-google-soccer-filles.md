@@ -22,7 +22,7 @@ répété par plusieurs sources fiables.
 | 7 | Produits / services : Essai gratuit, chaque programme filles, camps d'été, avec photo et prix | Claude après 1 | Après validation |
 | 8 | Bouton de réservation vers l'essai gratuit | Claude après 1 | Après validation |
 | 9 | Une publication Google par semaine (nouvelle, offre, événement : inscriptions été, camp, match) | Contenu | Chaque semaine |
-| 10 | Questions et réponses : poser et répondre aux 5 questions que les parents posent le plus | JP ou Claude | Après validation |
+| 10 | (Google a retiré les Questions et réponses de la fiche fin 2025 ; il répond maintenant avec son IA à partir de la fiche et du site : d'où une fiche et une FAQ du site complètes et exactes) | — | Remplacé par 20 |
 | 11 | Répondre à chaque avis en moins de 48 h, en nommant « soccer pour filles » naturellement | JP ou Christine | En continu |
 | 12 | Ne jamais changer le nom de la fiche en « New Valkyria soccer filles Terrebonne » (bourrage = suspension) | Tous | Règle |
 
@@ -32,7 +32,7 @@ répété par plusieurs sources fiables.
 |---|---|---|---|
 | 13 | Lien « Demander des avis » enregistré dans le site (`google_review_url`) | Claude après 1 | Après validation |
 | 14 | Bouton d'avis tout de suite après un 9 ou 10 au sondage, courriel 2 h plus tard, bulletin, « Votre avis » | Site | Prêt, s'allume avec 13 |
-| 15 | Objectif : 30 avis avant le 1er mars 2027, puis 2 nouveaux par semaine | JP | À suivre (`avis_google_total`) |
+| 15 | Objectif : 30 avis avec texte avant le 1er mars 2027, puis 2 nouveaux par semaine sans arrêt (Google compte le nombre, la note, la fraîcheur et la régularité ; les écoles que ChatGPT et Perplexity recommandent ont en moyenne plus de 100 avis) | JP | À suivre (`avis_google_total`) |
 | 16 | Demander l'avis en personne aux parents contents (fin de pratique, remise du bulletin) avec un code QR | Éducateurs | Après 13 |
 | 17 | Jamais de cadeau ni de crédit contre un avis Google (interdit, fiche suspendue) | Tous | Règle |
 
@@ -50,7 +50,7 @@ répété par plusieurs sources fiables.
 | 25 | Page « Camp de soccer pour filles été 2027 » dès que les camps sont décidés (recherche forte en février-mai) | Claude | Avant février 2027 |
 | 26 | Page « Ligue / équipe de soccer filles » si on lance la ligue d'hiver | Claude | Si lancée |
 | 27 | Google Search Console vérifiée, sitemap envoyé, suivre les mots qui amènent du monde | JP (code) + Claude | **À faire** |
-| 28 | Un article par mois qui répond à une vraie question de parent (« À quel âge commencer le soccer ? », « Soccer pour filles : club ou académie ? ») | Claude + JP | Chaque mois |
+| 28 | Blogue `/blogue` (3 premiers articles faits le 9 déc.), puis un article par mois qui répond à une vraie question de parent (« À quel âge commencer le soccer ? », « Soccer pour filles : club ou académie ? ») | Claude + JP | Chaque mois |
 | 29 | Site rapide au téléphone (photos légères), déjà vérifié avec chaque nouvelle page | Claude | En continu |
 
 ## D. Les autres annuaires (même nom, même site, mêmes heures partout)
@@ -95,3 +95,9 @@ répété par plusieurs sources fiables.
 - Une page par ville où on ne s'entraîne pas (vue comme une page satellite, Google la déclasse).
 - Changer le nom ou l'adresse de la fiche souvent, ou avoir des heures différentes d'un site à l'autre.
 - Mots-clés dans le nom de la fiche.
+
+## Ce que disent les études (vérifié le 9 déc. 2026)
+
+- Whitespark, sondage 2026 des experts du référencement local : la **catégorie principale** de la fiche est le facteur n° 1, puis la proximité ; les avis (nombre avec texte, note, fraîcheur, arrivée régulière, réponses du propriétaire) pèsent très lourd. Une zone desservie de plus de 2 h de route nuit ; afficher une adresse quand on se déplace chez les clients risque la suspension (notre fiche n'en affiche pas, c'est correct). Être ouvert au moment de la recherche aide, mais de faux horaires 24 h font suspendre.
+- SOCi 2026 (350 000 commerces) : ChatGPT ne recommande qu'environ 1 % des commerces locaux, Gemini 11 %, Perplexity 7 % ; être dans les 3 premiers de la carte Google multiplie par 3,5 les chances d'être recommandé par une IA. Les IA vérifient que le nom, le site et les infos sont identiques partout et citent les journaux locaux et les sites communautaires.
+- Sources : whitespark.ca/local-search-ranking-factors, uberall.com (résumé du rapport), storerocket.io (fin des Q&R), entrepreneur.com et searchenginejournal.com (IA et commerces locaux).

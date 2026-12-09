@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 
+import { BLOG_POSTS } from "@/lib/blog-posts";
 import { SEO_CITIES } from "@/lib/seo-cities";
 
 // Pages publiques que Google doit trouver (pas /confirmation : page de fin de paiement, sans intérêt pour la recherche).
@@ -8,6 +9,8 @@ const pages = [
   "/inscription/essai",
   "/soccer-filles",
   ...SEO_CITIES.map((c) => `/soccer-filles/${c.slug}`),
+  "/blogue",
+  ...BLOG_POSTS.map((p) => `/blogue/${p.slug}`),
   "/inscription",
   "/sport-etudes",
   "/programmes/intensif-garcons",

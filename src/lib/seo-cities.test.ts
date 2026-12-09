@@ -23,3 +23,16 @@ describe("pages soccer pour filles par ville", () => {
     expect(cityBySlug("montreal")).toBeNull();
   });
 });
+
+import { BLOG_POSTS, postBySlug } from "@/lib/blog-posts";
+
+describe("blogue", () => {
+  it("chaque article a un slug unique, une description assez courte pour Google et du contenu", () => {
+    expect(new Set(BLOG_POSTS.map((p) => p.slug)).size).toBe(BLOG_POSTS.length);
+    for (const p of BLOG_POSTS) {
+      expect(p.description.length).toBeLessThanOrEqual(170);
+      expect(p.sections.length).toBeGreaterThanOrEqual(3);
+      expect(postBySlug(p.slug)).toBe(p);
+    }
+  });
+});

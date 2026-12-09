@@ -52,21 +52,22 @@ export function SiteFooter() {
                   <Link href={item.href} className="footer-link">{item.label}</Link>
                 </li>
               ))}
+              <li>
+                <Link href="/blogue" className="footer-link">Blogue</Link>
+              </li>
             </ul>
           </div>
 
           {/* Villes */}
           <div>
             <p className="footer-col-heading">Emplacements</p>
-            <ul className="footer-link-list">
+            <ul className="footer-link-list text-white/40">
               {SEO_CITIES.map((c) => (
                 <li key={c.slug}>
-                  <Link href={`/soccer-filles/${c.slug}`} className="footer-link">Soccer pour filles à {c.name}</Link>
+                  <Link href={`/soccer-filles/${c.slug}`} className="hover:text-white/70 transition-colors">{c.name}</Link>
                 </li>
               ))}
-              <li>
-                <Link href="/soccer-filles" className="footer-link">Toutes nos villes</Link>
-              </li>
+              <li>Rosemère</li>
             </ul>
           </div>
 

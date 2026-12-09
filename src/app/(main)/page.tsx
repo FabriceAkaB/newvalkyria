@@ -424,14 +424,8 @@ export default function HomePage() {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(faqItems)) }} />
         <Container className="max-w-4xl">
           <span className="nv-label">FAQ</span>
-          <h2 className="nv-heading">Questions fréquentes sur le soccer pour filles</h2>
+          <h2 className="nv-heading">Questions fréquentes</h2>
           <FaqAccordion items={faqItems} />
-          <p style={{ marginTop: "1.5rem", fontSize: "0.9rem", color: "rgba(255,255,255,0.55)" }}>
-            Soccer pour filles près de chez vous :{" "}
-            <Link href="/soccer-filles/sainte-therese" style={{ color: "var(--color-accent-soft)" }}>Sainte-Thérèse</Link>{" · "}
-            <Link href="/soccer-filles/prevost" style={{ color: "var(--color-accent-soft)" }}>Prévost</Link>{" · "}
-            <Link href="/soccer-filles/terrebonne" style={{ color: "var(--color-accent-soft)" }}>Terrebonne</Link>
-          </p>
         </Container>
       </section>
 

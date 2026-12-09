@@ -66,6 +66,13 @@ export default function SoccerFillesPage() {
 
       <SeoTrialCta />
       <SeoFaq items={faqItems} />
+      <section className="nv-section-band-dark">
+        <Container>
+          <p style={{ fontSize: "0.9rem", color: "rgba(255,255,255,0.55)" }}>
+            À lire aussi : <Link href="/blogue" style={{ color: "var(--color-accent-soft)" }}>nos conseils aux parents sur le soccer pour filles</Link>
+          </p>
+        </Container>
+      </section>
     </>
   );
 }
