@@ -5,6 +5,8 @@ import { SeasonPlanSettings } from "@/components/season-plan-settings";
 import { requireAdmin } from "@/lib/admin-auth";
 import { VERDICT_LABEL, VERDICT_TONE, dollars, marginLabel } from "@/lib/launch-calculator";
 import { getAccountingSeasons, getSeasonSettings, getSpentBySeason, listScenarios, torontoToday } from "@/lib/launch-scenarios-repo";
+import { RETURN_LABEL } from "@/lib/return-intents";
+import { getReturnOverview, type ReturnOverview } from "@/lib/return-intents-repo";
 import { DEFAULT_SEASON_SETTINGS, SEASON_FILLS, budgetVsSpent, seasonLabels, seasonOf, seasonTotals } from "@/lib/season-budget";
 
 export const metadata = { title: "Plans de saison — Admin", robots: "noindex" };
@@ -19,11 +21,12 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
   await requireAdmin({ roles: ["admin"] });
   const sp = await searchParams;
   const today = torontoToday();
-  const [scenarios, allSettings, accounting, spentBySeason] = await Promise.all([
+  const [scenarios, allSettings, accounting, spentBySeason, comeback] = await Promise.all([
     listScenarios(200, today),
     getSeasonSettings(),
     getAccountingSeasons().catch(() => []),
-    getSpentBySeason().catch(() => ({}) as Record<string, Record<string, number>>)
+    getSpentBySeason().catch(() => ({}) as Record<string, Record<string, number>>),
+    getReturnOverview().catch(() => null)
   ]);
   const labels = seasonLabels(scenarios);
 
@@ -112,6 +115,8 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
             tone={t.jpHours ? (t.overOpportunityCents >= 0 ? "good" : "bad") : undefined}
           />
         </div>
+
+        {comeback ? <ComebackCard o={comeback} /> : null}
 
         <section className="mda-card-flush">
           <div className="mda-card-head">
@@ -303,3 +308,60 @@ const CSS = `
   .admin-shell .sp-grid { grid-template-columns: minmax(0, 1fr); }
 }
 `;
+
+/** Qui revient la saison prochaine : la réponse des familles à « Comptez-vous la réinscrire ? » dans le sondage qui
+ *  ouvre le bulletin (JP, 8 déc. 2026). Les « Oui » sont des joueuses confirmées : elles valident un programme avant
+ *  même de le lancer et donnent le chiffre d'affaires déjà promis. */
+function ComebackCard({ o }: { o: ReturnOverview }) {
+  const t = o.totals;
+  const total = t.oui + t.peutEtre + t.non + t.sansReponse;
+  return (
+    <section className="mda-card-flush" id="reinscriptions">
+      <div className="mda-card-head">
+        <div>
+          <h2 className="mda-h2">Qui revient la saison prochaine</h2>
+          <p className="mda-muted" style={{ margin: "2px 0 0" }}>
+            Réponse des familles à « Comptez-vous la réinscrire ? », posée dans le sondage qui ouvre le bulletin (toutes les familles y répondent). Prix de cette saison.
+          </p>
+        </div>
+      </div>
+      <div className="sp-kpis" style={{ padding: "0 20px 12px" }}>
+        <Kpi label={RETURN_LABEL.oui} value={String(t.oui)} detail={`${dollars(t.promisedCents)} déjà promis`} tone={t.oui ? "good" : undefined} />
+        <Kpi label={RETURN_LABEL["peut-etre"]} value={String(t.peutEtre)} detail={`probable : ${dollars(t.likelyCents)}`} />
+        <Kpi label={RETURN_LABEL.non} value={String(t.non)} detail="à appeler pour comprendre" tone={t.non ? "bad" : undefined} />
+        <Kpi label={RETURN_LABEL["sans-reponse"]} value={`${t.sansReponse} sur ${total}`} detail="répondent en ouvrant le bulletin" />
+      </div>
+      {t.oui + t.peutEtre + t.non ? (
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>Programme de cette saison</th>
+              <th style={{ textAlign: "right" }}>Confirmées</th>
+              <th style={{ textAlign: "right" }}>Peut-être</th>
+              <th style={{ textAlign: "right" }}>Non</th>
+              <th style={{ textAlign: "right" }}>Sans réponse</th>
+              <th style={{ textAlign: "right" }}>Déjà promis</th>
+            </tr>
+          </thead>
+          <tbody>
+            {o.programs.map((p) => (
+              <tr key={p.program}>
+                <td>{p.program}</td>
+                <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{p.oui}</td>
+                <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{p.peutEtre}</td>
+                <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{p.non}</td>
+                <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", color: "var(--adm-text-3)" }}>{p.sansReponse}</td>
+                <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{dollars(p.promisedCents)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="mda-muted" style={{ padding: "0 20px 16px", margin: 0 }}>
+          Les réponses arrivent quand les familles ouvrent le bulletin de mi-saison (15 décembre).
+        </p>
+      )}
+    </section>
+  );
+}
+

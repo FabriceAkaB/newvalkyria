@@ -7,6 +7,7 @@ import { AdminTopbar } from "@/components/admin-topbar";
 import { EntityDocuments } from "@/components/admin-entity-documents";
 import { AGE_CATEGORIES, CATEGORY_LABELS } from "@/lib/categories";
 import { cropSquareAndCompress } from "@/lib/image-client";
+import { movedToProspects } from "@/lib/retarget-prospects";
 import type { BirthCategory, Program, Registration, RegistrationStatus, Season, TimeSlotTemplate } from "@/lib/season-admin-repo";
 
 interface Props {
@@ -21,7 +22,7 @@ type FilterType = "all" | RegistrationStatus;
 type SortBy = "date_desc" | "date_asc" | "parent_asc" | "child_asc";
 
 const STATUS_LABELS: Record<RegistrationStatus, string> = {
-  pending: "En attente",
+  pending: "À l'essai",
   confirmed: "Confirmée",
   paid: "Payée",
   waitlist: "Liste d'attente",
@@ -53,7 +54,8 @@ function StatusBadge({ status, isTrial, trialDate }: { status: RegistrationStatu
   if (isTrial && !trialDate) {
     return <span className="admin-badge admin-badge-pending" style={{ background: "rgba(255,150,50,0.2)", color: "var(--adm-warn)", borderColor: "rgba(255,150,50,0.5)" }} title="Aucune date d'essai fixée">⚠ Essai — sans date</span>;
   }
-  return <span className="admin-badge admin-badge-pending">En attente</span>;
+  if (isTrial) return <span className="admin-badge admin-badge-pending">À l&apos;essai</span>;
+  return <span className="admin-badge admin-badge-pending" title="Formulaire rempli, paiement pas terminé">Paiement en cours</span>;
 }
 
 /* ── Drawer ────────────────────────────────────────────────────── */
@@ -630,9 +632,13 @@ export function AdminSaisonInscriptions({ season, categories, programs, slots, i
     return s ? `${s.day} ${s.start_time}` : "—";
   };
 
+  // Formulaires pas payés depuis 2 jours : dans la liste des prospects à recibler, plus ici (JP, 8 déc. 2026).
+  const [now] = useState(() => new Date());
+  const moved = (r: Registration) => movedToProspects({ status: r.status, isTrial: !!r.is_trial, createdAt: r.created_at }, now);
+  const notRegistered = registrations.filter((r) => moved(r) || r.status === "cancelled" || r.status === "unavailable").length;
   const counts = {
-    all: registrations.length,
-    pending: registrations.filter((r) => r.status === "pending").length,
+    all: registrations.filter((r) => !moved(r) && r.status !== "cancelled" && r.status !== "unavailable").length,
+    pending: registrations.filter((r) => r.status === "pending" && r.is_trial).length,
     confirmed: registrations.filter((r) => r.status === "confirmed").length,
     paid: registrations.filter((r) => r.status === "paid").length,
     waitlist: registrations.filter((r) => r.status === "waitlist").length,
@@ -642,7 +648,9 @@ export function AdminSaisonInscriptions({ season, categories, programs, slots, i
 
   const filtered = registrations
     .filter((r) => {
+      if (moved(r)) return false;
       if (filter === "all" && (r.status === "cancelled" || r.status === "unavailable")) return false;
+      if (filter === "pending" && !r.is_trial) return false;
       if (filter !== "all" && r.status !== filter) return false;
       if (categoryFilter !== "all" && r.category_id !== categoryFilter) return false;
       if (programFilter !== "all" && r.program_id !== programFilter) return false;
@@ -750,7 +758,7 @@ export function AdminSaisonInscriptions({ season, categories, programs, slots, i
 
           <div className="admin-filters-row">
             <div className="admin-filters">
-              {(["all", "pending", "confirmed", "paid", "waitlist", "unavailable", "cancelled"] as const).map((f) => (
+              {(["all", "pending", "paid", "waitlist", "unavailable", "cancelled"] as const).map((f) => (
                 <button key={f} onClick={() => setFilter(f)} data-active={String(filter === f)} className="admin-filter-btn">
                   {f === "all" ? "Toutes" : STATUS_LABELS[f]}
                   <span className="admin-filter-count">{counts[f]}</span>
@@ -758,6 +766,12 @@ export function AdminSaisonInscriptions({ season, categories, programs, slots, i
               ))}
             </div>
           </div>
+          {notRegistered ? (
+            <p style={{ margin: "0 0 12px", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>
+              {notRegistered} fiche{notRegistered > 1 ? "s" : ""} de filles pas inscrites cette saison (formulaire pas payé, annulée ou indisponible) : elles sont dans la{" "}
+              <a href="/admin/relances/prospects#recibler" style={{ color: "var(--adm-accent)" }}>liste des prospects à recibler</a>, sans doublon.
+            </p>
+          ) : null}
 
           <div className="admin-filters-row" style={{ marginBottom: "1rem", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
             <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="admin-group-select">

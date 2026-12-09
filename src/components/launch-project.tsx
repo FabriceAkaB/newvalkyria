@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowRight, CalendarDays, Check, ChevronRight, CircleDashed, MapPin, Plus, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarDays, Check, ChevronRight, CircleDashed, Copy, MapPin, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { BudgetBar, ConflictList, Field, FillGauge, Kpi, LAUNCH_CSS, SignalList, count, hoursLabel, money2, optional, parse, showCents, showNum, toCents } from "@/components/launch-project-parts";
@@ -655,6 +655,23 @@ export function LaunchProject({
       return null;
     });
 
+  /** Refaire ce programme une autre saison (JP, 8 déc. 2026 : « copier-coller ceux de l'année dernière ») : une fiche
+   *  neuve, pas une version, avec les mêmes chiffres, sans période, sans dates, sans décision ni résultats. */
+  const copyForSeason = () =>
+    run("copie", async () => {
+      const base = form.name.trim() || "Projet";
+      const res = await post({
+        action: "save",
+        id: null,
+        name: `${base} (copie)`,
+        sourceKind: source?.kind ?? null,
+        sourceId: source?.id ?? null,
+        inputs: { ...inputs, variantOf: null, decision: null, actuals: null, season: "", startDate: null, endDate: null, skipDates: [] }
+      });
+      nav.current = { url: `/admin/lancement/projet?scenario=${res.scenario.id}`, replace: false };
+      return null;
+    });
+
   const decide = (status: DecisionStatus | null, note = "") =>
     run("decide", async () => {
       if (status === "go" || !saved) {
@@ -915,8 +932,12 @@ export function LaunchProject({
                     <Plus size={16} aria-hidden="true" />
                     {busy === "version" ? "Création…" : "Nouvelle version"}
                   </button>
+                  <button type="button" className="admin-btn-ghost" style={{ minHeight: 40, padding: "0 14px", display: "inline-flex", alignItems: "center", gap: 6 }} onClick={copyForSeason} disabled={busy !== null}>
+                    <Copy size={16} aria-hidden="true" />
+                    {busy === "copie" ? "Copie…" : "Copier pour une autre saison"}
+                  </button>
                 </div>
-                <p className="lc-hint" style={{ margin: 0 }}>Pour essayer un autre prix ou d’autres coûts sans toucher à celle-ci. Seule la version retenue compte dans le calendrier et le plan de saison.</p>
+                <p className="lc-hint" style={{ margin: 0 }}>Pour essayer un autre prix ou d’autres coûts sans toucher à celle-ci. Seule la version retenue compte dans le calendrier et le plan de saison. « Copier pour une autre saison » crée une fiche neuve avec les mêmes chiffres : il reste à choisir la période et les dates.</p>
                 {versions.length > 1 ? (
                   <ul className="lc-versions">
                     {versions.map((v) => (

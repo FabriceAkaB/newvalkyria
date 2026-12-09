@@ -27,7 +27,7 @@ export const GATE_QUESTIONS: SurveyQuestion[] = [
   { id: GATE_IDS.loves, type: "texte", label: "Qu'est-ce que votre fille aime le plus à l'académie ?" },
   { id: "progres", type: "texte", label: "Qu'est-ce qui l'a fait progresser le plus cette saison ?" },
   { id: "ameliorer", type: "texte", label: "Qu'est-ce qu'on devrait améliorer en premier ?" },
-  { id: "retour", type: "choix", required: true, label: "Votre fille revient-elle à la prochaine saison ?", options: ["Oui", "Peut-être", "Non"] },
+  { id: "retour", type: "choix", required: true, label: "Comptez-vous la réinscrire à la prochaine saison ?", help: "Votre réponse nous aide à garder sa place et à préparer les groupes.", options: ["Oui", "Peut-être", "Non"] },
   { id: "retour_pourquoi", type: "texte", label: "Pourquoi ? (facultatif)" },
   { id: "projets", type: "choix_multiple", label: "Quels projets l'intéressent ?", options: GATE_PROJECTS },
   { id: "famille_amie", type: "texte", label: "Connaissez-vous une famille qui aimerait essayer ? Son prénom et comment la joindre (avec son accord).", help: "Nous l'appellerons pour lui offrir un essai." },
