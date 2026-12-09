@@ -1,7 +1,7 @@
-import { ArrowRight, Download } from "lucide-react";
+import { ArrowRight, Download, ExternalLink } from "lucide-react";
 import Link from "next/link";
 
-import { MatSketch, RaincoatSketch } from "@/components/merch-sketch";
+import { BallSketch, MatSketch, RaincoatSketch } from "@/components/merch-sketch";
 import { requireAdmin } from "@/lib/admin-auth";
 import { MERCH_ITEMS, MERCH_STATUSES } from "@/lib/merch";
 
@@ -80,6 +80,26 @@ export default async function MarchandisagePage() {
                 </div>
               )}
 
+              {item.sketch === "ballon" && item.colorways.length > 0 && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 16 }}>
+                  {item.colorways.map((c) =>
+                    [
+                      { bg: "#2F6B2F", label: "sur le gazon" },
+                      { bg: "#5B2A86", label: "devant nos maillots" }
+                    ].map((t) => (
+                      <figure key={c.name + t.label} style={{ margin: 0, background: t.bg, borderRadius: 12, padding: 24, display: "grid", gap: 10, justifyItems: "center" }}>
+                        <div style={{ width: "min(100%, 200px)" }}>
+                          <BallSketch c={c} />
+                        </div>
+                        <figcaption style={{ fontSize: 12, color: "#FFFFFF", fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase" }}>
+                          {c.name} · {t.label}
+                        </figcaption>
+                      </figure>
+                    ))
+                  )}
+                </div>
+              )}
+
               {item.specs.length > 0 && (
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: 20 }}>
                   <div>
@@ -127,6 +147,12 @@ export default async function MarchandisagePage() {
                     )}
                   </div>
                 </div>
+              )}
+
+              {item.supplierUrl && (
+                <a href={item.supplierUrl} target="_blank" rel="noopener noreferrer" className="admin-btn-ghost" style={{ justifySelf: "start", display: "inline-flex", gap: 6, alignItems: "center" }}>
+                  Fiche du fournisseur <ExternalLink size={14} aria-hidden />
+                </a>
               )}
 
               {item.link && (

@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { raincoatSvg, trainingMatSvg } from "../../src/lib/merch-sketch.ts";
+import { ballSvg, raincoatSvg, trainingMatSvg } from "../../src/lib/merch-sketch.ts";
 import { rune, runeWidth } from "../../src/lib/valkyria-rune.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -54,7 +54,7 @@ html,body{width:${W}px;height:${H}px;overflow:hidden;font-family:Oswald,sans-ser
 body{display:grid;grid-template-columns:560px 1fr;background:#F4F0F8}
 .side{background:#09070E;color:#fff;padding:64px 56px;display:flex;flex-direction:column;gap:28px}
 .eyebrow{font-size:15px;letter-spacing:.22em;text-transform:uppercase;color:#C8AAE0;font-weight:500}
-.h{font-size:46px;font-weight:600;text-transform:uppercase;letter-spacing:.02em;line-height:1.05}
+.h{font-size:46px;font-weight:600;text-transform:uppercase;letter-spacing:.02em;line-height:1.18}
 .p{font-family:Arial,sans-serif;font-size:17px;line-height:1.55;color:#C3C2C8}
 .chips{display:flex;gap:14px}
 .chip{display:flex;align-items:center;gap:10px;font-size:15px;letter-spacing:.12em;text-transform:uppercase}
@@ -128,7 +128,7 @@ html,body{width:${W}px;height:${H}px;overflow:hidden;font-family:Oswald,sans-ser
 body{display:grid;grid-template-columns:560px 1fr;background:#F4F0F8}
 .side{background:#09070E;color:#fff;padding:64px 56px;display:flex;flex-direction:column;gap:26px}
 .eyebrow{font-size:15px;letter-spacing:.22em;text-transform:uppercase;color:#C8AAE0;font-weight:500}
-.h{font-size:46px;font-weight:600;text-transform:uppercase;line-height:1.05}
+.h{font-size:46px;font-weight:600;text-transform:uppercase;line-height:1.18}
 .p{font-family:Arial,sans-serif;font-size:17px;line-height:1.55;color:#C3C2C8}
 .li{display:grid;grid-template-columns:28px 1fr;gap:12px;font-family:Arial,sans-serif;font-size:15px;color:#E8D8F5;line-height:1.4}
 .n{width:26px;height:26px;border-radius:50%;background:#fff;color:#09070E;font:700 13px/26px Arial,sans-serif;text-align:center}
@@ -149,6 +149,58 @@ body{display:grid;grid-template-columns:560px 1fr;background:#F4F0F8}
 </body></html>`;
 }
 
+const ECLAIR: C = { name: "Éclair", body: "#FFFFFF", accent: "#F2B53A", ink: "#09070E", combo: 8 };
+const OR: C = { name: "Or", body: "#F2B53A", accent: "#FFFFFF", ink: "#09070E", combo: 8 };
+const TURF = `file://${path.join(ROOT, "src/content/image/photos/inscription-cta-547.jpg")}`;
+
+function ball(c: C) {
+  const size = 150 / (runeWidth("NEW VALKYRIA", { tracking: 1.5 }) / 10);
+  const mark = rune("NEW VALKYRIA", { x: 200, y: 232, size, color: c.ink, tracking: 1.5, anchor: "middle", weight: 0.2 });
+  return ballSvg({ c, crestHref: CREST, mark });
+}
+
+function ballBoard() {
+  const W = 1800, H = 1100;
+  const tests = [
+    { label: "Gazon", bg: "#2F6B2F" },
+    { label: "Nos maillots", bg: "#5B2A86" },
+    { label: "Nuit, gymnase sombre", bg: "#09070E" },
+    { label: "Lumière du jour", bg: "#E8E6EC" }
+  ];
+  const big = (c: C) => `<figure style="display:flex;flex-direction:column;align-items:center;gap:14px"><div style="width:400px;filter:drop-shadow(0 26px 30px rgba(9,7,14,.28))">${ball(c)}</div><figcaption style="font-size:16px;letter-spacing:.24em;text-transform:uppercase;color:#5B2A86;font-weight:600">Version ${c.name}</figcaption></figure>`;
+  const row = (c: C) => `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">${tests.map((t) => `<div style="background:${t.bg};border-radius:12px;height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px"><div style="width:96px">${ball(c)}</div><span style="font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:${t.bg === "#E8E6EC" ? "#09070E" : "#FFFFFF"}">${t.label}</span></div>`).join("")}</div>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Oswald;src:url("${OSWALD}") format("woff2");font-weight:200 700}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:${W}px;height:${H}px;overflow:hidden;font-family:Oswald,sans-serif}
+body{display:grid;grid-template-columns:560px 1fr;background:#F4F0F8}
+.side{background:#09070E;color:#fff;padding:64px 56px;display:flex;flex-direction:column;gap:26px}
+.eyebrow{font-size:15px;letter-spacing:.22em;text-transform:uppercase;color:#C8AAE0;font-weight:500}
+.h{font-size:46px;font-weight:600;text-transform:uppercase;line-height:1.18}
+.p{font-family:Arial,sans-serif;font-size:17px;line-height:1.55;color:#C3C2C8}
+.li{display:grid;grid-template-columns:28px 1fr;gap:12px;font-family:Arial,sans-serif;font-size:15px;color:#E8D8F5;line-height:1.4}
+.n{width:26px;height:26px;border-radius:50%;background:#F2B53A;color:#09070E;font:700 13px/26px Arial,sans-serif;text-align:center}
+.wheel{display:flex;align-items:center;gap:14px;font-size:15px;letter-spacing:.14em;text-transform:uppercase}
+.dot{width:44px;height:44px;border-radius:50%}
+</style></head><body>
+<aside class="side">
+  <p class="eyebrow">Marchandisage · le ballon</p>
+  ${runeSvg("NEW VALKYRIA", 46, "#FFFFFF")}
+  <h1 class="h">Le ballon<br>de l'académie</h1>
+  <p class="p">Une couleur contraire à la nôtre : sur le cercle des couleurs, l'opposé du violet, c'est l'or. Le ballon ressort sur le gazon, devant nos maillots et dans chaque photo ou vidéo.</p>
+  <div class="wheel"><span class="dot" style="background:#5B2A86"></span>Violet de l'académie<span style="color:#8E8D96">↔</span><span class="dot" style="background:#F2B53A"></span>Or du ballon</div>
+  <div style="display:grid;gap:12px;margin-top:auto">
+    ${[["1", "Éclats anguleux dans l'esprit du lettrage Valkyria Rune"], ["2", "Écusson au centre, NEW VALKYRIA dessous"], ["3", "Filets nuit : on lit la rotation du ballon à la vidéo"], ["4", "Taille 4 (8 à 12 ans) et taille 5, cousu thermiquement"]].map(([n, t]) => `<div class="li"><span class="n">${n}</span><span>${t}</span></div>`).join("")}
+  </div>
+</aside>
+<main style="padding:48px 56px;display:flex;flex-direction:column;gap:28px;justify-content:center">
+  <div style="display:grid;grid-template-columns:1fr 1fr;align-items:center">${big(ECLAIR)}${big(OR)}</div>
+  <p style="font-size:15px;letter-spacing:.22em;text-transform:uppercase;color:#72499A;font-weight:600">Test de contraste : est-ce qu'il ressort ?</p>
+  ${row(ECLAIR)}${row(OR)}
+</main>
+</body></html>`;
+}
+
 async function shoot(name: string, w: number, h: number, html: string) {
   const file = path.join(TMP, `${name}.html`);
   fs.writeFileSync(file, html);
@@ -165,4 +217,5 @@ if (import.meta.main ?? true) {
   await shoot("impermeable-blanc", 1800, 1100, board(BLANC));
   await shoot("impermeable-choix", 1800, 740, compare());
   await shoot("tapis-choix", 1800, 1100, matBoard());
+  await shoot("ballon-choix", 1800, 1100, ballBoard());
 }

@@ -27,7 +27,9 @@ export interface MerchItem {
   boards?: { src: string; label: string }[];
   /** Écran de l'admin qui gère déjà l'article. */
   link?: { href: string; label: string };
-  sketch?: "impermeable" | "tapis";
+  sketch?: "impermeable" | "tapis" | "ballon";
+  /** Fiche du fournisseur (Alibaba) envoyée par JP. */
+  supplierUrl?: string;
 }
 
 export const MERCH_STATUSES: MerchStatus[] = ["En création", "Échantillon", "Commandé", "En place"];
@@ -39,7 +41,7 @@ export const MERCH_ITEMS: MerchItem[] = [
     status: "En création",
     purpose: "Le cadeau de la prochaine saison : chaque fille de l'académie reçoit son imperméable, en plus de son maillot.",
     specs: [
-      "Coupe sport légère avec capuche, fermeture éclair pleine longueur, cordon de serrage au bas",
+      "Veste double couche imperméable (fiche du fournisseur), capuche, fermeture éclair pleine longueur, cordon de serrage au bas",
       "Tissu déperlant, séchage rapide, respirant et extensible (comme le modèle de départ)",
       "Panneaux de côté et bande d'épaule en couleur d'accent, poignets élastiques",
       "Écusson New Valkyria brodé sur le cœur, NEW VALKYRIA en lettrage Valkyria Rune dans le dos",
@@ -58,6 +60,7 @@ export const MERCH_ITEMS: MerchItem[] = [
       "Commander au moins 60 jours avant le début de la saison"
     ],
     reference: "/brand/marchandisage/impermeable-modele.jpg",
+    supplierUrl: "https://www.alibaba.com/product-detail/Kids-Double-Layer-Jacket-Waterproof-Outdoor_1601584327259.html",
     boards: [
       { src: "/brand/marchandisage/impermeable-choix.jpg", label: "Nuit ou Blanc : les deux côte à côte" },
       { src: "/brand/marchandisage/impermeable-nuit.jpg", label: "Planche fournisseur, version Nuit" },
@@ -88,9 +91,36 @@ export const MERCH_ITEMS: MerchItem[] = [
       "L'ajouter au Valkyria Lab et à la boutique"
     ],
     reference: "/brand/marchandisage/tapis-modele.jpg",
+    supplierUrl: "https://www.alibaba.com/product-detail/Soccer-Footstep-Training-Mat-60x90CM-Non_1601177584955.html",
     boards: [{ src: "/brand/marchandisage/tapis-choix.jpg", label: "Nuit ou Violet : planche fournisseur" }],
     link: { href: "/admin/valkyria-lab", label: "Ouvrir le Valkyria Lab" },
     sketch: "tapis"
+  },
+  {
+    id: "ballon",
+    name: "Ballon de l'académie",
+    status: "En création",
+    purpose: "Le ballon New Valkyria, d'une couleur contraire à celle de l'académie (l'or, à l'opposé du violet) : il ressort sur le gazon, devant nos maillots et dans chaque photo ou vidéo.",
+    specs: [
+      "Couleur contraire au violet : or des étoiles (#F2B53A), le complément du violet, avec des éclats anguleux dans l'esprit du lettrage Valkyria Rune",
+      "Écusson au centre, NEW VALKYRIA en lettrage dessous, filets nuit pour bien lire la rotation du ballon à la vidéo",
+      "Taille 4 pour les 8 à 12 ans, taille 5 pour les 13 ans et plus ; cousu thermiquement (qualité match), modèle Aiju « Euro » du fournisseur",
+      "Prix et minimum de commande : à lire sur la fiche du fournisseur (Alibaba bloque la lecture automatique)"
+    ],
+    colorways: [
+      { name: "Éclair", combo: 8, body: "#FFFFFF", accent: "#F2B53A", ink: "#09070E" },
+      { name: "Or", combo: 8, body: "#F2B53A", accent: "#FFFFFF", ink: "#09070E" }
+    ],
+    steps: [
+      "Choisir la version : Éclair (blanc et or) ou Or",
+      "Envoyer la planche au fournisseur : prix en taille 4 et 5, minimum avec logo, délai",
+      "Commander un échantillon, le filmer à une pratique (gazon, gymnase) pour vérifier qu'il ressort",
+      "Décider : ballon des pratiques, cadeau, vente à la boutique ou au Valkyria Lab"
+    ],
+    reference: "/brand/marchandisage/ballon-modele.jpg",
+    supplierUrl: "https://www.alibaba.com/product-detail/Aiju-Euro-High-Quality-Professional-Customized_1601266473845.html",
+    boards: [{ src: "/brand/marchandisage/ballon-choix.jpg", label: "Éclair ou Or : planche et test de contraste" }],
+    sketch: "ballon"
   },
   {
     id: "maillot",

@@ -144,3 +144,41 @@ export function trainingMatSvg({ c, topMark = "", bottomMark = "" }: { c: Sketch
   <rect x="1" y="1" width="898" height="598" rx="22" fill="none" stroke="${light ? "#C3C2C8" : "#000"}" stroke-width="2"/>
 </svg>`;
 }
+
+/** Ballon de l'académie (viewBox 400 × 400) : couleur contraire au violet (l'or de la charte) pour qu'il
+ *  ressorte sur le gazon, nos maillots et les vidéos. Éclats anguleux dans l'esprit du lettrage Valkyria Rune.
+ *  `mark` = NEW VALKYRIA déjà dessiné, centré sur x = 200. */
+export function ballSvg({ c, crestHref, mark = "" }: { c: SketchColors; crestHref: string; mark?: string }): string {
+  const id = `ball-${c.name}`.replace(/[^a-z0-9-]/gi, "");
+  const shards = [
+    "M8,150 L200,58 L392,152 L392,206 L200,122 L8,204 Z",
+    "M30,306 L200,256 L372,312 L338,356 L200,308 L64,356 Z",
+    "M86,84 L150,62 L112,126 Z",
+    "M286,330 L346,262 L318,320 Z",
+    "M22,250 L74,236 L44,282 Z"
+  ];
+  const edge = (d: string) => `<path d="${d}" fill="none" stroke="${c.ink}" stroke-width="5" stroke-linejoin="miter"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" role="img" aria-label="Ballon ${c.name}" style="display:block">
+  <defs>
+    <clipPath id="k${id}"><circle cx="200" cy="200" r="190"/></clipPath>
+    <radialGradient id="h${id}" cx="34%" cy="28%" r="80%">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".55"/>
+      <stop offset=".32" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset=".78" stop-color="#000000" stop-opacity=".10"/>
+      <stop offset="1" stop-color="#000000" stop-opacity=".42"/>
+    </radialGradient>
+  </defs>
+  <g clip-path="url(#k${id})">
+    <rect width="400" height="400" fill="${c.body}"/>
+    ${shards.map((d) => `<path d="${d}" fill="${c.accent}"/>`).join("")}
+    ${edge("M8,204 L200,122 L392,206")}${edge("M64,356 L200,308 L338,356")}
+    <path d="M10,196 Q200,262 390,196 M200,10 Q142,200 200,390 M40,96 Q200,150 360,96 M40,304 Q200,250 360,304" fill="none" stroke="#000" stroke-opacity=".13" stroke-width="2"/>
+    <circle cx="200" cy="186" r="34" fill="#FFFFFF" stroke="${c.ink}" stroke-width="4"/>
+    <clipPath id="c${id}"><circle cx="200" cy="186" r="31"/></clipPath>
+    <image href="${crestHref}" x="169" y="155" width="62" height="62" preserveAspectRatio="xMidYMid slice" clip-path="url(#c${id})"/>
+    ${mark}
+    <rect width="400" height="400" fill="url(#h${id})"/>
+  </g>
+  <circle cx="200" cy="200" r="190" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="2"/>
+</svg>`;
+}
