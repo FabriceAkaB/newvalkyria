@@ -11,7 +11,8 @@ export const CRON_JOBS = {
   "presences-educateurs": { label: "Rappel des présences aux éducateurs", vercel: ["0 14 * * *", "0 23 * * *"], backup: ["20 14 * * *", "20 23 * * *"], windowMinutes: 180, maxGapHours: 17 },
   "mandalart-report": { label: "Report des tâches Mandalart (chaque matin)", vercel: ["0 9 * * *"], backup: ["20 9 * * *"], windowMinutes: 600, maxGapHours: 26 },
   "mcs-sync": { label: "Relecture des calendriers MonClubSportif (chaque matin)", vercel: ["0 10 * * *"], backup: ["20 10 * * *"], windowMinutes: 600, maxGapHours: 26 },
-  arbitres: { label: "Invitation des arbitres (chaque jour)", vercel: ["0 15 * * *"], backup: ["20 15 * * *"], windowMinutes: 600, maxGapHours: 26 }
+  arbitres: { label: "Invitation des arbitres (chaque jour)", vercel: ["0 15 * * *"], backup: ["20 15 * * *"], windowMinutes: 600, maxGapHours: 26 },
+  reseaux: { label: "Lecture des réseaux sociaux pour le tableau de bord du contenu (chaque matin, 7 h)", vercel: ["0 12 * * *"], backup: ["20 12 * * *"], windowMinutes: 600, maxGapHours: 26 }
 } as const;
 
 /** Tout ce que fait chaque tâche automatique, en mots simples (JP, 8 déc. 2026 : « toutes les automatisations stockées
@@ -48,7 +49,13 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
   "presences-educateurs": ["Rappel aux éducateurs d'entrer les présences de leurs pratiques"],
   "mandalart-report": ["Reporte au lendemain les tâches Mandalart pas faites (sauf celles à date fixe)"],
   "mcs-sync": ["Relit tout le calendrier de la saison dans MonClubSportif (pratiques données, à venir, annulées)"],
-  arbitres: ["Invite les arbitres aux matchs à venir qui n'en ont pas encore"]
+  arbitres: ["Invite les arbitres aux matchs à venir qui n'en ont pas encore"],
+  reseaux: [
+    "Lit Instagram, Facebook, YouTube et TikTok branchés : abonnés du jour, publications, vues, % qui restent, enregistrements et partages",
+    "Relie les publications au calendrier 90 jours (le crochet retrouvé dans la légende) pour trouver le crochet gagnant",
+    "Relit ce qui cartonne chez les comptes de référence (Instagram)",
+    "Une tâche de JP pour chaque réseau pas encore branché, cochée toute seule une fois branché"
+  ]
 };
 
 export type CronName = keyof typeof CRON_JOBS;

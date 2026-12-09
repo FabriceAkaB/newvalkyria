@@ -40,6 +40,10 @@
     {
       "path": "/api/cron/mcs-robot",
       "schedule": "5 * * * *"
+    },
+    {
+      "path": "/api/cron/reseaux",
+      "schedule": "0 12 * * *"
     }
   ]
 }

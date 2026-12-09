@@ -48,7 +48,7 @@ export const SPACE_HINT: Record<AdminSpace, string> = {
   jp: "Ma journée, mon plan, mes habitudes"
 };
 
-export const SPACE_HOME: Record<AdminSpace, string> = { academie: "/admin/aujourdhui", coaching: "/admin/coaching", contenu: "/admin/contenu", jp: "/admin/moi" };
+export const SPACE_HOME: Record<AdminSpace, string> = { academie: "/admin/aujourdhui", coaching: "/admin/coaching", contenu: "/admin/contenu/tableau", jp: "/admin/moi" };
 
 export const TODAY_HUB: AdminHub = {
   key: "aujourdhui",
@@ -474,6 +474,16 @@ export const ADMIN_NAV: AdminNavSection[] = [
     dotColor: "#f59ac8",
     space: "contenu",
     hubs: [
+      {
+        key: "contenu-tableau",
+        label: "Tableau de bord",
+        icon: "chart",
+        description: "Bonjour et les grands chiffres de nos 4 réseaux, lus chaque matin : abonnés, vues, % qui restent, enregistrements, meilleurs reels, abonnés par jour, prochain test de crochet, ce qui cartonne chez les autres, futurs posts et crochets gagnants.",
+        tabs: [
+          { href: "/admin/contenu/tableau", label: "Tableau de bord" },
+          { href: "/admin/contenu/tableau/branchements", label: "Branchements", adminOnly: true }
+        ]
+      },
       {
         key: "contenu",
         label: "Cette semaine",

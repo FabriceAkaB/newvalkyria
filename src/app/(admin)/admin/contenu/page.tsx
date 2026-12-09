@@ -123,7 +123,7 @@ export default async function ContenuPage() {
               ))}
             </ul>
             <p style={{ margin: "10px 0 0", fontSize: "0.82rem", color: "var(--adm-text-3)" }}>
-              Les chiffres s&apos;entrent pour l&apos;instant à la main{role === "admin" ? <> dans <Link href="/admin/reseaux">Réseaux sociaux</Link></> : null} ; la connexion directe à Instagram, Facebook et YouTube est décrite dans le calendrier.
+              Les réseaux branchés se lisent tout seuls chaque matin (<Link href="/admin/contenu/tableau">Tableau de bord</Link>) ; les autres s&apos;entrent à la main{role === "admin" ? <> dans <Link href="/admin/reseaux">Réseaux sociaux</Link></> : null}.
             </p>
           </section>
         </div>

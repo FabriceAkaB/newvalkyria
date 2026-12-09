@@ -1,0 +1,668 @@
+import "@/components/social-board.css";
+
+import Link from "next/link";
+
+import {
+  LinkSelect,
+  ReferencesForm,
+  RefreshButton,
+  WinnerButton,
+} from "@/components/social-board";
+import { requireAdmin } from "@/lib/admin-auth";
+import { familyOf, funnelLabel, PLAN90_START } from "@/lib/content-plan-90";
+import { longDate, shortDate } from "@/lib/content-format";
+import { fmtInt, networkLabel } from "@/lib/marketing-posts-core";
+import {
+  addDaysIso,
+  bestReels,
+  CONNECTIONS,
+  followerSummary,
+  followersPerDay,
+  headline,
+  hookIdOf,
+  linkCandidates,
+  mondayOf,
+  nextTests,
+  planResults,
+  postTitle,
+  referenceHits,
+  reusesToFill,
+  weekRanking,
+  winnersHistory,
+  type PlanResult,
+  type WinnerBy,
+} from "@/lib/social-board-core";
+import { getSocialBoard } from "@/lib/social-board-repo";
+
+export const metadata = {
+  title: "Création de contenu — Tableau de bord",
+  robots: "noindex",
+};
+export const dynamic = "force-dynamic";
+
+const pct = (x: number | null) => (x === null ? null : `${Math.round(x)} %`);
+const secs = (x: number | null | undefined) =>
+  x === null || x === undefined ? null : `${Math.round(Number(x))} s`;
+const times = (x: number | null) =>
+  x === null
+    ? null
+    : `${x >= 10 ? Math.round(x) : x.toFixed(1).replace(".", ",")}× sa normale`;
+const scoreLabel = (r: PlanResult, by: WinnerBy) =>
+  by === "retention"
+    ? `${pct(r.retention)} qui restent · ${fmtInt(r.views)} vues`
+    : `${fmtInt(r.views)} vues${r.retention !== null ? ` · ${pct(r.retention)} qui restent` : ""}`;
+const atTime = (iso: string) =>
+  new Date(iso).toLocaleString("fr-CA", {
+    timeZone: "America/Toronto",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+/** Espace Contenu › Tableau de bord (JP, 9 déc. 2026 : « comme le Hook Board », relié à nos vrais comptes) :
+ *  bonjour et grands chiffres, meilleurs reels, abonnés par jour, prochain test de crochet, ce qui cartonne chez les
+ *  autres, futurs posts du calendrier 90 jours, statistiques par réseau et crochets gagnants. Lu chaque matin à 7 h. */
+export default async function TableauPage() {
+  const role = await requireAdmin({ roles: ["admin", "gerante"] });
+  const d = await getSocialBoard();
+  const { today, posts, stats, rows } = d;
+  const connected = d.statuses.filter((s) => s.connected);
+  const missing = CONNECTIONS.filter(
+    (c) => !d.statuses.find((s) => s.id === c.id)?.connected,
+  );
+
+  const head = headline(posts, PLAN90_START);
+  const followers = followerSummary(stats, PLAN90_START);
+  const week = followerSummary(stats, addDaysIso(today, -7));
+  const perDay = followersPerDay(stats, today, 30);
+  const best = bestReels(posts, 6);
+  const results = planResults(rows, posts);
+  const thisMonday = mondayOf(today);
+  const lastWeek = weekRanking(results, addDaysIso(thisMonday, -7));
+  const thisWeek = weekRanking(results, thisMonday);
+  const winner = lastWeek.ranked[0] ?? null;
+  const toFill = reusesToFill(rows, thisMonday);
+  const history = winnersHistory(results, today);
+  const next = nextTests(rows, results, today, 3);
+  const hits = referenceHits(d.references.posts);
+  const name = role === "gerante" ? "Christine" : "JP";
+
+  const linked = new Set(rows.map((r) => r.postGroupId).filter(Boolean));
+  const toLink = posts
+    .filter(
+      (p) =>
+        p.source === "api" &&
+        !linked.has(p.group_id) &&
+        p.posted_on >= addDaysIso(today, -21) &&
+        p.posted_on >= PLAN90_START,
+    )
+    .slice(0, 12)
+    .map((p) => {
+      const { candidates } = linkCandidates(p, rows);
+      const opts = candidates.length
+        ? candidates
+        : rows.filter(
+            (r) =>
+              r.publishOn &&
+              r.publishOn >= addDaysIso(p.posted_on, -2) &&
+              r.publishOn <= addDaysIso(p.posted_on, 2),
+          );
+      return {
+        post: p,
+        options: opts.map((r) => ({
+          id: r.id,
+          label: `${r.publishOn ? shortDate(r.publishOn) : ""} · ${r.title}`,
+        })),
+      };
+    });
+
+  const upcoming = rows.filter(
+    (r) =>
+      r.publishOn &&
+      r.publishOn >= today &&
+      r.publishOn <= addDaysIso(today, 2),
+  );
+  const days = [...new Set(upcoming.map((r) => r.publishOn!))];
+
+  const since30 = addDaysIso(today, -29);
+  const netRows = (["instagram", "facebook", "youtube", "tiktok"] as const).map(
+    (network) => {
+      const f = followers.byNetwork.find((x) => x.network === network);
+      const w = week.byNetwork.find((x) => x.network === network);
+      const mine = posts.filter(
+        (p) => p.network === network && p.posted_on >= since30,
+      );
+      const sum = (k: "views" | "saves" | "shares") => {
+        const v = mine
+          .map((p) => p[k])
+          .filter((x): x is number => x !== null && x !== undefined);
+        return v.length ? v.reduce((a, b) => a + Number(b), 0) : null;
+      };
+      const views = sum("views");
+      return {
+        network,
+        followers: f?.followers ?? null,
+        week: w?.gained ?? null,
+        posts: mine.length,
+        views,
+        avg: views !== null && mine.length ? views / mine.length : null,
+        saves: sum("saves"),
+        shares: sum("shares"),
+      };
+    },
+  );
+
+  const maxBar = Math.max(1, ...perDay.map((p) => Math.abs(p.gained ?? 0)));
+  const hasBars = perDay.some((p) => p.gained !== null);
+
+  return (
+    <div className="admin-content">
+      <div className="sb">
+        <header className="sb-head">
+          <div>
+            <p className="sb-eyebrow">
+              {d.lastSync
+                ? `Tes stats au ${atTime(d.lastSync)} · mise à jour automatique chaque matin à 7 h`
+                : "Mise à jour automatique chaque matin à 7 h, dès qu'un réseau est branché"}
+            </p>
+            <h1>Bonjour {name}</h1>
+            <p className="sb-lead">
+              {head.views !== null || followers.gained !== null ? (
+                <>
+                  <strong>{fmtInt(head.views)}</strong> vues sur tes{" "}
+                  {head.videos} vidéo{head.videos > 1 ? "s" : ""}
+                  {followers.gained !== null ? (
+                    <>
+                      {" "}
+                      et{" "}
+                      <strong>
+                        {followers.gained >= 0 ? "+" : ""}
+                        {fmtInt(followers.gained)}
+                      </strong>{" "}
+                      abonnés
+                    </>
+                  ) : null}{" "}
+                  depuis le{" "}
+                  {longDate(
+                    followers.from && followers.from > PLAN90_START
+                      ? followers.from
+                      : PLAN90_START,
+                  )}
+                  .
+                </>
+              ) : connected.length ? (
+                "Tes réseaux sont branchés : les premiers chiffres arrivent à la prochaine lecture (ou « Actualiser maintenant »)."
+              ) : (
+                <>
+                  Aucun réseau n&apos;est encore branché : rien n&apos;est
+                  inventé ici, les chiffres arrivent dès le premier branchement.{" "}
+                  {role === "admin" ? (
+                    <Link href="/admin/contenu/tableau/branchements">
+                      Brancher Instagram, Facebook, YouTube et TikTok →
+                    </Link>
+                  ) : (
+                    "JP s'occupe des branchements."
+                  )}
+                </>
+              )}
+            </p>
+          </div>
+          {connected.length ? <RefreshButton /> : null}
+        </header>
+
+        <section className="sb-kpis" aria-label="Les grands chiffres">
+          <div className="sb-kpi">
+            <p className="sb-kpi-label">Abonnés (4 réseaux)</p>
+            <p className="sb-kpi-value">{fmtInt(followers.total)}</p>
+            <p className="sb-kpi-sub">
+              {followers.gained !== null ? (
+                <>
+                  <span className="up">
+                    {followers.gained >= 0 ? "+" : ""}
+                    {fmtInt(followers.gained)}
+                  </span>{" "}
+                  depuis le {shortDate(followers.from!)}
+                </>
+              ) : followers.total !== null ? (
+                "Un 2e relevé montrera les nouveaux"
+              ) : (
+                "Pas encore de relevé"
+              )}
+            </p>
+          </div>
+          <div className="sb-kpi">
+            <p className="sb-kpi-label">Vues de tes vidéos</p>
+            <p className="sb-kpi-value">{fmtInt(head.views)}</p>
+            <p className="sb-kpi-sub">
+              {head.videos
+                ? `${head.videos} vidéo${head.videos > 1 ? "s" : ""} depuis le ${shortDate(PLAN90_START)}`
+                : "Aucune vidéo lue pour l'instant"}
+            </p>
+          </div>
+          <div className="sb-kpi">
+            <p className="sb-kpi-label">Enregistrements</p>
+            <p className="sb-kpi-value">{fmtInt(head.saves)}</p>
+            <p className="sb-kpi-sub">
+              {head.shares !== null
+                ? `${fmtInt(head.shares)} partages`
+                : "Instagram les donne ; TikTok et YouTube non"}
+            </p>
+          </div>
+          <div className="sb-kpi">
+            <p className="sb-kpi-label">Ton record</p>
+            <p className="sb-kpi-value">
+              {head.record ? fmtInt(head.record.views) : "—"}
+            </p>
+            <p className="sb-kpi-sub">
+              {head.record
+                ? `${networkLabel(head.record.network)} · ${shortDate(head.record.day)}`
+                : "La vidéo la plus vue apparaîtra ici"}
+            </p>
+          </div>
+        </section>
+
+        <section className="sb-card">
+          <div className="sb-card-head">
+            <h2>Tes reels qui marchent le mieux</h2>
+            <Link href="/admin/reseaux">Toutes les publications →</Link>
+          </div>
+          {best.length ? (
+            <div className="sb-reels">
+              {best.map(({ post: p, retention, timesNormal }) => (
+                <a
+                  key={p.id}
+                  className="sb-reel"
+                  href={p.url ?? undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <div className="sb-thumb">
+                    {p.thumbnail_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={p.thumbnail_url}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="sb-thumb-none">{postTitle(p)}</div>
+                    )}
+                    {retention !== null ? (
+                      <span className="sb-pill">{pct(retention)} restent</span>
+                    ) : timesNormal !== null && timesNormal >= 1.5 ? (
+                      <span className="sb-pill">{times(timesNormal)}</span>
+                    ) : null}
+                    <span className="sb-views">{fmtInt(p.views)} vues</span>
+                  </div>
+                  <div className="sb-reel-meta">
+                    <strong>{networkLabel(p.network)}</strong> ·{" "}
+                    {shortDate(p.posted_on)}
+                    {p.avg_watch_seconds
+                      ? ` · regardé ${secs(p.avg_watch_seconds)}`
+                      : ""}
+                    <br />
+                    {postTitle(p)}
+                  </div>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p className="sb-empty">
+              Tes meilleures vidéos apparaîtront ici avec leurs vues, le % de
+              gens qui restent et la date, dès que les premières publications
+              sont lues (premières publications : lundi).
+            </p>
+          )}
+        </section>
+
+        <div className="sb-grid">
+          <section className="sb-card">
+            <div className="sb-card-head">
+              <h2>Abonnés gagnés par jour</h2>
+              <span className="sb-muted">30 derniers jours, 4 réseaux</span>
+            </div>
+            {hasBars ? (
+              <>
+                <div className="sb-bars">
+                  {perDay.map((p) => (
+                    <div
+                      key={p.day}
+                      className="sb-bar"
+                      tabIndex={0}
+                      data-empty={p.gained === null}
+                      data-neg={(p.gained ?? 0) < 0}
+                      data-tip={`${shortDate(p.day)} : ${p.gained === null ? "aucun relevé" : `${p.gained >= 0 ? "+" : ""}${p.gained}`}`}
+                      style={{
+                        height: `${(Math.abs(p.gained ?? 0) / maxBar) * 100}%`,
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="sb-bars-x">
+                  <span>{shortDate(perDay[0].day)}</span>
+                  <span>aujourd&apos;hui</span>
+                </div>
+              </>
+            ) : (
+              <p className="sb-empty">
+                Une barre par jour dès que deux relevés d&apos;abonnés se
+                suivent : la lecture du matin en prend un chaque jour pour
+                chaque réseau branché.
+              </p>
+            )}
+          </section>
+
+          <section className="sb-card">
+            <div className="sb-card-head">
+              <h2>Ton prochain test</h2>
+              <Link href="/admin/contenu/calendrier">Calendrier →</Link>
+            </div>
+            {winner ? (
+              <div className="sb-callout">
+                Gagnant de la semaine passée :{" "}
+                <strong>« {winner.row.hook} »</strong>
+                <br />
+                <span className="sb-muted">
+                  {scoreLabel(winner, lastWeek.by)} · {lastWeek.ranked.length}{" "}
+                  tests comparés
+                </span>
+                {toFill.length ? (
+                  <div style={{ marginTop: 10 }}>
+                    <WinnerButton
+                      planRowId={winner.row.id}
+                      monday={thisMonday}
+                      count={toFill.length}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <p className="sb-muted" style={{ marginBottom: 12 }}>
+                Le gagnant de la semaine sort le lundi, quand au moins un test
+                de la semaine passée a de vraies vues et est relié au
+                calendrier.
+              </p>
+            )}
+            {next.upcoming.length ? (
+              <ul className="sb-list">
+                {next.upcoming.map((r) => (
+                  <li key={r.id}>
+                    <span>
+                      <strong>{hookIdOf(r.title)}</strong> « {r.hook} »
+                    </span>
+                    <span className="sb-sub">
+                      {shortDate(r.publishOn!)} ·{" "}
+                      {r.title.replace(/ \(version.*$/, "")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="sb-muted">
+                Aucun test de crochet à venir dans le calendrier.
+              </p>
+            )}
+            {next.bestFamily ? (
+              <p className="sb-muted" style={{ marginTop: 12 }}>
+                Ce qui retient le mieux jusqu&apos;ici :{" "}
+                <strong>
+                  {familyOf(next.bestFamily.family)?.label ??
+                    next.bestFamily.family}
+                </strong>{" "}
+                (
+                {next.bestFamily.by === "retention"
+                  ? `${pct(next.bestFamily.score)} qui restent`
+                  : `${fmtInt(next.bestFamily.score)} vues`}{" "}
+                en moyenne sur {next.bestFamily.tests} publications). Garde ce
+                genre de sujet pour le prochain tournage.
+              </p>
+            ) : null}
+          </section>
+
+          <section className="sb-card">
+            <div className="sb-card-head">
+              <h2>Ce qui cartonne chez les autres</h2>
+              <span className="sb-muted">
+                {d.references.at
+                  ? `Lu le ${atTime(d.references.at)}`
+                  : "Instagram"}
+              </span>
+            </div>
+            {hits.length ? (
+              <ul className="sb-list" style={{ marginBottom: 14 }}>
+                {hits.map((h) => (
+                  <li key={h.id} className="sb-hit">
+                    <span className="sb-times">
+                      {h.times >= 10
+                        ? Math.round(h.times)
+                        : h.times.toFixed(1).replace(".", ",")}
+                      ×
+                    </span>
+                    <span>
+                      <a
+                        className="sb-link"
+                        href={h.permalink ?? undefined}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        @{h.username} · {h.mediaType}
+                      </a>
+                      <span className="sb-sub" style={{ display: "block" }}>
+                        {fmtInt(h.value)}{" "}
+                        {h.metric === "views" ? "vues" : "J'aime"} (sa normale :{" "}
+                        {fmtInt(h.normal)})
+                        {h.postedAt
+                          ? ` · ${shortDate(h.postedAt.slice(0, 10))}`
+                          : ""}
+                      </span>
+                      <span
+                        style={{
+                          display: "block",
+                          fontSize: 13,
+                          color: "var(--adm-text-2)",
+                        }}
+                      >
+                        {postTitle({ caption: h.caption })}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="sb-empty" style={{ marginBottom: 14 }}>
+                Les publications des comptes suivis qui font au moins 2 fois
+                leur normale (leur médiane) ressortiront ici. Lues par Instagram
+                une fois Instagram branché ; seuls les comptes professionnels
+                publics se lisent.
+              </p>
+            )}
+            <ReferencesForm usernames={d.references.usernames} />
+          </section>
+
+          <section className="sb-card">
+            <div className="sb-card-head">
+              <h2>Mes futurs posts</h2>
+              <Link href="/admin/contenu/calendrier">Tout le calendrier →</Link>
+            </div>
+            {days.length ? (
+              <div className="sb-days">
+                {days.map((day) => (
+                  <div key={day}>
+                    <p className="sb-day">{longDate(day)}</p>
+                    <ul className="sb-list">
+                      {upcoming
+                        .filter((r) => r.publishOn === day)
+                        .map((r) => (
+                          <li key={r.id}>
+                            <span>{r.title}</span>
+                            <span className="sb-sub">
+                              {r.funnel ? `${funnelLabel(r.funnel)} · ` : ""}«{" "}
+                              {r.hook} »
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="sb-empty">
+                Rien de planifié dans les 3 prochains jours.
+              </p>
+            )}
+          </section>
+        </div>
+
+        <section className="sb-card">
+          <div className="sb-card-head">
+            <h2>Mes statistiques</h2>
+            <span className="sb-muted">
+              Abonnés aujourd&apos;hui, publications des 30 derniers jours
+            </span>
+          </div>
+          <div className="sb-table-wrap">
+            <table className="sb-table">
+              <thead>
+                <tr>
+                  <th>Réseau</th>
+                  <th>Abonnés</th>
+                  <th>7 jours</th>
+                  <th>Publications</th>
+                  <th>Vues</th>
+                  <th>Vues par publication</th>
+                  <th>Enregistrements</th>
+                  <th>Partages</th>
+                </tr>
+              </thead>
+              <tbody>
+                {netRows.map((r) => {
+                  const branched = d.statuses.find(
+                    (s) =>
+                      s.connected &&
+                      CONNECTIONS.find((c) => c.id === s.id)?.networks.includes(
+                        r.network,
+                      ),
+                  );
+                  return (
+                    <tr key={r.network}>
+                      <td>
+                        {networkLabel(r.network)}
+                        {!branched ? (
+                          <span className="sb-muted"> · pas branché</span>
+                        ) : null}
+                      </td>
+                      <td>{fmtInt(r.followers)}</td>
+                      <td>
+                        {r.week === null
+                          ? "—"
+                          : `${r.week >= 0 ? "+" : ""}${fmtInt(r.week)}`}
+                      </td>
+                      <td>{r.posts}</td>
+                      <td>{fmtInt(r.views)}</td>
+                      <td>{fmtInt(r.avg)}</td>
+                      <td>{fmtInt(r.saves)}</td>
+                      <td>{fmtInt(r.shares)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="sb-muted" style={{ marginTop: 10 }}>
+            Un réseau pas branché s&apos;entre encore à la main dans{" "}
+            <Link href="/admin/reseaux">Réseaux sociaux</Link>.
+          </p>
+        </section>
+
+        <section className="sb-card">
+          <div className="sb-card-head">
+            <h2>Reels winners</h2>
+            <span className="sb-muted">
+              Le crochet qui a le mieux retenu chaque semaine (rétention, sinon
+              vues)
+            </span>
+          </div>
+          {thisWeek.ranked.length ? (
+            <>
+              <p className="sb-day">Cette semaine, en cours</p>
+              <ul className="sb-list" style={{ marginBottom: 12 }}>
+                {thisWeek.ranked.slice(0, 3).map((r, i) => (
+                  <li key={r.row.id}>
+                    <span>
+                      {i + 1}. « {r.row.hook} »
+                    </span>
+                    <span className="sb-sub">{scoreLabel(r, thisWeek.by)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {history.length ? (
+            <ul className="sb-list">
+              {history.map((h) => (
+                <li key={h.monday}>
+                  <span>
+                    Semaine du {shortDate(h.monday)} : « {h.winner.row.hook} »
+                  </span>
+                  <span className="sb-sub">
+                    {scoreLabel(h.winner, h.by)} · {h.tests} tests ·{" "}
+                    {h.winner.row.title.replace(/ \(version.*$/, "")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="sb-empty">
+              Chaque lundi, le crochet gagnant de la semaine s&apos;ajoute ici
+              avec ses vraies vues. Il faut que les publications soient reliées
+              au calendrier (toutes seules quand le crochet est dans la légende,
+              sinon juste en dessous).
+            </p>
+          )}
+        </section>
+
+        {toLink.length ? (
+          <section className="sb-card">
+            <div className="sb-card-head">
+              <h2>À relier au calendrier ({toLink.length})</h2>
+              <span className="sb-muted">Pour savoir quel crochet a gagné</span>
+            </div>
+            <ul className="sb-list">
+              {toLink.map(({ post: p, options }) => (
+                <li
+                  key={p.id}
+                  style={{
+                    gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.2fr)",
+                    gap: 12,
+                    alignItems: "center",
+                    display: "grid",
+                  }}
+                >
+                  <span>
+                    {networkLabel(p.network)} · {shortDate(p.posted_on)} ·{" "}
+                    {fmtInt(p.views)} vues
+                    <span className="sb-sub" style={{ display: "block" }}>
+                      {postTitle(p)}
+                    </span>
+                  </span>
+                  <LinkSelect postId={p.id} options={options} current={null} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {missing.length && role === "admin" ? (
+          <p className="sb-muted">
+            Pas encore branché : {missing.map((m) => m.label).join(", ")}.{" "}
+            <Link href="/admin/contenu/tableau/branchements">
+              Voir quoi faire →
+            </Link>
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,442 @@
+import { CLUB_ID } from "@/lib/club";
+import { decryptSecret, encryptSecret } from "@/lib/mail-config";
+import type { PostFormat } from "@/lib/marketing-posts-core";
+import { connectionOf, type AccountReading, type ConnectionId, type ImportedPost, type ReferencePost } from "@/lib/social-board-core";
+import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+
+/** Branchement des réseaux au tableau de bord du contenu (JP, 9 déc. 2026). Pour le serveur seulement.
+ *  - Instagram + Facebook : API Graph de Meta (connexion Facebook), jeton de la page (n'expire pas, tiré d'un jeton
+ *    utilisateur longue durée) ; Instagram professionnel relié à la page.
+ *  - YouTube : Data API v3 + Analytics API (OAuth Google, jeton de rafraîchissement).
+ *  - TikTok : Display API (Login Kit v2), jeton de 24 h rafraîchi chaque matin (le rafraîchissement dure 365 jours).
+ *  Les clés de l'app et les jetons sont chiffrés ensemble dans app_settings (« reseau_<id> », AES-256-GCM comme
+ *  veo-config.ts) ; seul un état sans secret sort vers l'écran. JP se connecte lui-même chez le réseau : aucun mot
+ *  de passe ne passe par le site. Les adresses d'API ne sont jamais écrites dans une erreur (le jeton y est). */
+
+const GRAPH = "https://graph.facebook.com/v25.0";
+/** Identifiant de la page Facebook New Valkyria (Comptes de l'académie). */
+export const FACEBOOK_PAGE_ID = "61578578825876";
+
+export interface StoredConnection {
+  appId: string;
+  appSecret: string;
+  token?: string;
+  refreshToken?: string;
+  tokenExpiresAt?: string;
+  pageId?: string;
+  igUserId?: string;
+  account?: string;
+  connectedAt?: string;
+  lastSyncAt?: string;
+  lastError?: string | null;
+}
+
+export interface ConnectionStatus {
+  id: ConnectionId;
+  hasKeys: boolean;
+  connected: boolean;
+  /** Le compte branché (nom de la page, @instagram, chaîne). */
+  account: string | null;
+  appIdHint: string | null;
+  connectedAt: string | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+}
+
+const IDS: ConnectionId[] = ["meta", "youtube", "tiktok"];
+const keyOf = (id: ConnectionId) => `reseau_${id}`;
+
+function db() {
+  return getSupabaseAdminClient() as any;
+}
+
+export async function getConnection(id: ConnectionId): Promise<StoredConnection | null> {
+  const { data } = await db().from("app_settings").select("value").eq("club_id", CLUB_ID).eq("key", keyOf(id)).maybeSingle();
+  if (!data?.value) return null;
+  try {
+    return JSON.parse(decryptSecret(data.value)) as StoredConnection;
+  } catch {
+    return null;
+  }
+}
+
+async function putConnection(id: ConnectionId, value: StoredConnection | null): Promise<void> {
+  if (!value) {
+    await db().from("app_settings").delete().eq("club_id", CLUB_ID).eq("key", keyOf(id));
+    return;
+  }
+  const { error } = await db()
+    .from("app_settings")
+    .upsert({ club_id: CLUB_ID, key: keyOf(id), value: encryptSecret(JSON.stringify(value)), updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
+  if (error) throw new Error(error.message);
+}
+
+export async function updateConnection(id: ConnectionId, patch: Partial<StoredConnection>): Promise<void> {
+  const cur = await getConnection(id);
+  if (!cur) return;
+  await putConnection(id, { ...cur, ...patch });
+}
+
+/** Nouvelles clés de l'app : le branchement précédent (jeton) est oublié, il faut rebrancher. */
+export async function saveAppKeys(id: ConnectionId, appId: string, appSecret: string): Promise<void> {
+  await putConnection(id, { appId: appId.trim(), appSecret: appSecret.trim() });
+}
+
+/** Débrancher : garde les clés de l'app (pour rebrancher d'un clic) ou efface tout. */
+export async function disconnect(id: ConnectionId, forgetKeys: boolean): Promise<void> {
+  const cur = await getConnection(id);
+  if (!cur) return;
+  await putConnection(id, forgetKeys ? null : { appId: cur.appId, appSecret: cur.appSecret });
+}
+
+export async function connectionStatuses(): Promise<ConnectionStatus[]> {
+  return Promise.all(
+    IDS.map(async (id) => {
+      const c = await getConnection(id);
+      return {
+        id,
+        hasKeys: !!(c?.appId && c?.appSecret),
+        connected: !!(c?.token || c?.refreshToken),
+        account: c?.account ?? null,
+        appIdHint: c?.appId ? `${c.appId.slice(0, 4)}…` : null,
+        connectedAt: c?.connectedAt ?? null,
+        lastSyncAt: c?.lastSyncAt ?? null,
+        lastError: c?.lastError ?? null
+      };
+    })
+  );
+}
+
+/* ── Appels ───────────────────────────────────────────────────────────── */
+
+class ApiError extends Error {}
+
+async function call(url: string, init?: RequestInit): Promise<any> {
+  const res = await fetch(url, { ...init, cache: "no-store", signal: AbortSignal.timeout(25_000) });
+  const text = await res.text();
+  let body: any = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = null;
+  }
+  const err = body?.error;
+  const tiktokOk = err && typeof err === "object" && err.code === "ok";
+  if (!res.ok || (err && !tiktokOk)) {
+    const msg = typeof err === "string" ? `${err} ${body?.error_description ?? ""}` : (err?.message ?? err?.error_user_msg ?? body?.message ?? `HTTP ${res.status}`);
+    throw new ApiError(String(msg).slice(0, 300));
+  }
+  return body;
+}
+
+const form = (fields: Record<string, string>): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/x-www-form-urlencoded" },
+  body: new URLSearchParams(fields).toString()
+});
+
+const qs = (o: Record<string, string>) => new URLSearchParams(o).toString();
+const n = (x: unknown): number | null => (x === null || x === undefined || x === "" || !Number.isFinite(Number(x)) ? null : Number(x));
+
+/* ── Connexion (OAuth) ────────────────────────────────────────────────── */
+
+const META_SCOPES = ["pages_show_list", "pages_read_engagement", "read_insights", "instagram_basic", "instagram_manage_insights", "business_management"];
+const GOOGLE_SCOPES = ["https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/yt-analytics.readonly"];
+const TIKTOK_SCOPES = ["user.info.basic", "user.info.stats", "video.list"];
+
+export function authUrl(id: ConnectionId, c: StoredConnection, redirectUri: string, state: string): string {
+  if (id === "meta") return `https://www.facebook.com/v25.0/dialog/oauth?${qs({ client_id: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: META_SCOPES.join(",") })}`;
+  if (id === "youtube")
+    return `https://accounts.google.com/o/oauth2/v2/auth?${qs({ client_id: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: GOOGLE_SCOPES.join(" "), access_type: "offline", prompt: "consent", include_granted_scopes: "true" })}`;
+  return `https://www.tiktok.com/v2/auth/authorize/?${qs({ client_key: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: TIKTOK_SCOPES.join(",") })}`;
+}
+
+const inSeconds = (s: unknown) => (n(s) ? new Date(Date.now() + Number(s) * 1000).toISOString() : undefined);
+
+/** Retour du réseau avec le code : échange contre les jetons, trouve le compte et garde le tout chiffré. */
+export async function finishAuth(id: ConnectionId, code: string, redirectUri: string): Promise<string> {
+  const c = await getConnection(id);
+  if (!c?.appId) throw new Error("Les clés de l'application ne sont pas entrées.");
+  const now = new Date().toISOString();
+  if (id === "meta") {
+    const short = await call(`${GRAPH}/oauth/access_token?${qs({ client_id: c.appId, client_secret: c.appSecret, redirect_uri: redirectUri, code })}`);
+    const long = await call(`${GRAPH}/oauth/access_token?${qs({ grant_type: "fb_exchange_token", client_id: c.appId, client_secret: c.appSecret, fb_exchange_token: short.access_token })}`);
+    const pages = await call(`${GRAPH}/me/accounts?${qs({ fields: "id,name,access_token,instagram_business_account{id,username}", limit: "50", access_token: long.access_token })}`);
+    const list: any[] = pages?.data ?? [];
+    const page = list.find((p) => p.id === FACEBOOK_PAGE_ID) ?? list.find((p) => p.instagram_business_account) ?? list[0];
+    if (!page) throw new Error("Aucune page Facebook trouvée : se connecter avec le compte qui gère la page New Valkyria et cocher la page.");
+    const ig = page.instagram_business_account;
+    const account = `${page.name}${ig?.username ? ` · @${ig.username}` : " (Instagram pas relié à la page)"}`;
+    await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: page.access_token, pageId: page.id, igUserId: ig?.id, account, connectedAt: now, lastError: null });
+    return account;
+  }
+  if (id === "youtube") {
+    const t = await call("https://oauth2.googleapis.com/token", form({ code, client_id: c.appId, client_secret: c.appSecret, redirect_uri: redirectUri, grant_type: "authorization_code" }));
+    if (!t.refresh_token) throw new Error("Google n'a pas donné de jeton de rafraîchissement : retirer l'accès dans le compte Google puis rebrancher.");
+    const ch = await call(`https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true`, { headers: { Authorization: `Bearer ${t.access_token}` } });
+    const title = ch?.items?.[0]?.snippet?.title ?? "Chaîne YouTube";
+    await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: t.access_token, refreshToken: t.refresh_token, tokenExpiresAt: inSeconds(t.expires_in), account: title, connectedAt: now, lastError: null });
+    return title;
+  }
+  const t = await call("https://open.tiktokapis.com/v2/oauth/token/", form({ client_key: c.appId, client_secret: c.appSecret, code, grant_type: "authorization_code", redirect_uri: redirectUri }));
+  const u = await call(`https://open.tiktokapis.com/v2/user/info/?fields=display_name`, { headers: { Authorization: `Bearer ${t.access_token}` } });
+  const name = u?.data?.user?.display_name ?? "TikTok";
+  await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: t.access_token, refreshToken: t.refresh_token, tokenExpiresAt: inSeconds(t.expires_in), account: name, connectedAt: now, lastError: null });
+  return name;
+}
+
+async function freshToken(id: "youtube" | "tiktok", c: StoredConnection): Promise<string> {
+  if (c.token && c.tokenExpiresAt && Date.parse(c.tokenExpiresAt) - Date.now() > 5 * 60_000) return c.token;
+  if (!c.refreshToken) throw new Error("Branchement à refaire (aucun jeton de rafraîchissement).");
+  const t =
+    id === "youtube"
+      ? await call("https://oauth2.googleapis.com/token", form({ client_id: c.appId, client_secret: c.appSecret, refresh_token: c.refreshToken, grant_type: "refresh_token" }))
+      : await call("https://open.tiktokapis.com/v2/oauth/token/", form({ client_key: c.appId, client_secret: c.appSecret, refresh_token: c.refreshToken, grant_type: "refresh_token" }));
+  await updateConnection(id, { token: t.access_token, tokenExpiresAt: inSeconds(t.expires_in), ...(t.refresh_token ? { refreshToken: t.refresh_token } : {}) });
+  return t.access_token;
+}
+
+/* ── Lecture ──────────────────────────────────────────────────────────── */
+
+export interface NetworkRead {
+  readings: AccountReading[];
+  posts: ImportedPost[];
+  references: ReferencePost[];
+  /** Ce qui n'a pas pu être lu sans tout bloquer (ex. une statistique refusée). */
+  warnings: string[];
+}
+
+const empty = (): NetworkRead => ({ readings: [], posts: [], references: [], warnings: [] });
+
+const insightValue = (data: any[], name: string): number | null => {
+  const m = data.find((d) => d.name === name);
+  return n(m?.values?.[0]?.value ?? m?.total_value?.value);
+};
+
+const IG_FORMAT: Record<string, PostFormat> = { REELS: "reel", VIDEO: "video", CAROUSEL_ALBUM: "carrousel", IMAGE: "photo" };
+
+async function readInstagram(c: StoredConnection, out: NetworkRead): Promise<void> {
+  if (!c.igUserId || !c.token) {
+    out.warnings.push("Instagram n'est pas relié à la page Facebook : le relier dans les paramètres de la page, puis rebrancher.");
+    return;
+  }
+  const tok = c.token;
+  const me = await call(`${GRAPH}/${c.igUserId}?${qs({ fields: "followers_count,media_count,username", access_token: tok })}`);
+  out.readings.push({ network: "instagram", followers: n(me.followers_count), posts: n(me.media_count) });
+  const media = await call(
+    `${GRAPH}/${c.igUserId}/media?${qs({ fields: "id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp,like_count,comments_count", limit: "40", access_token: tok })}`
+  );
+  for (const m of media?.data ?? []) {
+    const reel = m.media_product_type === "REELS";
+    let ins: any[] = [];
+    for (const metrics of [reel ? "views,reach,saved,shares,ig_reels_avg_watch_time" : "views,reach,saved,shares", "reach,saved,shares"]) {
+      try {
+        ins = (await call(`${GRAPH}/${m.id}/insights?${qs({ metric: metrics, access_token: tok })}`))?.data ?? [];
+        break;
+      } catch {
+        ins = [];
+      }
+    }
+    const avgMs = insightValue(ins, "ig_reels_avg_watch_time");
+    out.posts.push({
+      network: "instagram",
+      externalId: String(m.id),
+      postedAt: m.timestamp,
+      format: reel ? "reel" : (IG_FORMAT[m.media_type] ?? "photo"),
+      url: m.permalink ?? null,
+      caption: m.caption ?? null,
+      thumbnailUrl: m.thumbnail_url ?? (m.media_type === "IMAGE" ? m.media_url : null) ?? null,
+      views: insightValue(ins, "views"),
+      likes: n(m.like_count),
+      comments: n(m.comments_count),
+      shares: insightValue(ins, "shares"),
+      saves: insightValue(ins, "saved"),
+      reach: insightValue(ins, "reach"),
+      durationSeconds: null,
+      avgWatchSeconds: avgMs !== null ? avgMs / 1000 : null,
+      retentionPct: null
+    });
+  }
+}
+
+async function readFacebook(c: StoredConnection, out: NetworkRead): Promise<void> {
+  if (!c.pageId || !c.token) return;
+  const tok = c.token;
+  const page = await call(`${GRAPH}/${c.pageId}?${qs({ fields: "followers_count,fan_count", access_token: tok })}`);
+  out.readings.push({ network: "facebook", followers: n(page.followers_count ?? page.fan_count) });
+  let reels: any[] = [];
+  try {
+    reels = (await call(`${GRAPH}/${c.pageId}/video_reels?${qs({ fields: "id,description,created_time,length,permalink_url,picture", limit: "25", access_token: tok })}`))?.data ?? [];
+  } catch (e) {
+    out.warnings.push(`Reels Facebook pas lus : ${e instanceof Error ? e.message : "erreur"}`);
+  }
+  for (const r of reels) {
+    let ins: any[] = [];
+    try {
+      ins = (await call(`${GRAPH}/${r.id}/video_insights?${qs({ metric: "blue_reels_play_count,post_video_avg_time_watched", access_token: tok })}`))?.data ?? [];
+    } catch {
+      ins = [];
+    }
+    const avgMs = insightValue(ins, "post_video_avg_time_watched");
+    const link = r.permalink_url ? (String(r.permalink_url).startsWith("http") ? r.permalink_url : `https://www.facebook.com${r.permalink_url}`) : null;
+    out.posts.push({
+      network: "facebook",
+      externalId: String(r.id),
+      postedAt: r.created_time,
+      format: "reel",
+      url: link,
+      caption: r.description ?? null,
+      thumbnailUrl: r.picture ?? null,
+      views: insightValue(ins, "blue_reels_play_count"),
+      likes: null,
+      comments: null,
+      shares: null,
+      saves: null,
+      reach: null,
+      durationSeconds: n(r.length),
+      avgWatchSeconds: avgMs !== null ? avgMs / 1000 : null,
+      retentionPct: null
+    });
+  }
+}
+
+/** Ce qui cartonne chez les comptes de référence (Instagram professionnels seulement : Business Discovery). */
+async function readReferences(c: StoredConnection, usernames: string[], out: NetworkRead): Promise<void> {
+  if (!c.igUserId || !c.token) return;
+  for (const user of usernames) {
+    let data: any = null;
+    for (const withViews of [true, false]) {
+      const media = `media.limit(25){id,caption,like_count,comments_count,media_type,media_product_type,permalink,timestamp${withViews ? ",view_count" : ""}}`;
+      try {
+        data = await call(`${GRAPH}/${c.igUserId}?${qs({ fields: `business_discovery.username(${user}){username,followers_count,${media}}`, access_token: c.token })}`);
+        break;
+      } catch (e) {
+        if (!withViews) out.warnings.push(`@${user} : ${e instanceof Error ? e.message : "pas lu"} (compte privé ou pas professionnel ?)`);
+      }
+    }
+    for (const m of data?.business_discovery?.media?.data ?? [])
+      out.references.push({
+        username: user,
+        id: String(m.id),
+        permalink: m.permalink ?? null,
+        caption: m.caption ?? null,
+        mediaType: m.media_product_type === "REELS" ? "Reel" : m.media_type === "CAROUSEL_ALBUM" ? "Carrousel" : m.media_type === "VIDEO" ? "Vidéo" : "Photo",
+        postedAt: m.timestamp ?? null,
+        likes: n(m.like_count),
+        comments: n(m.comments_count),
+        views: n(m.view_count)
+      });
+  }
+}
+
+const isoSeconds = (d: string | undefined): number | null => {
+  const m = d?.match(/^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if (!m) return null;
+  return Number(m[1] ?? 0) * 86400 + Number(m[2] ?? 0) * 3600 + Number(m[3] ?? 0) * 60 + Number(m[4] ?? 0);
+};
+
+async function readYoutube(c: StoredConnection, out: NetworkRead): Promise<void> {
+  const tok = await freshToken("youtube", c);
+  const h = { headers: { Authorization: `Bearer ${tok}` } };
+  const ch = (await call(`https://www.googleapis.com/youtube/v3/channels?part=statistics,contentDetails&mine=true`, h))?.items?.[0];
+  if (!ch) throw new Error("Aucune chaîne YouTube sur ce compte Google.");
+  out.readings.push({ network: "youtube", followers: n(ch.statistics?.subscriberCount), posts: n(ch.statistics?.videoCount), views: n(ch.statistics?.viewCount) });
+  const uploads = ch.contentDetails?.relatedPlaylists?.uploads;
+  if (!uploads) return;
+  const items = (await call(`https://www.googleapis.com/youtube/v3/playlistItems?${qs({ part: "contentDetails", playlistId: uploads, maxResults: "50" })}`, h))?.items ?? [];
+  const ids: string[] = items.map((i: any) => i.contentDetails?.videoId).filter(Boolean);
+  if (!ids.length) return;
+  const vids = (await call(`https://www.googleapis.com/youtube/v3/videos?${qs({ part: "snippet,statistics,contentDetails", id: ids.join(",") })}`, h))?.items ?? [];
+  const retention = new Map<string, { avg: number | null; pct: number | null }>();
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const rep = await call(
+      `https://youtubeanalytics.googleapis.com/v2/reports?${qs({ ids: "channel==MINE", startDate: "2025-01-01", endDate: today, metrics: "views,averageViewDuration,averageViewPercentage", dimensions: "video", sort: "-views", maxResults: "200" })}`,
+      h
+    );
+    for (const r of rep?.rows ?? []) retention.set(String(r[0]), { avg: n(r[2]), pct: n(r[3]) });
+  } catch (e) {
+    out.warnings.push(`Rétention YouTube pas lue : ${e instanceof Error ? e.message : "erreur"}`);
+  }
+  for (const v of vids) {
+    const dur = isoSeconds(v.contentDetails?.duration);
+    const short = dur !== null && dur <= 180;
+    const r = retention.get(v.id);
+    out.posts.push({
+      network: "youtube",
+      externalId: String(v.id),
+      postedAt: v.snippet?.publishedAt,
+      format: short ? "reel" : "video",
+      url: short ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}`,
+      caption: v.snippet?.title ?? null,
+      thumbnailUrl: v.snippet?.thumbnails?.medium?.url ?? v.snippet?.thumbnails?.default?.url ?? null,
+      views: n(v.statistics?.viewCount),
+      likes: n(v.statistics?.likeCount),
+      comments: n(v.statistics?.commentCount),
+      shares: null,
+      saves: null,
+      reach: null,
+      durationSeconds: dur,
+      avgWatchSeconds: r?.avg ?? null,
+      retentionPct: r?.pct ?? null
+    });
+  }
+}
+
+async function readTiktok(c: StoredConnection, out: NetworkRead): Promise<void> {
+  const tok = await freshToken("tiktok", c);
+  const auth = { Authorization: `Bearer ${tok}` };
+  const u = (await call(`https://open.tiktokapis.com/v2/user/info/?fields=display_name,follower_count,likes_count,video_count`, { headers: auth }))?.data?.user;
+  out.readings.push({ network: "tiktok", followers: n(u?.follower_count), posts: n(u?.video_count) });
+  let cursor: number | undefined;
+  for (let page = 0; page < 3; page++) {
+    const res = await call(`https://open.tiktokapis.com/v2/video/list/?fields=id,title,video_description,create_time,cover_image_url,share_url,duration,view_count,like_count,comment_count,share_count`, {
+      method: "POST",
+      headers: { ...auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ max_count: 20, ...(cursor ? { cursor } : {}) })
+    });
+    for (const v of res?.data?.videos ?? [])
+      out.posts.push({
+        network: "tiktok",
+        externalId: String(v.id),
+        postedAt: new Date(Number(v.create_time) * 1000).toISOString(),
+        format: "reel",
+        url: v.share_url ?? null,
+        caption: v.video_description || v.title || null,
+        thumbnailUrl: v.cover_image_url ?? null,
+        views: n(v.view_count),
+        likes: n(v.like_count),
+        comments: n(v.comment_count),
+        shares: n(v.share_count),
+        saves: null,
+        reach: null,
+        durationSeconds: n(v.duration),
+        avgWatchSeconds: null,
+        retentionPct: null
+      });
+    if (!res?.data?.has_more) break;
+    cursor = res.data.cursor;
+  }
+}
+
+/** Lit un branchement. Une erreur est gardée dans `lastError` (affichée dans Branchements) et relancée. */
+export async function readConnection(id: ConnectionId, opts: { references?: string[] } = {}): Promise<NetworkRead | null> {
+  const c = await getConnection(id);
+  if (!c || !(c.token || c.refreshToken)) return null;
+  const out = empty();
+  try {
+    if (id === "meta") {
+      await readInstagram(c, out);
+      await readFacebook(c, out).catch((e) => out.warnings.push(`Facebook : ${e instanceof Error ? e.message : "erreur"}`));
+      if (opts.references?.length) await readReferences(c, opts.references, out);
+    } else if (id === "youtube") await readYoutube(c, out);
+    else await readTiktok(c, out);
+    await updateConnection(id, { lastSyncAt: new Date().toISOString(), lastError: out.warnings.length ? out.warnings.join(" · ").slice(0, 500) : null });
+    return out;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "erreur";
+    await updateConnection(id, { lastError: msg.slice(0, 500) });
+    throw new Error(`${connectionOf(id)?.label ?? id} : ${msg}`);
+  }
+}
+
