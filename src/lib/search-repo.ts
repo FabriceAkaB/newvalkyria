@@ -21,17 +21,42 @@ export interface CoachSearchResult {
   status: string;
 }
 
+export interface FamilySearchResult {
+  parentName: string;
+  parentEmail: string;
+  players: string[];
+  seasonId: string;
+}
+
+export interface ClubSearchResult {
+  orgKey: string;
+  orgName: string;
+  teams: string[];
+}
+
+export interface ExerciseSearchResult {
+  id: string;
+  title: string;
+  category: string | null;
+}
+
 export interface GlobalSearchResults {
   players: PlayerSearchResult[];
   coaches: CoachSearchResult[];
+  families: FamilySearchResult[];
+  clubs: ClubSearchResult[];
+  exercises: ExerciseSearchResult[];
 }
+
+const EMPTY: GlobalSearchResults = { players: [], coaches: [], families: [], clubs: [], exercises: [] };
 
 /** Recherche transversale (section 35 de l'audit) — s'appuie sur l'entité
  *  joueuse canonique (players) pour retrouver en une fois toutes les
  *  inscriptions d'une même joueuse, toutes saisons confondues. */
 export async function globalSearch(query: string): Promise<GlobalSearchResults> {
-  const q = query.trim();
-  if (q.length < 2) return { players: [], coaches: [] };
+  // Les caractères qui changent le sens d'un filtre PostgREST (virgule, parenthèses, jokers) sont retirés.
+  const q = query.trim().replace(/[,()%_*\\]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (q.length < 2) return EMPTY;
 
   const supabase = db();
 
@@ -39,7 +64,7 @@ export async function globalSearch(query: string): Promise<GlobalSearchResults> 
     .from("players")
     .select("id, first_name, last_name, dob")
     .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%`)
-    .limit(15);
+    .limit(8);
   if (playerErr) throw new Error(playerErr.message);
 
   const playerIds = (playerRows ?? []).map((p: any) => p.id);
@@ -72,5 +97,32 @@ export async function globalSearch(query: string): Promise<GlobalSearchResults> 
 
   const coaches: CoachSearchResult[] = (coachRows ?? []).map((c: any) => ({ id: c.id, firstName: c.first_name, lastName: c.last_name, email: c.email, status: c.status }));
 
-  return { players, coaches };
+  // Familles (parent par nom ou courriel), clubs adverses et exercices (JP, 8 déc. 2026 : un vrai espace recherche).
+  const [{ data: famRows }, { data: clubRows }, { data: exRows }] = await Promise.all([
+    supabase.from("registrations").select("parent_name, parent_email, player_first_name, season_id, created_at").or(`parent_name.ilike.%${q}%,parent_email.ilike.%${q}%`).neq("season_id", "demo").order("created_at", { ascending: false }).limit(40),
+    supabase.from("match_team_profiles").select("org_key, org_name, team_label, archived_at").ilike("org_name", `%${q}%`).is("archived_at", null).limit(30),
+    supabase.from("exercises").select("id, title, category").ilike("title", `%${q}%`).limit(8)
+  ]);
+  const fam = new Map<string, FamilySearchResult>();
+  for (const r of (famRows ?? []) as any[]) {
+    const e = String(r.parent_email ?? "").toLowerCase();
+    const f: FamilySearchResult = fam.get(e) ?? { parentName: r.parent_name, parentEmail: r.parent_email, players: [], seasonId: r.season_id };
+    const first = String(r.player_first_name ?? "").trim();
+    if (first && !f.players.includes(first)) f.players.push(first);
+    fam.set(e, f);
+  }
+  const club = new Map<string, ClubSearchResult>();
+  for (const r of (clubRows ?? []) as any[]) {
+    if (String(r.org_name).startsWith("DÉMO")) continue;
+    const c: ClubSearchResult = club.get(r.org_key) ?? { orgKey: r.org_key, orgName: r.org_name, teams: [] };
+    if (r.team_label && !c.teams.includes(r.team_label)) c.teams.push(r.team_label);
+    club.set(r.org_key, c);
+  }
+  return {
+    players,
+    coaches,
+    families: [...fam.values()].slice(0, 8),
+    clubs: [...club.values()].slice(0, 6),
+    exercises: ((exRows ?? []) as any[]).map((x) => ({ id: x.id, title: x.title, category: x.category ?? null }))
+  };
 }

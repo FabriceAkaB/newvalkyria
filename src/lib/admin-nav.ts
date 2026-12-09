@@ -649,3 +649,35 @@ export function spaceOfHub(hubKey: string | null | undefined): AdminSpace {
   const section = ADMIN_NAV.find((sec) => sec.hubs.some((h) => h.key === hubKey));
   return section?.space ?? "academie";
 }
+
+/** Recherche de pages (JP, 8 déc. 2026 : « un espace recherche pour faciliter ce que l'on cherche ») : chaque onglet
+ *  visible pour ce rôle, trouvé par son nom, celui de sa section ou la phrase du hub, sans accents ni majuscules. */
+export interface PageHit {
+  href: string;
+  label: string;
+  where: string;
+}
+
+const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export function searchPages(query: string, role: string | null, limit = 8): PageHit[] {
+  const words = fold(query).split(/\s+/).filter((w) => w.length >= 2);
+  if (!words.length) return [];
+  const hits: (PageHit & { score: number })[] = [];
+  const seen = new Set<string>();
+  for (const section of [{ label: "Aujourd'hui", space: "academie" as AdminSpace, hubs: [TODAY_HUB] }, ...ADMIN_NAV]) {
+    for (const hub of section.hubs) {
+      for (const tab of visibleTabs(hub, role)) {
+        if (seen.has(tab.href)) continue;
+        const title = fold(`${tab.label} ${hub.label}`);
+        const all = `${title} ${fold(section.label)} ${fold(hub.description)}`;
+        if (!words.every((w) => all.includes(w))) continue;
+        seen.add(tab.href);
+        const score = words.filter((w) => fold(tab.label).includes(w)).length * 3 + words.filter((w) => title.includes(w)).length;
+        hits.push({ href: tab.href, label: tab.label === hub.label ? tab.label : `${hub.label} › ${tab.label}`, where: section.label, score });
+      }
+    }
+  }
+  return hits.sort((a, b) => b.score - a.score).slice(0, limit).map(({ score: _s, ...h }) => h);
+}
+

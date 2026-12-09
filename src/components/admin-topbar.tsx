@@ -1,18 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Apple, Archive, Check, ChevronsUpDown, BookOpen, Brain, BriefcaseBusiness, CalendarCheck, CalendarDays, Camera, ChartColumn, ChartLine, ChevronRight, Clapperboard,
   ClipboardCheck, School, Tent, Download, Dumbbell, Eye, FlaskConical, GraduationCap, Handshake, History, House, LayoutGrid, ListChecks, LogOut, Mail, MapPin,
   Medal, Megaphone, MessageSquareHeart, Mic, Gauge, RefreshCw, Repeat, Rocket, Route, Search, Shirt, ShieldCheck, ShoppingBag, Sun, Tag, Target, Ticket, TrendingUp, Trophy,
   UserRound, Users, UsersRound, Wallet, type LucideIcon
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AdminPageHeader, AdminTabs } from "@/components/admin-page-header";
 import { AdminThemeToggle } from "@/components/admin-theme-toggle";
-import { ADMIN_NAV, SPACE_HINT, SPACE_HOME, SPACE_LABEL, TODAY_HUB, findActive, resolveHref, seasonFromPath, spaceOfHub, visibleTabs, type AdminHub, type AdminNavIcon, type AdminSpace } from "@/lib/admin-nav";
+import { ADMIN_NAV, SPACE_HINT, SPACE_HOME, SPACE_LABEL, TODAY_HUB, findActive, resolveHref, searchPages, seasonFromPath, spaceOfHub, visibleTabs, type AdminHub, type AdminNavIcon, type AdminSpace } from "@/lib/admin-nav";
 
 /* Icônes Lucide (charte docs/DESIGN_ADMIN.md) : une icône propre à chaque hub, sinon celle de son type. */
 const BY_TYPE: Record<AdminNavIcon, LucideIcon> = {
@@ -46,67 +46,116 @@ interface SearchPlayer {
 }
 interface SearchCoach { id: string; firstName: string; lastName: string; status: string }
 
-function GlobalSearchBox() {
+const REG_STATUS: Record<string, string> = { paid: "payée", pending: "à l'essai ou pas payée", cancelled: "annulée", waitlist: "liste d'attente", unavailable: "indisponible", confirmed: "confirmée" };
+
+type SearchResults = {
+  players: SearchPlayer[];
+  coaches: SearchCoach[];
+  families: { parentName: string; parentEmail: string; players: string[]; seasonId: string }[];
+  clubs: { orgKey: string; orgName: string; teams: string[] }[];
+  exercises: { id: string; title: string; category: string | null }[];
+};
+
+/** L'espace recherche (JP, 8 déc. 2026) : les pages de l'admin, les joueuses, les familles, les éducateurs, les clubs
+ *  adverses et les exercices, d'un seul champ. ⌘K (Ctrl+K) l'ouvre de partout, Entrée ouvre le premier résultat. */
+function GlobalSearchBox({ role }: { role: string | null }) {
+  const router = useRouter();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const [results, setResults] = useState<{ players: SearchPlayer[]; coaches: SearchCoach[] } | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [results, setResults] = useState<(SearchResults & { q: string }) | null>(null);
 
-  const hasQuery = query.trim().length >= 2;
+  const q = query.trim();
+  const hasQuery = q.length >= 2;
+  const pages = hasQuery ? searchPages(q, role, 6) : [];
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     if (!hasQuery) return;
+    let live = true;
     const handle = setTimeout(() => {
-      setLoading(true);
-      fetch(`/api/admin/search?q=${encodeURIComponent(query.trim())}`)
+      fetch(`/api/admin/search?q=${encodeURIComponent(q)}`)
         .then((r) => r.json())
-        .then((data) => setResults(data))
-        .catch(() => setResults(null))
-        .finally(() => setLoading(false));
-    }, 300);
-    return () => clearTimeout(handle);
-  }, [query, hasQuery]);
+        .then((data) => live && setResults({ ...data, q }))
+        .catch(() => live && setResults({ players: [], coaches: [], families: [], clubs: [], exercises: [], q }));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(handle);
+    };
+  }, [q, hasQuery]);
 
-  const hasResults = hasQuery && results && (results.players.length > 0 || results.coaches.length > 0);
+  // Les résultats d'une autre recherche ne s'affichent jamais : on attend ceux de ce qui est tapé.
+  const r = hasQuery && results?.q === q ? results : null;
+  const loading = hasQuery && !r;
+  const links: { key: string; href: string; title: string; detail?: string; group: string }[] = [
+    ...pages.map((p) => ({ key: `p${p.href}`, href: p.href, title: p.label, detail: p.where, group: "Pages" })),
+    ...(r?.players ?? []).map((p) => {
+      const reg = p.registrations[0];
+      return { key: `j${p.playerId}`, href: reg ? `/admin/saison/${reg.seasonId}/inscriptions` : "/admin/inscriptions", title: `${p.firstName} ${p.lastName}`, detail: p.registrations.map((x) => `${x.seasonId} · ${REG_STATUS[x.status] ?? x.status}`).join(" ; ") || "aucune inscription", group: "Joueuses" };
+    }),
+    ...(r?.families ?? []).map((f) => ({ key: `f${f.parentEmail}`, href: `/admin/saison/${f.seasonId}/inscriptions`, title: f.parentName || f.parentEmail, detail: [f.players.join(", "), f.parentEmail].filter(Boolean).join(" · "), group: "Familles" })),
+    ...(r?.coaches ?? []).map((c) => ({ key: `c${c.id}`, href: `/admin/entraineurs/${c.id}`, title: `${c.firstName} ${c.lastName}`, detail: c.status, group: "Éducateurs" })),
+    ...(r?.clubs ?? []).map((c) => ({ key: `a${c.orgKey}`, href: "/admin/matchs/adversaires", title: c.orgName, detail: c.teams.slice(0, 3).join(" · "), group: "Clubs adverses" })),
+    ...(r?.exercises ?? []).map((x) => ({ key: `e${x.id}`, href: `/admin/exercices/${x.id}`, title: x.title, detail: x.category ?? undefined, group: "Exercices" }))
+  ];
+  const go = (href: string) => {
+    setOpen(false);
+    setQuery("");
+    inputRef.current?.blur();
+    router.push(href);
+  };
 
   return (
     <div className="admin-sidebar-search">
       <Search size={15} strokeWidth={1.75} aria-hidden className="admin-sidebar-search-icon" />
       <input
+        ref={inputRef}
         className="admin-input"
-        placeholder="Rechercher une joueuse, un éducateur…"
+        placeholder="Rechercher (⌘K) : page, joueuse, famille, club…"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpen(true);
+        }}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
-        aria-label="Rechercher une joueuse ou un éducateur"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setOpen(false);
+            inputRef.current?.blur();
+          }
+          if (e.key === "Enter" && links[0]) go(links[0].href);
+        }}
+        aria-label="Rechercher dans l'admin"
       />
       {open && hasQuery && (
-        <div style={{ position: "absolute", top: "100%", left: 0, right: 0, zIndex: 50, background: "var(--adm-surface)", boxShadow: "0 8px 24px rgba(24,22,31,0.12)", border: "1px solid var(--adm-border)", borderRadius: "8px", marginTop: "0.3rem", maxHeight: "320px", overflowY: "auto", padding: "0.4rem" }}>
-          {loading && <p style={{ fontSize: "0.72rem", color: "var(--adm-text-3)", padding: "0.4rem" }}>Recherche...</p>}
-          {!loading && !hasResults && <p style={{ fontSize: "0.72rem", color: "var(--adm-text-3)", padding: "0.4rem" }}>Aucun résultat.</p>}
-          {!loading && results?.players.map((p) => (
-            <div key={p.playerId} style={{ padding: "0.4rem", borderBottom: "1px solid var(--adm-line)" }}>
-              <p style={{ fontSize: "0.75rem", color: "var(--adm-text)", fontWeight: 600, margin: "0 0 0.2rem" }}>{p.firstName} {p.lastName}</p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem" }}>
-                {p.registrations.map((r) => (
-                  <Link key={r.id} href={`/admin/saison/${r.seasonId}/inscriptions`} className="admin-btn-ghost" style={{ fontSize: "0.65rem", padding: "0.15rem 0.4rem", textDecoration: "none" }}>
-                    {r.seasonId} · {r.status}
-                  </Link>
-                ))}
-                {p.leadCount > 0 && (
-                  <Link href="/admin/inscriptions" className="admin-btn-ghost" style={{ fontSize: "0.65rem", padding: "0.15rem 0.4rem", textDecoration: "none" }}>
-                    Été 2026 ({p.leadCount})
-                  </Link>
-                )}
-              </div>
+        <div role="listbox" style={{ position: "absolute", top: "100%", left: 0, width: "min(420px, calc(100vw - 32px))", zIndex: 50, background: "var(--adm-surface)", boxShadow: "0 8px 24px rgba(24,22,31,0.12)", border: "1px solid var(--adm-border)", borderRadius: 8, marginTop: 4, maxHeight: "min(70vh, 520px)", overflowY: "auto", padding: 6 }}>
+          {loading && !links.length ? <p style={{ fontSize: "0.75rem", color: "var(--adm-text-3)", padding: 6, margin: 0 }}>Recherche…</p> : null}
+          {!loading && !links.length ? <p style={{ fontSize: "0.75rem", color: "var(--adm-text-3)", padding: 6, margin: 0 }}>Aucun résultat pour « {q} ».</p> : null}
+          {links.map((l, i) => (
+            <div key={l.key}>
+              {i === 0 || links[i - 1].group !== l.group ? (
+                <p style={{ fontSize: "0.6875rem", fontWeight: 600, color: "var(--adm-text-3)", margin: "8px 6px 2px", textTransform: "none" }}>{l.group}</p>
+              ) : null}
+              <Link href={l.href} onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.preventDefault(); go(l.href); }} style={{ display: "block", padding: "6px 8px", borderRadius: 6, textDecoration: "none" }} className="adm-search-hit">
+                <span style={{ display: "block", fontSize: "0.8125rem", color: "var(--adm-text)", fontWeight: 500 }}>{l.title}</span>
+                {l.detail ? <span style={{ display: "block", fontSize: "0.72rem", color: "var(--adm-text-3)", overflowWrap: "anywhere" }}>{l.detail}</span> : null}
+              </Link>
             </div>
           ))}
-          {!loading && results?.coaches.map((c) => (
-            <Link key={c.id} href={`/admin/entraineurs/${c.id}`} style={{ display: "block", padding: "0.4rem", textDecoration: "none", borderBottom: "1px solid var(--adm-line)" }}>
-              <p style={{ fontSize: "0.75rem", color: "var(--adm-info)", margin: 0 }}>🧑‍🏫 {c.firstName} {c.lastName}</p>
-            </Link>
-          ))}
+          {loading && links.length ? <p style={{ fontSize: "0.7rem", color: "var(--adm-text-3)", padding: "4px 8px", margin: 0 }}>Recherche dans les fiches…</p> : null}
         </div>
       )}
     </div>
@@ -239,7 +288,7 @@ function AdminChromeInner({ pathname }: { pathname: string }) {
           </button>
         </div>
 
-        <GlobalSearchBox />
+        <GlobalSearchBox role={role} />
 
         <nav className="admin-sidebar-nav">
           {space === "academie" && <div className="admin-sidebar-group">{renderHubLink(TODAY_HUB)}</div>}

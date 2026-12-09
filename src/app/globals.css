@@ -11978,6 +11978,7 @@ img { max-width: 100%; height: auto; }
 .admin-shell .admin-sidebar-search { position: relative; margin: 0 12px 12px; }
 .admin-shell .admin-sidebar-search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--adm-text-3); pointer-events: none; }
 .admin-shell .admin-sidebar-search .admin-input { width: 100%; padding-left: 32px; font-size: 0.85rem; }
+.admin-shell .adm-search-hit:hover, .admin-shell .adm-search-hit:focus-visible { background: var(--adm-surface-2); outline: none; }
 
 /* Bouton Jour / Nuit */
 .admin-shell .adm-theme { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; margin-bottom: 6px; border-radius: 10px; background: var(--adm-surface-3); }
