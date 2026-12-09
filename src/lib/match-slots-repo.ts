@@ -1,3 +1,4 @@
+import { resolveClubKey } from "@/lib/match-faces-core";
 import { checkEligibility, expandDoubles, type CategoryRule, type SlotGender, type TeamGender } from "@/lib/match-slots-core";
 import { getSlotConflicts } from "@/lib/mcs-teams-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -110,9 +111,20 @@ export interface TeamProfileInput {
   notes: string | null;
 }
 
+/** La clé du club qu'un nom désigne : celle d'un club déjà connu (même écrit autrement : « ESM » = « E.S.M. Canada »,
+ *  `resolveClubKey`), sinon une nouvelle. Le logo déjà connu du club suit. JP, 8 déc. 2026. */
+export async function resolveOrgKey(name: string): Promise<{ key: string; logo: string | null }> {
+  const raw = orgKey(name);
+  if (!raw) return { key: "", logo: null };
+  const { data } = await db().from("match_team_profiles").select("org_key, org_name, logo_url").order("created_at");
+  const rows = (data ?? []) as { org_key: string; org_name: string; logo_url: string | null }[];
+  const key = resolveClubKey(raw, name, rows.map((r) => ({ key: r.org_key, name: r.org_name }))) ?? raw;
+  return { key, logo: rows.find((r) => r.org_key === key && r.logo_url)?.logo_url ?? null };
+}
+
 /** Enregistre (ou met à jour) le formulaire « Votre équipe » : étape obligatoire avant de choisir une plage. */
 export async function saveTeamProfile(input: TeamProfileInput): Promise<MatchTeamProfile> {
-  const key = orgKey(input.orgName);
+  const { key, logo } = await resolveOrgKey(input.orgName);
   if (!key) throw new MatchConflictError("Nom d'organisation invalide.");
   const email = input.contactEmail.trim();
   const { data: existing } = await db()
@@ -138,6 +150,7 @@ export async function saveTeamProfile(input: TeamProfileInput): Promise<MatchTea
     contact_email: email,
     contact_phone: input.contactPhone,
     notes: input.notes,
+    ...(logo ? { logo_url: logo } : {}),
     updated_at: new Date().toISOString()
   };
   const q = existing?.id ? db().from("match_team_profiles").update(row).eq("id", existing.id) : db().from("match_team_profiles").insert(row);
@@ -268,7 +281,7 @@ export async function reserveSlots(input: ReserveInput): Promise<{ bookings: Mat
   }
   if (slotIds.length > MAX_SLOTS_PER_TEAM) throw new MatchConflictError(`Une équipe ne peut réserver que ${MAX_SLOTS_PER_TEAM} plages (une double cédule compte pour 2).`);
 
-  const key = orgKey(input.orgName);
+  const key = profile.org_key || orgKey(input.orgName);
   if (!key) throw new MatchConflictError("Nom d'organisation invalide.");
   const already = await countActiveForTeam(key, input.contactEmail);
   if (already + slotIds.length > MAX_SLOTS_PER_TEAM) {

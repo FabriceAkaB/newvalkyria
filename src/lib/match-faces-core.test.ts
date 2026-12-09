@@ -38,3 +38,26 @@ describe("logo d'un club", () => {
     expect(teamKey("Équipe 2016-2017 intermédiaire (filles)")).toBe(teamKey("Équipe 2016-2017 INT"));
   });
 });
+
+describe("le formulaire d'un club retrouve le club déjà connu (JP, 8 déc. 2026)", () => {
+  it("ESM écrit de plusieurs façons = un seul club", async () => {
+    const { resolveClubKey, clubTokens } = await import("@/lib/match-faces-core");
+    const { orgKey } = await import("@/lib/match-slots-repo");
+    expect(clubTokens("Académie E.S.M. Canada")).toEqual(["esm", "canada"]);
+    const clubs = [
+      { key: orgKey("E.S.M. Canada"), name: "E.S.M. Canada" },
+      { key: orgKey("JF Prépa"), name: "JF Prépa" },
+      { key: orgKey("Atlhetic club Montréal"), name: "Atlhetic club Montréal" },
+      { key: orgKey("Eagles soccer académie"), name: "Eagles soccer académie" }
+    ];
+    const r = (n: string) => resolveClubKey(orgKey(n), n, clubs);
+    expect(r("ESM")).toBe("esmcanada");
+    expect(r("Académie ESM")).toBe("esmcanada");
+    expect(r("Academie sportive E.S.M")).toBe("esmcanada");
+    expect(r("ESM Canada")).toBe("esmcanada");
+    expect(r("Athletic club Montreal")).toBe("atlheticmontreal");
+    expect(r("Eagles")).toBe("eagles");
+    expect(r("Académie Canada")).toBeNull();
+    expect(r("Studio Soccer")).toBeNull();
+  });
+});

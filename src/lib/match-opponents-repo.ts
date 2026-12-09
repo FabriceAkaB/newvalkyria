@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import { awayMatches, groupOpponents, type McsGame, type Opponent } from "@/lib/match-opponents";
-import { orgKey } from "@/lib/match-slots-repo";
+import { resolveOrgKey } from "@/lib/match-slots-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Adversaires et matchs à l'extérieur (JP, 27 nov. 2026). Règles : match-opponents.ts. */
@@ -50,7 +50,7 @@ export interface ManualTeamInput {
 
 /** Ajoute à la main une équipe d'un club (nouveau ou existant) : sa catégorie et combien d'équipes de cette catégorie. */
 export async function addManualTeam(input: ManualTeamInput): Promise<void> {
-  const key = orgKey(input.orgName);
+  const { key } = await resolveOrgKey(input.orgName);
   if (!key) throw new Error("Nom du club invalide.");
   // Le contact du club, s'il n'est pas donné : celui déjà connu.
   const { data: known } = await db().from("match_team_profiles").select("contact_name, contact_email, contact_phone, logo_url").eq("org_key", key).order("created_at").limit(1);

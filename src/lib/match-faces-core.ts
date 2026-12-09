@@ -55,3 +55,43 @@ export const teamKey = (s: string | null | undefined) =>
     .replace(/\bavancee?\b/g, "av")
     .replace(/\bintermediaire\b/g, "int")
     .replace(/[^a-z0-9]+/g, "");
+
+/** Mots trop courants pour reconnaître un club à eux seuls. */
+const COMMON_WORDS = new Set(["sportive", "sportif", "sport", "sports", "canada", "quebec", "elite", "united", "international", "ecole", "association", "centre", "center", "feminin", "feminine", "filles", "garcons", "girls", "boys", "3v3", "prepa", "pro", "junior", "jeunesse"]);
+const STOP = /\b(academie|academy|club|soccer|football|fc|cf|sc|as|ac|cs|de|du|des|la|le|les|et|of|the|u\d+)\b/g;
+
+/** Les mots qui distinguent un club : « Académie E.S.M. Canada » → ["esm", "canada"]. */
+export function clubTokens(name: string): string[] {
+  return String(name ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/\b([a-z])\.(?=[a-z]\.?)/g, "$1") // E.S.M. → esm
+    .replace(/\./g, "")
+    .replace(STOP, " ")
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 2);
+}
+
+export interface KnownClub {
+  key: string;
+  name: string;
+}
+
+/** Le club déjà connu qu'un nom désigne (formulaire d'un club, ajout à la main), JP 8 déc. 2026 : la même clé, une faute
+ *  de frappe, le début de l'autre (« esm » = « esmcanada »), ou un mot distinctif commun (« Académie sportive ESM » =
+ *  « E.S.M. Canada »). Un seul club possible, sinon null : dans le doute on crée un nouveau club. */
+export function resolveClubKey(key: string, name: string, clubs: KnownClub[]): string | null {
+  if (!key) return null;
+  const keys = [...new Set(clubs.map((c) => c.key).filter(Boolean))];
+  const one = (list: string[]) => (list.length === 1 ? list[0] : null);
+  if (keys.includes(key)) return key;
+  const typo = key.length >= 8 ? keys.filter((k) => k.length >= 8 && distance(k, key) <= 2) : [];
+  if (typo.length) return one(typo);
+  const start = key.length >= 3 ? keys.filter((k) => k.length >= 3 && (k.startsWith(key) || key.startsWith(k))) : [];
+  if (start.length) return one(start);
+  const mine = clubTokens(name).filter((w) => w.length >= 3 && !COMMON_WORDS.has(w));
+  if (!mine.length) return null;
+  const shared = [...new Set(clubs.filter((c) => clubTokens(c.name).some((w) => mine.includes(w))).map((c) => c.key))];
+  return one(shared);
+}
