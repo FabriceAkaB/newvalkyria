@@ -162,3 +162,8 @@ fs.copyFileSync(path.join(ROOT, "public/logo-carre.png"), path.join(OUT, "photo-
 console.log("✓ photo-profil.png");
 await specimen();
 fs.rmSync(TMP, { recursive: true, force: true });
+
+// Variables CSS de la charte, pour le site (même contenu que brandTokensCss, vérifié par le test).
+const { brandTokensCss } = await import("../../src/lib/brand-identity.ts");
+fs.writeFileSync(path.join(ROOT, "public/brand/valkyria-tokens.css"), brandTokensCss() + "\n");
+console.log("✓ valkyria-tokens.css");

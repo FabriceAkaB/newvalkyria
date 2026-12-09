@@ -1,37 +1,22 @@
 import { Download } from "lucide-react";
 
+import { BrandBook, Rune } from "@/components/brand-book";
 import { BrandCopy } from "@/components/brand-copy";
 import { requireAdmin } from "@/lib/admin-auth";
 import {
   ACCOUNT_KITS,
   BRAND_BENCHMARK,
-  BRAND_COLORS,
-  BRAND_FONTS,
   BRAND_IMAGES,
   BRAND_PROMISE,
   BRAND_RULES,
   BRAND_SENTENCE
 } from "@/lib/brand-identity";
-import { rune, runeWidth } from "@/lib/valkyria-rune";
 
 export const metadata = { title: "Identité visuelle, Création de contenu", robots: "noindex" };
 export const dynamic = "force-dynamic";
 
 const IMG = (f: string) => `/brand/reseaux/${f}`;
 
-/** Un mot en lettrage Valkyria Rune, dessiné en SVG (aucune police à charger). */
-function Rune({ text, size, color = "currentColor" }: { text: string; size: number; color?: string }) {
-  const sw = size * 0.15;
-  const w = runeWidth(text) * (size / 10) + sw * 2;
-  const h = size + sw * 2 + size * 0.35;
-  return (
-    <svg width={Math.round(w)} height={Math.round(h)} viewBox={`0 0 ${Math.round(w)} ${Math.round(h)}`} style={{ maxWidth: "100%", height: "auto", display: "block" }} aria-label={text} role="img">
-      <g dangerouslySetInnerHTML={{ __html: rune(text, { x: sw, y: sw + size * 0.3, size, color }) }} />
-    </svg>
-  );
-}
-
-const lightText = (hex: string) => ["#FFFFFF", "#C8AAE0", "#B090C8"].includes(hex.toUpperCase());
 
 /** Espace Marketing et création de contenu › Identité visuelle (JP, 9 déc. 2026, P3.2.10) : la charte au complet,
  *  le texte de chaque compte prêt à copier et les images de marque prêtes à déposer. Source : brand-identity.ts. */
@@ -71,48 +56,7 @@ export default async function IdentitePage() {
           </div>
         </section>
 
-        {/* Couleurs */}
-        <section className="mda-card">
-          <h2 className="mda-h2">Couleurs</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 12, marginTop: 12 }}>
-            {BRAND_COLORS.map((c) => (
-              <div key={c.hex} style={{ border: "1px solid var(--adm-line)", borderRadius: 12, overflow: "hidden" }}>
-                <div style={{ background: c.hex, height: 84, display: "flex", alignItems: "flex-end", padding: 10, color: lightText(c.hex) ? "#09070E" : "#FFFFFF", fontWeight: 600, fontSize: 13 }}>
-                  {c.hex}
-                </div>
-                <div style={{ padding: 12, display: "grid", gap: 6 }}>
-                  <strong style={{ fontSize: 14, color: "var(--adm-text)" }}>{c.name}</strong>
-                  <span style={{ fontSize: 13, color: "var(--adm-text-2)" }}>{c.role}</span>
-                  <BrandCopy text={c.hex} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Polices et lettrage */}
-        <section className="mda-card">
-          <h2 className="mda-h2">Polices et lettrage</h2>
-          <div style={{ background: "#09070E", borderRadius: 12, padding: 20, margin: "12px 0 16px", display: "grid", gap: 10, justifyItems: "start", overflowX: "auto" }}>
-            <Rune text="ABCDEFGHIJKLM" size={30} color="#FFFFFF" />
-            <Rune text="NOPQRSTUVWXYZ" size={30} color="#FFFFFF" />
-            <Rune text="ÉÈÀÇ 0123456789 %" size={30} color="#C8AAE0" />
-          </div>
-          <div style={{ display: "grid", gap: 14 }}>
-            {BRAND_FONTS.map((f) => (
-              <div key={f.name} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: "4px 16px" }}>
-                <div>
-                  <strong style={{ fontSize: 15, color: "var(--adm-text)" }}>{f.name}</strong>
-                  <div style={{ fontSize: 12, color: "var(--adm-text-3)" }}>{f.role}</div>
-                </div>
-                <div style={{ fontSize: 14, color: "var(--adm-text-2)" }}>
-                  {f.usage}
-                  <div style={{ fontSize: 12, color: "var(--adm-text-3)", marginTop: 4 }}>{f.source}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <BrandBook />
 
         {/* Règles */}
         <section className="mda-card">

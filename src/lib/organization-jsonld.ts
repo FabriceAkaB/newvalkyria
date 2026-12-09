@@ -38,7 +38,7 @@ export const organizationJsonLd = {
     name: "Jean-Paul Aka Boidi"
   },
   sameAs: [
-    "https://www.instagram.com/newvalkyria_ac",
+    "https://www.instagram.com/new_valkyria",
     "https://www.facebook.com/profile.php?id=61578578825876",
     "https://www.tiktok.com/@newvalkyria",
     "https://www.youtube.com/@academie_newvalkyria"

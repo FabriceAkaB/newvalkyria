@@ -22,7 +22,7 @@ describe("comptes de l'académie", () => {
     expect(out[1].id).toBe("canva-2");
   });
   it("logo de la plateforme tiré du domaine du lien", () => {
-    expect(platformLogoUrl("https://www.instagram.com/newvalkyria_ac")).toBe("https://www.google.com/s2/favicons?domain=instagram.com&sz=64");
+    expect(platformLogoUrl("https://www.instagram.com/new_valkyria")).toBe("https://www.google.com/s2/favicons?domain=instagram.com&sz=64");
     expect(platformLogoUrl("")).toBe("");
     expect(platformLogoUrl("pas un lien")).toBe("");
   });

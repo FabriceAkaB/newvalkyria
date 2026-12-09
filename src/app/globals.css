@@ -10866,6 +10866,13 @@ img { max-width: 100%; height: auto; }
   letter-spacing: normal !important;
 }
 
+/* Exception : les échantillons de la charte (Identité visuelle) montrent les vraies polices du site. */
+.admin-content .nv-specimen {
+  font-family: var(--spec-font) !important;
+  text-transform: var(--spec-tt, none) !important;
+  letter-spacing: var(--spec-ls, normal) !important;
+}
+
 /* En-tête de section (hub) */
 .admin-shell .admin-hub { background: var(--adm-bg); border-bottom: 1px solid var(--adm-line); }
 .admin-shell .admin-page-header-title { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; color: var(--adm-text); }
