@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** Les exercices approuvés en diapos : on les balaie sans ouvrir de fichier. */
 export default async function ExerciseGalleryPage({ searchParams }: { searchParams: Promise<{ tous?: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const all = (await searchParams).tous === "1";
   const [{ entries }, models] = await Promise.all([getBank(), getModelPractices().catch(() => [])]);
   const slides = gallerySlides(entries, { all });

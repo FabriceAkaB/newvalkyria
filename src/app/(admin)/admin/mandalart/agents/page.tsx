@@ -33,7 +33,7 @@ const ADVICE = [
 
 /** Les 12 agents IA et les 20 automatisations du plan, leur état et leurs tâches liées. */
 export default async function MandalartAgentsPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const [states, tasks] = await Promise.all([getAgentStates(), getLiveTasks()]);
   const stateOf = (id: string, initial: string) => states.find((s) => s.item_id === id) ?? { item_id: id, status: initial as any, mode: null, hours_saved_week: null, note: null, updated_at: "" };
   const taskDone = (code: string) => tasks.find((t) => t.code === code)?.status === "fait";

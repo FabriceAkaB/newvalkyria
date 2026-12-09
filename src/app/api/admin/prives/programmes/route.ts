@@ -19,7 +19,7 @@ function slugify(value: string): string {
 /** Crée un programme juvénile semi-privé à partir du gabarit : toujours en
  *  BROUILLON (non publié, page fermée) tant que l'administrateur ne l'a pas validé. */
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const body = (await request.json().catch(() => null)) as {
     name?: string;
     gender?: "filles" | "garcons" | "mixte";

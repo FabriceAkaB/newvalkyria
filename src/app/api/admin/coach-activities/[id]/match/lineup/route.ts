@@ -5,14 +5,14 @@ import { jsonError } from "@/lib/http";
 import { getLineup, removeLineupSlot, setLineupSlot } from "@/lib/match-repo";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id } = await params;
   const slots = await getLineup(id);
   return NextResponse.json({ slots });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id } = await params;
 
   const body = (await request.json().catch(() => null)) as {
@@ -34,7 +34,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id } = await params;
   const { searchParams } = new URL(request.url);
   const registrationId = searchParams.get("registrationId");

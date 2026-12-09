@@ -118,6 +118,8 @@ function SessionPlanEditor({ activityId, initialBlocks, exercises }: { activityI
 }
 
 interface Props {
+  /** Faux pour la gérante : aucun taux, aucune paie. */
+  showPay?: boolean;
   activity: CoachActivity;
   initialAssignments: AssignmentWithCoach[];
   coaches: Coach[];
@@ -203,9 +205,12 @@ function AssignmentRow({
   typeRateCents,
   onUpdate,
   onRemove,
-  read
+  read,
+  showPay = true
 }: {
   read?: { label: string; confirmed: boolean };
+  /** La gérante ne voit ni les taux ni la paie (JP, 8 déc. 2026 : la paie reste à l'admin). */
+  showPay?: boolean;
   assignment: AssignmentWithCoach;
   activity: CoachActivity;
   defaultRateCents: number;
@@ -270,7 +275,7 @@ function AssignmentRow({
           <span style={{ fontSize: "0.6rem" }}>Départ</span>
           <input type="time" className="admin-input" value={assignment.departure_time ?? activity.end_time} onChange={(e) => patch({ departureTime: e.target.value }, { departure_time: e.target.value })} />
         </label>
-        <label className="admin-field" style={{ gap: "0.25rem" }}>
+        {showPay ? <label className="admin-field" style={{ gap: "0.25rem" }}>
           <span style={{ fontSize: "0.6rem" }}>Taux horaire $ (surcharge)</span>
           <input
             type="number" min={0} step="0.01" className="admin-input"
@@ -282,12 +287,12 @@ function AssignmentRow({
               patch({ hourlyRateCents: cents }, { hourly_rate_cents: cents });
             }}
           />
-        </label>
+        </label> : null}
       </div>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.6rem" }}>
         <p style={{ fontSize: "0.78rem", color: "var(--adm-text-2)", margin: 0 }}>
-          {formatHours(computed.hours)} × {formatCAD(computed.rateCents / 100)} = <strong style={{ color: "var(--adm-text)" }}>{formatCAD(computed.payCents / 100)}</strong>
+          {showPay ? <>{formatHours(computed.hours)} × {formatCAD(computed.rateCents / 100)} = <strong style={{ color: "var(--adm-text)" }}>{formatCAD(computed.payCents / 100)}</strong></> : formatHours(computed.hours)}
         </p>
         <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
           <button
@@ -297,14 +302,14 @@ function AssignmentRow({
           >
             {assignment.confirmed ? "✓ Présence confirmée" : "Confirmer la présence"}
           </button>
-          <PaymentPanel assignment={assignment} onSaved={(p) => onUpdate(assignment.id, p)} />
+          {showPay ? <PaymentPanel assignment={assignment} onSaved={(p) => onUpdate(assignment.id, p)} /> : null}
         </div>
       </div>
     </div>
   );
 }
 
-export function AdminCoachActiviteDetail({ activity, initialAssignments, coaches, typeRates, initialBlocks, exercises, matchRoster, initialMatchDetails, initialMatchConvocations, initialMatchLineup, initialMatchPlaytime, initialMatchEvaluations, practiceReads, decks = [] }: Props) {
+export function AdminCoachActiviteDetail({ activity, initialAssignments, coaches, typeRates, initialBlocks, exercises, matchRoster, initialMatchDetails, initialMatchConvocations, initialMatchLineup, initialMatchPlaytime, initialMatchEvaluations, practiceReads, decks = [], showPay = true }: Props) {
   const [assignments, setAssignments] = useState(initialAssignments);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -433,10 +438,12 @@ export function AdminCoachActiviteDetail({ activity, initialAssignments, coaches
               <p style={{ fontSize: "0.65rem", color: "var(--adm-text-2)", textTransform: "uppercase", margin: "0 0 0.2rem" }}>Total heures assignées</p>
               <p style={{ fontSize: "1.2rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>{formatHours(totals.hours)}</p>
             </div>
-            <div style={{ background: "var(--adm-surface-2)", border: "1px solid var(--adm-border)", borderRadius: "10px", padding: "0.8rem 1.1rem" }}>
-              <p style={{ fontSize: "0.65rem", color: "var(--adm-text-2)", textTransform: "uppercase", margin: "0 0 0.2rem" }}>Total à payer</p>
-              <p style={{ fontSize: "1.2rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>{formatCAD(totals.payCents / 100)}</p>
-            </div>
+            {showPay ? (
+              <div style={{ background: "var(--adm-surface-2)", border: "1px solid var(--adm-border)", borderRadius: "10px", padding: "0.8rem 1.1rem" }}>
+                <p style={{ fontSize: "0.65rem", color: "var(--adm-text-2)", textTransform: "uppercase", margin: "0 0 0.2rem" }}>Total à payer</p>
+                <p style={{ fontSize: "1.2rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>{formatCAD(totals.payCents / 100)}</p>
+              </div>
+            ) : null}
           </div>
 
           <div style={{ background: "var(--adm-surface-2)", border: "1px solid var(--adm-border)", borderRadius: "10px", padding: "1rem 1.1rem", marginBottom: "1.5rem" }}>
@@ -513,6 +520,7 @@ export function AdminCoachActiviteDetail({ activity, initialAssignments, coaches
             {assignments.length === 0 && <p className="admin-empty-text">Aucun entraîneur assigné à cette activité.</p>}
             {assignments.map((a) => (
               <AssignmentRow
+                showPay={showPay}
                 key={a.id}
                 assignment={a}
                 activity={activity}

@@ -21,7 +21,7 @@ const ago = (iso: string | null) => {
 /** « MonClubSportif et le site disent-ils la même chose ? » : chaque équipe avec son lien « Sync », ses matchs avec ou
  *  sans adversaire, et les plages de match bloquées parce que l'équipe est déjà prise. */
 export default async function McsTeamsPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   await syncStaleTeams(15, 6_000).catch(() => 0);
   const [teams, events, slots, robot, toName] = await Promise.all([listTeams(), getUpcomingEvents().catch(() => []), getSlotsWithAvailability().catch(() => []), getRobotStatus().catch(() => null), getOpponentsToSync().catch(() => [])]);
   const teamName = new Map(teams.map((t) => [t.id, t.name]));

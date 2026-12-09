@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 /** Ce que voient les éducateurs dans leur portail (les 3 Bibles, le descriptif, les meilleurs), avec ajout, marquage et
  *  suppression pour JP. `?bible=psychomotricite` ou `?bible=ball-mastery` ouvre une autre Bible. */
 export default async function AdminExerciseBiblePage({ searchParams }: { searchParams: Promise<{ bible?: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const bible = bibleKey((await searchParams).bible);
   const [{ entries }, gestures] = await Promise.all([getBank(), getGestures({ activeOnly: true }).catch(() => [])]);
   const counts = Object.fromEntries(BIBLES.map((b) => [b.key, bibleExercises(entries, b.key, gestures).filter((e) => e.kind !== "manquant").length]));

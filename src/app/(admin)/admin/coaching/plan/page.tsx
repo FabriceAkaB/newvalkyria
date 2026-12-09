@@ -20,7 +20,7 @@ const dayLabel = (iso: string) => {
 
 /** « Quel thème travaille-t-on chaque semaine, en quels blocs, et quand sont les tests ? » (périodisation) */
 export default async function SeasonPlanPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const db = getSupabaseAdminClient() as any;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const [themes, practices, { data: slots }, { data: cats }, { data: acts }] = await Promise.all([

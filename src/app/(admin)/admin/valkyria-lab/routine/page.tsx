@@ -21,7 +21,7 @@ const draftFrom = (r: LabRoutine, title: string): RoutineDraft => ({
 
 /** « Qu'est-ce que les familles pratiquent à la maison ce mois-ci ? » : la routine d'un mois, en brouillon ou publiée. */
 export default async function LabRoutinePage({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const { mois } = await searchParams;
   const current = monthOf(todayIso());
   const month = mois && MONTH_RE.test(mois) ? mois : current;

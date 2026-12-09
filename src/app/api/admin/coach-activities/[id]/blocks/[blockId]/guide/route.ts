@@ -8,7 +8,7 @@ import { getBlocksForActivity, parseBlockGuide, updateBlock } from "@/lib/sessio
 /** Pratique du jour (P1.4.08) : montage du terrain, matériel, qui fait quoi, points clés, variantes et
  *  progressions d'un bloc du plan de séance. Préparé par JP dans l'admin, lu par l'éducateur dans son portail. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string; blockId: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id, blockId } = await params;
   const block = (await getBlocksForActivity(id)).find((b) => b.id === blockId);
   if (!block) return jsonError("Bloc introuvable", 404);

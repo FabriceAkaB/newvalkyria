@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 /** Les indicateurs : départ → actuel → cible. Les automatiques viennent des vraies tables ;
  *  les manuels se saisissent ici. */
 export default async function MandalartKpisPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const o = await getMandalartOverview();
   const met = o.kpis.filter((k) => k.met).length;
   const measured = o.kpis.filter((k) => k.current !== null).length;

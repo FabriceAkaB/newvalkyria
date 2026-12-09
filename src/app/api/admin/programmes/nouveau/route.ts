@@ -17,7 +17,7 @@ const slugify = (v: string) =>
     .slice(0, 50);
 
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const b = (await request.json().catch(() => null)) as { kind?: string; name?: string; gender?: string; birthYears?: string[]; priceCents?: number; capacity?: number; school?: string } | null;
   if (b?.kind !== "camp" && b?.kind !== "parascolaire") return jsonError("Type invalide", 400);
   if (!b.name?.trim()) return jsonError("Donne un nom (ex. Camp de la relâche 2027, ou Parascolaire école X).", 400);

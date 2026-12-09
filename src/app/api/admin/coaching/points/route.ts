@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     await setChampionPostHidden(b.id, b.hidden === true);
     return NextResponse.json({ ok: true });
   }
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Seul l'admin change le barème et les récompenses.", 403);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Seul l'admin change le barème et les récompenses.", 403);
   if (b?.action === "rules") {
     if (!b.rules || typeof b.rules !== "object") return jsonError("Paramètres invalides", 400);
     return NextResponse.json({ ok: true, rules: await saveRules(b.rules as Record<string, number>) });

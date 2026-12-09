@@ -7,7 +7,7 @@ import { jsonError } from "@/lib/http";
 
 /** Méthode Valkyria : JP écrit et valide la structure de séance, les principes et les composantes obligatoires (réservé à l'admin). */
 export async function PUT(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const body = (await request.json().catch(() => null)) as { slug?: string; blocks?: unknown; items?: unknown; validated?: boolean } | null;
   if (body?.slug === "structure") {
     const blocks = parseStructure(body.blocks);

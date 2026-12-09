@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 /** Fiche Valkyria d'un exercice : contenu, liste de vérification, notes des éducateurs, statut et décision de JP.
  *  `/admin/exercices/nouveau` ouvre une fiche vide. */
 export default async function AdminExerciceFichePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ bible?: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const { id } = await params;
   // `?bible=psychomotricite` (bouton « Ajouter un exercice » d'une Bible) : la fiche vide est rangée dans cette Bible.
   if (id === "nouveau") return <AdminExerciceFiche entry={null} ratings={[]} defaultBible={bibleKey((await searchParams).bible)} />;

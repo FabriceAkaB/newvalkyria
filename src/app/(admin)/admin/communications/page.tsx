@@ -8,7 +8,7 @@ export const metadata = { title: "Communications — Admin New Valkyria", robots
 export const dynamic = "force-dynamic";
 
 export default async function AdminCommunicationsPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
 
   const allSeasons = await getSeasons();
   const realSeasons = allSeasons.filter((s) => s.id !== ETE_SEASON_KEY);

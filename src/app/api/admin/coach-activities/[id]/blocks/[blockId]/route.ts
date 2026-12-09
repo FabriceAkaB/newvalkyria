@@ -6,7 +6,7 @@ import { jsonError } from "@/lib/http";
 import { deleteBlock, swapBlockOrder, updateBlock } from "@/lib/session-plan-repo";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string; blockId: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id, blockId } = await params;
 
   const body = (await request.json().catch(() => null)) as {
@@ -41,7 +41,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 }
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ blockId: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { blockId } = await params;
   await deleteBlock(blockId);
   return NextResponse.json({ ok: true });

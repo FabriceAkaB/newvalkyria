@@ -7,7 +7,7 @@ import { deleteTeam, saveTeam, syncTeam } from "@/lib/mcs-teams-repo";
 
 /** Équipes MonClubSportif : ajouter ou modifier (nom, années, lien « Sync »), relire, retirer. Réservé à l'admin. */
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const body = (await request.json().catch(() => null)) as { action?: string; id?: string; name?: string; years?: string; gender?: string; icalUrl?: string | null; active?: boolean } | null;
   if (!body) return jsonError("Paramètres invalides", 400);
   try {

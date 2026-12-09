@@ -13,7 +13,7 @@ export const metadata = { title: "Tournoi — Admin New Valkyria", robots: "noin
 export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const { slug } = await params;
   const data = await getAdminTournament(slug);
   if (!data) notFound();

@@ -20,7 +20,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 /** POST : « Ajouter au thème de la semaine prochaine » (season_themes.notes, sans doublon). */
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const role = await getCurrentAdminRole();
-  if (role !== "admin") return jsonError("Non autorisé", 401);
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   const { id } = await params;
   try {
     const out = await applyLessonsToNextWeek(id);

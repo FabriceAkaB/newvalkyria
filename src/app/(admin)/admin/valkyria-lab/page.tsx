@@ -28,7 +28,7 @@ function card(s: LabSubmissionWithFamily): VideoCardData {
 
 /** « Est-ce que les filles travaillent à la maison ? » : familles qui envoient une vidéo ce mois-ci, vidéos à regarder. */
 export default async function ValkyriaLabPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const o = await getLabOverview();
   const routineTone = o.routine?.status === "publie" ? "good" : "warn";
   const routineLabel = o.routine?.status === "publie" ? "Publiée" : o.routine ? "Brouillon" : "À écrire";

@@ -5,13 +5,13 @@ import { createExercise, getExercises, parseExerciseBody } from "@/lib/exercises
 import { jsonError } from "@/lib/http";
 
 export async function GET() {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const exercises = await getExercises();
   return NextResponse.json({ exercises });
 }
 
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body.title !== "string" || !body.title.trim()) {

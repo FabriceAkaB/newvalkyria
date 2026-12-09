@@ -13,7 +13,7 @@ const STATUS: Record<string, { label: string; tone?: "good" | "info" }> = { brou
 
 /** « Les familles sont-elles contentes ? » : satisfaction, familles à rappeler, et tous les sondages. */
 export default async function SurveysPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const [surveys, kpis, toCall] = await Promise.all([listSurveys(), getSurveyKpis(), getFamiliesToCall()]);
   return (
     <>

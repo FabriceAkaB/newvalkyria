@@ -59,7 +59,7 @@ function Row({ r, canSend }: { r: FamilyLinkRow; canSend: boolean }) {
 /** « Est-ce que chaque famille inscrite a reçu son lien du Lab ? » : un lien personnel par famille, l'envoi par courriel
  *  (une famille ou toutes, avec confirmation), et qui l'a ouvert. */
 export default async function LabFamiliesPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const f = await getFamilyLinks();
   const active = f.rows.filter((r) => r.access.active);
   const inactive = f.rows.filter((r) => !r.access.active);

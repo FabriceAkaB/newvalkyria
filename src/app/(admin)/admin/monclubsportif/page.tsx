@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /** « Qu'est-ce qui manque dans MonClubSportif ? » : nouvelles inscrites, nouvelles activités, joueuses à retirer. */
 export default async function McsPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const s = await getMcsStatus();
   const first = s.syncedMembers === 0 && s.syncedEvents === 0;
   const total = s.newMembers.length + s.newEvents.length + s.toRemove.length;

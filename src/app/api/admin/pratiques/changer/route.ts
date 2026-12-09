@@ -7,7 +7,7 @@ import { replacePractices, restorePractice } from "@/lib/practice-replace-repo";
 
 /** Changer une pratique (nouvelles diapos, pour une ou plusieurs pratiques) ou remettre l'ancienne. Admin seulement. */
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const b = (await request.json().catch(() => null)) as { action?: string; activityIds?: unknown; activityId?: string; at?: string; path?: string; fileName?: string; plan?: string } | null;
   try {
     if (b?.action === "remplacer") {

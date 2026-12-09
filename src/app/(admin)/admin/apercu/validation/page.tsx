@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 /** « Chaque page de l'espace client est-elle parfaite ? » JP les valide une par une avant d'inviter les familles. */
 export default async function FamilyValidationPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const [{ data }, accounts] = await Promise.all([(getSupabaseAdminClient() as any).from("app_settings").select("value").eq("key", "espace_famille_validation").maybeSingle(), listFamilyAccounts().catch(() => [])]);
   const demo = accounts.find((a) => /famille-demo@/.test(a.email));
   return (

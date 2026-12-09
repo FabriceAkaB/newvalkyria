@@ -13,7 +13,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const role = await getCurrentAdminRole();
-  if (role !== "admin") return jsonError("Réservé à l'administrateur.", 403);
+  if (role !== "admin" && role !== "gerante") return jsonError("Réservé à l'administrateur.", 403);
   const body = (await request.json().catch(() => null)) as Record<string, any> | null;
   try {
     switch (body?.action) {

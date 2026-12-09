@@ -24,7 +24,7 @@ async function usualPracticeMinutes(): Promise<number> {
 
 /** « Comment se déroule une séance Valkyria, et sur quels principes ? » (P1.1.01, P1.5.01, P1.4.05) */
 export default async function MethodPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const [components, structure, principles, minutes] = await Promise.all([getComponents(), getStructure(), getPrinciples(), usualPracticeMinutes()]);
   return (
     <>

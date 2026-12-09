@@ -14,7 +14,7 @@ const schema = z.object({ categoryId: z.string().trim().max(40).nullable() });
  *  chronomètre et évaluations d'après-match se font ensuite dans l'activité). */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const role = await getCurrentAdminRole();
-  if (role !== "admin") return jsonError("Non autorisé", 401);
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   const { id } = await params;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError("Choisis la catégorie de l'équipe.", 400);

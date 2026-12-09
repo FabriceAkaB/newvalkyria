@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 /** « Quels gestes une fille doit-elle maîtriser à chaque niveau, et comment les enseigner ? » (P1.1.02 à P1.1.05) */
 export default async function GesturesPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const gestures = await getGestures();
   const active = gestures.filter((g) => g.active);
   const complete = active.filter((g) => { const c = gestureChecklist(g); return c.done === c.total; }).length;

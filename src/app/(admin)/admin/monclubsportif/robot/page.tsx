@@ -16,7 +16,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("fr-CA", { weekday: "
 /** Le robot MonClubSportif en un écran : son compte, ses règles (par club), ce qu'il ferait, ce qu'il a fait,
  *  et les courriels programmés qui attendent leur heure. */
 export default async function McsRobotPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const [rules, robot, pending, { data: journal }, missing] = await Promise.all([
     getMcsRules(),
     getRobotStatus().catch(() => null),

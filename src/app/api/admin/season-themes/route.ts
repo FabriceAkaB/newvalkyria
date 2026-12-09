@@ -5,7 +5,7 @@ import { jsonError } from "@/lib/http";
 import { getSeasonThemes, setSeasonTheme } from "@/lib/season-themes-repo";
 
 export async function GET(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { searchParams } = new URL(request.url);
   const seasonId = searchParams.get("seasonId");
   if (!seasonId) return jsonError("seasonId requis", 400);
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
 
   const body = (await request.json().catch(() => null)) as {
     seasonId?: string;

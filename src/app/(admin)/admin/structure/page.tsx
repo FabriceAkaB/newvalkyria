@@ -175,7 +175,7 @@ function PersonRow({ p, today }: { p: Person; today: string }) {
 /** « Qui travaille avec nous, et qui dois-je recruter ? » : organigramme, diplômes et certifications, contrats,
  *  taux et assignations ; plan de recrutement calculé à partir des vrais groupes ; suivi des candidats. */
 export default async function StructurePage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const s = await getStructure();
   const active = s.people.filter((p) => p.active);
   const inactive = s.people.filter((p) => !p.active);

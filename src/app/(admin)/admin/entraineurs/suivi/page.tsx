@@ -44,7 +44,7 @@ function rowState(r: PayrollRow): { tone: "good" | "warn" | "bad" | undefined; l
 
 /** « Mes éducateurs ont-ils un contrat signé, un accès au portail, et remplissent-ils leurs rapports ? » */
 export default async function CoachFollowUpPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const t = today();
   const from = addDays(t, -21);
   const [coaches, contracts, rows, practices, satisfaction, { data: goals }] = await Promise.all([

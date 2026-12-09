@@ -50,7 +50,7 @@ export async function POST(request: Request) {
   if (!role) return jsonError("Non autorisé", 401);
   const body = (await request.json().catch(() => null)) as Record<string, any> | null;
   if (!body?.action || !body.slotKey) return jsonError("Action et emplacement requis", 400);
-  if (role !== "admin" && !GERANTE_ACTIONS.has(body.action)) return jsonError("Cette action est réservée à l'administrateur.", 403);
+  if (role !== "admin" && role !== "gerante" && !GERANTE_ACTIONS.has(body.action)) return jsonError("Cette action est réservée à l'administrateur.", 403);
 
   try {
     const { data: slot } = await db().from("sponsor_slots_2027").select("*").eq("slot_key", body.slotKey).maybeSingle();

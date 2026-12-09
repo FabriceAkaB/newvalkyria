@@ -10,7 +10,7 @@ const KEY = "espace_famille_validation";
 
 /** JP valide une page de l'espace client, ou note ce qui est à corriger (app_settings). */
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const b = (await request.json().catch(() => null)) as { page?: unknown; state?: unknown; note?: unknown } | null;
   if (!FAMILY_PAGES.some((p) => p.key === b?.page) || !["a-voir", "valide", "corriger"].includes(String(b?.state))) return jsonError("Paramètres invalides", 400);
   const db = getSupabaseAdminClient() as any;

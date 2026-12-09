@@ -16,7 +16,7 @@ const attach = z.object({ path: z.string().min(5).max(400) });
 
 async function guard() {
   const role = await getCurrentAdminRole();
-  return role === "admin" ? role : null;
+  return role === "admin" || role === "gerante" ? role : null;
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

@@ -22,7 +22,7 @@ const cell: React.CSSProperties = { padding: "0.55rem 0.5rem", borderBottom: "1p
 const card: React.CSSProperties = { background: "var(--adm-surface)", border: "1px solid var(--adm-border)", borderRadius: 12, padding: "1rem", marginBottom: "1.25rem" };
 
 export default async function OutreachPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const s = await getOutreachSummary();
   // Inscriptions commencées non payées, pas encore approchées : rangées ici plutôt que dans « Aujourd'hui » (JP, 2 nov. 2026).
   const db = getSupabaseAdminClient() as any;

@@ -76,7 +76,7 @@ function frenchIssue(err: ZodError): string {
 /** Structure de l'Académie et recrutement (admin seulement : données RH). */
 export async function POST(request: Request) {
   const role = await getCurrentAdminRole();
-  if (role !== "admin") return jsonError("Non autorisé", 401);
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   let body: unknown;
   try {
     body = await request.json();

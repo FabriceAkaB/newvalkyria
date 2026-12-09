@@ -20,7 +20,7 @@ export async function POST(request: Request) {
       await refuseTestimonial(body.id);
       return NextResponse.json({ ok: true });
     }
-    if (role !== "admin") return jsonError("Réservé à JP", 403);
+    if (role !== "admin" && role !== "gerante") return jsonError("Réservé à JP", 403);
     if (body?.action === "valider" && typeof body.id === "string") return NextResponse.json({ review: await approveTestimonial(body.id, "JP") });
     if (body?.action === "reglages") {
       await saveReviewSettings({ googleUrl: body.googleUrl, facebookUrl: body.facebookUrl, videoCreditCents: body.videoCreditCents });

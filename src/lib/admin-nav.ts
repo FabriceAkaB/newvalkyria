@@ -70,15 +70,15 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "gauge",
         description: "1 500 000 $ encaissés en 2028 : ce qu'il faut faire ce mois-ci, les 8 piliers, les niveaux, les chiffres et les agents.",
         tabs: [
-          { href: "/admin/mandalart", label: "Ce mois-ci", adminOnly: true },
-          { href: "/admin/mandalart/semaine", label: "Bilan de la semaine", adminOnly: true },
-          { href: "/admin/mandalart/piliers", label: "Les 8 piliers", adminOnly: true },
-          { href: "/admin/mandalart/arbre", label: "L'arbre", adminOnly: true },
-          { href: "/admin/mandalart/niveaux", label: "Niveaux", adminOnly: true },
-          { href: "/admin/mandalart/trajectoire", label: "Trajectoire $", adminOnly: true },
-          { href: "/admin/mandalart/indicateurs", label: "Indicateurs", adminOnly: true },
-          { href: "/admin/mandalart/agents", label: "Agents IA", adminOnly: true },
-          { href: "/admin/mandalart/journal", label: "Journal", adminOnly: true }
+          { href: "/admin/mandalart", label: "Ce mois-ci" },
+          { href: "/admin/mandalart/semaine", label: "Bilan de la semaine" },
+          { href: "/admin/mandalart/piliers", label: "Les 8 piliers" },
+          { href: "/admin/mandalart/arbre", label: "L'arbre" },
+          { href: "/admin/mandalart/niveaux", label: "Niveaux" },
+          { href: "/admin/mandalart/trajectoire", label: "Trajectoire $" },
+          { href: "/admin/mandalart/indicateurs", label: "Indicateurs" },
+          { href: "/admin/mandalart/agents", label: "Agents IA" },
+          { href: "/admin/mandalart/journal", label: "Journal" }
         ]
       }
     ]
@@ -190,9 +190,9 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "calendar",
         description: "Le robot qui tient MonClubSportif à jour tout seul : inscriptions, photos, calendrier, adversaires, présences et rappels.",
         tabs: [
-          { href: "/admin/monclubsportif/robot", label: "Robot et règles", adminOnly: true },
-          { href: "/admin/monclubsportif/equipes", label: "Équipes et calendriers", adminOnly: true },
-          { href: "/admin/monclubsportif", label: "À faire dans MonClubSportif", adminOnly: true }
+          { href: "/admin/monclubsportif/robot", label: "Robot et règles" },
+          { href: "/admin/monclubsportif/equipes", label: "Équipes et calendriers" },
+          { href: "/admin/monclubsportif", label: "À faire dans MonClubSportif" }
         ]
       }
     ]
@@ -208,9 +208,9 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "mail",
         description: "Envoi de messages, suivi des relances et campagne de références.",
         tabs: [
-          { href: "/admin/communications", label: "Envoyer un message", adminOnly: true },
-          { href: "/admin/relances", label: "Relances et suivi", adminOnly: true },
-          { href: "/admin/communications/programmes", label: "Messages et tâches programmés", adminOnly: true },
+          { href: "/admin/communications", label: "Envoyer un message" },
+          { href: "/admin/relances", label: "Relances et suivi" },
+          { href: "/admin/communications/programmes", label: "Messages et tâches programmés" },
           { href: "/admin/communications/message-hebdo", label: "Message de la semaine" },
           { href: "/admin/communications/accueil-30-jours", label: "Accueil des nouvelles familles" },
           { href: "/admin/references", label: "Références & crédits" }
@@ -222,7 +222,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "chart",
         description: "Sondages avec un lien par famille (qui a répondu quoi, satisfaction, familles à rappeler) et la boîte à idées du site et des espaces parents.",
         tabs: [
-          { href: "/admin/sondages", label: "Sondages", adminOnly: true },
+          { href: "/admin/sondages", label: "Sondages" },
           { href: "/admin/sondages/intentions", label: "Intentions des familles" },
           { href: "/admin/idees", label: "Boîte à idées" },
           { href: "/admin/avis", label: "Avis et témoignages" },
@@ -292,7 +292,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/entraineurs/paie", label: "Paie", adminOnly: true },
           { href: "/admin/contrats", label: "Contrats", adminOnly: true },
           { href: "/admin/entraineurs/statistiques", label: "Statistiques", adminOnly: true },
-          { href: "/admin/structure", label: "Structure et recrutement", adminOnly: true }
+          { href: "/admin/structure", label: "Structure et recrutement" }
         ]
       },
       {
@@ -312,10 +312,10 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "Plages de match offertes aux autres clubs, tournois et compétitions (ce que les familles ont répondu, suivi étape par étape), arbitres qui réservent leurs matchs, paie des arbitres, bilan financier de chaque match, et matchs et pratiques filmés (Veo) rangés pour les familles et les éducateurs.",
         tabs: [
           { href: "/admin/matchs", label: "Vente de matchs" },
-          { href: "/admin/tournois", label: "Tournois et compétitions", adminOnly: true },
+          { href: "/admin/tournois", label: "Tournois et compétitions" },
           { href: "/admin/matchs/adversaires", label: "Adversaires" },
-          { href: "/admin/arbitres", label: "Arbitres et bilan", adminOnly: true },
-          { href: "/admin/matchs/videos", label: "Matchs et pratiques filmés", adminOnly: true }
+          { href: "/admin/arbitres", label: "Arbitres et bilan" },
+          { href: "/admin/matchs/videos", label: "Matchs et pratiques filmés" }
         ]
       }
     ]
@@ -349,9 +349,9 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/coaching/historique", label: "Historique" },
           { href: "/admin/coaching/journaux", label: "Rapports journaliers" },
           { href: "/admin/coaching/rapports-joueuses", label: "Rapports des joueuses" },
-          { href: "/admin/coaching/plan", label: "Plan de l'année", adminOnly: true },
-          { href: "/admin/entraineurs/activites", label: "Entraînements", adminOnly: true },
-          { href: "/admin/themes", label: "Thèmes", adminOnly: true }
+          { href: "/admin/coaching/plan", label: "Plan de l'année" },
+          { href: "/admin/entraineurs/activites", label: "Entraînements" },
+          { href: "/admin/themes", label: "Thèmes" }
         ]
       },
       {
@@ -362,7 +362,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [
           { href: "/admin/matchs/resultats", label: "Nos matchs" },
           { href: "/admin/matchs/resultats/joueuses", label: "Joueuses en match" },
-          { href: "/admin/coaching/consultant", label: "Analyses du consultant", adminOnly: true }
+          { href: "/admin/coaching/consultant", label: "Analyses du consultant" }
         ]
       },
       {
@@ -372,8 +372,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "La méthode écrite : structure de séance, principes de la pédagogie Valkyria et bibliothèque des gestes par niveau du passeport.",
         tabs: [
           { href: "/admin/coaching/parcours", label: "Parcours Valkyria" },
-          { href: "/admin/coaching/methode", label: "Séance et principes", adminOnly: true },
-          { href: "/admin/coaching/gestes", label: "Gestes", adminOnly: true },
+          { href: "/admin/coaching/methode", label: "Séance et principes" },
+          { href: "/admin/coaching/gestes", label: "Gestes" },
           { href: "/admin/coaching/laboratoire", label: "Laboratoire" }
         ]
       },
@@ -383,10 +383,10 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "flask",
         description: "Les exercices Valkyria, leur fiche, la note des éducateurs et leur statut (à tester, approuvé, à changer).",
         tabs: [
-          { href: "/admin/exercices", label: "Exercices", adminOnly: true },
-          { href: "/admin/exercices/diapos", label: "Ajouter des diapos", adminOnly: true },
-          { href: "/admin/exercices/bible", label: "La Bible (éducateurs)", adminOnly: true },
-          { href: "/admin/exercices/galerie", label: "Galerie en diapos", adminOnly: true }
+          { href: "/admin/exercices", label: "Exercices" },
+          { href: "/admin/exercices/diapos", label: "Ajouter des diapos" },
+          { href: "/admin/exercices/bible", label: "La Bible (éducateurs)" },
+          { href: "/admin/exercices/galerie", label: "Galerie en diapos" }
         ]
       }
     ]
@@ -421,9 +421,9 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "flask",
         description: "Le travail à la maison : la routine du mois, le lien personnel de chaque famille et les vidéos envoyées par les joueuses, à regarder et commenter.",
         tabs: [
-          { href: "/admin/valkyria-lab", label: "Vidéos reçues", adminOnly: true },
-          { href: "/admin/valkyria-lab/routine", label: "Routine du mois", adminOnly: true },
-          { href: "/admin/valkyria-lab/familles", label: "Liens des familles", adminOnly: true }
+          { href: "/admin/valkyria-lab", label: "Vidéos reçues" },
+          { href: "/admin/valkyria-lab/routine", label: "Routine du mois" },
+          { href: "/admin/valkyria-lab/familles", label: "Liens des familles" }
         ]
       }
     ]
@@ -440,8 +440,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "users",
         description: "Accès au portail, rapports de chaque pratique et observation filmée de chaque coach chaque mois, avec le retour de JP.",
         tabs: [
-          { href: "/admin/entraineurs/suivi", label: "Suivi des éducateurs", adminOnly: true },
-          { href: "/admin/coaching/observations", label: "Observations du mois", adminOnly: true }
+          { href: "/admin/entraineurs/suivi", label: "Suivi des éducateurs" },
+          { href: "/admin/coaching/observations", label: "Observations du mois" }
         ]
       }
     ]
@@ -457,7 +457,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: "Portée et réseaux",
         icon: "chart",
         description: "Est-ce que nos réseaux grandissent et quel contenu amène des familles : abonnés, vidéos par semaine, publications, organique ou payant.",
-        tabs: [{ href: "/admin/reseaux", label: "Réseaux sociaux", adminOnly: true }]
+        tabs: [{ href: "/admin/reseaux", label: "Réseaux sociaux" }]
       },
       {
         key: "marketing",
@@ -579,8 +579,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "list",
         description: "Ce que chaque famille voit dans son espace et pourquoi (matchs, vidéos, pratiques), et le portail d'une famille ou d'un éducateur exactement comme la personne le voit.",
         tabs: [
-          { href: "/admin/apercu", label: "Espaces des familles et portails", adminOnly: true },
-          { href: "/admin/apercu/validation", label: "Valider l'espace client", adminOnly: true }
+          { href: "/admin/apercu", label: "Espaces des familles et portails" },
+          { href: "/admin/apercu/validation", label: "Valider l'espace client" }
         ]
       },
       {
@@ -595,7 +595,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: "Exports",
         icon: "list",
         description: "Les fichiers d'export complets (membres et activités pour MonClubSportif).",
-        tabs: [{ href: "/admin/exports", label: "Exports complets", adminOnly: true }]
+        tabs: [{ href: "/admin/exports", label: "Exports complets" }]
       },
       {
         key: "ete-2026",

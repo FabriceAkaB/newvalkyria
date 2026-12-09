@@ -7,14 +7,14 @@ import { getMatchDetails, updateMatchScore, updateMatchStatus, upsertMatchDetail
 const VALID_STATUSES: readonly string[] = ["scheduled", "live", "completed", "cancelled"] satisfies readonly MatchStatus[];
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id } = await params;
   const details = await getMatchDetails(id);
   return NextResponse.json({ details });
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id } = await params;
 
   const body = (await request.json().catch(() => null)) as {

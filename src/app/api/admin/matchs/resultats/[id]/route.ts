@@ -30,7 +30,7 @@ const schema = z
 /** Enregistre la fiche d'un match : score, résumé, analyse, lien vidéo, adversaire et son logo. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const role = await getCurrentAdminRole();
-  if (role !== "admin") return jsonError("Non autorisé", 401);
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   const { id } = await params;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? "Données invalides", 400);

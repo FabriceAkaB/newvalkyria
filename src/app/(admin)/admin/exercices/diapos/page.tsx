@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /** JP dépose la diapo d'un exercice (image ou PDF) : l'exercice est créé, lu et rangé dans son chapitre. */
 export default async function AdminExerciseSlidesPage({ searchParams }: { searchParams: Promise<{ bible?: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   // `?bible=psychomotricite` : les diapos déposées sont rangées dans cette Bible (bouton « Ajouter un exercice » d'une Bible).
   const bible = bibleKey((await searchParams).bible);
   return (

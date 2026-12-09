@@ -45,7 +45,7 @@ const toneColor = { good: "var(--adm-good)", bad: "var(--adm-bad)", warn: "var(-
 
 /** « Est-ce que nos réseaux grandissent, et quel contenu amène des familles ? » */
 export default async function ReseauxPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const today = localDay(new Date());
   const [posts, stats] = await Promise.all([listPosts(), listChannelStats()]);
 

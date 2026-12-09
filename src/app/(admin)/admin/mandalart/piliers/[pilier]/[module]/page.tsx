@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<{ pilier: s
  *  ici : les sections propres au Mandalart (saison pédagogique, rétention, réseaux) et les chantiers
  *  à construire, avec ce qu'ils contiendront, leurs tâches et la prochaine étape. */
 export default async function MandalartModulePage({ params, searchParams }: { params: Promise<{ pilier: string; module: string }>; searchParams: Promise<{ mois?: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const { pilier, module } = await params;
   const plan = pillarBySlug(pilier);
   const mod = findModule(pilier, module);

@@ -8,7 +8,7 @@ export const metadata = { title: "Thèmes saisonniers — Admin New Valkyria", r
 export const dynamic = "force-dynamic";
 
 export default async function AdminThemesPage({ searchParams }: { searchParams: Promise<{ saison?: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const { saison } = await searchParams;
 
   const allSeasons = await getSeasons();

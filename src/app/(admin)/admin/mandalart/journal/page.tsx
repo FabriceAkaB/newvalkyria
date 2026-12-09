@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /** « Ce qui se trame » : les derniers changements de statut, qui, quand. */
 export default async function MandalartJournalPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const events = await getEvents(200);
   const titles = new Map(PLAN.pillars.flatMap((p) => p.objectives.flatMap((o) => o.tasks.map((t) => [t.code, t.title] as const))));
   return (

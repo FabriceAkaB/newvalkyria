@@ -29,7 +29,7 @@ const LINES: { key: string; label: string }[] = [
 
 /** Encaissements mois par mois : cible, plancher et réel (module Revenus), de novembre 2026 à décembre 2028. */
 export default async function MandalartTrajectoryPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const o = await getMandalartOverview();
   const months = PLAN.trajectory.months;
   const actual = (m: string) => (m <= o.today.slice(0, 7) ? (o.figures.monthsCents[m] ?? 0) / 100 : null);

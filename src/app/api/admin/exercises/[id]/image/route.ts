@@ -5,7 +5,7 @@ import { setExerciseImage } from "@/lib/exercises-repo";
 import { jsonError } from "@/lib/http";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id } = await params;
 
   const formData = await request.formData().catch(() => null);

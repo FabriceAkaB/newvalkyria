@@ -14,7 +14,7 @@ export const maxDuration = 300;
  *  La connexion est essayée avant d'enregistrer (un mauvais mot de passe est refusé tout de suite) ; une fois le compte bon,
  *  le robot s'active et fait aussitôt ce qui manque (joueuses payées pas encore dans leurs équipes, photos, calendrier). */
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const body = (await request.json().catch(() => null)) as { email?: string; password?: string } | null;
   const email = String(body?.email ?? "").trim();
   const password = String(body?.password ?? "");
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE() {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   await clearRobotCredentials();
   return NextResponse.json({ ok: true });
 }

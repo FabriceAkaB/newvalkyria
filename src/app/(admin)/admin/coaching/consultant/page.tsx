@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** « Que dit notre consultant de nos matchs, de nos pratiques et de nos joueuses ? » */
 export default async function ConsultantAdminPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const [consultants, reviews, { data: pw }] = await Promise.all([getConsultants(), listReviews(), (getSupabaseAdminClient() as any).from("coaches").select("id, password_hash").eq("status", "consultant")]);
   const activated = new Set(((pw ?? []) as any[]).filter((c) => c.password_hash).map((c) => c.id));
   const n = new Set(reviews.map((r) => r.activityId)).size;

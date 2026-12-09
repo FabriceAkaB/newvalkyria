@@ -15,13 +15,13 @@ import {
 } from "@/lib/sponsors-repo";
 
 export async function GET() {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const [sponsors, payments] = await Promise.all([getSponsors(), getSponsorPayments()]);
   return NextResponse.json({ sponsors, payments });
 }
 
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const body = (await request.json().catch(() => null)) as Record<string, any> | null;
   if (!body?.action) return jsonError("Action requise", 400);
   try {

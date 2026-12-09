@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** « Qu'est-ce qui a marché, qu'est-ce que je change, quelle est LA priorité ? » : le bilan de JP, chaque semaine. */
 export default async function WeeklyReviewPage({ searchParams }: { searchParams: Promise<{ semaine?: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const today = todayIso();
   const due = reviewWeekFor(today);
   const { semaine } = await searchParams;

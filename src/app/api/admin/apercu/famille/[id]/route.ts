@@ -11,7 +11,7 @@ import { createPreviewSession, PREVIEW_TTL_SECONDS } from "@/lib/portal-preview"
 
 /** Ouvre l'espace d'une famille tel qu'elle le voit (aperçu de 2 h, admin seulement). */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id } = await params;
   const account = await getParentAccount(id);
   if (!account) return jsonError("Compte introuvable", 404);

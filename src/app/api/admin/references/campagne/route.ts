@@ -30,7 +30,7 @@ function csvCell(v: string): string {
 
 export async function GET(request: Request) {
   const role = await getCurrentAdminRole();
-  if (role !== "admin") return jsonError("Non autorisé", 401);
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   const { searchParams } = new URL(request.url);
   const includePast = searchParams.get("includePast") === "1";
   const step = parseStep(searchParams.get("step"));
@@ -100,7 +100,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const role = await getCurrentAdminRole();
-  if (role !== "admin") return jsonError("Non autorisé", 401);
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   const body = (await request.json().catch(() => null)) as { action?: "test" | "send_all"; to?: string; includePast?: boolean; limit?: number; step?: number; audience?: Audience } | null;
   if (!body?.action) return jsonError("Action requise", 400);
   const step = parseStep(body.step);

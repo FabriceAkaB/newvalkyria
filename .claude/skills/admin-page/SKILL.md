@@ -42,8 +42,12 @@ une ligne dans `getTodayActions` pour que ça apparaisse dans « Aujourd'hui ».
 - Doit marcher sur téléphone (le menu se replie derrière « Menu »).
 
 ## 4. Rôles
-- `requireAdmin()` dans la page serveur ; `requireAdmin({ roles: ["admin"] })` + `adminOnly: true` dans `admin-nav.ts`
-  pour tout ce qui montre de l'argent, des revenus, de la paie ou des données RH. La gérante (Christine) ne voit pas ça.
+- `requireAdmin({ roles: ["admin", "gerante"] })` dans la page serveur : **la gérante (Christine) a accès à tout**
+  (JP, 8 déc. 2026), sauf ce que JP a gardé pour lui : la section Finances (revenus, trésorerie, rapprochement, budget,
+  inventaire, registre des contrats, historique et marges), la paie et les contrats des éducateurs (`/admin/entraineurs`,
+  fiche et taux, paie, statistiques, `/admin/contrats`), son espace JP (`/admin/moi`), Lancer un projet (`/admin/lancement`),
+  les codes d'accès et l'audit. Seulement pour ceux-là : `requireAdmin({ roles: ["admin"] })` + `adminOnly: true`.
+  Une page ouverte qui montre une paie la cache à la gérante (ex. fiche d'une pratique : `showPay`, taux jamais envoyés).
 - Les routes API correspondantes vérifient le rôle elles aussi (`getCurrentAdminRole()` / `isAdminRequest`).
 
 ## 5. Avant de livrer

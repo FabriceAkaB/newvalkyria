@@ -6,7 +6,7 @@ import { jsonError } from "@/lib/http";
 
 /** Bibliothèque des gestes de la méthode Valkyria (réservé à l'admin : c'est JP qui écrit la méthode). */
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const g = parseGestureInput(((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>);
   if (typeof g === "string") return jsonError(g, 422);
   const id = await createGesture(g);
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body.id !== "string") return jsonError("Paramètres invalides", 400);
   const g = parseGestureInput(body);

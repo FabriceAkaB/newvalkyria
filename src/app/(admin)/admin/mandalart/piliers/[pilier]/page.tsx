@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ pilier: s
 
 /** Un pilier : ses sections dans l'admin, sa grille 3 × 3 d'objectifs, puis les tâches de chaque objectif. */
 export default async function MandalartPillarPage({ params }: { params: Promise<{ pilier: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const plan = pillarBySlug((await params).pilier);
   if (!plan) notFound();
   const o = await getMandalartOverview();

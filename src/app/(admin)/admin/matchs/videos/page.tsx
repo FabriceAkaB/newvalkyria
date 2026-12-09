@@ -15,7 +15,7 @@ const hhmm = (m: number | null) => (m === null ? "" : ` ${Math.floor(m / 60)} h 
 
 /** Les enregistrements Veo « Newval » rangés par le robot : matchs (familles de l'équipe) et pratiques (éducateurs). */
 export default async function MatchVideosPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const [list, veo, teams, { data: views }] = await Promise.all([listMatchVideos(), getVeoStatus(), loadTeamTargets(), (getSupabaseAdminClient() as any).from("match_video_views").select("video_id")]);
   const viewCount = new Map<string, number>();
   for (const v of (views ?? []) as any[]) viewCount.set(v.video_id, (viewCount.get(v.video_id) ?? 0) + 1);

@@ -23,7 +23,8 @@ export const metadata = { title: "Activité — Admin New Valkyria", robots: "no
 export const dynamic = "force-dynamic";
 
 export default async function AdminCoachActiviteDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  const role = await requireAdmin({ roles: ["admin", "gerante"] });
+  const showPay = role === "admin";
   const { id } = await params;
 
   const activity = await getActivity(id);
@@ -96,9 +97,11 @@ export default async function AdminCoachActiviteDetailPage({ params }: { params:
       practiceReads={practiceReads}
       decks={decks}
       activity={activity}
-      initialAssignments={assignments}
-      coaches={coaches}
-      typeRates={typeRates}
+      showPay={showPay}
+      // La gérante ne reçoit jamais les taux ni la paie (même cachés à l'écran, ils ne partent pas au navigateur).
+      initialAssignments={showPay ? assignments : assignments.map((a: any) => ({ ...a, hourly_rate_cents: null, paid: false, paid_on: null, payment_method: null, payment_reference: null, payment_notes: null, coach: { ...a.coach, default_hourly_rate_cents: 0 } }))}
+      coaches={showPay ? coaches : coaches.map((c: any) => ({ ...c, default_hourly_rate_cents: 0 }))}
+      typeRates={showPay ? typeRates : []}
       initialBlocks={blocks}
       exercises={exercises}
       matchRoster={matchRoster}

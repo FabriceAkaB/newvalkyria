@@ -13,7 +13,7 @@ import { createTournament, giveGo, importSurveyInterest, setResponse, updateTour
 const ANSWERS: TournamentAnswer[] = ["interessee", "disponible", "pas_cette_fois"];
 
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const b = (await request.json().catch(() => null)) as ({ action?: string; slug?: string; responseId?: string; firstName?: string; lastName?: string; answer?: string; birthYear?: number; parentEmail?: string; parentName?: string; mode?: string; step?: string; done?: boolean; note?: string } & Partial<TournamentInput>) | null;
   if (!b?.action) return jsonError("Action manquante", 400);
   try {

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 /** Le Mandalart complet en 9 × 9 : la case centrale (1,5 M$ en 2028) entourée des 8 piliers, et chaque pilier au centre
  *  de ses 8 objectifs, chacun rempli de la couleur de son pilier selon son avancement. */
 export default async function MandalartPillarsPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const o = await getMandalartOverview();
   return (
     <div className="admin-content">

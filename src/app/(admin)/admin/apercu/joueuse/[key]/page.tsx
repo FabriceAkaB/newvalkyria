@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** « Qu'est-ce que cette famille voit, et pourquoi ? » Calculé par les mêmes fonctions que l'espace famille. */
 export default async function GirlAccessPage({ params }: { params: Promise<{ key: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const d = await getGirlAccessDetail(decodeURIComponent((await params).key));
   if (!d) notFound();
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });

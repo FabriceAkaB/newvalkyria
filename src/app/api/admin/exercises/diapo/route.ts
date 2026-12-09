@@ -15,7 +15,7 @@ type ImageType = (typeof IMAGE_TYPES)[number];
 /** JP dépose une diapo (image ; un PDF arrive déjà converti en image page par page, avec son texte) :
  *  le site la lit, crée l'exercice dans le bon chapitre et garde la diapo comme visuel. */
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const form = await request.formData().catch(() => null);
   const file = form?.get("image");
   if (!file || !(file instanceof File)) return jsonError("Image de la diapo requise", 400);
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
 
 /** Correction rapide : titre, chapitre (thème), catégorie (type). */
 export async function PATCH(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const id = typeof body?.id === "string" ? body.id : "";
   if (!/^[0-9a-f-]{36}$/i.test(id)) return jsonError("Exercice introuvable", 400);

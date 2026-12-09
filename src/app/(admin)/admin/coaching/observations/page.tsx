@@ -18,7 +18,7 @@ const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00
 
 /** « Est-ce que chaque coach applique la méthode ? » : une séance observée et filmée par coach chaque mois (P1.4.03). */
 export default async function CoachObservationsPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const month = today.slice(0, 7);
   const [coaches, observations, recent] = await Promise.all([getCoaches(), listObservations(), coachActivitiesInRange(addDays(today, -45), today)]);

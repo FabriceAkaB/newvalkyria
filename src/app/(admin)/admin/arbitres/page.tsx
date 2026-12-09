@@ -13,7 +13,7 @@ const signed = (c: number) => `${c > 0 ? "+" : c < 0 ? "−" : ""}${money(Math.a
 
 /** « Qui arbitre mes matchs, qui dois-je payer, et est-ce que mes matchs font leurs frais ? » */
 export default async function RefereesPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const [all, referees] = await Promise.all([listMatches({}), listReferees()]);
   const upcoming = all.filter((m) => m.date >= today);

@@ -9,7 +9,7 @@ const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice
 
 /** Observation filmée d'un coach par JP (P1.4.03) : grille sur 10 et retour publié dans son portail. Admin seulement. */
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const b = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!b || typeof b.coachId !== "string" || typeof b.observedOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(b.observedOn)) return jsonError("Choisis le coach et la date.", 400);
   const grid = parseObservationScores(b.scores);
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const b = (await request.json().catch(() => null)) as { id?: string; shared?: boolean } | null;
   if (!b?.id || typeof b.shared !== "boolean") return jsonError("Paramètres invalides", 400);
   await setObservationShared(b.id, b.shared);

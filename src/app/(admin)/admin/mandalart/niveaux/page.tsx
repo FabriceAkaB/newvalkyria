@@ -13,7 +13,7 @@ const STATE = { fait: { label: "Fait", tone: "good" as const }, en_cours: { labe
 
 /** Les 6 niveaux en ligne du temps. On passe au suivant quand toutes les ⭐ du niveau sont faites. */
 export default async function MandalartLevelsPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const o = await getMandalartOverview();
   return (
     <>

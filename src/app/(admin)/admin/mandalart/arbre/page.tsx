@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 /** « Où je suis rendu ? » d'un coup d'œil : la guerrière plante son épée, l'arbre du plan pousse à mesure que les
  *  tâches se font. Une branche par pilier, une feuille par objectif, le détail au clic. */
 export default async function MandalartTreePage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const o = await getMandalartOverview();
   const pillars: TreePillar[] = o.pillars.map((p) => ({
     code: p.code,

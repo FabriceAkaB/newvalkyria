@@ -6,14 +6,14 @@ import { jsonError } from "@/lib/http";
 import { addBlock, getBlocksForActivity, SESSION_BLOCK_TYPES } from "@/lib/session-plan-repo";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id } = await params;
   const blocks = await getBlocksForActivity(id);
   return NextResponse.json({ blocks });
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id } = await params;
 
   const body = (await request.json().catch(() => null)) as {

@@ -68,7 +68,7 @@ function QuestionSummary({ q, responses, nameOf }: { q: SurveyQuestion; response
 
 /** Un sondage : questions, familles invitées, envoi et relances, résultats, réponses par famille et suivi. */
 export default async function SurveyPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const data = await getSurvey((await params).id);
   if (!data) notFound();
   const { survey, invites, responses } = data;

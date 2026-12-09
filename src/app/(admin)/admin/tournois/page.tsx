@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 /** Tournois (JP, 25 nov. 2026) : lesquels peuvent partir ? Minimum, réponses, go, paiements. */
 export default async function Page() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const [list, survey] = await Promise.all([listTournaments(), getTournamentSurvey().catch(() => null)]);
   const names = (l: SurveyAnswer[]) => l.map((a) => a.player).join(", ");
   const followed = (name: string, team: string) => list.find((t) => t.settings.survey?.option === name && t.settings.teamLabel === team);

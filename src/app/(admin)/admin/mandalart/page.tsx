@@ -22,7 +22,7 @@ const torontoDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { 
  *  la carte du voyage vers 1,5 M$ (est-on dans les temps ?), l'écart d'argent et les leviers pour le
  *  rattraper, puis toutes les priorités du mois. */
 export default async function MandalartNowPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const o = await getMandalartOverview();
   const focus = monthFocus(o.tasks, o.today);
   const level = o.levels.find((l) => l.id === o.currentLevel)!;

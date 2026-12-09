@@ -7,7 +7,7 @@ export const metadata = { title: "Entraînement — Admin New Valkyria", robots:
 export const dynamic = "force-dynamic";
 
 export default async function AdminCoachActivitesPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const [activities, terrains] = await Promise.all([getActivities(), getTerrains()]);
   return <AdminCoachActivites activities={activities} terrains={terrains} />;
 }

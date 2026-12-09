@@ -7,7 +7,7 @@ import { jsonError } from "@/lib/http";
 
 export async function POST(request: Request) {
   const role = await getCurrentAdminRole();
-  if (role !== "admin") return jsonError("Non autorisé", 401);
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
 
   const body = (await request.json().catch(() => null)) as {
     targetType?: TargetType;

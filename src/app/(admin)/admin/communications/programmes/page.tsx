@@ -46,7 +46,7 @@ function Campaign({ c, pending }: { c: ScheduledCampaign; pending: boolean }) {
  *  programmés (courriel ou MonClubSportif) avec leur texte et qui les reçoit, ce qui est parti ces 14 derniers jours,
  *  les tâches à venir et les automatisations qui tournent seules. */
 export default async function ScheduledPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const today = new Date().toLocaleDateString("en-CA", { timeZone: TZ });
   const db = getSupabaseAdminClient() as any;
   const [{ upcoming, recent }, { data: tasks }, { data: invites }] = await Promise.all([

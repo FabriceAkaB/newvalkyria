@@ -5,7 +5,7 @@ import { deleteExerciseSafely, getExerciseDeleteImpact, parseExerciseBody, reset
 import { jsonError } from "@/lib/http";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id } = await params;
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -27,7 +27,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
 /** Décision de JP sur la banque : valider la version en cours, annuler la validation, retirer, remettre à l'essai. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id } = await params;
   const body = (await request.json().catch(() => null)) as { action?: string; reason?: string } | null;
   const action = body?.action;
@@ -49,7 +49,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
 /** Ce qu'une suppression toucherait : pratiques à venir (bloquantes), passées, notes, routines. Admin seulement. */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id } = await params;
   try {
     return NextResponse.json(await getExerciseDeleteImpact(id));
@@ -61,7 +61,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
 /** Suppression définitive (JP seulement). Refusée (409) si l'exercice est prévu dans une pratique à venir. */
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isAdminRequest({ roles: ["admin"] }))) return jsonError("Non autorisé", 401);
+  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const { id } = await params;
 
   try {
