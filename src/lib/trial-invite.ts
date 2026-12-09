@@ -13,6 +13,20 @@ export function parseRefCode(raw: unknown): string | null {
   return /^[A-Z0-9]{4,12}$/.test(code) ? code : null;
 }
 
+/** Lien d'un compte de réseau (JP, 9 déc. 2026 : ?source=instagram dans la bio) : « Vidéo / réseaux sociaux » déjà
+ *  coché avec le bon réseau, pour savoir combien de familles chaque compte amène. La famille peut changer sa réponse. */
+const SOURCE_PARAMS: Record<string, { source: "reseaux" | "google"; detail: string }> = {
+  instagram: { source: "reseaux", detail: "Instagram" },
+  facebook: { source: "reseaux", detail: "Facebook" },
+  youtube: { source: "reseaux", detail: "YouTube" },
+  tiktok: { source: "reseaux", detail: "TikTok" },
+  google: { source: "google", detail: "" }
+};
+
+export function parseSourceParam(raw: unknown): { source: "reseaux" | "google"; detail: string } | null {
+  return SOURCE_PARAMS[String(raw ?? "").trim().toLowerCase()] ?? null;
+}
+
 export function inviteUrl(siteUrl: string, code: string): string {
   return `${siteUrl.replace(/\/$/, "")}/inscription/essai?ref=${encodeURIComponent(code)}`;
 }

@@ -8,7 +8,7 @@ import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "rea
 import { Container } from "@/components/container";
 import { InscriptionForm, type InscriptionFormData } from "@/components/inscription-form";
 import { EMPTY_ACQUISITION, toAcquisitionPayload } from "@/lib/acquisition-core";
-import { parseRefCode } from "@/lib/trial-invite";
+import { parseRefCode, parseSourceParam } from "@/lib/trial-invite";
 import { getInstallmentPlan } from "@/lib/payment-plan";
 import ctaTeamImg from "@/content/image/photos/inscription-cta-547.jpg";
 import yearImg2017 from "@/content/image/photos/inscription-year-2017.jpg";
@@ -338,7 +338,14 @@ function TrialFlow() {
   // Lien « Invite une amie à l'essai » d'une famille (?ref=CODE, P3.1.08) : « Parrainage » déjà coché avec son code.
   // Lu après le rendu (la page reste statique) ; le formulaire est remonté avec la valeur, avant toute saisie.
   const refCode = useSyncExternalStore(noSubscribe, () => parseRefCode(new URLSearchParams(window.location.search).get("ref")), () => null);
-  const trialInitial = refCode ? { ...initialData, acquisition: { ...EMPTY_ACQUISITION, ...initialData?.acquisition, source: "parrainage" as const, detail: refCode } } : initialData;
+  // Lien d'un compte de réseau (?source=instagram, JP 9 déc. 2026) : le réseau déjà coché ; le parrainage passe avant.
+  const sourceKey = useSyncExternalStore(noSubscribe, () => new URLSearchParams(window.location.search).get("source"), () => null);
+  const fromSource = refCode ? null : parseSourceParam(sourceKey);
+  const trialInitial = refCode
+    ? { ...initialData, acquisition: { ...EMPTY_ACQUISITION, ...initialData?.acquisition, source: "parrainage" as const, detail: refCode } }
+    : fromSource
+      ? { ...initialData, acquisition: { ...EMPTY_ACQUISITION, ...initialData?.acquisition, source: fromSource.source, detail: fromSource.detail } }
+      : initialData;
 
   // La date d'essai n'est plus choisie par la famille — un représentant la
   // fixe ensuite selon l'âge et le niveau indiqués ici (question conservée
@@ -387,7 +394,7 @@ function TrialFlow() {
               {showPicker && account ? (
                 <ChildQuickPick account={account} onPick={handlePick} onSkip={handleSkip} />
               ) : (
-                <InscriptionForm key={refCode ?? "sans-code"} onComplete={handleComplete} finalLabel={submit === "loading" ? "..." : "Envoyer ma demande →"} initialData={trialInitial} />
+                <InscriptionForm key={refCode ?? fromSource?.detail ?? fromSource?.source ?? "sans-code"} onComplete={handleComplete} finalLabel={submit === "loading" ? "..." : "Envoyer ma demande →"} initialData={trialInitial} />
               )}
             </div>
           )}

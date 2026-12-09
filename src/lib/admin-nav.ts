@@ -501,6 +501,13 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "users",
         description: "Le projet entrevues avant/après : 30 filles d'ici la fin de la saison, les journées d'entrevues, les invitations aux familles (elles choisissent leur heure) et le guide de questions.",
         tabs: [{ href: "/admin/contenu/entrevues", label: "Entrevues" }]
+      },
+      {
+        key: "contenu-identite",
+        label: "Identité visuelle",
+        icon: "tag",
+        description: "La charte de New Valkyria au même endroit : couleurs, polices, lettrage Valkyria Rune, la promesse, les règles, le texte de chaque réseau prêt à copier et les images prêtes à déposer.",
+        tabs: [{ href: "/admin/contenu/identite", label: "Identité visuelle" }]
       }
     ]
   },
