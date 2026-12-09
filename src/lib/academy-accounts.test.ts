@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ACCOUNTS, looksLikeSecret, normalizeAccounts } from "@/lib/academy-accounts";
+import { DEFAULT_ACCOUNTS, looksLikeSecret, normalizeAccounts, platformLogoUrl } from "@/lib/academy-accounts";
 
 describe("comptes de l'académie", () => {
   it("sans réglage : la liste de départ, avec la fiche Google et les 4 réseaux", () => {
@@ -20,5 +20,10 @@ describe("comptes de l'académie", () => {
     expect(out).toHaveLength(2);
     expect(out[0]).toMatchObject({ url: "https://canva.com", group: "autre", id: "canva" });
     expect(out[1].id).toBe("canva-2");
+  });
+  it("logo de la plateforme tiré du domaine du lien", () => {
+    expect(platformLogoUrl("https://www.instagram.com/newvalkyria_ac")).toBe("https://www.google.com/s2/favicons?domain=instagram.com&sz=64");
+    expect(platformLogoUrl("")).toBe("");
+    expect(platformLogoUrl("pas un lien")).toBe("");
   });
 });

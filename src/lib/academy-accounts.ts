@@ -176,3 +176,17 @@ export function normalizeAccounts(input: unknown): AcademyAccount[] {
   }
   return out.slice(0, 100);
 }
+
+/** Adresse du logo de la plateforme : l'icône officielle de son site (business.google.com = fiche Google,
+ *  mail.google.com = Gmail…), servie par Google ; seul le nom de domaine public part. Vide sans lien valide. */
+export function platformLogoUrl(url: string): string {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    if (!host) return "";
+    // Gmail : seule l'adresse complète de la boîte donne son logo (le domaine seul donne le « G » de Google).
+    if (host === "mail.google.com") return "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fmail.google.com%2Fmail%2F&sz=64";
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`;
+  } catch {
+    return "";
+  }
+}

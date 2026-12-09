@@ -3,9 +3,25 @@
 import { Check, Copy, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
-import { ACCOUNT_GROUPS, type AcademyAccount, type AccountGroup } from "@/lib/academy-accounts";
+import { ACCOUNT_GROUPS, platformLogoUrl, type AcademyAccount, type AccountGroup } from "@/lib/academy-accounts";
 
 const blank = (): AcademyAccount => ({ id: "", group: "autre", service: "", usage: "", url: "", handle: "", ids: "", note: "" });
+
+/** Logo de la plateforme (icône de son site), l'initiale du service si l'image ne vient pas. */
+function PlatformLogo({ account }: { account: AcademyAccount }) {
+  const [failed, setFailed] = useState(false);
+  const src = platformLogoUrl(account.url);
+  return (
+    <span aria-hidden style={{ flex: "0 0 auto", width: 44, height: 44, borderRadius: 12, display: "grid", placeItems: "center", background: "var(--adm-surface-2, var(--adm-bg))", border: "1px solid var(--adm-border)", color: "var(--adm-text-2)", fontWeight: 600, fontSize: "1.05rem" }}>
+      {src && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" width={28} height={28} style={{ borderRadius: 6 }} onError={() => setFailed(true)} />
+      ) : (
+        account.service.charAt(0).toUpperCase()
+      )}
+    </span>
+  );
+}
 
 /** Liste des comptes de l'académie, rangés par famille ; chaque fiche se corrige sur place. */
 export function AcademyAccounts({ initial }: { initial: AcademyAccount[] }) {
@@ -97,6 +113,7 @@ export function AcademyAccounts({ initial }: { initial: AcademyAccount[] }) {
               {rows.map(({ a, i }, k) => (
                 <div key={a.id || i} style={{ borderTop: k ? "1px solid var(--adm-border)" : undefined }}>
                   <div style={{ display: "flex", gap: 12, padding: "14px 20px", alignItems: "flex-start" }}>
+                    <PlatformLogo account={a} />
                     <div style={{ flex: 1, minWidth: 0, display: "grid", gap: 4 }}>
                       <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap" }}>
                         <strong style={{ color: "var(--adm-text)" }}>{a.service}</strong>
