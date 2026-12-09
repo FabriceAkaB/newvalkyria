@@ -4,7 +4,7 @@ import { Check, CircleHelp, Lightbulb, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { dequeue, enqueue, parsePresenceQueue, parseQueue, presenceKey, queueKey, sendOutcome, type QueuedAnswer, type QueuedPresence } from "@/lib/kiosk-queue";
-import { KIOSK_QUESTIONS, SCALE_VALUES, type KioskQuestion } from "@/lib/practice-survey";
+import { KIOSK_QUESTIONS, RETURN_CHOICES, RETURN_QUESTION, SCALE_VALUES, type KioskQuestion, type WantsReturn } from "@/lib/practice-survey";
 import { isThemeCorrect, THEME_FAIL_LABEL, THEME_PASS_PCT, themeVerdict, type ThemeQuiz } from "@/lib/theme-quiz-core";
 
 /** Borne de sondage sur l'iPad : la joueuse touche sa photo, répond aux 4 questions (une par écran : plaisir et
@@ -20,6 +20,8 @@ interface KioskPlayer {
   first: string;
   initial: string;
   photo: string | null;
+  /** Fille à l'essai : une question de plus à la fin, « As-tu envie de revenir ? » (JP, 9 déc. 2026). */
+  isTrial?: boolean;
 }
 
 interface Answers {
@@ -31,11 +33,12 @@ interface Answers {
   peerHelpers?: string[];
   /** « Qu'est-ce qu'on a travaillé aujourd'hui ? » : le choix touché (un des 3). */
   themeAnswer?: string;
+  wantsReturn?: WantsReturn;
 }
 
 /** La 5e question, posée seulement quand la pratique a un thème (JP, 25 nov. 2026). La fille ne voit jamais si elle
  *  a bon : les éducateurs le voient dans « Qui a compris le thème ». */
-type Question = KioskQuestion | { kind: "theme"; question: string };
+type Question = KioskQuestion | { kind: "theme"; question: string } | { kind: "return"; question: string };
 const THEME_QUESTION: Question = { kind: "theme", question: "Qu'est-ce qu'on a travaillé aujourd'hui\u00a0?" };
 
 const HELP = { coach: { flag: "coachHelped", list: "coachHelpers" }, peer: { flag: "peerHelped", list: "peerHelpers" } } as const;
@@ -46,7 +49,7 @@ const PURPLE = "#5b2a86";
 const color = (v: number) => `hsl(${Math.round(((v - 1) / 9) * 120)}, 70%, 45%)`;
 
 export function SurveyKiosk({ activityId, cle, title, players, coaches = [], done: initialDone, absent: initialAbsent = [], themeQuiz = null, themeResults: initialThemeResults = {} }: { activityId: string; cle: string; title: string; players: KioskPlayer[]; coaches?: { id: string; first: string }[]; done: string[]; absent?: string[]; themeQuiz?: ThemeQuiz | null; themeResults?: Record<string, boolean> }) {
-  const questions: Question[] = themeQuiz ? [...KIOSK_QUESTIONS, THEME_QUESTION] : KIOSK_QUESTIONS;
+  const baseQuestions: Question[] = themeQuiz ? [...KIOSK_QUESTIONS, THEME_QUESTION] : KIOSK_QUESTIONS;
   // Qui a compris le thème : ce qui est déjà en base, plus les réponses de cet iPad (même hors réseau).
   const [themeResults, setThemeResults] = useState<Record<string, boolean>>(initialThemeResults);
   const [showResults, setShowResults] = useState(false);
@@ -66,6 +69,7 @@ export function SurveyKiosk({ activityId, cle, title, players, coaches = [], don
   const presenceRef = useRef<QueuedPresence[]>([]);
   const [who, setWho] = useState<KioskPlayer | null>(null);
   const [step, setStep] = useState(0);
+  const questions: Question[] = who?.isTrial ? [...baseQuestions, { kind: "return", question: RETURN_QUESTION }] : baseQuestions;
   const [answers, setAnswers] = useState<Answers>({});
   // « Oui » à une question d'aide : l'écran pour choisir qui.
   const [picking, setPicking] = useState(false);
@@ -444,6 +448,28 @@ export function SurveyKiosk({ activityId, cle, title, players, coaches = [], don
       </span>
     </div>
   );
+
+  if (q.kind === "return") {
+    return (
+      <div style={{ ...card, display: "grid", gap: 18 }}>
+        {head}
+        <h1 style={{ margin: 0, fontSize: "1.9rem", lineHeight: 1.25, fontWeight: 800, color: "#1d1730", textAlign: "center" }}>{q.question}</h1>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14 }}>
+          {RETURN_CHOICES.map((c) => (
+            <button
+              key={c.key}
+              type="button"
+              aria-pressed={answers.wantsReturn === c.key}
+              onClick={() => advance({ ...answers, wantsReturn: c.key })}
+              style={{ minHeight: 120, borderRadius: 20, border: answers.wantsReturn === c.key ? `4px solid ${PURPLE}` : "none", background: c.tone, color: "#fff", fontSize: "2rem", fontWeight: 800, cursor: "pointer" }}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   if (q.kind === "theme") {
     return (

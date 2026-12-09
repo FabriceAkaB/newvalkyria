@@ -18,6 +18,8 @@ export interface ResultRow {
   themeAnswer: string | null;
   themeCorrect: boolean | null;
   wantsMore: string[];
+  /** Fille à l'essai : « As-tu envie de revenir ? » (oui, peut-etre, non). */
+  wantsReturn?: string | null;
   /** Sondage pas complété : note estimée (moyenne de ses réponses passées), affichée « ≈ », jamais dans les moyennes. */
   estimatedRating?: number | null;
   estimatedFatigue?: number | null;

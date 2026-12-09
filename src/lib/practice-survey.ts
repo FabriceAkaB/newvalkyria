@@ -36,6 +36,17 @@ export const KIOSK_QUESTIONS: KioskQuestion[] = [
   { kind: "help", field: "peer", question: "Est-ce que quelqu'un t'a aidée aujourd'hui\u00a0?", pick: "Touche les filles qui t'ont aidée" }
 ];
 
+/** Question de plus pour les filles à l'essai seulement (JP, 9 déc. 2026) : « As-tu envie de revenir ? ». */
+export const RETURN_QUESTION = "As-tu envie de revenir\u00a0?";
+export const RETURN_CHOICES = [
+  { key: "oui", label: "Oui\u00a0!", tone: "#1f7a4d" },
+  { key: "peut-etre", label: "Peut-être", tone: "#b06a00" },
+  { key: "non", label: "Non", tone: "#5d566b" }
+] as const;
+export type WantsReturn = (typeof RETURN_CHOICES)[number]["key"];
+export const parseWantsReturn = (v: unknown): WantsReturn | null => (RETURN_CHOICES.some((c) => c.key === v) ? (v as WantsReturn) : null);
+export const wantsReturnLabel = (v: string | null | undefined) => RETURN_CHOICES.find((c) => c.key === v)?.label.replace("\u00a0!", "") ?? null;
+
 /** Au plus 30 personnes cochées par question (une pratique n'en compte pas plus). */
 export const HELPERS_MAX = 30;
 

@@ -67,7 +67,7 @@ export async function getSurveyResults(opts: { from: string; to: string; group?:
   const [{ data: att }, { data: assigns }] = await Promise.all([
     db()
       .from("activity_player_attendance")
-      .select("activity_id, registration_id, practice_rating, fatigue, coach_helped, coach_helpers, peer_helped, peer_helpers, theme_answer, theme_expected, theme_correct, wants_more, estimated_rating, estimated_fatigue, registration:registrations(player_first_name, player_last_name)")
+      .select("activity_id, registration_id, practice_rating, fatigue, coach_helped, coach_helpers, peer_helped, peer_helpers, theme_answer, theme_expected, theme_correct, wants_more, wants_return, estimated_rating, estimated_fatigue, registration:registrations(player_first_name, player_last_name)")
       .in("activity_id", ids)
       .or("feedback_at.not.is.null,estimated_rating.not.is.null,estimated_fatigue.not.is.null"),
     db().from("coach_assignments").select("activity_id, coach_id, status, coach:coaches(id, first_name, last_name)").in("activity_id", ids)
@@ -122,6 +122,7 @@ export async function getSurveyResults(opts: { from: string; to: string; group?:
           themeAnswer: r.theme_answer ?? null,
           themeCorrect: r.theme_correct ?? null,
           wantsMore: (r.wants_more ?? []) as string[],
+          wantsReturn: r.wants_return ?? null,
           estimatedRating: r.practice_rating == null ? (r.estimated_rating ?? null) : null,
           estimatedFatigue: r.fatigue == null ? (r.estimated_fatigue ?? null) : null
         }))

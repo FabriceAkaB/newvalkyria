@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Award, Check, ChevronRight, Minus, X } from "lucide-react";
 
 import type { CoachOfMonth } from "@/lib/coach-of-month";
-import { wantsLabel } from "@/lib/practice-survey";
+import { wantsLabel, wantsReturnLabel } from "@/lib/practice-survey";
 import type { BlockSummary, HelperRank, ResultRow } from "@/lib/practice-survey-results-core";
 import type { SurveyBlock } from "@/lib/practice-survey-results-repo";
 import { THEME_FAIL_LABEL, THEME_PASS_PCT, themeVerdict } from "@/lib/theme-quiz-core";
@@ -120,6 +120,8 @@ export function ResponsesTable({ rows, coachNames, girlNames }: { rows: ResultRo
   if (!rows.length) return <p style={muted}>Aucune réponse pour cette pratique.</p>;
   const anyTheme = rows.some((r) => r.themeCorrect !== null);
   const anyWants = rows.some((r) => r.wantsMore.length > 0);
+  const anyReturn = rows.some((r) => r.wantsReturn);
+  const returnTone = (v: string | null | undefined) => (v === "oui" ? "var(--adm-good)" : v === "non" ? "var(--adm-bad)" : "var(--adm-warn)");
   return (
     <div className="mda-scroll">
       <table className="mda-table" style={{ minWidth: 640 }}>
@@ -132,6 +134,7 @@ export function ResponsesTable({ rows, coachNames, girlNames }: { rows: ResultRo
             <th>Aidée par une amie</th>
             {anyTheme ? <th>Thème</th> : null}
             {anyWants ? <th>Veut plus de</th> : null}
+            {anyReturn ? <th>Envie de revenir (essai)</th> : null}
           </tr>
         </thead>
         <tbody>
@@ -156,6 +159,7 @@ export function ResponsesTable({ rows, coachNames, girlNames }: { rows: ResultRo
                 </td>
               ) : null}
               {anyWants ? <td style={{ color: "var(--adm-text-2)" }}>{r.wantsMore.map(wantsLabel).join(", ") || "—"}</td> : null}
+              {anyReturn ? <td style={{ color: r.wantsReturn ? returnTone(r.wantsReturn) : "var(--adm-text-3)", fontWeight: r.wantsReturn ? 600 : 400 }}>{wantsReturnLabel(r.wantsReturn) ?? "—"}</td> : null}
             </tr>
           ))}
         </tbody>
