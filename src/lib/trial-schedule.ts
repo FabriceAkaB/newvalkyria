@@ -127,3 +127,29 @@ export function trialState(r: { trialDate: string | null; noticeAt: string | nul
   if (r.noticeAt) return { state: "envoye", label: "Courriel envoyé, en attente de confirmation" };
   return { state: "a-envoyer", label: "Date notée, courriel pas encore envoyé" };
 }
+
+/** Rappel de la veille de l'essai (automatique, 16 h la veille) : quand, où, quoi apporter, confirmer si pas fait. */
+export function trialEveEmail(input: { playerFirstName: string; parentName: string; activity: TrialActivity; confirmUrl: string; confirmed: boolean }): { subject: string; html: string; text: string } {
+  const g = firstOf(input.playerFirstName) || "votre fille";
+  const a = input.activity;
+  const hello = firstOf(input.parentName) ? `Bonjour ${firstOf(input.parentName)},` : "Bonjour,";
+  const subject = `Demain : l'essai ${deFr(g)} à ${hourFr(a.start)}`;
+  const paras: string[] = [hello, `Petit rappel : on attend ${g} demain, le <b>${whenFr(a)}</b>, avec notre ${groupLabel(a)}.`];
+  if (a.location) paras.push(`<b>Lieu :</b> ${esc(a.location)}.`);
+  paras.push(`Arrivez une dizaine de minutes avant le début pour que l'on puisse vous accueillir. ${whatToBring(g, a.location)}`);
+  const btn = input.confirmed
+    ? ""
+    : `<p><a href="${input.confirmUrl}" style="display:inline-block;background:#5b2a86;color:#fff;text-decoration:none;padding:13px 24px;border-radius:10px;font-weight:bold">Je confirme sa présence</a></p><p style="font-size:13px;color:#666;margin-top:-6px">Ou copiez ce lien : <a href="${input.confirmUrl}">${input.confirmUrl}</a></p>`;
+  const after = ["Un empêchement ? Répondez simplement à ce courriel et nous trouverons une autre date.", "À demain !", "L'équipe New Valkyria"];
+  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1d1730;line-height:1.6;max-width:620px">${paras.map((p) => `<p>${p}</p>`).join("")}${btn}${after.map((p) => `<p>${p}</p>`).join("")}</div>`;
+  const text = [...paras.map((p) => p.replace(/<[^>]+>/g, "")), ...(input.confirmed ? [] : [`Confirmez sa présence : ${input.confirmUrl}`]), ...after].join("\n\n");
+  return { subject, html, text };
+}
+
+/** Le rappel de la veille part une seule fois, entre 16 h et 20 h la veille, si la famille n'a pas déjà eu un rappel noté. */
+export function eveReminderDue(input: { trialDate: string | null; today: string; hour: number; alreadyReminded: boolean; cancelled: boolean }): boolean {
+  if (!input.trialDate || input.cancelled || input.alreadyReminded) return false;
+  if (input.hour < 16 || input.hour >= 20) return false;
+  const tomorrow = new Date(Date.parse(`${input.today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  return input.trialDate.slice(0, 10) === tomorrow;
+}

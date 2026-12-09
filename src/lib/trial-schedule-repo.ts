@@ -1,7 +1,7 @@
 import { randomBytes } from "crypto";
 
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
-import { notForGirlsTrial, noticeKind, suggestActivities, toNotice, trialEmail, trialState, type TrialActivity, type TrialNotice } from "@/lib/trial-schedule";
+import { eveReminderDue, notForGirlsTrial, noticeKind, suggestActivities, toNotice, trialEmail, trialEveEmail, trialState, type TrialActivity, type TrialNotice } from "@/lib/trial-schedule";
 
 /** Date d'essai d'une fille (JP, 8 déc. 2026) : activités proposées, aperçu du courriel, envoi après confirmation de
  *  l'admin, courriel de changement, confirmation de la famille par son lien. Règles : trial-schedule.ts. */
@@ -172,4 +172,60 @@ export async function getTrialInfos(registrationIds: string[]): Promise<Map<stri
     });
   }
   return out;
+}
+
+/** Rappel automatique la veille de l'essai (cron horaire `mcs-robot`, 16 h à 20 h) : un courriel par fille,
+ *  noté dans l'entonnoir (étape « rappel »), jamais deux fois. Christine en copie. */
+export async function runTrialEveReminders(now = new Date()): Promise<{ sent: number; failed: number; skipped: number }> {
+  const today = todayLocal();
+  const hour = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "numeric", hourCycle: "h23" }).format(now));
+  const tomorrow = addDays(today, 1);
+  if (hour < 16 || hour >= 20) return { sent: 0, failed: 0, skipped: 0 };
+  const { data, error } = await db()
+    .from("registrations")
+    .select(REG_COLUMNS)
+    .eq("is_trial", true)
+    .not("trial_activity_id", "is", null)
+    .gte("trial_date", tomorrow)
+    .lt("trial_date", addDays(tomorrow, 1));
+  if (error) throw new Error(error.message);
+  const regs = ((data ?? []) as any[]).filter((r) => r.parent_email && r.trial_token && !["cancelled", "unavailable", "paid"].includes(r.status));
+  if (!regs.length) return { sent: 0, failed: 0, skipped: 0 };
+  const refs = regs.map((r) => `registrations:${r.id}`);
+  const { data: logs } = await db().from("outreach_log").select("trial_ref, sent_at").eq("trial_step", "rappel").in("trial_ref", refs).gte("sent_at", addDays(today, -3));
+  const reminded = new Set(((logs ?? []) as any[]).map((l) => l.trial_ref));
+  const { getResendClient } = await import("@/lib/resend");
+  const { logOutreach } = await import("@/lib/outreach");
+  let sent = 0;
+  let failed = 0;
+  let skipped = 0;
+  for (const reg of regs) {
+    const activity = await loadActivity(reg.trial_activity_id).catch(() => null);
+    const due = eveReminderDue({ trialDate: activity?.date ?? null, today, hour, alreadyReminded: reminded.has(`registrations:${reg.id}`), cancelled: !activity });
+    if (!due || !activity) {
+      skipped += 1;
+      continue;
+    }
+    const mail = trialEveEmail({ playerFirstName: reg.player_first_name ?? "", parentName: reg.parent_name ?? "", activity, confirmUrl: await confirmUrl(reg.trial_token), confirmed: Boolean(reg.trial_confirmed_at) });
+    const to = String(reg.parent_email).trim();
+    const res: any = await getResendClient().emails.send({ to, cc: CHRISTINE, subject: mail.subject, html: mail.html, text: mail.text } as never).catch((e: unknown) => ({ error: { message: e instanceof Error ? e.message : "erreur" } }));
+    if (res?.error) {
+      failed += 1;
+      continue;
+    }
+    sent += 1;
+    await logOutreach({
+      parentEmail: to,
+      parentName: reg.parent_name,
+      playerName: `${String(reg.player_first_name ?? "").trim()} ${String(reg.player_last_name ?? "").trim()}`.trim(),
+      registrationId: reg.id,
+      campaign: "Essai",
+      subject: mail.subject,
+      kind: "relance",
+      notes: `Rappel automatique de la veille : ${activity.date} ${activity.start}, ${activity.title}.`,
+      trialRef: `registrations:${reg.id}`,
+      trialStep: "rappel"
+    }).catch(() => null);
+  }
+  return { sent, failed, skipped };
 }

@@ -4,7 +4,7 @@ import { Copy, Gift, Video } from "lucide-react";
 import { useState } from "react";
 
 import type { TrialOfferContext } from "@/lib/trial-offer-repo";
-import { offerPrice } from "@/lib/trial-offer";
+import { offerPrice, trialFollowUpMessages } from "@/lib/trial-offer";
 
 const money = (c: number) => `${(c / 100).toLocaleString("fr-CA", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 })} $`;
 
@@ -36,7 +36,7 @@ function CopyBox({ label, text, rows }: { label: string; text: string; rows: num
 
 /** « Préparer l'offre » d'une fille qui a fait son essai : programme, groupe, pratiques déjà passées déduites,
  *  lien de paiement personnel, puis le courriel et le texto à copier-coller. Rien ne part tout seul. */
-export function TrialOfferPanel({ registrationId, onSent }: { registrationId: string; onSent: () => void }) {
+export function TrialOfferPanel({ registrationId, onSent, followUp, onFollowUpSent }: { registrationId: string; onSent: () => void; followUp?: 3 | 7 | 14 | null; onFollowUpSent?: () => void }) {
   const [ctx, setCtx] = useState<TrialOfferContext | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +80,7 @@ export function TrialOfferPanel({ registrationId, onSent }: { registrationId: st
   if (!open)
     return (
       <button type="button" className="admin-btn-ghost" onClick={load} style={{ minHeight: 40, display: "inline-flex", alignItems: "center", gap: 6 }}>
-        <Gift size={15} aria-hidden /> Préparer l&apos;offre
+        <Gift size={15} aria-hidden /> {followUp ? `Préparer la relance du jour ${followUp}` : "Préparer l'offre"}
       </button>
     );
 
@@ -90,6 +90,24 @@ export function TrialOfferPanel({ registrationId, onSent }: { registrationId: st
   return (
     <div className="mda-task-edit" style={{ display: "grid", gap: 12 }}>
       {loading && !ctx ? <p className="mda-muted">Préparation…</p> : null}
+      {ctx && followUp && !made ? (
+        (() => {
+          const f = trialFollowUpMessages({ parentFirstName: ctx.parentFirstName, girlFirstName: ctx.girlFirstName, url: ctx.openOffer?.url ?? "", day: followUp, expired: !ctx.openOffer });
+          return (
+            <div style={{ display: "grid", gap: 10, paddingBottom: 12, borderBottom: "1px solid var(--adm-line)" }}>
+              <strong style={{ fontSize: "0.9rem" }}>Relance du jour {followUp}, prête à copier</strong>
+              {!ctx.openOffer && followUp !== 14 ? <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--adm-warn)" }}>L&apos;offre n&apos;est plus ouverte : créez-en une nouvelle plus bas, puis revenez ici.</p> : null}
+              <CopyBox label="Courriel" text={f.email} rows={6} />
+              <CopyBox label={`Texto${ctx.parentPhone ? ` (${ctx.parentPhone})` : ""}`} text={f.sms} rows={3} />
+              {onFollowUpSent ? (
+                <button type="button" className="admin-btn-primary" onClick={onFollowUpSent} style={{ minHeight: 44, justifySelf: "start" }}>
+                  C&apos;est envoyé : noter la relance du jour {followUp}
+                </button>
+              ) : null}
+            </div>
+          );
+        })()
+      ) : null}
       {ctx && !made ? (
         <>
           {ctx.openOffer ? (

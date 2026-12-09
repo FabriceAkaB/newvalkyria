@@ -115,3 +115,20 @@ export function trialOfferMessages(i: TrialOfferMessageInput): { subject: string
 
   return { subject: `${i.girlFirstName} chez New Valkyria : sa place est prête`, email, sms };
 }
+
+/** Relance après l'offre (jour 3, 7 ou 14), courte, avec le même lien. Le jour 14 ferme la boucle sans pression. */
+export function trialFollowUpMessages(i: { parentFirstName: string; girlFirstName: string; url: string; day: 3 | 7 | 14; expired: boolean }): { email: string; sms: string } {
+  const hello = i.parentFirstName ? `Bonjour ${i.parentFirstName},` : "Bonjour,";
+  const g = i.girlFirstName || "votre fille";
+  const link = i.url && !i.expired ? i.url : "";
+  const body =
+    i.day === 3
+      ? `Avez-vous eu le temps de regarder la place de ${g} ? ${link ? `Le lien est toujours ici : ${link}` : "Je peux vous renvoyer le lien pour confirmer sa place."}`
+      : i.day === 7
+        ? `On pense encore à ${g} ! Si vous avez une question (horaire, prix, uniforme), répondez simplement ici, on vous revient vite.${link ? ` Le lien : ${link}` : ""}`
+        : `Dernier petit message pour ${g} : si ce n'est pas le bon moment, aucun souci, on garde son nom pour la prochaine saison et on vous écrira à l'ouverture des inscriptions.${link ? ` Sa place est encore ici : ${link}` : ""}`;
+  return {
+    email: [hello, "", body, "", "L'équipe New Valkyria"].join("\n"),
+    sms: `${hello} c'est JP de New Valkyria. ${body}`
+  };
+}

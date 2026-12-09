@@ -24,6 +24,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Invitations de match aux clubs : relance à 24 h, 2 jours et 4 jours, au 5e jour la plage passe au club suivant, et le cycle recommence tant que personne n'a payé",
     "Tournois : une place pas payée à la date limite passe à la famille suivante",
     "Relances des sondages aux familles (2, 5 et 7 jours)",
+    "Rappel de l'essai la veille (16 h) : quand, où, quoi apporter, bouton pour confirmer ; noté dans l'entonnoir des essais",
     "Accueil des nouvelles familles (30 premiers jours, si activé)",
     "Courriels refusés rangés pour Aujourd'hui",
     "Robot MonClubSportif : équipes, invitations, calendrier, photos ; qui est dans quelle équipe (aux 3 heures)",

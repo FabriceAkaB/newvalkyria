@@ -148,7 +148,12 @@ export function TrialFunnelRow({
       </div>
       {row.table === "registrations" && (row.stage === "fait" || row.stage === "offre") ? (
         <div style={{ marginTop: 8 }}>
-          <TrialOfferPanel registrationId={row.id} onSent={() => record("offre")} />
+          <TrialOfferPanel
+            registrationId={row.id}
+            onSent={() => record("offre")}
+            followUp={nextStep === "relance-3" ? 3 : nextStep === "relance-7" ? 7 : nextStep === "relance-14" ? 14 : null}
+            onFollowUpSent={nextStep && nextStep.startsWith("relance-") ? () => record(nextStep) : undefined}
+          />
         </div>
       ) : null}
       <div style={{ marginTop: 8 }}>

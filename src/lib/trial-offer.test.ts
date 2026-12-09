@@ -54,3 +54,20 @@ describe("offre d'après l'essai", () => {
     expect(m.sms.length).toBeLessThan(400);
   });
 });
+
+describe("relances après l'offre", async () => {
+  const { trialFollowUpMessages } = await import("@/lib/trial-offer");
+  it("garde le lien et ferme la boucle au jour 14", () => {
+    expect(trialFollowUpMessages({ parentFirstName: "Marc", girlFirstName: "Léa", url: "U", day: 3, expired: false }).sms).toContain("U");
+    expect(trialFollowUpMessages({ parentFirstName: "Marc", girlFirstName: "Léa", url: "U", day: 14, expired: true }).email).not.toContain("U");
+  });
+});
+
+describe("relance sans offre ouverte", async () => {
+  const { trialFollowUpMessages } = await import("@/lib/trial-offer");
+  it("n'écrit jamais un lien vide ni une note interne", () => {
+    const m = trialFollowUpMessages({ parentFirstName: "Marc", girlFirstName: "Léa", url: "", day: 3, expired: true });
+    expect(m.email).not.toContain("ici :");
+    expect(m.sms).not.toContain("préparez");
+  });
+});

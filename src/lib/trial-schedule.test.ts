@@ -46,3 +46,21 @@ describe("date d'essai (JP, 8 déc. 2026)", () => {
     expect(trialState({ trialDate: "2026-12-09", noticeAt: "x", confirmedAt: "y" }).state).toBe("confirme");
   });
 });
+
+describe("rappel de la veille de l'essai", async () => {
+  const { eveReminderDue, trialEveEmail } = await import("@/lib/trial-schedule");
+  const act = { id: "a", date: "2026-12-10", start: "18:00", end: "19:25", title: "Pratique 2016", type: "Pratique", location: "Gymnase de Sainte-Thérèse" };
+  it("part la veille entre 16 h et 20 h, une seule fois", () => {
+    expect(eveReminderDue({ trialDate: "2026-12-10", today: "2026-12-09", hour: 16, alreadyReminded: false, cancelled: false })).toBe(true);
+    expect(eveReminderDue({ trialDate: "2026-12-10", today: "2026-12-09", hour: 15, alreadyReminded: false, cancelled: false })).toBe(false);
+    expect(eveReminderDue({ trialDate: "2026-12-10", today: "2026-12-09", hour: 17, alreadyReminded: true, cancelled: false })).toBe(false);
+    expect(eveReminderDue({ trialDate: "2026-12-11", today: "2026-12-09", hour: 17, alreadyReminded: false, cancelled: false })).toBe(false);
+  });
+  it("donne l'heure, le lieu et le bouton de confirmation s'il manque", () => {
+    const m = trialEveEmail({ playerFirstName: "Léa", parentName: "Marc Test", activity: act, confirmUrl: "https://www.newvalkyria.com/essai/x", confirmed: false });
+    expect(m.subject).toContain("Demain");
+    expect(m.text).toContain("Gymnase de Sainte-Thérèse");
+    expect(m.text).toContain("https://www.newvalkyria.com/essai/x");
+    expect(trialEveEmail({ playerFirstName: "Léa", parentName: "", activity: act, confirmUrl: "u", confirmed: true }).html).not.toContain("Je confirme");
+  });
+});

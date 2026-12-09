@@ -31,6 +31,7 @@ export async function GET(request: Request) {
   // Relances des sondages : 2, 5 et 7 jours après l'envoi, aux familles qui n'ont pas répondu (le jour seulement).
   // Invitations de match aux clubs : relances à 24 h, 2 et 4 jours, au 5e jour la plage passe au club suivant (JP, 8 déc. 2026).
   const matchInvites = await import("@/lib/match-invites-repo").then((m) => m.runMatchInvites()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
+  const trialEve = await import("@/lib/trial-schedule-repo").then((m) => m.runTrialEveReminders()).catch((e) => ({ sent: 0, failed: 0, error: e instanceof Error ? e.message : "erreur" }));
   const surveyReminders = await import("@/lib/surveys-repo").then((m) => m.runSurveyReminders()).catch((e) => ({ sent: 0, failed: 0, error: e instanceof Error ? e.message : "erreur" }));
   // Courriels refusés (rebonds dans info@) : rangés pour qu'Aujourd'hui les montre le jour même.
   const bounces = await syncBounces().catch((e) => ({ found: 0, added: 0, error: e instanceof Error ? e.message : "erreur" }));
@@ -77,5 +78,5 @@ export async function GET(request: Request) {
   const archive = await archiveVideos({ deadline: started + (maxDuration - 20) * 1000 })
     .then((r) => ({ done: r.done.length, progress: r.progress, errors: r.errors.map((e) => e.error) }))
     .catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
-  return NextResponse.json({ ok: true, onboarding, tournaments, parentNews, weeklyMessage, emails, mcsPosts, matchInvites, surveyReminders, todayPresences, practiceInvites, progressVideos, exerciseRatings, reportNotices, bounces, synced, robot, members, reminders, tasks, month, attendance, veo, archive });
+  return NextResponse.json({ ok: true, onboarding, tournaments, trialEve, parentNews, weeklyMessage, emails, mcsPosts, matchInvites, surveyReminders, todayPresences, practiceInvites, progressVideos, exerciseRatings, reportNotices, bounces, synced, robot, members, reminders, tasks, month, attendance, veo, archive });
 }
