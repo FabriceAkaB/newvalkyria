@@ -63,3 +63,20 @@ describe("pratique d'équipe sans plage (dimanche)", () => {
     expect(ids("Équipe 2016-2017 AV et INT")).toEqual(["av", "av-flag", "int"]);
   });
 });
+
+describe("essai donné pour une activité précise (JP, 8 déc. 2026)", () => {
+  const regs = [
+    reg("lea", {}),
+    reg("aurelie", { is_trial: true, trial_date: "2026-11-02", trial_activity_id: "act-lundi", category_id: null, time_slot_template_id: null, status: "pending" }),
+    reg("jana", { is_trial: true, trial_date: "2026-11-02", trial_activity_id: "act-autre", status: "pending" })
+  ];
+  const ids = (id: string | null, category: string | null) => rosterForActivity({ id, activity_date: "2026-11-02", start_time: "18:00", category }, slots, regs).map((p) => p.registrationId);
+  it("elle est dans l'activité choisie, même sans catégorie d'âge, et seulement là", () => {
+    expect(ids("act-lundi", "Filles 2016")).toEqual(["lea", "aurelie"]);
+    expect(ids("act-lundi", null)).toEqual(["aurelie"]);
+    expect(ids("act-autre-groupe", "Filles 2016")).toEqual(["lea"]);
+  });
+  it("sans identifiant d'activité, l'ancienne règle (jour et groupe) s'applique", () => {
+    expect(ids(null, "Filles 2016")).toEqual(["lea", "jana"]);
+  });
+});

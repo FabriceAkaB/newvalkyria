@@ -78,16 +78,18 @@ export async function getMatchRoster(seasonId: string, category: string | null, 
 
   const { data: trials, error: e2 } = await supabase
     .from("registrations")
-    .select("id, player_first_name, player_last_name, is_trial, advanced_group, players(photo_url)")
+    .select("id, player_first_name, player_last_name, is_trial, advanced_group, trial_activity_id, status, players(photo_url)")
     .eq("season_id", seasonId)
     .eq("is_trial", true)
     .eq("trial_date", activityDate);
   if (e2) throw new Error(e2.message);
 
-  const rows = [...(regular ?? []), ...(trials ?? [])] as any[];
+  // Un essai donné pour une activité précise (JP, 8 déc. 2026) n'est que là : matchRows l'ajoute par trial_activity_id.
+  const dayTrials = ((trials ?? []) as any[]).filter((t) => !t.trial_activity_id && !["cancelled", "unavailable"].includes(t.status));
+  const rows = [...(regular ?? []), ...dayTrials] as any[];
   // Match d'une équipe MonClubSportif (« Équipe 2016-2017 INT ») : la catégorie n'est pas une année de naissance ;
   // l'effectif vient alors de la même règle que les pratiques d'équipe (années, avancées ou intermédiaires).
-  if (!rows.length) {
+  if (!(regular ?? []).length) {
     // Équipe de match MonClubSportif : ses programmes et ses années (mcs_teams), comme le robot (teamsFor).
     const { data: team } = await supabase.from("mcs_teams").select("program_ids, birth_years, kind").eq("name", category).maybeSingle();
     if (team?.kind === "match" && (team.program_ids ?? []).length) {
@@ -99,8 +101,7 @@ export async function getMatchRoster(seasonId: string, category: string | null, 
         .in("status", ["paid", "confirmed"]);
       if (e3) throw new Error(e3.message);
       const years: number[] = team.birth_years ?? [];
-      return ((regs ?? []) as any[])
-        .filter((r) => !years.length || years.includes(Number(String(r.player_dob ?? "").slice(0, 4))))
+      return [...((regs ?? []) as any[]).filter((r) => !years.length || years.includes(Number(String(r.player_dob ?? "").slice(0, 4)))), ...dayTrials]
         .map((r) => ({ registrationId: r.id, firstName: r.player_first_name ?? "", lastName: r.player_last_name ?? "", photoUrl: r.players?.photo_url ?? null, isTrial: r.is_trial, advancedGroup: r.advanced_group }));
     }
     const { getExpectedRoster } = await import("@/lib/coach-portal-repo");

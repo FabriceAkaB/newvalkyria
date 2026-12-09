@@ -46,7 +46,7 @@ export async function getRecentPracticesForSurvey(): Promise<SurveyPractice[]> {
   const { data } = ids.length ? await db().from("activity_player_attendance").select("activity_id, status, practice_rating, fatigue").in("activity_id", ids) : { data: [] };
   const rows = (data ?? []) as any[];
   const skipped = await skippedActivityIds(ids);
-  const rosterOf = (p: Practice) => rosterForActivity({ activity_date: p.date, start_time: p.start, category: p.group }, slots, regs);
+  const rosterOf = (p: Practice) => rosterForActivity({ id: p.activityId ?? null, activity_date: p.date, start_time: p.start, category: p.group }, slots, regs);
 
   const used = new Set<string>();
   const out: SurveyPractice[] = [];
@@ -123,7 +123,7 @@ export async function getSurveyData(activityId: string): Promise<SurveyData | nu
   const byId = new Map(own.map((r) => [r.registrationId, r] as const));
   const groups: string[] = own.length ? [groupName(activity.title || activity.category || "")] : [];
   for (const q of mates) {
-    const r = rosterForActivity({ activity_date: q.date, start_time: q.start, category: q.group }, slots, regs);
+    const r = rosterForActivity({ id: q.activityId ?? null, activity_date: q.date, start_time: q.start, category: q.group }, slots, regs);
     if (r.length && !groups.includes(groupName(q.group))) groups.push(groupName(q.group));
     for (const x of r) if (!byId.has(x.registrationId)) byId.set(x.registrationId, x);
   }

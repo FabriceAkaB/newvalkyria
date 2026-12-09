@@ -3,6 +3,8 @@
 import { useState } from "react";
 
 import { AdminTopbar } from "@/components/admin-topbar";
+import { TrialDateButton, TrialStateLine } from "@/components/admin-trial-date";
+import type { TrialInfo } from "@/lib/trial-schedule-repo";
 import type { BirthCategory, Program, Registration, Season, TimeSlotTemplate } from "@/lib/season-admin-repo";
 
 interface Props {
@@ -11,6 +13,7 @@ interface Props {
   programs: Program[];
   slots: TimeSlotTemplate[];
   initialTrials: Registration[];
+  infos: Record<string, TrialInfo>;
 }
 
 function playerName(r: Registration): string {
@@ -18,11 +21,7 @@ function playerName(r: Registration): string {
   return name || "Sans nom";
 }
 
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-export function AdminSaisonEssais({ season, categories, programs, slots, initialTrials }: Props) {
+export function AdminSaisonEssais({ season, categories, programs, slots, initialTrials, infos }: Props) {
   const [trials, setTrials] = useState(initialTrials);
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,11 +44,6 @@ export function AdminSaisonEssais({ season, categories, programs, slots, initial
     } finally {
       setSaving(null);
     }
-  };
-
-  const handleFieldPatch = async (id: string, body: Record<string, unknown>, apply: (r: Registration) => Registration) => {
-    const ok = await patch(id, body);
-    if (ok) setTrials((prev) => prev.map((r) => (r.id === id ? apply(r) : r)));
   };
 
   const conversionFor = (r: Registration) =>
@@ -94,17 +88,13 @@ export function AdminSaisonEssais({ season, categories, programs, slots, initial
           <span style={{ fontSize: "0.6rem", color: "var(--adm-info)", background: "var(--adm-info-soft)", padding: "0.15rem 0.5rem", borderRadius: "4px" }}>Essai</span>
         </div>
 
+        <div style={{ display: "grid", gap: "0.5rem", marginBottom: "0.85rem" }}>
+          {infos[r.id] ? <TrialStateLine activity={infos[r.id].activity} state={infos[r.id].state.state} label={infos[r.id].state.label} /> : null}
+          <div><TrialDateButton registrationId={r.id} playerName={playerName(r)} hasDate={Boolean(r.trial_date)} /></div>
+        </div>
+
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "0.6rem", marginBottom: "0.85rem" }}>
-          <label className="admin-field" style={{ gap: "0.3rem" }}>
-            <span style={{ fontSize: "0.6rem" }}>Date d&apos;essai</span>
-            <input
-              type="date"
-              className="admin-input"
-              min={todayISO()}
-              value={r.trial_date ?? ""}
-              onChange={(e) => handleFieldPatch(r.id, { trialDate: e.target.value || null }, (row) => ({ ...row, trial_date: e.target.value || null }))}
-            />
-          </label>
+
           <label className="admin-field" style={{ gap: "0.3rem" }}>
             <span style={{ fontSize: "0.6rem" }}>Groupe visé — catégorie</span>
             <select className="admin-input" value={c.categoryId} onChange={(e) => setConversionField(r, "categoryId", e.target.value)}>
@@ -152,7 +142,7 @@ export function AdminSaisonEssais({ season, categories, programs, slots, initial
         <div className="admin-section">
           <p className="admin-section-title" style={{ marginBottom: "0.3rem" }}>Essais gratuits</p>
           <p style={{ fontSize: "0.78rem", color: "var(--adm-text-3)", marginBottom: "1.5rem" }}>
-            Joueuses à l&apos;essai pour {season.label} — planifiez la date, indiquez le groupe visé, puis convertissez en inscription officielle une fois le paiement reçu.
+            Joueuses à l&apos;essai pour {season.label} — donnez la date (la famille reçoit le courriel et confirme), indiquez le groupe visé, puis convertissez en inscription officielle une fois le paiement reçu.
           </p>
 
           {error && <p className="admin-error" style={{ marginBottom: "1rem" }}>{error}</p>}

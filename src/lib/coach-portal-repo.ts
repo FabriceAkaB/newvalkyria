@@ -204,6 +204,8 @@ export interface RosterRegistration {
   category_id: string | null;
   is_trial: boolean;
   trial_date: string | null;
+  /** Essai donné pour une activité précise (pratique ou match, JP 8 déc. 2026) : elle est attendue là, peu importe son groupe. */
+  trial_activity_id?: string | null;
   advanced_group: boolean;
   status: string;
   time_slot_template_id: string | null;
@@ -219,9 +221,11 @@ const toMinutes = (t: string) => {
 /** Joueuses attendues à une activité. Si l'activité tombe sur une plage de la saison (même jour, début à
  *  15 minutes près, même année de naissance), ce sont les inscrites de cette plage — et non toute la catégorie,
  *  qui peut être répartie sur plusieurs soirs. Sinon, toutes les inscrites de la catégorie. Plus les essais du jour. */
-export function rosterForActivity(activity: { activity_date: string; start_time: string; category: string | null }, slots: RosterSlot[], regs: RosterRegistration[]): RosterPlayer[] {
+export function rosterForActivity(activity: { id?: string | null; activity_date: string; start_time: string; category: string | null }, slots: RosterSlot[], regs: RosterRegistration[]): RosterPlayer[] {
   const category = cleanCategory(activity.category);
-  if (!category) return [];
+  // Une fille à l'essai à cette activité précise y est toujours, même sans catégorie d'âge (JP, 8 déc. 2026).
+  const trialHere = (r: RosterRegistration) => Boolean(activity.id && r.is_trial && r.trial_activity_id === activity.id && !["cancelled", "unavailable"].includes(r.status));
+  if (!category) return regs.filter(trialHere).map(toRosterPlayer);
   const years = category.match(/\d{4}/g) ?? [];
   const date = String(activity.activity_date).slice(0, 10);
   const day = WEEK_DAYS[new Date(`${date}T12:00:00Z`).getUTCDay()];
@@ -243,7 +247,9 @@ export function rosterForActivity(activity: { activity_date: string; start_time:
   return regs
     .filter((r) =>
       r.is_trial
-        ? String(r.trial_date ?? "").slice(0, 10) === date && !["cancelled", "unavailable"].includes(r.status) && inGroup(r)
+        ? trialHere(r) ||
+          // Sans activité précise (ancien essai, ou activité inconnue de l'appelant) : le jour et le groupe d'âge.
+          ((!r.trial_activity_id || !activity.id) && String(r.trial_date ?? "").slice(0, 10) === date && !["cancelled", "unavailable"].includes(r.status) && inGroup(r))
         : ["paid", "confirmed"].includes(r.status) && inGroup(r)
     )
     .map(toRosterPlayer)
@@ -264,7 +270,7 @@ export const toRosterPlayer = (r: RosterRegistration): RosterPlayer => ({
 /** Activité des comptes de démonstration : son effectif vient seulement de la saison « demo » (jamais de vraies joueuses). */
 const isDemoActivity = (a: { organization?: string | null }) => /^Démo/.test(String(a.organization ?? ""));
 
-const ROSTER_COLUMNS = "id, player_first_name, player_last_name, category_id, is_trial, trial_date, advanced_group, status, time_slot_template_id, players(photo_url, image_consent)";
+const ROSTER_COLUMNS = "id, player_first_name, player_last_name, category_id, is_trial, trial_date, trial_activity_id, advanced_group, status, time_slot_template_id, players(photo_url, image_consent)";
 
 export async function loadRosterSources(seasonId: string = SEASON_DB_ID): Promise<{ slots: RosterSlot[]; regs: RosterRegistration[] }> {
   const [{ data: templates, error: e1 }, { data: cats, error: e2 }, { data: regs, error: e3 }] = await Promise.all([
@@ -283,12 +289,11 @@ export async function loadRosterSources(seasonId: string = SEASON_DB_ID): Promis
   return { slots, regs: (regs ?? []) as RosterRegistration[] };
 }
 
-export async function getActivityRoster(activity: { activity_date: string; start_time: string; category: string | null; organization?: string | null }, seasonId: string = SEASON_DB_ID): Promise<RosterPlayer[]> {
+export async function getActivityRoster(activity: { id?: string | null; activity_date: string; start_time: string; category: string | null; organization?: string | null }, seasonId: string = SEASON_DB_ID): Promise<RosterPlayer[]> {
   if (isDemoActivity(activity)) {
     const { regs } = await loadRosterSources("demo");
     return regs.filter((r) => ["paid", "confirmed"].includes(r.status)).map(toRosterPlayer);
   }
-  if (!activity.category) return [];
   const { slots, regs } = await loadRosterSources(seasonId);
   return rosterForActivity(activity, slots, regs);
 }

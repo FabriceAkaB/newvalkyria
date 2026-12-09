@@ -146,10 +146,16 @@ async function matchCoaches(activityId: string, date: string): Promise<KioskMatc
 
 /** Les joueuses du match (équipe, assignées dans MCS, convoquées ou évaluées) avec le chemin de leur photo. */
 async function matchRows(activityId: string, category: string | null, date: string, mcsExpected: string[]) {
-  const [roster, convocations, evaluations] = await Promise.all([getMatchRoster(SEASON_DB_ID, category, date).catch(() => []), getConvocations(activityId).catch(() => []), getMatchEvaluations(activityId).catch(() => [])]);
+  const [roster, convocations, evaluations, { data: trials }] = await Promise.all([
+    getMatchRoster(SEASON_DB_ID, category, date).catch(() => []),
+    getConvocations(activityId).catch(() => []),
+    getMatchEvaluations(activityId).catch(() => []),
+    // Filles à l'essai à ce match (date donnée dans la liste des prospects, JP 8 déc. 2026).
+    db().from("registrations").select("id").eq("is_trial", true).eq("trial_activity_id", activityId).not("status", "in", "(cancelled,unavailable)")
+  ]);
   const known = new Set(roster.map((r) => r.registrationId));
   // Les filles assignées au match dans MonClubSportif (remplaçantes et invitées d'un autre groupe comprises).
-  const extraIds = [...new Set([...mcsExpected, ...convocations.map((c) => c.registration_id), ...evaluations.map((e) => e.registration_id)])].filter((x) => !known.has(x));
+  const extraIds = [...new Set([...mcsExpected, ...convocations.map((c) => c.registration_id), ...evaluations.map((e) => e.registration_id), ...((trials ?? []) as any[]).map((t) => t.id as string)])].filter((x) => !known.has(x));
   const extras = await getRosterPlayersByIds(extraIds).catch(() => []);
   const list = [...roster, ...extras].filter((r, i, arr) => arr.findIndex((x) => x.registrationId === r.registrationId) === i);
   return { list, convocations };
