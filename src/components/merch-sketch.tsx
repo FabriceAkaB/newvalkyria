@@ -1,4 +1,4 @@
-import { raincoatSvg, type SketchColors } from "@/lib/merch-sketch";
+import { raincoatSvg, trainingMatSvg, type SketchColors } from "@/lib/merch-sketch";
 import { rune, runeWidth } from "@/lib/valkyria-rune";
 
 /** Lettrage du dos : NEW VALKYRIA en Valkyria Rune, prénom de la joueuse dessous (même rendu que les planches). */
@@ -13,4 +13,19 @@ function backMark(c: SketchColors): string {
 /** Dessin technique de l'imperméable (src/lib/merch-sketch.ts), de face ou de dos. */
 export function RaincoatSketch({ c, side, callouts }: { c: SketchColors; side: "face" | "dos"; callouts?: boolean }) {
   return <div dangerouslySetInnerHTML={{ __html: raincoatSvg({ c, side, crestHref: "/logo-carre.png", backMark: backMark(c), callouts }) }} />;
+}
+
+/** Lettrages du tapis : NEW VALKYRIA en haut, VALKYRIA LAB en bas (même rendu que la planche). */
+export function matMarks(c: SketchColors): { topMark: string; bottomMark: string } {
+  const top = 380 / (runeWidth("NEW VALKYRIA", { tracking: 1.6 }) / 10);
+  const bottom = 230 / (runeWidth("VALKYRIA LAB", { tracking: 1.6 }) / 10);
+  return {
+    topMark: rune("NEW VALKYRIA", { x: 450, y: 58, size: top, color: c.ink, tracking: 1.6, anchor: "middle", weight: 0.16 }),
+    bottomMark: rune("VALKYRIA LAB", { x: 450, y: 510, size: bottom, color: c.accent, tracking: 1.6, anchor: "middle", weight: 0.16 })
+  };
+}
+
+/** Tapis d'entraînement vu de haut (src/lib/merch-sketch.ts). */
+export function MatSketch({ c }: { c: SketchColors }) {
+  return <div dangerouslySetInnerHTML={{ __html: trainingMatSvg({ c, ...matMarks(c) }) }} />;
 }

@@ -27,7 +27,7 @@ export interface MerchItem {
   boards?: { src: string; label: string }[];
   /** Écran de l'admin qui gère déjà l'article. */
   link?: { href: string; label: string };
-  sketch?: "impermeable";
+  sketch?: "impermeable" | "tapis";
 }
 
 export const MERCH_STATUSES: MerchStatus[] = ["En création", "Échantillon", "Commandé", "En place"];
@@ -64,6 +64,33 @@ export const MERCH_ITEMS: MerchItem[] = [
       { src: "/brand/marchandisage/impermeable-blanc.jpg", label: "Planche fournisseur, version Blanc" }
     ],
     sketch: "impermeable"
+  },
+  {
+    id: "tapis",
+    name: "Tapis d'entraînement Valkyria Lab",
+    status: "En création",
+    purpose: "Le tapis des routines de ball mastery à la maison : offert ou vendu dans le Valkyria Lab, pour que la joueuse travaille ses gestes entre deux pratiques.",
+    specs: [
+      "60 × 90 cm, polyester sur caoutchouc antidérapant, pliable (modèle de départ du fournisseur)",
+      "Impression pleine surface aux couleurs de l'école : fond Nuit ou Violet, lignes et flèches lavande, 7 pastilles de pied numérotées dans l'ordre de la routine",
+      "NEW VALKYRIA en lettrage Valkyria Rune en haut, VALKYRIA LAB en bas, terrain de soccer en filigrane",
+      "Prix du fournisseur : 4,03 $ US pièce de 5 à 199, 3,31 $ US de 200 à 499 ; échantillon à 4,32 $ US (logo personnalisé possible)"
+    ],
+    colorways: [
+      { name: "Nuit", combo: 2, body: "#09070E", accent: "#B090C8", ink: "#FFFFFF" },
+      { name: "Violet", combo: 4, body: "#5B2A86", accent: "#C8AAE0", ink: "#FFFFFF" }
+    ],
+    steps: [
+      "Choisir la version : Nuit ou Violet",
+      "Envoyer la planche au fournisseur et commander un échantillon imprimé à nos couleurs",
+      "Tester l'échantillon avec la routine Maestro 2.0 (les pastilles suivent l'ordre des gestes)",
+      "Décider : offert avec le Valkyria Lab ou vendu à part, et le prix",
+      "L'ajouter au Valkyria Lab et à la boutique"
+    ],
+    reference: "/brand/marchandisage/tapis-modele.jpg",
+    boards: [{ src: "/brand/marchandisage/tapis-choix.jpg", label: "Nuit ou Violet : planche fournisseur" }],
+    link: { href: "/admin/valkyria-lab", label: "Ouvrir le Valkyria Lab" },
+    sketch: "tapis"
   },
   {
     id: "maillot",

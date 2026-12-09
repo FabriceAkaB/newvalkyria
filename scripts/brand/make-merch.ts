@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { raincoatSvg } from "../../src/lib/merch-sketch.ts";
+import { raincoatSvg, trainingMatSvg } from "../../src/lib/merch-sketch.ts";
 import { rune, runeWidth } from "../../src/lib/valkyria-rune.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -15,6 +15,7 @@ const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const OSWALD = `file://${path.join(ROOT, "scripts/brand/fonts/oswald-latin.woff2")}`;
 const CREST = `file://${path.join(ROOT, "public/logo-carre.png")}`;
 const PHOTO = `file://${path.join(ROOT, "public/brand/marchandisage/impermeable-modele.jpg")}`;
+const MAT_PHOTO = `file://${path.join(ROOT, "public/brand/marchandisage/tapis-modele.jpg")}`;
 
 type C = { name: string; body: string; accent: string; ink: string; combo: number };
 const NUIT: C = { name: "Nuit", body: "#09070E", accent: "#B090C8", ink: "#FFFFFF", combo: 2 };
@@ -106,6 +107,48 @@ function compare() {
   </body></html>`;
 }
 
+function matMarks(c: { accent: string; ink: string }) {
+  const top = 380 / (runeWidth("NEW VALKYRIA", { tracking: 1.6 }) / 10);
+  const bottom = 230 / (runeWidth("VALKYRIA LAB", { tracking: 1.6 }) / 10);
+  return {
+    topMark: rune("NEW VALKYRIA", { x: 450, y: 58, size: top, color: c.ink, tracking: 1.6, anchor: "middle", weight: 0.16 }),
+    bottomMark: rune("VALKYRIA LAB", { x: 450, y: 510, size: bottom, color: c.accent, tracking: 1.6, anchor: "middle", weight: 0.16 })
+  };
+}
+
+const VIOLET: C = { name: "Violet", body: "#5B2A86", accent: "#C8AAE0", ink: "#FFFFFF", combo: 4 };
+
+function matBoard() {
+  const W = 1800, H = 1100;
+  const mat = (c: C) => `<figure style="display:flex;flex-direction:column;align-items:center;gap:12px"><div style="width:560px;filter:drop-shadow(0 18px 30px rgba(9,7,14,.22));transform:perspective(1400px) rotateX(18deg)">${trainingMatSvg({ c, ...matMarks(c) })}</div><figcaption style="font-size:15px;letter-spacing:.24em;text-transform:uppercase;color:#5B2A86;font-weight:600">Version ${c.name} · combinaison n° ${c.combo}</figcaption></figure>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Oswald;src:url("${OSWALD}") format("woff2");font-weight:200 700}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:${W}px;height:${H}px;overflow:hidden;font-family:Oswald,sans-serif}
+body{display:grid;grid-template-columns:560px 1fr;background:#F4F0F8}
+.side{background:#09070E;color:#fff;padding:64px 56px;display:flex;flex-direction:column;gap:26px}
+.eyebrow{font-size:15px;letter-spacing:.22em;text-transform:uppercase;color:#C8AAE0;font-weight:500}
+.h{font-size:46px;font-weight:600;text-transform:uppercase;line-height:1.05}
+.p{font-family:Arial,sans-serif;font-size:17px;line-height:1.55;color:#C3C2C8}
+.li{display:grid;grid-template-columns:28px 1fr;gap:12px;font-family:Arial,sans-serif;font-size:15px;color:#E8D8F5;line-height:1.4}
+.n{width:26px;height:26px;border-radius:50%;background:#fff;color:#09070E;font:700 13px/26px Arial,sans-serif;text-align:center}
+</style></head><body>
+<aside class="side">
+  <p class="eyebrow">Marchandisage · Valkyria Lab</p>
+  ${runeSvg("NEW VALKYRIA", 46, "#FFFFFF")}
+  <h1 class="h">Le tapis<br>d'entraînement</h1>
+  <p class="p">Le terrain de la routine à la maison. Sept pastilles numérotées dans l'ordre des gestes, les flèches montrent le chemin du ballon. La joueuse travaille son ball mastery entre deux pratiques.</p>
+  <div style="display:grid;gap:12px;margin-top:auto">
+    ${[["1", "60 × 90 cm, polyester sur caoutchouc antidérapant, pliable"], ["2", "Impression pleine surface, fond Nuit ou Violet"], ["3", "Lignes et flèches lavande, pastilles blanches numérotées"], ["4", "NEW VALKYRIA en haut, VALKYRIA LAB en bas, terrain en filigrane"]].map(([n, t]) => `<div class="li"><span class="n">${n}</span><span>${t}</span></div>`).join("")}
+    <div style="display:flex;gap:14px;align-items:center;margin-top:10px"><img src="${MAT_PHOTO}" style="width:120px;height:120px;object-fit:cover;border-radius:10px;opacity:.9"><p style="font-family:Arial,sans-serif;font-size:13px;color:#8E8D96;line-height:1.45">Modèle de départ du fournisseur, redessiné aux couleurs de New Valkyria.</p></div>
+  </div>
+</aside>
+<main style="padding:56px;display:flex;flex-direction:column;justify-content:center;gap:56px;align-items:center">
+  ${mat(NUIT)}${mat(VIOLET)}
+</main>
+</body></html>`;
+}
+
 async function shoot(name: string, w: number, h: number, html: string) {
   const file = path.join(TMP, `${name}.html`);
   fs.writeFileSync(file, html);
@@ -121,4 +164,5 @@ if (import.meta.main ?? true) {
   await shoot("impermeable-nuit", 1800, 1100, board(NUIT));
   await shoot("impermeable-blanc", 1800, 1100, board(BLANC));
   await shoot("impermeable-choix", 1800, 740, compare());
+  await shoot("tapis-choix", 1800, 1100, matBoard());
 }

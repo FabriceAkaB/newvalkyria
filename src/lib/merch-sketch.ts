@@ -105,3 +105,42 @@ export function raincoatSvg({ c, side, crestHref, backMark = "", callouts = fals
   ${marks}
 </svg>`;
 }
+
+/** Tapis d'entraînement (pas de danse du ballon) vu de haut, 60 × 90 cm (viewBox 900 × 600). Les lettrages
+ *  (`topMark`, `bottomMark`) arrivent déjà dessinés : NEW VALKYRIA en haut, VALKYRIA LAB en bas. */
+export function trainingMatSvg({ c, topMark = "", bottomMark = "" }: { c: SketchColors; topMark?: string; bottomMark?: string }): string {
+  const id = `mat-${c.name}`.replace(/[^a-z0-9-]/gi, "");
+  const light = isLight(c.body);
+  const field = light ? "rgba(9,7,14,.10)" : "rgba(255,255,255,.08)";
+  // Nœuds (pastilles de pied), numérotés dans l'ordre de la routine.
+  const P: [number, number][] = [[170, 170], [450, 170], [730, 170], [450, 300], [170, 430], [450, 430], [730, 430]];
+  const lines: [number, number][] = [[0, 1], [1, 2], [4, 5], [5, 6], [0, 3], [3, 6], [2, 3], [3, 4], [0, 4], [2, 6]];
+  const chevrons = (a: [number, number], b: [number, number]) => {
+    const [x1, y1] = a, [x2, y2] = b;
+    const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+    const out: string[] = [];
+    for (let d = 46; d < len - 40; d += 34) {
+      const cx = x1 + ux * d, cy = y1 + uy * d;
+      const bx = cx - ux * 9, by = cy - uy * 9;
+      out.push(`<path d="M${(bx - uy * 7).toFixed(1)},${(by + ux * 7).toFixed(1)} L${cx.toFixed(1)},${cy.toFixed(1)} L${(bx + uy * 7).toFixed(1)},${(by - ux * 7).toFixed(1)}" fill="none" stroke="${c.accent}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>`);
+    }
+    return out.join("");
+  };
+  const stripes = Array.from({ length: 9 }, (_, i) => (i % 2 ? `<rect x="${i * 100}" y="0" width="100" height="600" fill="${light ? "rgba(9,7,14,.035)" : "rgba(255,255,255,.035)"}"/>` : "")).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="100%" role="img" aria-label="Tapis d'entraînement ${c.name}" style="display:block">
+  <defs><clipPath id="${id}"><rect x="0" y="0" width="900" height="600" rx="22"/></clipPath>
+  <linearGradient id="g${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${light ? 0 : 0.06}"/><stop offset="1" stop-color="#000" stop-opacity="${light ? 0.05 : 0.25}"/></linearGradient></defs>
+  <g clip-path="url(#${id})">
+    <rect width="900" height="600" fill="${c.body}"/>${stripes}
+    <rect x="22" y="22" width="856" height="556" rx="10" fill="none" stroke="${field}" stroke-width="3"/>
+    <line x1="450" y1="22" x2="450" y2="578" stroke="${field}" stroke-width="3"/>
+    <circle cx="450" cy="300" r="92" fill="none" stroke="${field}" stroke-width="3"/>
+    <path d="M22,190 h70 v220 h-70 M878,190 h-70 v220 h70" fill="none" stroke="${field}" stroke-width="3"/>
+    ${lines.map(([a, b]) => `<line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="${c.accent}" stroke-width="16" stroke-linecap="round" opacity=".28"/>${chevrons(P[a], P[b])}`).join("")}
+    ${P.map(([x, y], i) => `<g><rect x="${x - 26}" y="${y - 26}" width="52" height="52" rx="12" fill="${c.ink}" transform="rotate(45 ${x} ${y})"/><text x="${x}" y="${y + 9}" text-anchor="middle" font-family="Oswald,Arial,sans-serif" font-weight="700" font-size="26" fill="${c.body}">${i + 1}</text></g>`).join("")}
+    ${topMark}${bottomMark}
+    <rect width="900" height="600" fill="url(#g${id})"/>
+  </g>
+  <rect x="1" y="1" width="898" height="598" rx="22" fill="none" stroke="${light ? "#C3C2C8" : "#000"}" stroke-width="2"/>
+</svg>`;
+}

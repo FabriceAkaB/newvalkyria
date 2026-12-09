@@ -1,7 +1,7 @@
 import { ArrowRight, Download } from "lucide-react";
 import Link from "next/link";
 
-import { RaincoatSketch } from "@/components/merch-sketch";
+import { MatSketch, RaincoatSketch } from "@/components/merch-sketch";
 import { requireAdmin } from "@/lib/admin-auth";
 import { MERCH_ITEMS, MERCH_STATUSES } from "@/lib/merch";
 
@@ -64,6 +64,19 @@ export default async function MarchandisagePage() {
                       </figure>
                     ))
                   )}
+                </div>
+              )}
+
+              {item.sketch === "tapis" && item.colorways.length > 0 && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))", gap: 16 }}>
+                  {item.colorways.map((c) => (
+                    <figure key={c.name} style={{ margin: 0, background: "#F4F0F8", borderRadius: 12, padding: 16, display: "grid", gap: 8 }}>
+                      <MatSketch c={c} />
+                      <figcaption style={{ textAlign: "center", fontSize: 12, color: "#5B2A86", fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase" }}>
+                        {c.name} · vu de haut · combinaison n° {c.combo}
+                      </figcaption>
+                    </figure>
+                  ))}
                 </div>
               )}
 
