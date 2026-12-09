@@ -568,10 +568,13 @@ export const ADMIN_NAV: AdminNavSection[] = [
       },
       {
         key: "codes",
-        label: "Codes d'accès",
+        label: "Codes et comptes",
         icon: "shield",
-        description: "Changer ton code administrateur, celui de la gérante ou celui de la borne.",
-        tabs: [{ href: "/admin/codes", label: "Codes d'accès", adminOnly: true }]
+        description: "Changer ton code administrateur, celui de la gérante ou celui de la borne, et retrouver chaque compte en ligne de l'académie (fiche Google, réseaux, site, paiements) avec son lien et ses numéros.",
+        tabs: [
+          { href: "/admin/codes", label: "Codes d'accès", adminOnly: true },
+          { href: "/admin/codes/comptes", label: "Comptes de l'académie", adminOnly: true }
+        ]
       },
       {
         key: "apercu",
