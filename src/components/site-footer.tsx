@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { Container } from "@/components/container";
+import { SEO_CITIES } from "@/lib/seo-cities";
 import { navItems } from "@/lib/site-content";
 import logo from "@/content/image/logo/LogoNewValkeryarealincolor.png";
 
@@ -14,13 +15,13 @@ export function SiteFooter() {
           <div>
             <p className="font-display text-xl uppercase tracking-[0.18em] text-white">New Valkyria</p>
             <p className="mt-2 text-xs text-white/45 leading-relaxed">
-              Académie technique féminine<br />Laurentides, Québec
+              École de soccer pour filles<br />Laurentides et Lanaudière, Québec
             </p>
             <div className="mt-5 space-y-1 text-xs text-white/30">
               <a href="mailto:info@newvalkyria.com" className="block hover:text-white/55 transition-colors">
                 info@newvalkyria.com
               </a>
-              <p>Lundi · Mercredi · Vendredi</p>
+              <p>Ouvert tous les jours, de 9 h à 20 h</p>
             </div>
             {/* Social icons */}
             <div className="mt-6 flex items-center gap-4">
@@ -29,7 +30,7 @@ export function SiteFooter() {
                   <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
                 </svg>
               </a>
-              <a href="https://www.facebook.com/share/1EQAe9xVfE/?mibextid=wwXIfr" target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="text-white/70 transition-colors hover:text-white">
+              <a href="https://www.facebook.com/profile.php?id=61578578825876" target="_blank" rel="noopener noreferrer" aria-label="Facebook" className="text-white/70 transition-colors hover:text-white">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>
                 </svg>
@@ -57,11 +58,15 @@ export function SiteFooter() {
           {/* Villes */}
           <div>
             <p className="footer-col-heading">Emplacements</p>
-            <ul className="footer-link-list text-white/40">
-              <li>Terrebonne</li>
-              <li>Sainte-Thérèse</li>
-              <li>Prévost</li>
-              <li>Rosemère</li>
+            <ul className="footer-link-list">
+              {SEO_CITIES.map((c) => (
+                <li key={c.slug}>
+                  <Link href={`/soccer-filles/${c.slug}`} className="footer-link">Soccer pour filles à {c.name}</Link>
+                </li>
+              ))}
+              <li>
+                <Link href="/soccer-filles" className="footer-link">Toutes nos villes</Link>
+              </li>
             </ul>
           </div>
 

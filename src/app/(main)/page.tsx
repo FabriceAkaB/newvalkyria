@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Container } from "@/components/container";
 import { FaqAccordion } from "@/components/faq-accordion";
 import { FeaturesCarousel } from "@/components/features-carousel";
+import { faqJsonLd } from "@/lib/organization-jsonld";
 import { faqItems, hero } from "@/lib/site-content";
 
 import heroImage from "@/content/image/HERO2027.png";
@@ -113,7 +114,7 @@ export default function HomePage() {
         </div>
         <div className="nv-hero-inner w-full">
           <Container>
-            <span className="nv-hero-tag">Académie féminine · Laurentides, Québec</span>
+            <span className="nv-hero-tag">École de soccer pour filles · Laurentides, Québec</span>
             <h1 className="nv-hero-title">
               New<br />Valkyria
             </h1>
@@ -420,10 +421,17 @@ export default function HomePage() {
 
       {/* ═══ 9. FAQ ════════════════════════════════════════════ */}
       <section className="nv-faq">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd(faqItems)) }} />
         <Container className="max-w-4xl">
           <span className="nv-label">FAQ</span>
-          <h2 className="nv-heading">Questions fréquentes</h2>
+          <h2 className="nv-heading">Questions fréquentes sur le soccer pour filles</h2>
           <FaqAccordion items={faqItems} />
+          <p style={{ marginTop: "1.5rem", fontSize: "0.9rem", color: "rgba(255,255,255,0.55)" }}>
+            Soccer pour filles près de chez vous :{" "}
+            <Link href="/soccer-filles/sainte-therese" style={{ color: "var(--color-accent-soft)" }}>Sainte-Thérèse</Link>{" · "}
+            <Link href="/soccer-filles/prevost" style={{ color: "var(--color-accent-soft)" }}>Prévost</Link>{" · "}
+            <Link href="/soccer-filles/terrebonne" style={{ color: "var(--color-accent-soft)" }}>Terrebonne</Link>
+          </p>
         </Container>
       </section>
 

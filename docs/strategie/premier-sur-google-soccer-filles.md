@@ -1,0 +1,97 @@
+# Être le premier choix : « soccer pour filles » dans les Laurentides et Lanaudière
+
+JP, 9 déc. 2026. But : quand un parent tape « soccer pour fille », « foot pour fille », « école de soccer filles »,
+« camp de soccer filles » + sa ville, New Valkyria sort en premier sur Google (la carte et les résultats),
+sur Bing, sur Apple Plans, et c'est l'école que ChatGPT, Gemini, Claude ou Perplexity recommandent.
+
+Trois choses décident du classement local de Google : **la pertinence** (la fiche et le site disent exactement ce que
+le parent cherche), **la distance** (on ne la contrôle pas, d'où une présence claire dans chaque ville) et
+**la notoriété** (avis, liens, mentions, activité). Les IA, elles, recommandent ce qui est écrit clairement et
+répété par plusieurs sources fiables.
+
+## A. Fiche Google (le plus important pour la carte)
+
+| # | À faire | Qui | État |
+|---|---|---|---|
+| 1 | Faire valider la fiche (« mon entreprise » sur Google, « Faire valider ») | JP | **À faire, bloque tout le reste** |
+| 2 | Catégorie principale Club de soccer + École de sports + Camp d'été | Claude | Fait |
+| 3 | Description « école de soccer 100 % filles » avec les villes | Claude | Fait |
+| 4 | 20 zones desservies, site, Instagram, Facebook, TikTok, YouTube, heures 9 h à 20 h, ouverture avril 2026 | Claude | Fait |
+| 5 | Logo, photo de groupe en couverture, 5 photos de pratique (dossier « Fiche Google New Valkyria » du Bureau) | Claude après 1 | Après validation |
+| 6 | Ajouter des photos neuves chaque semaine (pratique, match, coachs ; jamais de garçons) | Personne caméra | Chaque semaine |
+| 7 | Produits / services : Essai gratuit, chaque programme filles, camps d'été, avec photo et prix | Claude après 1 | Après validation |
+| 8 | Bouton de réservation vers l'essai gratuit | Claude après 1 | Après validation |
+| 9 | Une publication Google par semaine (nouvelle, offre, événement : inscriptions été, camp, match) | Contenu | Chaque semaine |
+| 10 | Questions et réponses : poser et répondre aux 5 questions que les parents posent le plus | JP ou Claude | Après validation |
+| 11 | Répondre à chaque avis en moins de 48 h, en nommant « soccer pour filles » naturellement | JP ou Christine | En continu |
+| 12 | Ne jamais changer le nom de la fiche en « New Valkyria soccer filles Terrebonne » (bourrage = suspension) | Tous | Règle |
+
+## B. Avis Google (le levier qui fait le plus monter)
+
+| # | À faire | Qui | État |
+|---|---|---|---|
+| 13 | Lien « Demander des avis » enregistré dans le site (`google_review_url`) | Claude après 1 | Après validation |
+| 14 | Bouton d'avis tout de suite après un 9 ou 10 au sondage, courriel 2 h plus tard, bulletin, « Votre avis » | Site | Prêt, s'allume avec 13 |
+| 15 | Objectif : 30 avis avant le 1er mars 2027, puis 2 nouveaux par semaine | JP | À suivre (`avis_google_total`) |
+| 16 | Demander l'avis en personne aux parents contents (fin de pratique, remise du bulletin) avec un code QR | Éducateurs | Après 13 |
+| 17 | Jamais de cadeau ni de crédit contre un avis Google (interdit, fiche suspendue) | Tous | Règle |
+
+## C. Le site (ce que Google et les IA lisent)
+
+| # | À faire | Qui | État |
+|---|---|---|---|
+| 18 | Accueil : « école de soccer 100 % filles » dans le titre, la description et le haut de page | Claude | Fait |
+| 19 | Page « Soccer pour filles » `/soccer-filles` + une page par ville où on s'entraîne (Sainte-Thérèse, Prévost, Terrebonne) | Claude | Fait (9 déc.) |
+| 20 | Foire aux questions de 8 questions avec données structurées FAQPage (accueil et chaque ville) | Claude | Fait (9 déc.) |
+| 21 | Fiche pour les IA `newvalkyria.com/llms.txt` (qui on est, où, quand, pour qui, liens) | Claude | Fait (9 déc.) |
+| 22 | Données structurées de l'école (nom, « école de soccer », heures, réseaux, ouverture) identiques à la fiche | Claude | Fait |
+| 23 | Pied de page : heures, vrai Facebook, liens vers les villes | Claude | Fait (9 déc.) |
+| 24 | Ajouter une ville seulement quand on y a vraiment une pratique (Blainville, Saint-Jérôme…) | Claude | Quand ça arrive |
+| 25 | Page « Camp de soccer pour filles été 2027 » dès que les camps sont décidés (recherche forte en février-mai) | Claude | Avant février 2027 |
+| 26 | Page « Ligue / équipe de soccer filles » si on lance la ligue d'hiver | Claude | Si lancée |
+| 27 | Google Search Console vérifiée, sitemap envoyé, suivre les mots qui amènent du monde | JP (code) + Claude | **À faire** |
+| 28 | Un article par mois qui répond à une vraie question de parent (« À quel âge commencer le soccer ? », « Soccer pour filles : club ou académie ? ») | Claude + JP | Chaque mois |
+| 29 | Site rapide au téléphone (photos légères), déjà vérifié avec chaque nouvelle page | Claude | En continu |
+
+## D. Les autres annuaires (même nom, même site, mêmes heures partout)
+
+| # | À faire | Qui | État |
+|---|---|---|---|
+| 30 | Bing Places (importe la fiche Google en 2 minutes : sert à ChatGPT et Copilot) | JP (connexion) | Après 1 |
+| 31 | Apple Business Connect (Apple Plans et Siri sur iPhone) | JP (connexion) | Après 1 |
+| 32 | Page Facebook complète : catégorie école de sport, mêmes heures, lien du site, avis Facebook ouverts | JP ou Claude | À faire |
+| 33 | Annuaires locaux : Pages Jaunes, répertoires des activités des villes (Sainte-Thérèse, Prévost, Terrebonne), Soccer Québec / Soccer Laurentides si possible | Claude prépare, JP valide | À faire |
+
+## E. Notoriété (les liens et les mentions qui font confiance)
+
+| # | À faire | Qui | État |
+|---|---|---|---|
+| 34 | Être dans la liste des organismes et activités jeunesse de chaque ville (lien vers le site) | Christine | À faire |
+| 35 | Lien depuis les écoles où on loue le gymnase (Voltige, Falaises) et le Complexe sportif Terrebonne | Christine | À faire |
+| 36 | Commanditaires et partenaires (Alowa, Action Sport Physio) : un lien vers newvalkyria.com sur leur site | JP | À demander |
+| 37 | Clubs qui jouent contre nous : mention et lien après chaque match (« match contre New Valkyria ») | Matchs | Avec les invitations |
+| 38 | Journaux locaux (Nord Info, La Revue de Terrebonne, Journal Le Nord) : une histoire « l'école de soccer 100 % filles » | JP + Claude rédige | À proposer |
+| 39 | Les parents qui partagent (programme de parrainage, invite une amie à l'essai) | Site | Existe |
+
+## F. Contenu et réseaux (ce que les IA citent aussi)
+
+| # | À faire | Qui | État |
+|---|---|---|---|
+| 40 | Toujours écrire « soccer pour filles » + la ville dans les légendes Instagram, TikTok, YouTube et Facebook | Contenu | Règle dès maintenant |
+| 41 | Chaîne YouTube : titres du type « Soccer pour filles à Sainte-Thérèse : une pratique New Valkyria » | Contenu | À faire |
+| 42 | Le calendrier de 90 jours (3 publications par jour) avec un appel à l'essai gratuit | Contenu | En cours |
+| 43 | Même description courte partout : « New Valkyria, école de soccer 100 % filles, 8 à 14 ans, Laurentides et Lanaudière » | Tous | Règle |
+
+## G. Mesurer
+
+| # | À faire | Qui | État |
+|---|---|---|---|
+| 44 | Chaque lundi : position sur « soccer pour filles » + chaque ville, nombre d'avis, appels et clics de la fiche, essais réservés venant de Google | Revue du lundi | À brancher après 1 et 27 |
+| 45 | Demander à ChatGPT, Gemini et Perplexity « meilleur soccer pour filles près de Sainte-Thérèse » une fois par mois et noter si New Valkyria sort | Claude | Chaque mois |
+
+## Ce qui ne marche pas (à éviter)
+
+- Acheter des avis, offrir un rabais contre un avis Google, faire écrire des avis par l'équipe.
+- Une page par ville où on ne s'entraîne pas (vue comme une page satellite, Google la déclasse).
+- Changer le nom ou l'adresse de la fiche souvent, ou avoir des heures différentes d'un site à l'autre.
+- Mots-clés dans le nom de la fiche.

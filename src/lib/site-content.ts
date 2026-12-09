@@ -116,7 +116,27 @@ export const faqItems: FAQItem[] = [
   {
     id: "faq-4",
     question: "Où se déroulent les entraînements?",
-    answer: "Dans les Laurentides: Terrebonne, Sainte-Thérèse, Prévost et Rosemère selon les blocs de saison."
+    answer: "Dans les Laurentides et Lanaudière : à Sainte-Thérèse (lundi et mercredi soir), à Prévost (jeudi soir) et à Terrebonne (le dimanche, pratiques d'équipe et matchs). Certains matchs ont aussi lieu à Rosemère."
+  },
+  {
+    id: "faq-5",
+    question: "L'essai est-il gratuit?",
+    answer: "Oui. Votre fille fait une pratique d'essai gratuite avec son groupe d'âge, sans engagement. La demande se fait en ligne sur newvalkyria.com/inscription/essai."
+  },
+  {
+    id: "faq-6",
+    question: "Pourquoi une école de soccer seulement pour les filles?",
+    answer: "Parce que les filles progressent plus quand l'entraînement est pensé pour elles : petits groupes de filles du même âge, un éducateur pour 6 à 8 joueuses, beaucoup de ballon et un climat où elles osent essayer. Le contenu est conçu pour le soccer féminin, pas copié d'un modèle standard."
+  },
+  {
+    id: "faq-7",
+    question: "Comment les parents suivent-ils la progression de leur fille?",
+    answer: "Chaque fille est évaluée pendant les pratiques. Les parents reçoivent un bulletin de progression à la mi-saison et en fin de saison, des vidéos de progression et un espace famille en ligne avec l'horaire, les matchs et les points de leur fille."
+  },
+  {
+    id: "faq-8",
+    question: "Y a-t-il aussi des programmes pour les garçons?",
+    answer: "L'école est d'abord 100 % filles. Quelques programmes intensifs à part existent pour les garçons, notamment pour la préparation au Sport-Études."
   }
 ];
 

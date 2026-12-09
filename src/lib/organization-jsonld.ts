@@ -54,3 +54,21 @@ export const websiteJsonLd = {
   alternateName: ["Académie New Valkyria", "newvalkyria.com"],
   url: "https://www.newvalkyria.com/"
 };
+
+/** Questions fréquentes lues par Google et par les IA (FAQPage) : toujours les mêmes textes que ceux affichés. */
+export function faqJsonLd(items: { question: string; answer: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map((q) => ({ "@type": "Question", name: q.question, acceptedAnswer: { "@type": "Answer", text: q.answer } }))
+  };
+}
+
+/** Fil d'Ariane lu par Google (Accueil > Soccer pour filles > Ville). */
+export function breadcrumbJsonLd(trail: { name: string; path: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map((t, i) => ({ "@type": "ListItem", position: i + 1, name: t.name, item: `https://www.newvalkyria.com${t.path}` }))
+  };
+}
