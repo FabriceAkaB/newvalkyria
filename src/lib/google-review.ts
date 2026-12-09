@@ -25,15 +25,22 @@ export function reviewEmail(parentName: string | null, playerNames: string | nul
   return { subject, text, html };
 }
 
+/** Lien « laisser un avis » de la fiche Google (app_settings « google_review_url ») ; null tant qu'il n'est pas enregistré. */
+export async function getGoogleReviewUrl(): Promise<string | null> {
+  const db = getSupabaseAdminClient() as any;
+  const { data: setting } = await db.from("app_settings").select("value").eq("club_id", CLUB_ID).eq("key", "google_review_url").maybeSingle();
+  const url = typeof setting?.value === "string" ? setting.value : (setting?.value?.url ?? null);
+  return url && /^https:\/\//.test(url) ? url : null;
+}
+
 /** Appelé après chaque réponse de sondage ; ne bloque jamais la réponse de la famille. */
 export async function maybeAskGoogleReview(input: { email: string | null; parentName: string | null; playerNames: string | null; score: number | null }): Promise<boolean> {
   const email = String(input.email ?? "").trim().toLowerCase();
   if (!email || input.score === null || input.score < REVIEW_MIN_SCORE) return false;
   const db = getSupabaseAdminClient() as any;
-  const { data: setting } = await db.from("app_settings").select("value").eq("club_id", CLUB_ID).eq("key", "google_review_url").maybeSingle();
-  const url = typeof setting?.value === "string" ? setting.value : (setting?.value?.url ?? null);
+  const url = await getGoogleReviewUrl();
   const { count } = await db.from("scheduled_emails").select("id", { count: "exact", head: true }).eq("campaign", REVIEW_CAMPAIGN).ilike("to_email", email).neq("status", "annule");
-  if (!shouldAskReview(input.score, url, (count ?? 0) > 0)) return false;
+  if (!url || !shouldAskReview(input.score, url, (count ?? 0) > 0)) return false;
   const mail = reviewEmail(input.parentName, input.playerNames, url);
   await scheduleEmails([{ sendAt: new Date(Date.now() + 2 * 3_600_000).toISOString(), to: email, subject: mail.subject, html: mail.html, text: mail.text, campaign: REVIEW_CAMPAIGN, parentName: input.parentName, playerName: input.playerNames }]);
   return true;

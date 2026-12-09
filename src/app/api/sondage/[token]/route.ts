@@ -14,7 +14,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   try {
     const r = await submitResponse(token, body.answers as Record<string, unknown>);
     if (!r.ok) return jsonError(r.error, 400);
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, googleReviewUrl: r.googleReviewUrl });
   } catch (err) {
     console.error("Survey submit failed", err);
     return jsonError("Erreur, réessayez dans un instant.", 500);

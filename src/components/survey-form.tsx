@@ -25,6 +25,7 @@ export function SurveyForm({ token, questions, initial }: { token: string; quest
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [reviewUrl, setReviewUrl] = useState<string | null>(null);
   const set = (id: string, v: unknown) => setA({ ...a, [id]: v });
 
   if (done) {
@@ -32,6 +33,14 @@ export function SurveyForm({ token, questions, initial }: { token: string; quest
       <div style={card}>
         <h2 style={{ fontSize: "1.3rem", fontWeight: 800, margin: 0 }}>✓ Merci beaucoup !</h2>
         <p style={{ color: "#5d566b", lineHeight: 1.6 }}>Votre réponse est bien reçue. Chaque réponse est lue par l'équipe et sert à améliorer l'expérience de votre enfant.</p>
+        {reviewUrl ? (
+          <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid #ece6f3" }}>
+            <p style={{ color: "#1d1730", lineHeight: 1.6, margin: "0 0 12px" }}>Merci pour cette belle note ! Si vous avez 30 secondes, un avis Google aide énormément d'autres familles à découvrir New Valkyria.</p>
+            <a href={reviewUrl} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", background: "#5b2a86", color: "#fff", textDecoration: "none", padding: "13px 24px", borderRadius: 10, fontWeight: 700 }}>
+              Laisser un avis Google
+            </a>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -46,6 +55,7 @@ export function SurveyForm({ token, questions, initial }: { token: string; quest
           const res = await fetch(`/api/sondage/${token}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answers: a }) });
           const json = await res.json().catch(() => null);
           if (!res.ok) throw new Error(json?.error ?? "Erreur");
+          setReviewUrl(typeof json?.googleReviewUrl === "string" ? json.googleReviewUrl : null);
           setDone(true);
           window.scrollTo({ top: 0, behavior: "smooth" });
         } catch (err) {
