@@ -18,7 +18,7 @@ export default async function AcademyAccountsPage() {
           <header>
             <p className="mda-eyebrow">Outils · sécurité</p>
             <h1 className="mda-h1">Comptes de l&apos;académie</h1>
-            <p className="mda-lead">Chaque compte en ligne de New Valkyria au même endroit : le lien, l&apos;identifiant et les numéros. Les mots de passe n&apos;y sont jamais : garde-les dans ton gestionnaire de mots de passe.</p>
+            <p className="mda-lead">Chaque compte en ligne de New Valkyria au même endroit : le lien, l&apos;identifiant et les numéros. Les mots de passe n&apos;y sont jamais : ils vont dans l&apos;onglet « Coffre des mots de passe », chiffré et réservé à toi.</p>
           </header>
           <AcademyAccounts initial={accounts} />
         </div>

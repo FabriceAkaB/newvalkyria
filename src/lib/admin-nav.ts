@@ -580,7 +580,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "Changer ton code administrateur, celui de la gérante ou celui de la borne, et retrouver chaque compte en ligne de l'académie (fiche Google, réseaux, site, paiements) avec son lien et ses numéros.",
         tabs: [
           { href: "/admin/codes", label: "Codes d'accès", adminOnly: true },
-          { href: "/admin/codes/comptes", label: "Comptes de l'académie", adminOnly: true }
+          { href: "/admin/codes/comptes", label: "Comptes de l'académie", adminOnly: true },
+          { href: "/admin/codes/coffre", label: "Coffre des mots de passe", adminOnly: true }
         ]
       },
       {
