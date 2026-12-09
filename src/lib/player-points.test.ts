@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canRedeem, championPoints, checkChampions, DEFAULT_RULES, expiryStatus, normalizeRules, photoAllowed, pointsBalance, rewardsFor, shortName } from "@/lib/player-points";
+import { canRedeem, championPoints, checkChampions, DEFAULT_RULES, expiryStatus, normalizeRules, photoAllowed, pointsBalance, renewalLock, rewardsFor, shortName } from "@/lib/player-points";
 
 const R = DEFAULT_RULES;
 
@@ -84,5 +84,25 @@ describe("récompenses et fin de saison", () => {
     expect(expiryStatus("2027-04-18", "2027-03-25").phase).toBe("bientot");
     expect(expiryStatus("2027-04-18", "2027-04-18")).toEqual({ daysLeft: 0, phase: "dernier" });
     expect(expiryStatus("2027-04-18", "2027-04-19").phase).toBe("expire");
+  });
+});
+
+describe("grandes récompenses au renouvellement (JP, 8 déc. 2026)", () => {
+  const rules = { ...DEFAULT_RULES, seuilFinSaison: 200, joursRenouvellement: 30 };
+  it("une petite récompense s'échange en tout temps", () => {
+    expect(renewalLock({ cost: 130, rules, seasonEnd: "2027-04-18", today: "2026-12-08" })).toEqual({ big: false, locked: false, opensOn: null });
+  });
+  it("une grande attend les 30 derniers jours de la saison", () => {
+    const lock = renewalLock({ cost: 200, rules, seasonEnd: "2027-04-18", today: "2026-12-08" });
+    expect(lock).toEqual({ big: true, locked: true, opensOn: "2027-03-19" });
+    expect(canRedeem({ balance: 500, cost: 200, expired: false, lock })).toMatch(/renouvellement, à partir du 19 mars/);
+    expect(renewalLock({ cost: 250, rules, seasonEnd: "2027-04-18", today: "2027-03-19" }).locked).toBe(false);
+  });
+  it("seuil à 0 = aucune grande récompense ; sans date de fin = fermée", () => {
+    expect(renewalLock({ cost: 999, rules: { ...rules, seuilFinSaison: 0 }, seasonEnd: "2027-04-18", today: "2026-12-08" }).locked).toBe(false);
+    expect(renewalLock({ cost: 300, rules, seasonEnd: null, today: "2026-12-08" })).toEqual({ big: true, locked: true, opensOn: null });
+  });
+  it("la fenêtre garde au moins 7 jours", () => {
+    expect(normalizeRules({ joursRenouvellement: 0 }).joursRenouvellement).toBe(7);
   });
 });

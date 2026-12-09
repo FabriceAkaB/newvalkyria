@@ -6,6 +6,8 @@ import {
   championPoints,
   checkChampions,
   expiryStatus,
+  frDay,
+  renewalLock,
   lineKindOf,
   normalizeRules,
   photoAllowed,
@@ -458,7 +460,9 @@ export async function requestReward(input: { registrationId: string; rewardId: s
   if (reward.left === 0) return reward.stock === 1 ? "Ce prix unique a déjà été gagné." : "Il n'en reste plus : tous les exemplaires ont été gagnés.";
   const [summary, meta] = await Promise.all([getPointsSummaries([input.registrationId]).then((m) => m.get(input.registrationId)), regMeta([input.registrationId]).then((m) => m.get(input.registrationId))]);
   if (!summary || !meta) return "Joueuse introuvable.";
-  const problem = canRedeem({ balance: summary.balance, cost: reward.cost, expired: summary.phase === "expire" });
+  // Grande récompense : la famille attend le renouvellement ; l'admin (JP) peut faire une exception.
+  const lock = input.by === "famille" ? renewalLock({ cost: reward.cost, rules: await getRules(), seasonEnd: summary.seasonEnd, today: today() }) : null;
+  const problem = canRedeem({ balance: summary.balance, cost: reward.cost, expired: summary.phase === "expire", lock });
   if (problem) return problem;
   const value = reward.value_cents ? ` (${(reward.value_cents / 100).toLocaleString("fr-CA", { style: "currency", currency: "CAD" })})` : "";
   const now = new Date().toISOString();
@@ -538,16 +542,18 @@ async function refTaskOnce(ref: string, input: { title: string; details?: string
  *  dépenser leurs points ; après la dernière journée, le solde de chaque joueuse devient le cadeau par défaut
  *  (ligne « expiration », une seule par inscription) et une tâche dit à qui le remettre. */
 export async function runSeasonPointsEnd(now = today()): Promise<{ reminded: number; expired: number }> {
-  const { data: seasons } = await db().from("seasons").select("id, label, ends_on").not("ends_on", "is", null);
+  const [{ data: seasons }, rules] = await Promise.all([db().from("seasons").select("id, label, ends_on").not("ends_on", "is", null), getRules()]);
   let reminded = 0;
   let expired = 0;
   for (const s of (seasons ?? []) as any[]) {
     const end = String(s.ends_on).slice(0, 10);
     const { daysLeft, phase } = expiryStatus(end, now);
     if (s.id === "demo") continue;
-    if (phase !== "expire" && daysLeft <= 21) {
+    // Le rappel part à l'ouverture du renouvellement (les grandes récompenses s'échangent alors), au plus tard 21 jours avant.
+    if (phase !== "expire" && daysLeft <= Math.max(21, rules.seuilFinSaison ? rules.joursRenouvellement : 0)) {
       const due = new Date(Date.parse(`${end}T12:00:00Z`) - 14 * 86_400_000).toISOString().slice(0, 10);
-      if (await refTaskOnce(`points-rappel:${s.id}`, { title: `Rappeler aux familles de dépenser leurs points Valkyria avant le ${end}`, details: `${s.label} : les points restants deviennent le cadeau par défaut après le ${end}. Courriel aux familles (skill courriel-familles) avec le lien de l'espace famille, onglet Points.`, due })) reminded++;
+      const big = rules.seuilFinSaison ? ` Le renouvellement est ouvert : les grandes récompenses (${rules.seuilFinSaison} points et plus) s'échangent maintenant, jusqu'au ${frDay(end)}.` : "";
+      if (await refTaskOnce(`points-rappel:${s.id}`, { title: `Rappeler aux familles de dépenser leurs points Valkyria avant le ${end}`, details: `${s.label} : les points restants deviennent le cadeau par défaut après le ${end}.${big} Courriel aux familles (skill courriel-familles) avec le lien de l'espace famille, onglet Points.`, due })) reminded++;
     }
     if (phase !== "expire") continue;
     const { data: regs } = await db().from("registrations").select("id").eq("season_id", s.id).eq("status", "paid").eq("is_trial", false);

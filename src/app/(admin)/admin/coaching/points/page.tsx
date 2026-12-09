@@ -159,12 +159,12 @@ export default async function PointsPage() {
           <section className="mda-card">
             <h2 className="mda-h2" style={{ marginBottom: 6 }}>Les récompenses</h2>
             <p className="mda-sub" style={{ margin: "0 0 12px" }}>
-              Les familles les demandent dans leur espace (onglet Points) : les points sont retirés tout de suite et une tâche « Remettre … » arrive dans Aujourd&apos;hui. Niveaux (selon les points gagnés, ils ne baissent jamais) : {LEVELS.map((l) => `${l.name} ${l.min}`).join(" · ")}.
+              Les familles les demandent dans leur espace (onglet Points) : les points sont retirés tout de suite et une tâche « Remettre … » arrive dans Aujourd&apos;hui. {rules.seuilFinSaison ? `Grandes récompenses (${rules.seuilFinSaison} points et plus) : seulement au renouvellement, les ${rules.joursRenouvellement} derniers jours de la saison ; depuis l'admin, tu peux faire une exception.` : ""} Niveaux (selon les points gagnés, ils ne baissent jamais) : {LEVELS.map((l) => `${l.name} ${l.min}`).join(" · ")}.
             </p>
             {role === "admin" ? (
-              <RewardsEditor rewards={rewards} products={(products ?? []) as { id: string; name: string }[]} />
+              <RewardsEditor rewards={rewards} products={(products ?? []) as { id: string; name: string }[]} bigFrom={rules.seuilFinSaison} />
             ) : (
-              <ul className="mda-sub" style={{ margin: 0 }}>{rewards.filter((r) => r.active).map((r) => <li key={r.id}>{r.cost} points · {r.name}</li>)}</ul>
+              <ul className="mda-sub" style={{ margin: 0 }}>{rewards.filter((r) => r.active).map((r) => <li key={r.id}>{r.cost} points · {r.name}{rules.seuilFinSaison && r.cost >= rules.seuilFinSaison ? " (au renouvellement)" : ""}</li>)}</ul>
             )}
           </section>
         </div>

@@ -129,7 +129,7 @@ export function RulesEditor({ rules, canEdit }: { rules: PointsRules; canEdit: b
 
 /** Catalogue des récompenses : un cadeau, un rabais en boutique ou un crédit sur la prochaine saison, son prix en
  *  points, et le cadeau par défaut de fin de saison. */
-export function RewardsEditor({ rewards, products }: { rewards: PointReward[]; products: { id: string; name: string }[] }) {
+export function RewardsEditor({ rewards, products, bigFrom = 0 }: { rewards: PointReward[]; products: { id: string; name: string }[]; bigFrom?: number }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [cost, setCost] = useState("");
@@ -168,6 +168,7 @@ export function RewardsEditor({ rewards, products }: { rewards: PointReward[]; p
             {r.value_cents ? ` · ${money(r.value_cents)}` : ""}
             {r.product_id ? ` · ${products.find((p) => p.id === r.product_id)?.name ?? "produit"}` : ""}
             {r.is_default ? <span style={{ marginLeft: 6, fontSize: "0.75rem", padding: "2px 8px", borderRadius: 999, background: "var(--adm-accent-soft)" }}>Cadeau de fin de saison</span> : null}
+            {bigFrom > 0 && r.cost >= bigFrom ? <span style={{ marginLeft: 6, fontSize: "0.75rem", padding: "2px 8px", borderRadius: 999, background: "var(--adm-surface-3)" }}>Au renouvellement</span> : null}
             {r.stock !== null ? <span style={{ marginLeft: 6, fontSize: "0.75rem", padding: "2px 8px", borderRadius: 999, background: "var(--adm-surface-3)" }}>{r.stock === 1 ? "Prix unique" : `${r.stock} exemplaires`} · {r.left === 0 ? "déjà gagné" : `${r.left} à gagner`}</span> : null}
             {r.product_id ? <span style={{ marginLeft: 6, fontSize: "0.75rem", color: "var(--adm-text-3)" }}>aussi en boutique</span> : <span style={{ marginLeft: 6, fontSize: "0.75rem", color: "var(--adm-text-3)" }}>seulement en le méritant</span>}
           </span>

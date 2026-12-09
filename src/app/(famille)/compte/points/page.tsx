@@ -10,7 +10,7 @@ import { timesLabel } from "@/lib/champion-titles";
 import { getGirlPhotos } from "@/lib/family-photos";
 import { requireParentUserId } from "@/lib/parent-auth";
 import { getFamilyRegistrations } from "@/lib/parent-repo";
-import { progressOf, REWARD_KINDS } from "@/lib/player-points";
+import { frDay, progressOf, renewalLock, REWARD_KINDS } from "@/lib/player-points";
 import { getPointsHistory, getPointsSummaries, getRedemptions, getRewards, getRules } from "@/lib/player-points-repo";
 
 export const metadata: Metadata = { title: "Points Valkyria | Espace famille", robots: "noindex" };
@@ -39,6 +39,7 @@ export default async function PointsPage() {
     getGirlPhotos(ids).catch(() => new Map<string, string>())
   ]);
   const active = rewards.filter((r) => r.active).sort((a, b) => a.cost - b.cost);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
   return (
     <section className="insc-hero">
@@ -74,23 +75,27 @@ export default async function PointsPage() {
               <h2 className="fam-h2">Ses récompenses</h2>
               {active.length ? (
                 <ul className="fam-rewards">
-                  {active.map((r) => (
-                    <li key={r.id} className="fam-reward" data-ok={r.cost <= s.balance || undefined}>
+                  {active.map((r) => {
+                    const lock = renewalLock({ cost: r.cost, rules, seasonEnd: s.seasonEnd, today });
+                    return (
+                    <li key={r.id} className="fam-reward" data-ok={(r.cost <= s.balance && !lock.locked) || undefined}>
                       <span className="fam-reward__icon" aria-hidden><RewardKindIcon kind={r.kind} /></span>
                       <div className="fam-reward__body">
                         <p className="fam-reward__name">{r.name}{money(r.value_cents) ? ` · ${money(r.value_cents)}` : ""}</p>
                         <p className="fam-reward__how">{r.description || REWARD_KINDS[r.kind].how}</p>
                         {r.stock !== null ? <p className="fam-reward__how" style={{ fontWeight: 700 }}>{r.left === 0 ? "Déjà gagné" : r.stock === 1 ? "Prix unique : une seule gagnante" : `Plus que ${r.left} à gagner`}</p> : null}
+                        {lock.big ? <p className="fam-reward__how" style={{ fontWeight: 700 }}>{lock.locked ? `Grande récompense : s'échange au renouvellement${lock.opensOn ? `, à partir du ${frDay(lock.opensOn)}` : ", à la fin de la saison"}` : "Grande récompense : le renouvellement est ouvert"}</p> : null}
                       </div>
                       <div className="fam-reward__side">
                         <strong>{r.cost}</strong>
                         <small>points</small>
-                        {s.phase !== "expire" && r.left !== 0 ? (
+                        {s.phase !== "expire" && r.left !== 0 && !lock.locked ? (
                           <RewardRequestButton registrationId={f.registrationId} rewardId={r.id} name={r.name} cost={r.cost} firstName={f.firstName} missing={Math.max(0, r.cost - s.balance)} />
                         ) : null}
                       </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               ) : (
                 <div className="parent-card"><p className="parent-muted" style={{ margin: 0 }}>Les récompenses de la saison arrivent bientôt : ses points l&apos;attendent.</p></div>
@@ -136,7 +141,7 @@ export default async function PointsPage() {
             <li><strong>+{rules.attitude}</strong> pour une attitude remarquée par les éducatrices</li>
             <li><strong>jusqu&apos;à +{rules.specialMax}</strong> aux parties spéciales</li>
           </ul>
-          <p className="parent-muted" style={{ margin: 0 }}>Les points se dépensent avant la fin de la saison ; ce qui reste devient le cadeau de fin de saison. Le niveau, lui, ne baisse jamais. Il n&apos;y a pas de classement entre les filles.</p>
+          <p className="parent-muted" style={{ margin: 0 }}>Les points se dépensent avant la fin de la saison ; ce qui reste devient le cadeau de fin de saison.{rules.seuilFinSaison ? ` Les petites récompenses se prennent en tout temps ; les grandes (${rules.seuilFinSaison} points et plus) s'échangent à la fin de la saison, au renouvellement : de quoi garder ses points pour viser plus gros.` : ""} Le niveau, lui, ne baisse jamais. Il n&apos;y a pas de classement entre les filles.</p>
         </div>
       </Container>
     </section>

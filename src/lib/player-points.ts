@@ -7,6 +7,8 @@
  *  toutes ; les points d'une championne sont gardés tels que donnés.
  *
  *  Dépenser : un cadeau, un rabais en boutique ou un crédit sur la prochaine saison, avant la fin de la saison.
+ *  Grandes récompenses (JP, 8 déc. 2026) : à partir du seuil du barème, seulement au renouvellement (les derniers
+ *  jours de la saison, `renewalLock`) ; les petites, en tout temps.
  *  À la fin de la saison, le solde qui reste devient le cadeau par défaut et la cagnotte repart à zéro.
  *  Le niveau (Recrue → Légende) suit les points gagnés et ne baisse jamais, même quand on dépense.
  *  Pas de classement entre les filles. */
@@ -26,9 +28,14 @@ export interface PointsRules {
   specialMax: number;
   /** Plafond des points de championne qu'une fille peut gagner à une même pratique (pour garder leur valeur). */
   maxParPratique: number;
+  /** Grandes récompenses (JP, 8 déc. 2026) : une récompense qui coûte ce nombre de points ou plus ne s'échange qu'à la
+   *  fin de la saison, au renouvellement. 0 = toutes les récompenses s'échangent en tout temps. */
+  seuilFinSaison: number;
+  /** Combien de jours avant la dernière journée de la saison s'ouvre l'échange des grandes récompenses. */
+  joursRenouvellement: number;
 }
 
-export const DEFAULT_RULES: PointsRules = { presence: 5, bienvenue: 25, individuel: 10, groupe: 5, attitude: 10, specialMax: 30, maxParPratique: 30 };
+export const DEFAULT_RULES: PointsRules = { presence: 5, bienvenue: 25, individuel: 10, groupe: 5, attitude: 10, specialMax: 30, maxParPratique: 30, seuilFinSaison: 200, joursRenouvellement: 30 };
 
 export const RULE_LABELS: Record<keyof PointsRules, string> = {
   bienvenue: "Bienvenue (à l'inscription)",
@@ -37,7 +44,9 @@ export const RULE_LABELS: Record<keyof PointsRules, string> = {
   groupe: "Chaque fille d'un groupe gagnant",
   attitude: "Attitude",
   specialMax: "Partie spéciale : maximum",
-  maxParPratique: "Maximum par fille et par pratique"
+  maxParPratique: "Maximum par fille et par pratique",
+  seuilFinSaison: "Grandes récompenses : à partir de (points, 0 = aucune)",
+  joursRenouvellement: "Grandes récompenses : ouvertes X jours avant la fin"
 };
 
 /** Lit le barème enregistré (texte JSON ou objet) ; une valeur manquante ou invalide reprend celle par défaut. */
@@ -54,6 +63,8 @@ export function normalizeRules(raw: unknown): PointsRules {
     if (Number.isFinite(v) && v >= 0 && v <= 1000) out[k] = Math.round(v);
   }
   if (out.maxParPratique < Math.max(out.individuel, out.attitude)) out.maxParPratique = Math.max(out.individuel, out.attitude);
+  // La fenêtre du renouvellement doit laisser le temps d'échanger avant que le solde devienne le cadeau de fin de saison.
+  out.joursRenouvellement = Math.min(180, Math.max(7, out.joursRenouvellement));
   return out;
 }
 
@@ -160,9 +171,11 @@ export function rewardsFor<T extends { id: string; name: string; cost: number }>
   return { available: sorted.filter((r) => r.cost <= balance), next: sorted.find((r) => r.cost > balance) ?? null };
 }
 
-/** Peut-elle demander cette récompense ? (solde suffisant, saison pas terminée). */
-export function canRedeem(input: { balance: number; cost: number; expired: boolean }): string | null {
+/** Peut-elle demander cette récompense ? (saison pas terminée, grande récompense seulement au renouvellement,
+ *  solde suffisant). `lock` vient de `renewalLock`. */
+export function canRedeem(input: { balance: number; cost: number; expired: boolean; lock?: RenewalLock | null }): string | null {
   if (input.expired) return "La saison est terminée : les points restants sont devenus le cadeau de fin de saison.";
+  if (input.lock?.locked) return `Grande récompense : elle s'échange à la fin de la saison, au renouvellement${input.lock.opensOn ? `, à partir du ${frDay(input.lock.opensOn)}` : ""}. Ses points restent dans sa cagnotte d'ici là.`;
   if (input.cost > input.balance) return `Il manque ${input.cost - input.balance} points.`;
   return null;
 }
@@ -170,6 +183,29 @@ export function canRedeem(input: { balance: number; cost: number; expired: boole
 /* ── Fin de saison ─────────────────────────────────────────────────── */
 
 const DAY = 86_400_000;
+
+/** « 19 mars » : une date AAAA-MM-JJ lue telle quelle. */
+export const frDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", timeZone: "UTC" });
+
+export interface RenewalLock {
+  /** Grande récompense (coût ≥ seuil du barème). */
+  big: boolean;
+  /** Pas encore échangeable : on n'est pas encore dans la fenêtre du renouvellement. */
+  locked: boolean;
+  /** Premier jour où elle s'échange (null : saison sans date de fin connue). */
+  opensOn: string | null;
+}
+
+/** Grandes récompenses (JP, 8 déc. 2026) : à partir du seuil du barème, une récompense ne s'échange qu'à la fin de
+ *  la saison, au renouvellement, soit les `joursRenouvellement` derniers jours avant `seasons.ends_on`. Les petites
+ *  s'échangent en tout temps. Sans date de fin, la grande récompense reste fermée. */
+export function renewalLock(input: { cost: number; rules: PointsRules; seasonEnd: string | null; today: string }): RenewalLock {
+  const { seuilFinSaison: seuil, joursRenouvellement: jours } = input.rules;
+  if (!seuil || input.cost < seuil) return { big: false, locked: false, opensOn: null };
+  if (!input.seasonEnd) return { big: true, locked: true, opensOn: null };
+  const opensOn = new Date(Date.parse(`${input.seasonEnd.slice(0, 10)}T12:00:00Z`) - jours * DAY).toISOString().slice(0, 10);
+  return { big: true, locked: input.today < opensOn, opensOn };
+}
 
 /** Où en est la saison pour les points : `bientot` (30 jours ou moins : on rappelle de les dépenser),
  *  `dernier` (7 jours ou moins), `expire` (après la dernière journée). */
