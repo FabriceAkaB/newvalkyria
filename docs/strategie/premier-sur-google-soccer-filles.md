@@ -57,7 +57,7 @@ répété par plusieurs sources fiables.
 
 | # | À faire | Qui | État |
 |---|---|---|---|
-| 30 | Bing Places (importe la fiche Google en 2 minutes : sert à ChatGPT et Copilot) | JP (connexion) | Après 1 |
+| 30 | Bing Places (importe la fiche Google en 2 minutes : sert à ChatGPT et Copilot). Bing Webmaster Tools fait le 9 déc. (site importé de Search Console) et IndexNow branché (14 pages envoyées à Bing) | JP (connexion Google, fenêtre bloquée pour Claude) | Après 1 |
 | 31 | Apple Business Connect (Apple Plans et Siri sur iPhone) | JP (connexion) | Après 1 |
 | 32 | Page Facebook complète : catégorie école de sport, mêmes heures, lien du site, avis Facebook ouverts | JP ou Claude | À faire |
 | 33 | Annuaires locaux : Pages Jaunes, répertoires des activités des villes (Sainte-Thérèse, Prévost, Terrebonne), Soccer Québec / Soccer Laurentides si possible | Claude prépare, JP valide | À faire |
@@ -88,6 +88,31 @@ répété par plusieurs sources fiables.
 |---|---|---|---|
 | 44 | Chaque lundi : position sur « soccer pour filles » + chaque ville, nombre d'avis, appels et clics de la fiche, essais réservés venant de Google | Revue du lundi | À brancher après 1 et 27 |
 | 45 | Demander à ChatGPT, Gemini et Perplexity « meilleur soccer pour filles près de Sainte-Thérèse » une fois par mois et noter si New Valkyria sort | Claude | Chaque mois |
+
+## H. Tous les canaux où une famille (ou une IA) peut nous trouver (9 déc. 2026)
+
+Règle : partout le même nom (« New Valkyria »), le même site, le même téléphone, les mêmes heures (9 h à 20 h), la même description courte (#43), **jamais l'adresse 302 rue Joyal** : zone desservie seulement. Lien du site avec `?source=` quand le canal le permet.
+
+| Canal | Pourquoi | État | Qui |
+|---|---|---|---|
+| Google (fiche + Search Console) | 1re source de tout le monde, et de Gemini | Search Console fait ; fiche à valider (#1) | JP : vidéo |
+| Bing (Webmaster + IndexNow) | Source de ChatGPT, Copilot, DuckDuckGo | Fait le 9 déc. | Claude |
+| Bing Places | La carte de Bing, donc les réponses locales de ChatGPT | Après #1 | JP : 1 clic « Continuer avec Google » |
+| Apple Business Connect | Plans et Siri sur iPhone (beaucoup de parents) | Après #1 | JP : identifiant Apple |
+| Fiche pour les IA `llms.txt` + robots ouverts (GPTBot, OAI-SearchBot, PerplexityBot, ClaudeBot) | Les IA lisent le site directement | Fait, vérifié le 9 déc. | Claude |
+| Facebook (page) | 2e réseau des parents, avis Facebook | Page existe, à compléter (#32) | JP ou Claude |
+| Groupes Facebook de parents (Sainte-Thérèse, Blainville, Prévost, Terrebonne) | Là où les mamans demandent « un soccer pour ma fille ? » | À faire : répondre quand on nous cherche, jamais de pourriel | JP ou Christine |
+| Instagram, TikTok, YouTube | Contenu, et YouTube est lu par Google et Gemini | Calendrier 90 jours dès le 14 déc. | Contenu |
+| LinkedIn (page entreprise) | Les IA s'en servent pour confirmer qu'une entreprise existe ; commanditaires | À créer | JP : connexion LinkedIn |
+| Pages Jaunes (pj.ca) | Annuaire lu par Apple, Bing et les IA | À créer (gratuit) | JP : courriel de confirmation |
+| Yelp | Source d'Apple Plans et de certaines IA | À créer (gratuit) | JP : courriel de confirmation |
+| Foursquare | Alimente beaucoup d'applis et de cartes | À créer (gratuit) | JP |
+| Répertoires des activités des villes | Les parents y cherchent les activités jeunesse | À demander (#34) | Christine |
+| Soccer Laurentides / Soccer Québec | Crédibilité, lien d'un site sportif | À demander | JP |
+| Écoles et gymnases où on s'entraîne, commanditaires | Liens de confiance (#35, #36) | À demander | Christine, JP |
+| Journaux locaux | Mention + lien (#38) | À proposer | JP, Claude rédige |
+
+Le contrôle des IA (#45) se fait chaque mois : même question à ChatGPT, Gemini, Perplexity et Copilot.
 
 ## Ce qui ne marche pas (à éviter)
 

@@ -46,8 +46,18 @@ export const DEFAULT_ACCOUNTS: AcademyAccount[] = [
     usage: "Voir comment Google lit le site et lui donner le plan du site.",
     url: "https://search.google.com/search-console",
     handle: "",
-    ids: "Plan du site : https://www.newvalkyria.com/sitemap.xml",
-    note: "Pas encore branché : il faut le code de vérification."
+    ids: "Propriété https://www.newvalkyria.com/ · Plan du site : https://www.newvalkyria.com/sitemap.xml",
+    note: "Branché le 9 déc. 2026 dans le compte Google d'info@ : validé par le fichier public/googleaf3e5830d5f8614e.html (ne jamais l'effacer), plan du site envoyé (20 pages)."
+  },
+  {
+    id: "bing-webmaster",
+    group: "google",
+    service: "Bing Webmaster Tools",
+    usage: "Voir comment Bing lit le site. Bing alimente ChatGPT, Copilot et DuckDuckGo.",
+    url: "https://www.bing.com/webmasters",
+    handle: "Connexion avec Google : info@newvalkyria.com",
+    ids: "Site importé de Search Console · IndexNow : fichier public/fb64688e61d4903dfe72bd8d40f74e18.txt",
+    note: "Branché le 9 déc. 2026. IndexNow prévient Bing dès qu'une page change (ne jamais effacer le fichier)."
   },
   {
     id: "instagram",
