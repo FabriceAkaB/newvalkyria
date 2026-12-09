@@ -12,6 +12,16 @@ export const organizationJsonLd = {
   // 1re photo après le logo : toutes les filles de l'académie (JP, 9 déc. 2026).
   image: ["https://www.newvalkyria.com/equipe-new-valkyria.jpg", "https://www.newvalkyria.com/og-image.jpg"],
   email: "info@newvalkyria.com",
+  // Même horaire et même date d'ouverture que la fiche Google (JP, 9 déc. 2026).
+  foundingDate: "2026-04",
+  openingHoursSpecification: [
+    {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+      opens: "09:00",
+      closes: "20:00"
+    }
+  ],
   address: {
     "@type": "PostalAddress",
     addressRegion: "QC",

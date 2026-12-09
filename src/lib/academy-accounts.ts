@@ -37,7 +37,7 @@ export const DEFAULT_ACCOUNTS: AcademyAccount[] = [
     url: "https://business.google.com/locations",
     handle: "Compte Google de JP (celui qui a créé la fiche le 9 déc. 2026)",
     ids: "Fiche : 02321929925688229201\nÉtablissement (lid) : 7261919859552004769",
-    note: "Catégories : Club de soccer (principale), École de sports, Camp d'été. 20 zones (Laurentides, Lanaudière et 18 villes). Sans numéro de téléphone. À faire valider par JP, puis logo et photos (dossier « Fiche Google New Valkyria » du Bureau)."
+    note: "Catégories : Club de soccer (principale), École de sports, Camp d'été. 20 zones (Laurentides, Lanaudière et 18 villes). Ouvert tous les jours de 9 h à 20 h. Ouverture : avril 2026. Sans numéro de téléphone. À faire valider par JP, puis logo et photos (dossier « Fiche Google New Valkyria » du Bureau)."
   },
   {
     id: "google-search-console",
