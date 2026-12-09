@@ -508,6 +508,13 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "tag",
         description: "La charte de New Valkyria au même endroit : couleurs, polices, lettrage Valkyria Rune, la promesse, les règles, le texte de chaque réseau prêt à copier et les images prêtes à déposer.",
         tabs: [{ href: "/admin/contenu/identite", label: "Identité visuelle" }]
+      },
+      {
+        key: "contenu-marchandisage",
+        label: "Marchandisage",
+        icon: "tag",
+        description: "Les articles aux couleurs de New Valkyria, offerts ou vendus, de l'idée à la remise : dessin de chaque article, couleurs de la charte, prochaines étapes.",
+        tabs: [{ href: "/admin/contenu/marchandisage", label: "Marchandisage" }]
       }
     ]
   },
