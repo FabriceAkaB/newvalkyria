@@ -9,7 +9,8 @@ export const organizationJsonLd = {
     "Académie de soccer technique pour joueuses de 8 à 14 ans dans les Laurentides et Lanaudière. Groupes semi-privés, suivi individuel, progression documentée.",
   url: "https://www.newvalkyria.com",
   logo: "https://www.newvalkyria.com/logo-carre.png",
-  image: "https://www.newvalkyria.com/og-image.jpg",
+  // 1re photo après le logo : toutes les filles de l'académie (JP, 9 déc. 2026).
+  image: ["https://www.newvalkyria.com/equipe-new-valkyria.jpg", "https://www.newvalkyria.com/og-image.jpg"],
   email: "info@newvalkyria.com",
   address: {
     "@type": "PostalAddress",
