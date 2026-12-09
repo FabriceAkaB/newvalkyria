@@ -14,6 +14,43 @@ export const CRON_JOBS = {
   arbitres: { label: "Invitation des arbitres (chaque jour)", vercel: ["0 15 * * *"], backup: ["20 15 * * *"], windowMinutes: 600, maxGapHours: 26 }
 } as const;
 
+/** Tout ce que fait chaque tâche automatique, en mots simples (JP, 8 déc. 2026 : « toutes les automatisations stockées
+ *  quelque part »). Affiché dans Communications › Messages et tâches programmés. Une nouvelle automatisation ajoutée
+ *  dans une route api/cron/* s'écrit aussi ici (le test vérifie que chaque tâche a sa liste). */
+export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
+  "mcs-robot": [
+    "Envoie les courriels et les publications MonClubSportif programmés",
+    "Invitations de match aux clubs : relance à 24 h, 2 jours et 4 jours, au 5e jour la plage passe au club suivant, et le cycle recommence tant que personne n'a payé",
+    "Tournois : une place pas payée à la date limite passe à la famille suivante",
+    "Relances des sondages aux familles (2, 5 et 7 jours)",
+    "Accueil des nouvelles familles (30 premiers jours, si activé)",
+    "Courriels refusés rangés pour Aujourd'hui",
+    "Robot MonClubSportif : équipes, invitations, calendrier, photos ; qui est dans quelle équipe (aux 3 heures)",
+    "Présences du jour et du soir lues dans MonClubSportif",
+    "Rappels des tâches confiées (la veille, puis aux 2 jours) et liste du mois le 1er",
+    "Invitations à l'avancé (absences annoncées) et ajout des « oui » dans MonClubSportif",
+    "Demandes de vidéos de progression du jour (tâche cochée toute seule)",
+    "Rappel aux éducateurs de noter les exercices, avis « rapport fini »",
+    "Résumé du jour aux parents à 18 h et message de la semaine (si activé)",
+    "Vidéos Veo rangées et copiées dans notre stockage"
+  ],
+  "charge-installments": ["Prélève les versements dus (programmes et saison)", "Rappel 3 jours avant le 2e versement des programmes garçons", "Versement refusé : lien à la famille pour payer avec une autre carte"],
+  "mandalart-lundi": ["Courriel Mandalart du lundi et instantané de la semaine", "Résumé de la boîte à idées (s'il y en a eu)", "Rappel du bilan de la semaine"],
+  pratiques: [
+    "Filet de sécurité des courriels programmés (8 h et 16 h)",
+    "Éducateurs assignés d'après MonClubSportif ; moins de 2 = tâche et courriel à JP",
+    "Rappel de la veille aux éducateurs (16 h)",
+    "Équipes et capitaines préparés 3 jours d'avance",
+    "Points Valkyria : rappel 21 jours avant la fin de saison, cadeau par défaut après",
+    "Accueil des familles : appel du 7e jour et sondage des 30 jours (tâches)",
+    "Commande des maillots de la saison (tâche 45 jours avant)"
+  ],
+  "presences-educateurs": ["Rappel aux éducateurs d'entrer les présences de leurs pratiques"],
+  "mandalart-report": ["Reporte au lendemain les tâches Mandalart pas faites (sauf celles à date fixe)"],
+  "mcs-sync": ["Relit tout le calendrier de la saison dans MonClubSportif (pratiques données, à venir, annulées)"],
+  arbitres: ["Invite les arbitres aux matchs à venir qui n'en ont pas encore"]
+};
+
 export type CronName = keyof typeof CRON_JOBS;
 export const CRON_NAMES = Object.keys(CRON_JOBS) as CronName[];
 export const cronPath = (name: CronName) => `/api/cron/${name}`;

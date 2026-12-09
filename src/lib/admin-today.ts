@@ -283,6 +283,26 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
     })
   );
 
+  // ── Plages de match du mois en cours et du suivant pas encore vendues (JP, 8 déc. 2026 : la priorité, c'est que
+  //    ces deux mois soient vendus au complet). Une plage sans invitation en cours = à inviter aujourd'hui.
+  const unsold = await import("@/lib/match-invites-repo").then((m) => m.getUnsoldSoon()).catch(() => []);
+  const toInvite = unsold.filter((u) => u.state !== "invitation");
+  sections.push(
+    section({
+      key: "plages-a-vendre",
+      title: "Plages de match à vendre (ce mois-ci et le prochain)",
+      level: toInvite.length ? "orange" : "info",
+      emptyText: unsold.length ? "Chaque plage pas encore vendue a une invitation en cours." : "Ce mois-ci et le prochain sont vendus au complet.",
+      href: "/admin/matchs",
+      hrefLabel: "Vente de matchs",
+      items: toInvite.map((u) => ({
+        title: `${shortDay(`${u.date}T12:00:00Z`)} à ${u.start}${u.double ? " (double cédule)" : ""}`,
+        detail: u.state === "attente" ? "En attente, sans invitation : inviter des clubs" : "Aucun club : inviter des clubs",
+        href: `/admin/matchs#plage-${u.slotId}`
+      }))
+    })
+  );
+
   // ── Commandes boutique / uniformes : chaque article payé et pas encore remis est une priorité du jour (demande de JP) :
   //    quoi (articles, tailles), pour qui, où en est la commande et la prochaine pratique de la joueuse pour le remettre. ──
   {

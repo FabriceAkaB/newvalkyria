@@ -39,4 +39,8 @@ describe("tâches automatiques", () => {
     expect(alerts.find((a) => a.name === "mcs-sync")?.detail).toMatch(/Jamais roulé/);
     expect(cronAlerts([], now, "2026-11-05T15:00:00Z")).toEqual([]);
   });
+  it("chaque tâche automatique dit en mots simples tout ce qu'elle fait (JP, 8 déc. 2026)", async () => {
+    const { CRON_DOES, CRON_NAMES } = await import("@/lib/cron-jobs");
+    for (const n of CRON_NAMES) expect(CRON_DOES[n].length, n).toBeGreaterThan(0);
+  });
 });

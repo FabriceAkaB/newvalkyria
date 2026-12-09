@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
+import { InvitePanel, MonthCoverage } from "@/components/match-invite-panel";
+import type { InviteRow } from "@/lib/match-invites";
 
 import { AdminTopbar } from "@/components/admin-topbar";
 import { effectiveCategories, restrictionLabel, totalsFor, type SlotGender } from "@/lib/match-slots-core";
@@ -88,12 +90,13 @@ function payload(d: Draft, only?: Set<keyof Draft>): Record<string, unknown> {
 
 const EMPTY_BULK: Draft = { format: "", opponent: "", categories: [], allowRequests: true, preferred: "", restrictionNote: "", notes: "", deposit: "", balance: "", location: "", field: "" };
 
-export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; bookings: Booking[]; profiles: MatchTeamProfile[]; requests: (MatchSlotRequest & { slot: MatchSlot; profile: MatchTeamProfile })[]; links: Record<string, MatchLinks>; away?: McsGame[] }; origin: string }) {
+export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; bookings: Booking[]; profiles: MatchTeamProfile[]; requests: (MatchSlotRequest & { slot: MatchSlot; profile: MatchTeamProfile })[]; links: Record<string, MatchLinks>; away?: McsGame[]; invites?: Record<string, InviteRow[]> }; origin: string }) {
   const [data, setData] = useState(initial);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showPast, setShowPast] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  const [inviting, setInviting] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [checked, setChecked] = useState<string[]>([]);
   const [bulk, setBulk] = useState<Draft>(EMPTY_BULK);
@@ -485,6 +488,15 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
               </div>
             )}
 
+            <MonthCoverage
+              slots={data.slots}
+              bookings={data.bookings as any}
+              invites={data.invites ?? {}}
+              onInvite={(id) => {
+                setInviting(id);
+                setTimeout(() => document.getElementById(`plage-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+              }}
+            />
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "860px" }}>
                 <tbody>
@@ -494,7 +506,7 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
                     const open = editing === s.id && draft;
                     return (
                       <Fragment key={s.id}>
-                        <tr style={{ opacity: s.active ? 1 : 0.5 }}>
+                        <tr id={`plage-${s.id}`} style={{ opacity: s.active ? 1 : 0.5 }}>
                           <td style={cell}><input type="checkbox" aria-label="Cocher la plage" checked={checked.includes(s.id)} onChange={(e) => setChecked((prev) => (e.target.checked ? [...prev, s.id] : prev.filter((x) => x !== s.id)))} /></td>
                           <td style={cell}>
                             {new Date(s.slot_date + "T12:00:00").toLocaleDateString("fr-CA", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
@@ -537,10 +549,22 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
                                 {s.on_hold ? "Remettre en vente" : "Mettre en attente"}
                               </button>
                             )}{" "}
+                            {!b && s.slot_date >= today && (
+                              <button className="admin-btn-ghost" style={{ fontSize: "0.66rem", color: (data.invites?.[s.id] ?? []).some((i) => i.status === "envoyee") ? "var(--adm-accent)" : undefined }} disabled={busy} onClick={() => setInviting(inviting === s.id ? null : s.id)}>
+                                {inviting === s.id ? "Fermer les invitations" : (data.invites?.[s.id] ?? []).some((i) => i.status === "envoyee" || i.status === "en-attente") ? "Invitations en cours" : "Inviter des clubs"}
+                              </button>
+                            )}{" "}
                             {s.double_group && <button className="admin-btn-ghost" style={{ fontSize: "0.66rem" }} disabled={busy} onClick={() => confirm("Dissocier cette double cédule ? Les deux plages redeviennent indépendantes.") && call({ action: "slot_unlink_double", slotId: s.id }, "Double cédule dissociée.")}>Dissocier</button>}{" "}
                             {!b && <button className="admin-btn-ghost" style={{ fontSize: "0.66rem", color: "var(--adm-bad)" }} disabled={busy} onClick={() => confirm("Supprimer cette plage ?") && call({ action: "slot_delete", slotId: s.id }, "Plage supprimée.")}>Supprimer</button>}
                           </td>
                         </tr>
+                        {inviting === s.id && (
+                          <tr>
+                            <td colSpan={7} style={{ ...cell, background: "var(--adm-surface)" }}>
+                              <InvitePanel slot={s} profiles={data.profiles as any} bookings={data.bookings as any} invites={data.invites?.[s.id] ?? []} call={call} busy={busy} />
+                            </td>
+                          </tr>
+                        )}
                         {open && draft && (
                           <tr>
                             <td colSpan={7} style={{ ...cell, background: "var(--adm-surface)" }}>

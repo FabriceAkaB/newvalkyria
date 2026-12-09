@@ -1,7 +1,8 @@
 import { ScheduledEmailCancel } from "@/components/scheduled-email-cancel";
 import { requireAdmin } from "@/lib/admin-auth";
 import { CLUB_ID } from "@/lib/club";
-import { CRON_JOBS } from "@/lib/cron-jobs";
+import { CRON_DOES, CRON_JOBS, type CronName } from "@/lib/cron-jobs";
+import { REMINDER_HOURS } from "@/lib/match-invites";
 import { listScheduledCampaigns, type ScheduledCampaign } from "@/lib/scheduled-emails";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -48,8 +49,9 @@ export default async function ScheduledPage() {
   await requireAdmin({ roles: ["admin"] });
   const today = new Date().toLocaleDateString("en-CA", { timeZone: TZ });
   const db = getSupabaseAdminClient() as any;
-  const [{ upcoming, recent }, { data: tasks }] = await Promise.all([
+  const [{ upcoming, recent }, { data: tasks }, { data: invites }] = await Promise.all([
     listScheduledCampaigns(),
+    db.from("match_slot_invites").select("id, org_name, contact_email, sent_at, expires_at, reminders_sent, slot:match_slots(slot_date, start_time)").eq("status", "envoyee").order("expires_at"),
     db.from("team_tasks").select("id, title, due, assignee").eq("club_id", CLUB_ID).in("status", ["a_faire", "en_cours"]).gte("due", today).order("due").limit(80)
   ]);
   const byDay = new Map<string, any[]>();
@@ -84,6 +86,32 @@ export default async function ScheduledPage() {
           </>
         ) : null}
 
+        {(invites ?? []).length ? (
+          <>
+            <h2 className="mda-h" style={{ marginTop: 28 }}>Invitations de match en cours (relances automatiques)</h2>
+            <section className="mda-card-flush">
+              <table className="admin-table">
+                <tbody>
+                  {((invites ?? []) as any[]).map((i) => {
+                    const n = i.reminders_sent as number;
+                    const nextAt = n < REMINDER_HOURS.length ? new Date(new Date(i.sent_at).getTime() + REMINDER_HOURS[n] * 3600_000) : null;
+                    const next = nextAt && nextAt < new Date(i.expires_at) ? `Relance ${n + 1} sur 3 : ${when(nextAt.toISOString())}` : `Passe au club suivant : ${when(i.expires_at)}`;
+                    return (
+                      <tr key={i.id}>
+                        <td style={{ whiteSpace: "nowrap", color: "var(--adm-text-3)", width: 120 }}>{i.slot ? day(String(i.slot.slot_date)) : ""} {i.slot?.start_time ?? ""}</td>
+                        <td style={{ fontSize: "0.8125rem" }}>
+                          {i.org_name} <span style={{ color: "var(--adm-text-3)" }}>· {i.contact_email}</span>
+                        </td>
+                        <td style={{ fontSize: "0.75rem", color: "var(--adm-text-2)" }}>{next}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </section>
+          </>
+        ) : null}
+
         <h2 className="mda-h" style={{ marginTop: 28 }}>Tâches à venir</h2>
         <section className="mda-card-flush">
           <table className="admin-table">
@@ -104,11 +132,18 @@ export default async function ScheduledPage() {
 
         <h2 className="mda-h" style={{ marginTop: 28 }}>Automatisations qui tournent seules</h2>
         <section className="mda-card">
-          <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4, fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>
-            {Object.values(CRON_JOBS).map((j) => (
-              <li key={j.label}>{j.label}</li>
+          <div style={{ display: "grid", gap: 14 }}>
+            {(Object.keys(CRON_JOBS) as CronName[]).map((name) => (
+              <div key={name}>
+                <p style={{ margin: 0, fontWeight: 600, fontSize: "0.875rem", color: "var(--adm-text)" }}>{CRON_JOBS[name].label}</p>
+                <ul style={{ margin: "4px 0 0", paddingLeft: 18, display: "grid", gap: 2, fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>
+                  {CRON_DOES[name].map((d) => (
+                    <li key={d}>{d}</li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         </section>
       </div>
     </div>

@@ -9,6 +9,7 @@ import { jsonError } from "@/lib/http";
 import { slotLinks } from "@/lib/match-links";
 import { areConsecutive, MATCH_FORMAT } from "@/lib/match-slots-core";
 import { cancelBookings, decideSlotRequest, getAllBookings, getAllSlotRequests, getAllTeamProfiles, getBookingsByIds, getSlotsWithAvailability, toEmailSlots } from "@/lib/match-slots-repo";
+import { cancelInvites, createInvites, getUpcomingInvites, previewInvite, refuseInvite } from "@/lib/match-invites-repo";
 import { getAwayMatches } from "@/lib/match-opponents-repo";
 import { getStripeClient } from "@/lib/stripe";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -19,8 +20,8 @@ function db() {
 
 export async function GET() {
   if (!(await isAdminRequest())) return jsonError("Non autorisé", 401);
-  const [slots, bookings, profiles, requests, away] = await Promise.all([getSlotsWithAvailability({ includeInactive: true, includePast: true }), getAllBookings(), getAllTeamProfiles(), getAllSlotRequests(), getAwayMatches().catch(() => [])]);
-  return NextResponse.json({ slots, bookings, profiles, requests, away, links: slotLinks(slots, bookings) });
+  const [slots, bookings, profiles, requests, away, invites] = await Promise.all([getSlotsWithAvailability({ includeInactive: true, includePast: true }), getAllBookings(), getAllTeamProfiles(), getAllSlotRequests(), getAwayMatches().catch(() => []), getUpcomingInvites().catch(() => ({}))]);
+  return NextResponse.json({ slots, bookings, profiles, requests, away, invites, links: slotLinks(slots, bookings) });
 }
 
 /** Convertit les champs d'édition d'une plage (corps de requête) en colonnes — seulement ceux fournis. */
@@ -211,6 +212,24 @@ export async function POST(request: Request) {
           slots: toEmailSlots([booking])
         });
         await db().from("match_slot_bookings").update({ confirmation_sent_at: new Date().toISOString() }).eq("id", booking.id);
+        break;
+      }
+      // Invitations directes des clubs (JP, 8 déc. 2026) : un club à la fois, relances, puis le suivant.
+      case "invites_create": {
+        const r = await createInvites({ slotId: String(body.slotId), orgKeys: Array.isArray(body.orgKeys) ? body.orgKeys.map(String) : [], actor: role === "admin" ? "JP" : "Gérante" });
+        return NextResponse.json({ ok: true, ...r });
+      }
+      case "invite_preview": {
+        const r = await previewInvite(String(body.slotId), String(body.orgKey));
+        if (!r) return jsonError("Ce club n'a pas de courriel : ajoutez-le dans Adversaires.", 404);
+        return NextResponse.json({ ok: true, ...r });
+      }
+      case "invite_refuse": {
+        const result = await refuseInvite(String(body.inviteId), role === "admin" ? "JP" : "Gérante");
+        return NextResponse.json({ ok: true, result });
+      }
+      case "invites_cancel": {
+        await cancelInvites(String(body.slotId), role === "admin" ? "JP" : "Gérante");
         break;
       }
       default:
