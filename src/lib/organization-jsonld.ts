@@ -4,9 +4,9 @@ export const organizationJsonLd = {
   "@type": "SportsOrganization",
   sport: "Soccer",
   name: "New Valkyria",
-  alternateName: "Académie New Valkyria",
+  alternateName: "École de soccer New Valkyria",
   description:
-    "Académie de soccer technique pour joueuses de 8 à 14 ans dans les Laurentides et Lanaudière. Groupes semi-privés, suivi individuel, progression documentée.",
+    "École de soccer 100 % filles pour joueuses de 8 à 14 ans dans les Laurentides et Lanaudière. Groupes semi-privés, suivi individuel, progression documentée.",
   url: "https://www.newvalkyria.com",
   logo: "https://www.newvalkyria.com/logo-carre.png",
   // 1re photo après le logo : toutes les filles de l'académie (JP, 9 déc. 2026).
@@ -29,8 +29,9 @@ export const organizationJsonLd = {
   },
   sameAs: [
     "https://www.instagram.com/newvalkyria_ac",
-    "https://facebook.com/newvalkyria",
-    "https://tiktok.com/@newvalkyria"
+    "https://www.facebook.com/profile.php?id=61578578825876",
+    "https://www.tiktok.com/@newvalkyria",
+    "https://www.youtube.com/@academie_newvalkyria"
   ]
 };
 
