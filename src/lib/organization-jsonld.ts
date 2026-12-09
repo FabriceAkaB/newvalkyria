@@ -6,9 +6,9 @@ export const organizationJsonLd = {
   name: "New Valkyria",
   alternateName: "Académie New Valkyria",
   description:
-    "Académie de soccer technique pour joueuses de 8 à 14 ans dans les Laurentides. Groupes semi-privés, suivi individuel, progression documentée.",
+    "Académie de soccer technique pour joueuses de 8 à 14 ans dans les Laurentides et Lanaudière. Groupes semi-privés, suivi individuel, progression documentée.",
   url: "https://www.newvalkyria.com",
-  logo: "https://www.newvalkyria.com/logo.png",
+  logo: "https://www.newvalkyria.com/logo-carre.png",
   image: "https://www.newvalkyria.com/og-image.jpg",
   email: "info@newvalkyria.com",
   address: {
@@ -16,10 +16,12 @@ export const organizationJsonLd = {
     addressRegion: "QC",
     addressCountry: "CA"
   },
-  areaServed: ["Terrebonne", "Sainte-Thérèse", "Prévost", "Rosemère"].map((name) => ({
-    "@type": "City",
-    name
-  })),
+  // Toutes les Laurentides et Lanaudière (JP, 9 déc. 2026), avec les villes où l'on joue.
+  areaServed: [
+    { "@type": "AdministrativeArea", name: "Laurentides, Québec" },
+    { "@type": "AdministrativeArea", name: "Lanaudière, Québec" },
+    ...["Terrebonne", "Mascouche", "Repentigny", "Saint-Jérôme", "Mirabel", "Blainville", "Boisbriand", "Sainte-Thérèse", "Rosemère", "Lorraine", "Bois-des-Filion", "Sainte-Anne-des-Plaines", "Saint-Eustache", "Deux-Montagnes", "Prévost", "Saint-Colomban", "Joliette", "L'Assomption"].map((name) => ({ "@type": "City", name }))
+  ],
   founder: {
     "@type": "Person",
     name: "Jean-Paul Aka Boidi"
