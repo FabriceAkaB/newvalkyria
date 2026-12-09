@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { jsonError } from "@/lib/http";
 import { getRequestOrigin } from "@/lib/request-origin";
-import { fullGroupsForOffer, getOfferByToken, isOfferExpired } from "@/lib/special-offers";
+import { alreadyPaidPlayers, fullGroupsForOffer, getOfferByToken, isOfferExpired } from "@/lib/special-offers";
 import { getStripeClient } from "@/lib/stripe";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +14,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
   if (!offer) return jsonError("Offre introuvable.", 404);
   if (offer.paid_at) return jsonError("Cette offre a déjà été payée. Merci !", 409);
   if (isOfferExpired(offer)) return jsonError("Cette offre est expirée.", 410);
+  const paid = await alreadyPaidPlayers(offer);
+  if (paid.length) return jsonError(`${paid.join(" et ")} ${paid.length > 1 ? "sont déjà inscrites" : "est déjà inscrite"} : rien de plus à payer. Merci !`, 409);
   const full = await fullGroupsForOffer(offer);
   if (full.length) return jsonError(`Désolé, ce groupe est maintenant complet (${full.join(", ")}). Écrivez-nous à info@newvalkyria.com : nous vous proposerons une autre option.`, 409);
 

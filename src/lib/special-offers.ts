@@ -47,6 +47,16 @@ export async function markOfferPaid(token: string, sessionId: string, paymentInt
     .eq("token", token);
 }
 
+/** Joueuses de l'offre déjà inscrites et payées (ex. la famille a payé l'autre version de l'offre, avec ou sans sac) :
+ *  l'offre ne se paie plus, pour qu'une famille ne paie jamais deux fois la même place. */
+export async function alreadyPaidPlayers(offer: Pick<SpecialOffer, "registrations">): Promise<string[]> {
+  const ids = offer.registrations.map((r) => r.registrationId).filter(Boolean);
+  if (!ids.length) return [];
+  const { data } = await db().from("registrations").select("id").in("id", ids).eq("status", "paid");
+  const paid = new Set(((data ?? []) as any[]).map((r) => r.id));
+  return offer.registrations.filter((r) => paid.has(r.registrationId)).map((r) => r.playerName);
+}
+
 /** Groupes de l'offre qui n'ont plus assez de places (inscriptions payées seulement),
  *  pour ne jamais vendre plus de places qu'un groupe en contient. */
 export async function fullGroupsForOffer(offer: Pick<SpecialOffer, "registrations">): Promise<string[]> {

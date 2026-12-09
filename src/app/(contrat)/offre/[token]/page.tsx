@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { SpecialOfferPay } from "@/components/special-offer-pay";
-import { fullGroupsForOffer, getOfferByToken, isOfferExpired } from "@/lib/special-offers";
+import { alreadyPaidPlayers, fullGroupsForOffer, getOfferByToken, isOfferExpired } from "@/lib/special-offers";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,8 @@ export default async function SpecialOfferPage({ params, searchParams }: { param
     );
   }
 
-  if (offer.paid_at || merci) {
+  const paidElsewhere = offer.paid_at || merci ? [] : await alreadyPaidPlayers(offer);
+  if (offer.paid_at || merci || paidElsewhere.length) {
     return (
       <div style={card}>
         <h1 style={{ fontSize: "1.5rem", fontWeight: 800, margin: 0 }}>✓ Merci, c&apos;est confirmé !</h1>
