@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Container } from "@/components/container";
+import { FamilyMaintenancePage } from "@/components/family-maintenance";
 import { ChampionTitles } from "@/components/family-champion-titles";
 import { getGirlPhotos } from "@/lib/family-photos";
+import { getFamilyMaintenance } from "@/lib/family-maintenance-repo";
 import { requireParentUserId } from "@/lib/parent-auth";
 import { getFamilyRegistrations } from "@/lib/parent-repo";
 import { getChampionTitles } from "@/lib/player-points-repo";
@@ -15,6 +17,7 @@ export const dynamic = "force-dynamic";
  *  connectée, le plus récent en haut. Ouvert depuis l'Accueil ; seulement les inscriptions de cette famille. */
 export default async function ChampionnePage() {
   const userId = await requireParentUserId();
+  if ((await getFamilyMaintenance()).has("points")) return <FamilyMaintenancePage section="points" />;
   const family = await getFamilyRegistrations(userId);
   const ids = family.map((f) => f.registrationId);
   const [titles, photos] = await Promise.all([getChampionTitles(ids), getGirlPhotos(ids).catch(() => new Map<string, string>())]);

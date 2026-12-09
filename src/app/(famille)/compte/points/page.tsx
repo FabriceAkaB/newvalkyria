@@ -3,11 +3,13 @@ import { ChevronRight, Trophy } from "lucide-react";
 import Link from "next/link";
 
 import { Container } from "@/components/container";
+import { FamilyMaintenancePage } from "@/components/family-maintenance";
 import { GirlPointsCard } from "@/components/family-champions";
 import { ChampionKindIcon, RewardKindIcon } from "@/components/family-icons";
 import { RewardRequestButton } from "@/components/family-reward-button";
 import { timesLabel } from "@/lib/champion-titles";
 import { getGirlPhotos } from "@/lib/family-photos";
+import { getFamilyMaintenance } from "@/lib/family-maintenance-repo";
 import { requireParentUserId } from "@/lib/parent-auth";
 import { getFamilyRegistrations } from "@/lib/parent-repo";
 import { frDay, progressOf, renewalLock, REWARD_KINDS } from "@/lib/player-points";
@@ -28,6 +30,7 @@ const money = (c: number | null) => (c ? (c / 100).toLocaleString("fr-CA", { sty
  *  rabais en boutique, crédit sur la prochaine saison), ses demandes, et comment gagner des points. */
 export default async function PointsPage() {
   const userId = await requireParentUserId();
+  if ((await getFamilyMaintenance()).has("points")) return <FamilyMaintenancePage section="points" />;
   const family = await getFamilyRegistrations(userId);
   const ids = family.map((f) => f.registrationId);
   const [rules, rewards, summaries, requests, histories, photos] = await Promise.all([

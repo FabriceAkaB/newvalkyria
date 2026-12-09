@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { Container } from "@/components/container";
+import { FamilyMaintenancePage } from "@/components/family-maintenance";
 import { EmailCheckBanner } from "@/components/email-check-banner";
 import { LabDayToggle } from "@/components/family-lab-day";
 import { dailyChallenge, monthRate, monthTrack, streakOf } from "@/lib/lab-progress-core";
+import { getFamilyMaintenance } from "@/lib/family-maintenance-repo";
 import { requireParentUserId } from "@/lib/parent-auth";
 import { getVerifiedParentEmail } from "@/lib/parent-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -19,6 +21,7 @@ export const dynamic = "force-dynamic";
  *  éducatrice. L'envoi des vidéos reste sur le lien personnel de la famille (/lab/[jeton]). */
 export default async function ParentLabPage() {
   const userId = await requireParentUserId();
+  if ((await getFamilyMaintenance()).has("lab")) return <FamilyMaintenancePage section="lab" />;
   const email = await getVerifiedParentEmail(userId);
   let access = email ? await getAccessByEmail(email) : null;
   if (email && !access) {
