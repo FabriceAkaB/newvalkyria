@@ -64,16 +64,16 @@ export function MainNav() {
   return (
     <>
       {/* ── Desktop nav ── */}
-      <nav className="hidden gap-6 md:order-2 md:flex" aria-label="Navigation principale">
+      <nav className="hidden gap-4 md:order-2 md:mx-4 md:flex lg:gap-6" aria-label="Navigation principale">
         {navItems.map((item) => {
           const active = pathname === item.href;
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`text-sm font-bold uppercase tracking-[0.16em] transition ${
+              className={`whitespace-nowrap text-xs font-bold uppercase tracking-[0.12em] transition lg:text-sm lg:tracking-[0.16em] ${
                 active ? "text-accent" : "text-white/80 hover:text-white"
-              }${item.href === "/entraineur" ? " hidden xl:inline" : ""}`}
+              }${item.href === "/entraineur" ? " hidden xl:inline" : item.href === "/" || item.href === "/boutique" ? " hidden lg:inline" : ""}`}
             >
               {item.label}
             </Link>

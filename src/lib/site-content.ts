@@ -2,6 +2,7 @@ import type { CoachProfile, FAQItem, MethodSection, ProgramOffer, Testimonial } 
 
 export const navItems = [
   { href: "/", label: "Accueil" },
+  { href: "/inscription/essai", label: "Essai gratuit" },
   { href: "/methode", label: "Méthode" },
   { href: "/equipe", label: "À propos" },
   { href: "/boutique", label: "Boutique" },

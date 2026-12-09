@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin", "/admin/", "/api/", "/prive/", "/compte/"]
+        disallow: ["/admin", "/admin/", "/api/", "/prive/", "/compte/", "/entraineur", "/borne/", "/contrat/", "/offre/", "/partenariat/", "/essai/", "/invitation/", "/entrevue/", "/tache/", "/lab/", "/sondage/", "/paiement/", "/remise/", "/arbitres/", "/confirmation"]
       }
     ],
     sitemap: "https://www.newvalkyria.com/sitemap.xml"

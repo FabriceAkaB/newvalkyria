@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   description:
     "Académie de coaching soccer féminin dans les Laurentides. Programme saison semi-privé, suivi technique, discipline et progression visible.",
   metadataBase: new URL("https://www.newvalkyria.com"),
-  alternates: { canonical: "/" },
+  // Pas de canonique ici : chaque page publique déclare la sienne (sinon Google voit toutes les pages comme des copies de l'accueil).
   openGraph: {
     title: "New Valkyria",
     description: "Former des joueuses plus techniques, intelligentes et confiantes.",

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -70,6 +71,13 @@ const parentReviews = [
     detail: "Support · Développement · Impact humain",
   },
 ];
+
+export const metadata: Metadata = {
+  title: "New Valkyria | Académie de soccer féminin, Laurentides · Essai gratuit",
+  description:
+    "Académie de soccer 100 % filles dans les Laurentides (Terrebonne, Sainte-Thérèse, Prévost, Rosemère) : groupes semi-privés, ballon au pied dès la 1re minute, progression suivie. Faites un essai gratuit.",
+  alternates: { canonical: "/" }
+};
 
 export default function HomePage() {
   return (

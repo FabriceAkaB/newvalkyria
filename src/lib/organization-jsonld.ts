@@ -1,7 +1,8 @@
 /** Données structurées de l'académie (SEO) — injectées seulement sur les pages publiques du site principal. */
 export const organizationJsonLd = {
   "@context": "https://schema.org",
-  "@type": "SportsActivityLocation",
+  "@type": "SportsOrganization",
+  sport: "Soccer",
   name: "New Valkyria",
   alternateName: "Académie New Valkyria",
   description:
@@ -21,7 +22,7 @@ export const organizationJsonLd = {
   })),
   founder: {
     "@type": "Person",
-    name: "Michel Aka"
+    name: "Jean-Paul Aka Boidi"
   },
   sameAs: [
     "https://www.instagram.com/newvalkyria_ac",
@@ -30,3 +31,12 @@ export const organizationJsonLd = {
   ]
 };
 
+
+/** Nom du site montré par Google au-dessus du résultat (« New Valkyria » plutôt que l'adresse). */
+export const websiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "New Valkyria",
+  alternateName: ["Académie New Valkyria", "newvalkyria.com"],
+  url: "https://www.newvalkyria.com/"
+};

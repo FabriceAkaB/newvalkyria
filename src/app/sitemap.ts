@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // Pages publiques que Google doit trouver (pas /confirmation : page de fin de paiement, sans intérêt pour la recherche).
 const pages = [
   "",
-  "/inscription",
   "/inscription/essai",
+  "/inscription",
   "/sport-etudes",
   "/programmes/intensif-garcons",
   "/programmes/privilege-valkyria",
@@ -23,6 +23,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     url: `${base}${path}`,
     lastModified: new Date(),
     changeFrequency: path === "" ? "weekly" : "monthly",
-    priority: path === "" ? 1 : 0.7
+    priority: path === "" ? 1 : path === "/inscription/essai" ? 0.9 : 0.7
   }));
 }

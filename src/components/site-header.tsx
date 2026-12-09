@@ -73,8 +73,8 @@ export function SiteHeader() {
             href="/inscription"
             className="order-2 md:order-3 inline-flex shrink-0 items-center whitespace-nowrap rounded-full md:rounded-lg bg-accent px-3.5 py-2 md:px-5 md:py-2.5 text-[10px] md:text-xs font-bold uppercase tracking-[0.06em] md:tracking-[0.14em] text-ink transition hover:bg-accent-soft"
           >
-            <span className="md:hidden">Réserver</span>
-            <span className="hidden md:inline">Réserver une place</span>
+            <span className="lg:hidden">Réserver</span>
+            <span className="hidden lg:inline">Réserver une place</span>
           </Link>
         </div>
       </div>
