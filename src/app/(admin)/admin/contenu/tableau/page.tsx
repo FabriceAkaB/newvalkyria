@@ -217,8 +217,16 @@ export default async function TableauPage() {
           {connected.length ? <RefreshButton /> : null}
         </header>
 
+        <nav className="sb-jump" aria-label="Aller à">
+          <a href="#reels">Vue d&apos;ensemble</a>
+          <a href="#futurs">Mes futurs posts</a>
+          <a href="#statistiques">Mes statistiques</a>
+          <a href="#winners">Reels winners</a>
+          <Link href="/admin/contenu/tableau/publications">Mes publications</Link>
+        </nav>
+
         <section className="sb-kpis" aria-label="Les grands chiffres">
-          <div className="sb-kpi">
+          <div className="sb-kpi sb-tone-accent">
             <p className="sb-kpi-label">Abonnés (4 réseaux)</p>
             <p className="sb-kpi-value">{fmtInt(followers.total)}</p>
             <p className="sb-kpi-sub">
@@ -237,7 +245,7 @@ export default async function TableauPage() {
               )}
             </p>
           </div>
-          <div className="sb-kpi">
+          <div className="sb-kpi sb-tone-warn">
             <p className="sb-kpi-label">Vues de tes vidéos</p>
             <p className="sb-kpi-value">{fmtInt(head.views)}</p>
             <p className="sb-kpi-sub">
@@ -246,7 +254,7 @@ export default async function TableauPage() {
                 : "Aucune vidéo lue pour l'instant"}
             </p>
           </div>
-          <div className="sb-kpi">
+          <div className="sb-kpi sb-tone-good">
             <p className="sb-kpi-label">Temps regardé</p>
             <p className="sb-kpi-value">{formatWatch(watched.watchSeconds)}</p>
             <p className="sb-kpi-sub">
@@ -255,7 +263,7 @@ export default async function TableauPage() {
                 : "Instagram, Facebook et YouTube le donnent"}
             </p>
           </div>
-          <div className="sb-kpi">
+          <div className="sb-kpi sb-tone-info">
             <p className="sb-kpi-label">Enregistrements</p>
             <p className="sb-kpi-value">{fmtInt(head.saves)}</p>
             <p className="sb-kpi-sub">
@@ -264,7 +272,7 @@ export default async function TableauPage() {
                 : "Instagram les donne ; TikTok et YouTube non"}
             </p>
           </div>
-          <div className="sb-kpi">
+          <div className="sb-kpi sb-kpi-record">
             <p className="sb-kpi-label">Ton record</p>
             <p className="sb-kpi-value">
               {head.record ? fmtInt(head.record.views) : "—"}
@@ -277,63 +285,123 @@ export default async function TableauPage() {
           </div>
         </section>
 
-        <section className="sb-card">
-          <div className="sb-card-head">
-            <h2>Tes reels qui marchent le mieux</h2>
-            <Link href="/admin/contenu/tableau/publications?tri=vues&type=video">Toutes les publications →</Link>
-          </div>
-          {best.length ? (
-            <div className="sb-reels">
-              {best.map(({ post: p, retention, timesNormal }) => (
-                <a
-                  key={p.id}
-                  className="sb-reel"
-                  href={p.url ?? undefined}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <div className="sb-thumb">
-                    {p.thumbnail_url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={p.thumbnail_url}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="sb-thumb-none">{postTitle(p)}</div>
-                    )}
-                    {retention !== null ? (
-                      <span className="sb-pill">{pct(retention)} restent</span>
-                    ) : timesNormal !== null && timesNormal >= 1.5 ? (
-                      <span className="sb-pill">{times(timesNormal)}</span>
-                    ) : null}
-                    <span className="sb-views">{fmtInt(p.views)} vues</span>
-                  </div>
-                  <div className="sb-reel-meta">
-                    <strong>{networkLabel(p.network)}</strong> ·{" "}
-                    {shortDate(p.posted_on)}
-                    {p.avg_watch_seconds
-                      ? ` · regardé ${secs(p.avg_watch_seconds)}`
-                      : ""}
-                    <br />
-                    {postTitle(p)}
-                  </div>
-                </a>
-              ))}
-            </div>
-          ) : (
-            <p className="sb-empty">
-              Tes meilleures vidéos apparaîtront ici avec leurs vues, le % de
-              gens qui restent et la date, dès que les premières publications
-              sont lues (premières publications : lundi).
-            </p>
-          )}
-        </section>
-
         <div className="sb-grid">
-          <section className="sb-card">
+          <section className="sb-card" id="reels">
+            <div className="sb-card-head">
+              <h2>Tes reels qui marchent le mieux</h2>
+              <Link href="/admin/contenu/tableau/publications?tri=vues&type=video">Toutes les publications →</Link>
+            </div>
+            {best.length ? (
+              <div className="sb-reels">
+                {best.map(({ post: p, retention, timesNormal }) => (
+                  <a
+                    key={p.id}
+                    className="sb-reel"
+                    href={p.url ?? undefined}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <div className="sb-thumb">
+                      {p.thumbnail_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={p.thumbnail_url}
+                          alt=""
+                          referrerPolicy="no-referrer"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="sb-thumb-none">{postTitle(p)}</div>
+                      )}
+                      {retention !== null ? (
+                        <span className="sb-pill">{pct(retention)} restent</span>
+                      ) : timesNormal !== null && timesNormal >= 1.5 ? (
+                        <span className="sb-pill">{times(timesNormal)}</span>
+                      ) : null}
+                      <span className="sb-views">{fmtInt(p.views)} vues</span>
+                    </div>
+                    <div className="sb-reel-meta">
+                      <strong>{networkLabel(p.network)}</strong> ·{" "}
+                      {shortDate(p.posted_on)}
+                      {p.avg_watch_seconds
+                        ? ` · regardé ${secs(p.avg_watch_seconds)}`
+                        : ""}
+                      <br />
+                      {postTitle(p)}
+                    </div>
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <p className="sb-empty">
+                Tes meilleures vidéos apparaîtront ici avec leurs vues, le % de
+                gens qui restent et la date, dès que les premières publications
+                sont lues (premières publications : lundi).
+              </p>
+            )}
+          </section>
+
+          <section className="sb-card" id="autres">
+            <div className="sb-card-head">
+              <h2>Ce qui cartonne chez les autres</h2>
+              <span className="sb-muted">
+                {d.references.at
+                  ? `Lu le ${atTime(d.references.at)}`
+                  : "Instagram"}
+              </span>
+            </div>
+            {hits.length ? (
+              <ul className="sb-list" style={{ marginBottom: 14 }}>
+                {hits.map((h) => (
+                  <li key={h.id} className="sb-hit">
+                    <span className="sb-times">
+                      {h.times >= 10
+                        ? Math.round(h.times)
+                        : h.times.toFixed(1).replace(".", ",")}
+                      ×
+                    </span>
+                    <span>
+                      <a
+                        className="sb-link"
+                        href={h.permalink ?? undefined}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        @{h.username} · {h.mediaType}
+                      </a>
+                      <span className="sb-sub" style={{ display: "block" }}>
+                        {fmtInt(h.value)}{" "}
+                        {h.metric === "views" ? "vues" : "J'aime"} (sa normale :{" "}
+                        {fmtInt(h.normal)})
+                        {h.postedAt
+                          ? ` · ${shortDate(h.postedAt.slice(0, 10))}`
+                          : ""}
+                      </span>
+                      <span
+                        style={{
+                          display: "block",
+                          fontSize: 13,
+                          color: "var(--adm-text-2)",
+                        }}
+                      >
+                        {postTitle({ caption: h.caption })}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="sb-empty" style={{ marginBottom: 14 }}>
+                Les publications des comptes suivis qui font au moins 2 fois
+                leur normale (leur médiane) ressortiront ici. Lues par Instagram
+                une fois Instagram branché ; seuls les comptes professionnels
+                publics se lisent.
+              </p>
+            )}
+            <ReferencesForm usernames={d.references.usernames} />
+          </section>
+
+          <section className="sb-card sb-tone-warn" id="abonnes">
             <div className="sb-card-head">
               <h2>Abonnés gagnés par jour</h2>
               <span className="sb-muted">30 derniers jours, 4 réseaux</span>
@@ -369,7 +437,7 @@ export default async function TableauPage() {
             )}
           </section>
 
-          <section className="sb-card">
+          <section className="sb-card sb-tone-accent" id="test">
             <div className="sb-card-head">
               <h2>Ton prochain test</h2>
               <Link href="/admin/contenu/calendrier">Calendrier →</Link>
@@ -435,102 +503,9 @@ export default async function TableauPage() {
               </p>
             ) : null}
           </section>
-
-          <section className="sb-card">
-            <div className="sb-card-head">
-              <h2>Ce qui cartonne chez les autres</h2>
-              <span className="sb-muted">
-                {d.references.at
-                  ? `Lu le ${atTime(d.references.at)}`
-                  : "Instagram"}
-              </span>
-            </div>
-            {hits.length ? (
-              <ul className="sb-list" style={{ marginBottom: 14 }}>
-                {hits.map((h) => (
-                  <li key={h.id} className="sb-hit">
-                    <span className="sb-times">
-                      {h.times >= 10
-                        ? Math.round(h.times)
-                        : h.times.toFixed(1).replace(".", ",")}
-                      ×
-                    </span>
-                    <span>
-                      <a
-                        className="sb-link"
-                        href={h.permalink ?? undefined}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        @{h.username} · {h.mediaType}
-                      </a>
-                      <span className="sb-sub" style={{ display: "block" }}>
-                        {fmtInt(h.value)}{" "}
-                        {h.metric === "views" ? "vues" : "J'aime"} (sa normale :{" "}
-                        {fmtInt(h.normal)})
-                        {h.postedAt
-                          ? ` · ${shortDate(h.postedAt.slice(0, 10))}`
-                          : ""}
-                      </span>
-                      <span
-                        style={{
-                          display: "block",
-                          fontSize: 13,
-                          color: "var(--adm-text-2)",
-                        }}
-                      >
-                        {postTitle({ caption: h.caption })}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="sb-empty" style={{ marginBottom: 14 }}>
-                Les publications des comptes suivis qui font au moins 2 fois
-                leur normale (leur médiane) ressortiront ici. Lues par Instagram
-                une fois Instagram branché ; seuls les comptes professionnels
-                publics se lisent.
-              </p>
-            )}
-            <ReferencesForm usernames={d.references.usernames} />
-          </section>
-
-          <section className="sb-card">
-            <div className="sb-card-head">
-              <h2>Mes futurs posts</h2>
-              <Link href="/admin/contenu/calendrier">Tout le calendrier →</Link>
-            </div>
-            {days.length ? (
-              <div className="sb-days">
-                {days.map((day) => (
-                  <div key={day}>
-                    <p className="sb-day">{longDate(day)}</p>
-                    <ul className="sb-list">
-                      {upcoming
-                        .filter((r) => r.publishOn === day)
-                        .map((r) => (
-                          <li key={r.id}>
-                            <span>{r.title}</span>
-                            <span className="sb-sub">
-                              {r.funnel ? `${funnelLabel(r.funnel)} · ` : ""}«{" "}
-                              {r.hook} »
-                            </span>
-                          </li>
-                        ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="sb-empty">
-                Rien de planifié dans les 3 prochains jours.
-              </p>
-            )}
-          </section>
         </div>
 
-        <section className="sb-card">
+        <section className="sb-card" id="statistiques">
           <div className="sb-card-head">
             <h2>Mes statistiques</h2>
             <span className="sb-muted">
@@ -597,52 +572,87 @@ export default async function TableauPage() {
           </p>
         </section>
 
-        <section className="sb-card">
-          <div className="sb-card-head">
-            <h2>Reels winners</h2>
-            <span className="sb-muted">
-              Le crochet qui a le mieux retenu chaque semaine (rétention, sinon
-              vues)
-            </span>
-          </div>
-          {thisWeek.ranked.length ? (
-            <>
-              <p className="sb-day">Cette semaine, en cours</p>
-              <ul className="sb-list" style={{ marginBottom: 12 }}>
-                {thisWeek.ranked.slice(0, 3).map((r, i) => (
-                  <li key={r.row.id}>
+        <div className="sb-grid">
+          <section className="sb-card" id="futurs">
+            <div className="sb-card-head">
+              <h2>Mes futurs posts</h2>
+              <Link href="/admin/contenu/calendrier">Tout le calendrier →</Link>
+            </div>
+            {days.length ? (
+              <div className="sb-days">
+                {days.map((day) => (
+                  <div key={day}>
+                    <p className="sb-day">{longDate(day)}</p>
+                    <ul className="sb-list">
+                      {upcoming
+                        .filter((r) => r.publishOn === day)
+                        .map((r) => (
+                          <li key={r.id}>
+                            <span>{r.title}</span>
+                            <span className="sb-sub">
+                              {r.funnel ? `${funnelLabel(r.funnel)} · ` : ""}«{" "}
+                              {r.hook} »
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="sb-empty">
+                Rien de planifié dans les 3 prochains jours.
+              </p>
+            )}
+          </section>
+
+          <section className="sb-card" id="winners">
+            <div className="sb-card-head">
+              <h2>Reels winners</h2>
+              <span className="sb-muted">
+                Le crochet qui a le mieux retenu chaque semaine (rétention, sinon
+                vues)
+              </span>
+            </div>
+            {thisWeek.ranked.length ? (
+              <>
+                <p className="sb-day">Cette semaine, en cours</p>
+                <ul className="sb-list" style={{ marginBottom: 12 }}>
+                  {thisWeek.ranked.slice(0, 3).map((r, i) => (
+                    <li key={r.row.id}>
+                      <span>
+                        {i + 1}. « {r.row.hook} »
+                      </span>
+                      <span className="sb-sub">{scoreLabel(r, thisWeek.by)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            {history.length ? (
+              <ul className="sb-list">
+                {history.map((h) => (
+                  <li key={h.monday}>
                     <span>
-                      {i + 1}. « {r.row.hook} »
+                      Semaine du {shortDate(h.monday)} : « {h.winner.row.hook} »
                     </span>
-                    <span className="sb-sub">{scoreLabel(r, thisWeek.by)}</span>
+                    <span className="sb-sub">
+                      {scoreLabel(h.winner, h.by)} · {h.tests} tests ·{" "}
+                      {h.winner.row.title.replace(/ \(version.*$/, "")}
+                    </span>
                   </li>
                 ))}
               </ul>
-            </>
-          ) : null}
-          {history.length ? (
-            <ul className="sb-list">
-              {history.map((h) => (
-                <li key={h.monday}>
-                  <span>
-                    Semaine du {shortDate(h.monday)} : « {h.winner.row.hook} »
-                  </span>
-                  <span className="sb-sub">
-                    {scoreLabel(h.winner, h.by)} · {h.tests} tests ·{" "}
-                    {h.winner.row.title.replace(/ \(version.*$/, "")}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="sb-empty">
-              Chaque lundi, le crochet gagnant de la semaine s&apos;ajoute ici
-              avec ses vraies vues. Il faut que les publications soient reliées
-              au calendrier (toutes seules quand le crochet est dans la légende,
-              sinon juste en dessous).
-            </p>
-          )}
-        </section>
+            ) : (
+              <p className="sb-empty">
+                Chaque lundi, le crochet gagnant de la semaine s&apos;ajoute ici
+                avec ses vraies vues. Il faut que les publications soient reliées
+                au calendrier (toutes seules quand le crochet est dans la légende,
+                sinon juste en dessous).
+              </p>
+            )}
+          </section>
+        </div>
 
         {toLink.length ? (
           <section className="sb-card" id="relier">

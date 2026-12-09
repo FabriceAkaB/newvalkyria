@@ -90,7 +90,34 @@
 .sb-pub-stats { display: grid; grid-template-columns: repeat(4, minmax(78px, auto)); gap: 4px 16px; font-size: 12px; color: var(--adm-text-3); text-align: right; }
 .sb-pub-stats strong { display: block; font-size: 14.5px; color: var(--adm-text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .sb-pub-body { padding: 4px 4px 16px 66px; }
+/* Couleurs du « Hook Board » (JP, 9 déc. 2026) : grandes cases pastel, toujours par les jetons (jour et nuit). */
+.sb-kpis .sb-kpi { border: 0; border-radius: 16px; padding: 18px 20px 20px; }
+.sb-kpi.sb-tone-accent, .sb-card.sb-tone-accent { background: var(--adm-accent-soft); }
+.sb-kpi.sb-tone-warn, .sb-card.sb-tone-warn { background: var(--adm-warn-soft); }
+.sb-kpi.sb-tone-good, .sb-card.sb-tone-good { background: var(--adm-good-soft); }
+.sb-kpi.sb-tone-info, .sb-card.sb-tone-info { background: var(--adm-info-soft); }
+.sb-card.sb-tone-accent, .sb-card.sb-tone-warn { border-color: transparent; }
+.sb-kpis .sb-kpi-value { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 8px 0 4px; }
+.sb-kpis .sb-kpi-label { font-weight: 600; color: var(--adm-text-2); }
+.sb-kpis .sb-kpi.sb-kpi-record { background: var(--adm-surface); box-shadow: inset 0 0 0 2px var(--adm-accent); }
+.sb-kpi.sb-kpi-record .sb-kpi-value { color: var(--adm-accent-strong); }
+.sb-tone-accent .sb-card-head h2, .sb-tone-warn .sb-card-head h2 { font-size: 18px; }
+.sb-tone-accent .sb-bar, .sb-tone-warn .sb-bar { background: var(--adm-accent); }
+.sb-tone-warn .sb-bar[data-empty="true"] { background: var(--adm-border); }
+.sb-tone-accent .sb-callout { background: var(--adm-surface); }
+.sb-jump { display: flex; gap: 6px; flex-wrap: wrap; margin-top: -4px; }
+.sb-jump a { font-size: 13px; color: var(--adm-text-2); text-decoration: none; padding: 6px 12px; border-radius: 999px; background: var(--adm-surface); border: 1px solid var(--adm-line); }
+.sb-jump a:hover { color: var(--adm-text); background: var(--adm-hover); }
+.sb .sb-card { border-radius: 16px; }
+.sb section[id] { scroll-margin-top: 16px; }
+.sb-grid .sb-reels { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 36px) / 4); overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; }
 @media (max-width: 640px) {
+  .sb-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sb-kpis .sb-kpi { padding: 14px 14px 16px; }
+  .sb-kpis .sb-kpi-value { font-size: 26px; }
+  .sb-kpis .sb-kpi-record { grid-column: 1 / -1; }
+  .sb-jump { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sb-jump a { flex: none; }
   .sb-pub summary { grid-template-columns: 44px minmax(0, 1fr); }
   .sb-pub-thumb { width: 44px; }
   .sb-pub-stats { grid-column: 1 / -1; grid-template-columns: repeat(2, 1fr); text-align: left; }
@@ -100,4 +127,5 @@
   .sb-head h1 { font-size: 26px; }
   .sb-form { grid-template-columns: 1fr; }
   .sb-reels { grid-template-columns: repeat(2, 1fr); }
+  .sb-grid .sb-reels { grid-auto-columns: calc((100% - 12px) / 2.3); }
 }
