@@ -54,8 +54,8 @@ export const DEFAULT_ACCOUNTS: AcademyAccount[] = [
     group: "reseaux",
     service: "Instagram",
     usage: "Compte principal de l'académie.",
-    url: "https://www.instagram.com/newvalkyria_ac",
-    handle: "@newvalkyria_ac",
+    url: "https://www.instagram.com/new_valkyria",
+    handle: "@new_valkyria",
     ids: "",
     note: ""
   },

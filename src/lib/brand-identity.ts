@@ -104,7 +104,7 @@ export const ACCOUNT_KITS: BrandAccountKit[] = [
   {
     id: "instagram",
     service: "Instagram",
-    url: "https://www.instagram.com/newvalkyria_ac",
+    url: "https://www.instagram.com/new_valkyria",
     link: essai("instagram"),
     fields: [
       { label: "Nom (cherché par Instagram)", value: "New Valkyria | Soccer filles", limit: 64 },
@@ -151,7 +151,7 @@ export const ACCOUNT_KITS: BrandAccountKit[] = [
           "Votre fille plus confiante avec le ballon. New Valkyria est une école de soccer 100 % filles pour les joueuses de 8 à 14 ans dans les Laurentides et Lanaudière (Sainte-Thérèse, Prévost, Terrebonne). Ici : nos pratiques, nos matchs, les progrès de nos joueuses et des conseils aux parents. Petits groupes (un éducateur pour 6 à 8 joueuses), ballon au pied dès la première minute, bulletin de progression deux fois par saison. Votre fille peut faire un essai gratuit avec son groupe d'âge, sans engagement : lien ci-dessous.",
         limit: 1000
       },
-      { label: "Liens", value: `Essai gratuit : ${essai("youtube")}\nSite : ${SITE}\nInstagram : https://www.instagram.com/newvalkyria_ac` },
+      { label: "Liens", value: `Essai gratuit : ${essai("youtube")}\nSite : ${SITE}\nInstagram : https://www.instagram.com/new_valkyria` },
       { label: "Mots-clés de la chaîne", value: "soccer pour filles, école de soccer, soccer féminin, Sainte-Thérèse, Prévost, Terrebonne, Laurentides, Lanaudière, ball mastery, New Valkyria" }
     ],
     extras: [
