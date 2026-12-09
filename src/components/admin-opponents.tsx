@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Archive, ArchiveRestore, ImagePlus, Plus, Trash2 } from "lucide-react";
 
-import { categoryLabel, type Opponent } from "@/lib/match-opponents";
+import { categoryChips, categoryLabel, GENDER_WORD, type CategoryChip, type Opponent } from "@/lib/match-opponents";
 
 /** Adversaires (JP, 27 nov. 2026) : chaque club qui joue contre nous, ses équipes (catégorie, calibre, combien
  *  d'équipes), ses matchs payés ; ajout à la main ; archives. Jetons --adm-*, icônes Lucide. */
@@ -167,6 +167,31 @@ function CountInput({ id, value }: { id: string; value: number }) {
   );
 }
 
+const CHIP_TONE: Record<string, { bg: string; fg: string }> = {
+  filles: { bg: "var(--adm-accent-soft)", fg: "var(--adm-accent-strong)" },
+  garcons: { bg: "var(--adm-info-soft)", fg: "var(--adm-info)" },
+  autre: { bg: "var(--adm-surface-2)", fg: "var(--adm-text-2)" }
+};
+
+/** « Filles · 2015 AV », « Garçons · 2015 AV × 2 » : qui est quoi d'un coup d'œil (JP, 8 déc. 2026). */
+function Chips({ chips }: { chips: CategoryChip[] }) {
+  if (!chips.length) return null;
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      {chips.map((c) => {
+        const tone = CHIP_TONE[c.gender ?? "autre"] ?? CHIP_TONE.autre;
+        return (
+          <span key={`${c.gender}-${c.label}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 999, background: tone.bg, color: tone.fg, fontSize: "0.8125rem", fontWeight: 600, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+            {c.gender ? <span style={{ fontWeight: 500, opacity: 0.85 }}>{GENDER_WORD[c.gender]}</span> : null}
+            {c.label}
+            {c.count > 1 ? <span style={{ fontWeight: 500 }}>× {c.count}</span> : null}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 export function AdminOpponents({ opponents, archives }: { opponents: Opponent[]; archives: boolean }) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
@@ -229,10 +254,10 @@ export function AdminOpponents({ opponents, archives }: { opponents: Opponent[];
           <p style={{ margin: 0, color: "var(--adm-text-2)" }}>{archives ? "Aucun adversaire archivé." : "Aucun adversaire pour l'instant. Ajoutez-en un, ou envoyez le lien de réservation des matchs aux clubs."}</p>
         </div>
       ) : (
-        list.map((o) => (
-          <section key={o.key} className="mda-card" style={{ display: "grid", gap: 12 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "start" }}>
-              <div style={{ display: "flex", gap: 12, alignItems: "center", minWidth: 0 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: 16, alignItems: "start" }}>
+        {list.map((o) => (
+          <section key={o.key} className="mda-card" style={{ display: "grid", gap: 12, minWidth: 0 }}>
+            <div style={{ display: "flex", gap: 12, alignItems: "center", minWidth: 0 }}>
                 {o.logo ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={o.logo} alt="" width={44} height={44} style={{ borderRadius: 10, objectFit: "contain", background: "var(--adm-surface-2)" }} />
@@ -246,7 +271,13 @@ export function AdminOpponents({ opponents, archives }: { opponents: Opponent[];
                     {o.nextMatch ? ` · prochain match le ${day(o.nextMatch)}` : o.lastMatch ? ` · dernier match le ${day(o.lastMatch)}` : ""}
                   </p>
                 </div>
-              </div>
+            </div>
+
+            <Chips chips={categoryChips(o.teams)} />
+
+            <details>
+              <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Détail des équipes, contacts, logo et archives</summary>
+              <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {!archives ? (
                   <button type="button" className="admin-btn-ghost" onClick={() => setAddTo(addTo === o.key ? null : o.key)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -283,7 +314,6 @@ export function AdminOpponents({ opponents, archives }: { opponents: Opponent[];
                   {archives ? "Sortir des archives" : "Archiver"}
                 </button>
               </div>
-            </div>
 
             {o.contacts.length ? (
               <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>
@@ -347,8 +377,11 @@ export function AdminOpponents({ opponents, archives }: { opponents: Opponent[];
             ) : (
               <p style={{ margin: 0, color: "var(--adm-text-3)", fontSize: "0.875rem" }}>Aucune équipe enregistrée (club connu par ses réservations seulement).</p>
             )}
+              </div>
+            </details>
           </section>
-        ))
+        ))}
+        </div>
       )}
     </div>
   );

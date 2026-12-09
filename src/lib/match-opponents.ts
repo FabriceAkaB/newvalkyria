@@ -120,3 +120,43 @@ export function awayMatches(games: McsGame[], slots: SlotTime[], today: string):
 
 /** « Équipe 2015 AV c. JF Prépa » à partir du titre MonClubSportif (« Hors-concours Équipe 2015 AV c. JF Prépa »). */
 export const gameLabel = (title: string) => title.replace(/^(Other|Autre|Event|Événement|Hors-concours|Pre-season|Exhibition|Regular|Régulier)\s+/i, "").trim();
+
+/* ── Catégories d'un club en un coup d'œil (JP, 8 déc. 2026) ───────── */
+
+/** Calibre ramené à nos mots : AV (avancé), INT (intermédiaire), REC (récréatif) ; sinon le calibre tel quel. */
+export function tierOf(level: string | null | undefined): string | null {
+  const l = String(level ?? "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  if (!l || l === "a preciser") return null;
+  if (/^(av|avance|competitif|elite|aaa|aa|d1|p1|ligue 1|premiere)/.test(l)) return "AV";
+  if (/^(int|intermediaire|d2|d3|a$|b$)/.test(l)) return "INT";
+  if (/^(rec|recreatif|loisir)/.test(l)) return "REC";
+  return String(level).trim();
+}
+
+export interface CategoryChip {
+  gender: "filles" | "garcons" | "mixte" | null;
+  /** « 2015 AV », « 2014-2015 INT », « 2016 » ; « À préciser » sans année. */
+  label: string;
+  /** Équipes de cette catégorie (lignes fusionnées). */
+  count: number;
+  sort: number;
+}
+
+/** Une pastille par catégorie (genre + années + calibre), les doublons fusionnés et comptés, filles d'abord puis par année. */
+export function categoryChips(teams: Pick<OpponentTeamRow, "team_gender" | "team_birth_year" | "team_birth_year_to" | "team_level" | "team_count">[]): CategoryChip[] {
+  const by = new Map<string, CategoryChip>();
+  for (const t of teams) {
+    const g = t.team_gender === "filles" || t.team_gender === "garcons" || t.team_gender === "mixte" ? t.team_gender : null;
+    const y1 = t.team_birth_year;
+    const y2 = t.team_birth_year_to && t.team_birth_year_to !== y1 ? t.team_birth_year_to : null;
+    const years = y1 ? (y2 ? `${Math.min(y1, y2)}-${Math.max(y1, y2)}` : String(y1)) : null;
+    const tier = tierOf(t.team_level);
+    const label = years ? [years, tier].filter(Boolean).join(" ") : tier ? `Année à préciser ${tier}` : "À préciser";
+    const key = `${g ?? "?"}|${label}`;
+    const n = Math.max(1, Number(t.team_count) || 1);
+    const c = by.get(key);
+    if (c) c.count += n;
+    else by.set(key, { gender: g, label, count: n, sort: (g === "filles" ? 0 : g === "garcons" ? 1 : 2) * 10000 + (y1 ?? 9999) });
+  }
+  return [...by.values()].sort((a, b) => a.sort - b.sort || a.label.localeCompare(b.label, "fr"));
+}

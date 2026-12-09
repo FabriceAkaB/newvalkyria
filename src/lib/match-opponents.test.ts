@@ -64,3 +64,22 @@ describe("adversaires", () => {
     expect(gameLabel(away[0].title)).toBe("Équipe 2015 INT c. JF Prépa");
   });
 });
+
+describe("catégories d'un club en un coup d'œil (JP, 8 déc. 2026)", () => {
+  it("ramène le calibre à AV / INT", async () => {
+    const { tierOf } = await import("@/lib/match-opponents");
+    expect([tierOf("Compétitif"), tierOf("D1"), tierOf("AA"), tierOf("Élite"), tierOf("Intermédiaire"), tierOf("D2"), tierOf("À préciser"), tierOf("Récréatif")]).toEqual(["AV", "AV", "AV", "AV", "INT", "INT", null, "REC"]);
+  });
+  it("une pastille par catégorie, doublons fusionnés, filles d'abord puis par année", async () => {
+    const { categoryChips } = await import("@/lib/match-opponents");
+    const t = (g: string | null, y: number | null, lvl: string, to: number | null = null, n = 1) => ({ team_gender: g, team_birth_year: y, team_birth_year_to: to, team_level: lvl, team_count: n });
+    const chips = categoryChips([t("garcons", 2015, "Compétitif"), t("filles", 2016, "Intermédiaire"), t("filles", 2015, "D1", 2015), t("filles", 2015, "Compétitif", null, 2), t("filles", 2014, "AA", 2015), t(null, null, "À préciser")]);
+    expect(chips.map((c) => [c.gender, c.label, c.count])).toEqual([
+      ["filles", "2014-2015 AV", 1],
+      ["filles", "2015 AV", 3],
+      ["filles", "2016 INT", 1],
+      ["garcons", "2015 AV", 1],
+      [null, "À préciser", 1]
+    ]);
+  });
+});
