@@ -274,11 +274,11 @@ export const ACCOUNT_KITS: BrandAccountKit[] = [
       { label: "Lien", value: essai("instagram") }
     ],
     extras: [
-      { label: "Reflets (stories à la une), dans cet ordre", items: ["Résultats : les progrès des filles (avant / après, bulletins, vidéos)", "Essai : comment se passe l'essai gratuit", "Programmes : les groupes et l'horaire", "Parents : ce que disent les familles", "Matchs : nos matchs contre d'autres clubs", "Été 2027 : les camps et Valkyria Été", "Équipe : les éducateurs"] },
+      { label: "Reflets (stories à la une), dans l'ordre où un parent décide", items: ["Essai : l'offre d'abord, comment se passe l'essai gratuit et le lien pour réserver", "Avis : ce que disent les familles (la preuve)", "Progrès : avant / après, bulletins, vidéos (le résultat promis)", "Pratique : à quoi ressemble une pratique (on enlève l'inconnu)", "Coachs : qui s'occupe de sa fille (la confiance)", "Été 2027 : les camps et Valkyria Été (l'offre du moment)", "FAQ : prix, horaire, lieu, niveau (les objections)", "Pictogrammes dessinés dans la langue du lettrage Valkyria Rune (traits droits, O en losange), les trois étoiles de l'écusson au-dessus, lueur mauve : à nous, pas des icônes de banque"] },
       { label: "Couverture de chaque reel", items: ["Titre en bande lavande en haut (gabarit « couverture-reel »), 2 à 5 mots, pour que la grille se lise comme celle de Footie Elite"] },
       { label: "Publications épinglées (3)", items: ["Essai gratuit", "100 % filles", "Ils en parlent (mot d'un parent)"] }
     ],
-    images: ["instagram-epingle-1-essai.jpg", "instagram-epingle-2-filles.jpg", "instagram-epingle-3-parents.jpg", "reflet-resultats.png", "reflet-essai.png", "reflet-programmes.png", "reflet-matchs.png", "reflet-parents.png", "reflet-ete-2027.png", "reflet-equipe.png", "couverture-reel-geste.jpg", "couverture-reel-match.jpg", "couverture-reel-progres.jpg", "photo-profil.png"]
+    images: ["instagram-epingle-1-essai.jpg", "instagram-epingle-2-filles.jpg", "instagram-epingle-3-parents.jpg", "reflet-essai.png", "reflet-avis.png", "reflet-progres.png", "reflet-pratique.png", "reflet-coachs.png", "reflet-ete-2027.png", "reflet-faq.png", "couverture-reel-geste.jpg", "couverture-reel-match.jpg", "couverture-reel-progres.jpg", "photo-profil.png"]
   },
   {
     id: "facebook",
@@ -343,13 +343,13 @@ export const BRAND_IMAGES: { file: string; label: string; size: string }[] = [
   { file: "instagram-epingle-1-essai.jpg", label: "Publication épinglée : Essai gratuit", size: "1080 × 1350" },
   { file: "instagram-epingle-2-filles.jpg", label: "Publication épinglée : 100 % filles", size: "1080 × 1350" },
   { file: "instagram-epingle-3-parents.jpg", label: "Publication épinglée : Ils en parlent", size: "1080 × 1350" },
-  { file: "reflet-resultats.png", label: "Reflet : Résultats", size: "1080 × 1920" },
   { file: "reflet-essai.png", label: "Reflet : Essai", size: "1080 × 1920" },
-  { file: "reflet-programmes.png", label: "Reflet : Programmes", size: "1080 × 1920" },
-  { file: "reflet-matchs.png", label: "Reflet : Matchs", size: "1080 × 1920" },
-  { file: "reflet-parents.png", label: "Reflet : Parents", size: "1080 × 1920" },
+  { file: "reflet-avis.png", label: "Reflet : Avis", size: "1080 × 1920" },
+  { file: "reflet-progres.png", label: "Reflet : Progrès", size: "1080 × 1920" },
+  { file: "reflet-pratique.png", label: "Reflet : Pratique", size: "1080 × 1920" },
+  { file: "reflet-coachs.png", label: "Reflet : Coachs", size: "1080 × 1920" },
   { file: "reflet-ete-2027.png", label: "Reflet : Été 2027", size: "1080 × 1920" },
-  { file: "reflet-equipe.png", label: "Reflet : Équipe", size: "1080 × 1920" },
+  { file: "reflet-faq.png", label: "Reflet : FAQ", size: "1080 × 1920" },
   { file: "couverture-reel-geste.jpg", label: "Couverture de reel : Le geste du jour", size: "1080 × 1920" },
   { file: "couverture-reel-match.jpg", label: "Couverture de reel : Match", size: "1080 × 1920" },
   { file: "couverture-reel-progres.jpg", label: "Couverture de reel : Avant / après", size: "1080 × 1920" },

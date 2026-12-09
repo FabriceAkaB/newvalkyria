@@ -145,40 +145,141 @@ export function trainingMatSvg({ c, topMark = "", bottomMark = "" }: { c: Sketch
 </svg>`;
 }
 
-/** Ballon de l'académie (viewBox 400 × 400) : couleur contraire au violet (l'or de la charte) pour qu'il
- *  ressorte sur le gazon, nos maillots et les vidéos. Éclats anguleux dans l'esprit du lettrage Valkyria Rune.
- *  `mark` = NEW VALKYRIA déjà dessiné, centré sur x = 200. */
-export function ballSvg({ c, crestHref, mark = "" }: { c: SketchColors; crestHref: string; mark?: string }): string {
-  const id = `ball-${c.name}`.replace(/[^a-z0-9-]/gi, "");
-  const shards = [
-    "M8,150 L200,58 L392,152 L392,206 L200,122 L8,204 Z",
-    "M30,306 L200,256 L372,312 L338,356 L200,308 L64,356 Z",
-    "M86,84 L150,62 L112,126 Z",
-    "M286,330 L346,262 L318,320 Z",
-    "M22,250 L74,236 L44,282 Z"
-  ];
-  const edge = (d: string) => `<path d="${d}" fill="none" stroke="${c.ink}" stroke-width="5" stroke-linejoin="miter"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="100%" role="img" aria-label="Ballon ${c.name}" style="display:block">
+/** Un design de ballon posé sur les panneaux « étoiles » du fournisseur (12 étoiles + 20 panneaux triangulaires
+ *  bombés, la construction du ballon de la Ligue des champions) : couleurs et motif changent, la coupe reste. */
+export interface BallDesign {
+  id: string;
+  name: string;
+  idea: string;
+  /** Couleur des 12 étoiles. */
+  star: string;
+  /** Couleur des 20 panneaux triangulaires. */
+  panel: string;
+  /** Couleur du motif dans les panneaux. */
+  detail: string;
+  /** Deuxième couleur du motif (filets). */
+  line: string;
+  motif: "rayons" | "losange" | "ailes" | "eclair" | "constellation" | "plein";
+}
+
+type V3 = [number, number, number];
+const PHI = (1 + Math.sqrt(5)) / 2;
+const norm = (p: V3): V3 => { const l = Math.hypot(p[0], p[1], p[2]); return [p[0] / l, p[1] / l, p[2] / l]; };
+const RAW: V3[] = [[-1, PHI, 0], [1, PHI, 0], [-1, -PHI, 0], [1, -PHI, 0], [0, -1, PHI], [0, 1, PHI], [0, -1, -PHI], [0, 1, -PHI], [PHI, 0, -1], [PHI, 0, 1], [-PHI, 0, -1], [-PHI, 0, 1]];
+const FACES: [number, number, number][] = (() => {
+  const out: [number, number, number][] = [];
+  const d = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) for (let k = j + 1; k < 12; k++)
+    if (Math.abs(d(RAW[i], RAW[j]) - 2) < 1e-6 && Math.abs(d(RAW[j], RAW[k]) - 2) < 1e-6 && Math.abs(d(RAW[i], RAW[k]) - 2) < 1e-6) out.push([i, j, k]);
+  return out;
+})();
+
+/** Tourne la sphère : le sommet 5 (0, 1, φ) vient devant (l'étoile de l'écusson), puis une légère inclinaison. */
+function rotate(p: V3): V3 {
+  const r = (ax: "x" | "y", a: number, q: V3): V3 => {
+    const c = Math.cos(a), s = Math.sin(a);
+    return ax === "x" ? [q[0], q[1] * c - q[2] * s, q[1] * s + q[2] * c] : [q[0] * c + q[2] * s, q[1], -q[0] * s + q[2] * c];
+  };
+  let q = r("x", Math.atan2(1, PHI), p); // le sommet 5 face à nous
+  q = r("x", (-13 * Math.PI) / 180, q);
+  q = r("y", (17 * Math.PI) / 180, q);
+  return q;
+}
+
+export function ballSvg({ d, crestHref, size = 400 }: { d: BallDesign; crestHref: string; size?: number }): string {
+  const R = 188, C = 200;
+  const V = RAW.map((v) => rotate(norm(v)));
+  const proj = (p: V3) => {
+    let [x, y] = p;
+    if (p[2] < 0) { const l = Math.hypot(x, y) || 1; x /= l; y /= l; }
+    return `${(C + R * x).toFixed(1)},${(C - R * y).toFixed(1)}`;
+  };
+  const at = (f: [number, number, number], b: V3): V3 => norm([0, 1, 2].map((k) => b[0] * V[f[0]][k] + b[1] * V[f[1]][k] + b[2] * V[f[2]][k]) as V3);
+  const path = (f: [number, number, number], pts: V3[], closed = true, steps = 8) => {
+    const out: string[] = [];
+    const n = closed ? pts.length : pts.length - 1;
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      for (let t = 0; t < steps; t++) { const u = t / steps; out.push(proj(at(f, [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]))); }
+    }
+    if (!closed) out.push(proj(at(f, pts[pts.length - 1])));
+    return `M${out.join(" L")}${closed ? " Z" : ""}`;
+  };
+  // Contour d'un panneau : trois pointes qui touchent presque le milieu des arêtes (là où deux étoiles se
+  // rejoignent), côtés un peu creusés vers le centre. Ce qui reste autour de chaque sommet forme l'étoile à 5 bras.
+  const T = 0.495, E = 1 - 2 * T, I = 0.57, J = (1 - I) / 2;
+  const outline: V3[] = [[T, T, E], [J, I, J], [E, T, T], [J, J, I], [T, E, T], [I, J, J]];
+  // Repère local au centre du panneau : u vers le milieu de l'arête b–c (une pointe), v le long de b → c.
+  const S = 0.85;
+  const L = (u: number, v: number): V3 => [1 / 3 - S * u * (2 / 3), 1 / 3 + S * (u / 3 + v / 2), 1 / 3 + S * (u / 3 - v / 2)];
+  const rot3 = (b: V3, k: number): V3 => [b[(0 + k) % 3], b[(1 + k) % 3], b[(2 + k) % 3]];
+
+  const motif = (f: [number, number, number]) => {
+    const fill = (pts: V3[], color: string, extra = "") => `<path d="${path(f, pts)}" fill="${color}" ${extra}/>`;
+    const stroke = (pts: V3[], color: string, w: number, closed = false) => `<path d="${path(f, pts, closed)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    switch (d.motif) {
+      case "rayons": {
+        const inner = outline.map((b) => [1 / 3 + (b[0] - 1 / 3) * 0.72, 1 / 3 + (b[1] - 1 / 3) * 0.72, 1 / 3 + (b[2] - 1 / 3) * 0.72] as V3);
+        const rays = [0, 1, 2].map((k) => stroke([L(0, 0), rot3(L(0.7, 0), k)], d.line, 1.6)).join("");
+        const diamond = [L(0.2, 0), L(0.07, 0.1), L(-0.07, 0.1), L(-0.2, 0), L(-0.07, -0.1), L(0.07, -0.1)];
+        return stroke(inner, d.line, 1.4, true) + rays + fill(diamond, d.detail);
+      }
+      case "losange": {
+        const big = [L(0.42, 0), L(0.14, 0.22), L(-0.14, 0.22), L(-0.3, 0), L(-0.14, -0.22), L(0.14, -0.22)];
+        const small = [L(0.18, 0), L(0.06, 0.09), L(-0.06, 0.09), L(-0.14, 0), L(-0.06, -0.09), L(0.06, -0.09)];
+        return fill(big, d.detail) + fill(small, d.panel) + stroke(big, d.line, 2, true);
+      }
+      case "ailes": {
+        const ch = (o: number) => stroke([L(-0.35 + o, 0.3), L(0.05 + o, 0), L(-0.35 + o, -0.3)], d.detail, 4.2);
+        return ch(0) + ch(0.17) + ch(0.34);
+      }
+      case "eclair": {
+        const bolt = [L(0.5, 0.05), L(0.12, 0.2), L(0.06, -0.02), L(-0.3, 0.16), L(-0.02, -0.18), L(0.02, 0.04), L(0.5, 0.05)];
+        return fill(bolt, d.detail) + stroke(bolt, d.line, 1.6, true);
+      }
+      case "constellation": {
+        const dot = (u: number, v: number, r: number) => fill([L(u + r, v), L(u, v + r * 0.9), L(u - r, v), L(u, v - r * 0.9)], d.detail);
+        return stroke([L(0.3, 0.1), L(0.05, 0.15), L(-0.12, -0.05), L(-0.3, 0.12)], d.line, 1.4) + dot(0.3, 0.1, 0.06) + dot(0.05, 0.15, 0.045) + dot(-0.12, -0.05, 0.06) + dot(-0.3, 0.12, 0.045);
+      }
+      default:
+        return "";
+    }
+  };
+
+  const panels = FACES.map((f) => ({ f, z: norm([0, 1, 2].map((k) => V[f[0]][k] + V[f[1]][k] + V[f[2]][k]) as V3)[2] }))
+    .filter((p) => p.z > -0.25)
+    .sort((a, b) => a.z - b.z)
+    .map(({ f }) => `<path d="${path(f, outline)}" fill="${d.panel}" stroke="#000" stroke-opacity=".28" stroke-width="1.1"/>${motif(f)}`)
+    .join("");
+  const front = V[5];
+  const cx = C + R * front[0], cy = C - R * front[1];
+  const uid = `b-${d.id}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="${size}" height="${size}" role="img" aria-label="Ballon ${d.name}" style="display:block;width:100%;height:auto">
   <defs>
-    <clipPath id="k${id}"><circle cx="200" cy="200" r="190"/></clipPath>
-    <radialGradient id="h${id}" cx="34%" cy="28%" r="80%">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".55"/>
-      <stop offset=".32" stop-color="#FFFFFF" stop-opacity="0"/>
-      <stop offset=".78" stop-color="#000000" stop-opacity=".10"/>
-      <stop offset="1" stop-color="#000000" stop-opacity=".42"/>
+    <clipPath id="k${uid}"><circle cx="${C}" cy="${C}" r="${R}"/></clipPath>
+    <clipPath id="e${uid}"><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="34"/></clipPath>
+    <radialGradient id="h${uid}" cx="36%" cy="30%" r="78%">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".5"/><stop offset=".3" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset=".75" stop-color="#000000" stop-opacity=".1"/><stop offset="1" stop-color="#000000" stop-opacity=".45"/>
     </radialGradient>
   </defs>
-  <g clip-path="url(#k${id})">
-    <rect width="400" height="400" fill="${c.body}"/>
-    ${shards.map((d) => `<path d="${d}" fill="${c.accent}"/>`).join("")}
-    ${edge("M8,204 L200,122 L392,206")}${edge("M64,356 L200,308 L338,356")}
-    <path d="M10,196 Q200,262 390,196 M200,10 Q142,200 200,390 M40,96 Q200,150 360,96 M40,304 Q200,250 360,304" fill="none" stroke="#000" stroke-opacity=".13" stroke-width="2"/>
-    <circle cx="200" cy="186" r="34" fill="#FFFFFF" stroke="${c.ink}" stroke-width="4"/>
-    <clipPath id="c${id}"><circle cx="200" cy="186" r="31"/></clipPath>
-    <image href="${crestHref}" x="169" y="155" width="62" height="62" preserveAspectRatio="xMidYMid slice" clip-path="url(#c${id})"/>
-    ${mark}
-    <rect width="400" height="400" fill="url(#h${id})"/>
+  <g clip-path="url(#k${uid})">
+    <rect width="400" height="400" fill="${d.star}"/>
+    ${panels}
+    <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="37" fill="#FFFFFF"/>
+    <image href="${crestHref}" x="${(cx - 34).toFixed(1)}" y="${(cy - 34).toFixed(1)}" width="68" height="68" preserveAspectRatio="xMidYMid slice" clip-path="url(#e${uid})"/>
+    <rect width="400" height="400" fill="url(#h${uid})"/>
   </g>
-  <circle cx="200" cy="200" r="190" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="2"/>
+  <circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="2"/>
 </svg>`;
 }
+
+/** Les choix de ballon (JP, 9 déc. 2026 : « au moins 5 choix », esprit Ligue des champions, couleur contraire au violet). */
+export const BALL_DESIGNS: BallDesign[] = [
+  { id: "etoile-or", name: "Étoiles d'or", idea: "Le plus voyant de la charte : grandes étoiles or, panneaux nuit. On le suit de loin, sur le gazon comme devant nos maillots.", star: "#F2B53A", panel: "#09070E", detail: "#FFFFFF", line: "#F2B53A", motif: "rayons" },
+  { id: "haute-visibilite", name: "Haute visibilité", idea: "Pour le contraste maximal : jaune éclatant (plus vif que l'or de la charte) et nuit. Le meilleur choix pour la vidéo et les gymnases sombres.", star: "#FFD60A", panel: "#09070E", detail: "#FFD60A", line: "#FFD60A", motif: "losange" },
+  { id: "etoile-blanche", name: "Esprit Ligue des champions", idea: "Étoiles blanches, panneaux nuit, losange or au cœur de chaque panneau : le classique, très lisible en rotation.", star: "#FFFFFF", panel: "#09070E", detail: "#F2B53A", line: "#F2B53A", motif: "rayons" },
+  { id: "losange", name: "Losange", idea: "Le O en losange de notre lettrage dans chaque panneau or, étoiles blanches : clair et chaud, il ne se perd jamais sur le vert.", star: "#FFFFFF", panel: "#F2B53A", detail: "#09070E", line: "#09070E", motif: "losange" },
+  { id: "ailes", name: "Ailes de Valkyrie", idea: "Les plumes de l'aile de l'écusson en chevrons nuit sur panneaux blancs, étoiles or.", star: "#F2B53A", panel: "#FFFFFF", detail: "#09070E", line: "#09070E", motif: "ailes" },
+  { id: "eclair", name: "Éclair", idea: "Un éclair nuit dans chaque panneau or, étoiles blanches : la rotation se lit très bien à la vidéo.", star: "#FFFFFF", panel: "#F2B53A", detail: "#09070E", line: "#09070E", motif: "eclair" }
+];

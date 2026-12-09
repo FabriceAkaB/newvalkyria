@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BallSketch, MatSketch, RaincoatSketch } from "@/components/merch-sketch";
 import { requireAdmin } from "@/lib/admin-auth";
 import { MERCH_ITEMS, MERCH_STATUSES } from "@/lib/merch";
+import { BALL_DESIGNS } from "@/lib/merch-sketch";
 
 export const metadata = { title: "Marchandisage, Création de contenu", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -80,23 +81,21 @@ export default async function MarchandisagePage() {
                 </div>
               )}
 
-              {item.sketch === "ballon" && item.colorways.length > 0 && (
+              {item.sketch === "ballon" && (
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 16 }}>
-                  {item.colorways.map((c) =>
-                    [
-                      { bg: "#2F6B2F", label: "sur le gazon" },
-                      { bg: "#5B2A86", label: "devant nos maillots" }
-                    ].map((t) => (
-                      <figure key={c.name + t.label} style={{ margin: 0, background: t.bg, borderRadius: 12, padding: 24, display: "grid", gap: 10, justifyItems: "center" }}>
-                        <div style={{ width: "min(100%, 200px)" }}>
-                          <BallSketch c={c} />
-                        </div>
-                        <figcaption style={{ fontSize: 12, color: "#FFFFFF", fontWeight: 600, letterSpacing: ".08em", textTransform: "uppercase" }}>
-                          {c.name} · {t.label}
-                        </figcaption>
-                      </figure>
-                    ))
-                  )}
+                  {BALL_DESIGNS.map((d, i) => (
+                    <figure key={d.id} style={{ margin: 0, background: i % 2 ? "#5B2A86" : "#2F6B2F", borderRadius: 12, padding: 20, display: "grid", gap: 10, justifyItems: "center", alignContent: "start" }}>
+                      <div style={{ width: "min(100%, 190px)" }}>
+                        <BallSketch d={d} />
+                      </div>
+                      <figcaption style={{ display: "grid", gap: 4, textAlign: "center" }}>
+                        <strong style={{ fontSize: 14, color: "#FFFFFF" }}>
+                          {i + 1}. {d.name}
+                        </strong>
+                        <span style={{ fontSize: 12, color: "#E8D8F5", lineHeight: 1.4 }}>{d.idea}</span>
+                      </figcaption>
+                    </figure>
+                  ))}
                 </div>
               )}
 

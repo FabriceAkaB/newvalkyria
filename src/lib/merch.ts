@@ -100,26 +100,24 @@ export const MERCH_ITEMS: MerchItem[] = [
     id: "ballon",
     name: "Ballon de l'académie",
     status: "En création",
-    purpose: "Le ballon New Valkyria, d'une couleur contraire à celle de l'académie (l'or, à l'opposé du violet) : il ressort sur le gazon, devant nos maillots et dans chaque photo ou vidéo.",
+    purpose: "Le ballon New Valkyria, d'une couleur contraire à celle de l'académie (l'or et le blanc, à l'opposé du violet) : il ressort sur le gazon, devant nos maillots et dans chaque photo ou vidéo. Six designs au choix, tous posés sur les panneaux « étoiles » du fournisseur.",
     specs: [
-      "Couleur contraire au violet : or des étoiles (#F2B53A), le complément du violet, avec des éclats anguleux dans l'esprit du lettrage Valkyria Rune",
-      "Écusson au centre, NEW VALKYRIA en lettrage dessous, filets nuit pour bien lire la rotation du ballon à la vidéo",
-      "Taille 4 pour les 8 à 12 ans, taille 5 pour les 13 ans et plus ; cousu thermiquement (qualité match), modèle Aiju « Euro » du fournisseur",
+      "Coupe : panneaux « étoiles » du fournisseur (12 étoiles et 20 panneaux triangulaires), la même construction que le ballon de la Ligue des champions ; seuls les couleurs et le motif changent",
+      "Couleurs contraires au violet : or des étoiles (#F2B53A), blanc et nuit ; jamais de violet ni de vert dans le ballon",
+      "Écusson New Valkyria au cœur d'une étoile ; filets et motifs qui font lire la rotation du ballon à la vidéo",
+      "Taille 4 pour les 8 à 12 ans, taille 5 pour les 13 ans et plus ; cousu thermiquement (qualité match), modèle Aiju « Euro »",
       "Prix et minimum de commande : à lire sur la fiche du fournisseur (Alibaba bloque la lecture automatique)"
     ],
-    colorways: [
-      { name: "Éclair", combo: 8, body: "#FFFFFF", accent: "#F2B53A", ink: "#09070E" },
-      { name: "Or", combo: 8, body: "#F2B53A", accent: "#FFFFFF", ink: "#09070E" }
-    ],
+    colorways: [],
     steps: [
-      "Choisir la version : Éclair (blanc et or) ou Or",
-      "Envoyer la planche au fournisseur : prix en taille 4 et 5, minimum avec logo, délai",
+      "Choisir un des six designs",
+      "Envoyer la planche au fournisseur : panneaux « étoiles », prix en taille 4 et 5, minimum avec logo, délai",
       "Commander un échantillon, le filmer à une pratique (gazon, gymnase) pour vérifier qu'il ressort",
       "Décider : ballon des pratiques, cadeau, vente à la boutique ou au Valkyria Lab"
     ],
     reference: "/brand/marchandisage/ballon-modele.jpg",
     supplierUrl: "https://www.alibaba.com/product-detail/Aiju-Euro-High-Quality-Professional-Customized_1601266473845.html",
-    boards: [{ src: "/brand/marchandisage/ballon-choix.jpg", label: "Éclair ou Or : planche et test de contraste" }],
+    boards: [{ src: "/brand/marchandisage/ballon-choix.jpg", label: "Les six designs sur gazon et devant nos maillots" }],
     sketch: "ballon"
   },
   {

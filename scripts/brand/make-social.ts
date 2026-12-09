@@ -78,19 +78,55 @@ async function youtubeBanner() {
   await save(shoot("yt", W, H, html), "youtube-banniere.jpg");
 }
 
-/* ── Reflets Instagram 1080 × 1920 : le mot au centre du cercle. ── */
-async function highlight(file: string, word: string) {
+/* ── Reflets Instagram 1080 × 1920 (JP, 9 déc. 2026 : « un truc qui nous ressemble », pas les icônes de tout le
+ *  monde). Chaque pictogramme est dessiné dans la langue du lettrage Valkyria Rune : traits droits, angles vifs,
+ *  le O en losange, aucune courbe. Au-dessus, les trois étoiles de l'écusson ; derrière, la lueur mauve (n° 6). ── */
+const ICONS: Record<string, string> = {
+  // Ballon taillé comme le O du lettrage : l'essai gratuit
+  essai: `<path d="M50,12 L82,31 L82,69 L50,88 L18,69 L18,31 Z"/><path d="M50,36 L63,50 L50,64 L37,50 Z"/><path d="M50,12 L50,36 M82,31 L63,50 M82,69 L63,50 M50,88 L50,64 M18,69 L37,50 M18,31 L37,50"/>`,
+  // Étoile de l'écusson : les avis des parents
+  avis: `<path d="M50,12 L60.6,36.4 L86,39.6 L67.2,57 L72,82 L50,69.5 L28,82 L32.8,57 L14,39.6 L39.4,36.4 Z"/>`,
+  // Les marches qui montent : les progrès
+  progres: `<path d="M14,84 L34,84 L34,64 L54,64 L54,44 L74,44 L74,24"/><path d="M62,30 L74,16 L86,30"/>`,
+  // Cône : une pratique
+  pratique: `<path d="M40,16 L60,16 L78,78 L22,78 Z"/><path d="M33,46 L67,46"/><path d="M12,88 L88,88"/>`,
+  // Sifflet taillé : les coachs
+  coachs: `<path d="M14,42 L58,42 L80,54 L80,72 L64,84 L46,84 L34,72 L34,56 L14,56 Z"/><path d="M57,58 L64,63 L57,68 L50,63 Z"/><path d="M26,30 L20,18 M40,28 L40,14 M54,30 L60,18"/>`,
+  // Soleil en losange : l'été 2027
+  ete: `<path d="M50,30 L70,50 L50,70 L30,50 Z"/><path d="M50,8 L50,20 M50,80 L50,92 M8,50 L20,50 M80,50 L92,50 M20,20 L29,29 M71,71 L80,80 M20,80 L29,71 M71,29 L80,20"/>`,
+  // Point d'interrogation en lettrage : les questions
+  faq: `<path d="M30,30 L50,14 L70,30 L70,44 L50,58 L50,68"/><path d="M50,80 L55,85 L50,90 L45,85 Z"/>`
+};
+
+const CREST_STARS = (() => {
+  const star = (cx: number, cy: number, r: number) => {
+    const pts: string[] = [];
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5; const rr = i % 2 ? r * 0.42 : r; pts.push(`${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`); }
+    return `<polygon points="${pts.join(" ")}"/>`;
+  };
+  return `<svg width="440" height="132" viewBox="0 0 300 90" style="position:absolute;left:320px;top:540px" fill="${C.douce}">${star(70, 54, 26)}${star(150, 36, 34)}${star(230, 54, 26)}</svg>`;
+})();
+
+async function highlight(file: string, icon: keyof typeof ICONS) {
   const W = 1080, H = 1920;
-  // Le mot tient dans le cercle visible (environ 520 px de large).
-  const size = Math.min(140, Math.floor(500 / (runeWidth(word) / 10)));
   const html = page(W, H, `
-    <div class="bg" style="background:radial-gradient(circle at 50% 50%,${C.mauve} 0,${C.violet} 22%,${C.nuit} 46%)"></div>
-    <div style="position:absolute;left:50%;top:50%;width:620px;height:620px;transform:translate(-50%,-50%);border:6px solid ${C.lavande};border-radius:50%"></div>
-    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px">
-      ${runeSvg("O", 70, C.douce, 0.16)}
-      ${runeSvg(word, size)}
-    </div>`);
+    <div class="bg" style="background:radial-gradient(circle at 50% 50%,${C.mauve} 0,#3F2361 30%,#100E21 58%,${C.nuit} 80%)"></div>
+    ${CREST_STARS}
+    <svg viewBox="0 0 100 100" width="540" height="540" style="position:absolute;left:270px;top:720px;overflow:visible" fill="none" stroke="${C.blanc}" stroke-width="5" stroke-linecap="square" stroke-linejoin="miter">${ICONS[icon]}</svg>`);
   await save(shoot(file, W, H, html), file);
+}
+
+/* ── Photo de profil 720 × 720 : le nouvel écusson (vectoriel, public/brand/logo-new-valkyria.svg) sur blanc,
+ *  tenu dans le cercle que coupent Instagram, Facebook, YouTube, TikTok et Google. ── */
+async function profile() {
+  const W = 720, H = 720;
+  const svg = `file://${path.join(ROOT, "public/brand/logo-new-valkyria.svg")}`;
+  const html = page(W, H, `<div class="bg" style="background:#FFFFFF"></div>
+    <img src="${svg}" style="position:absolute;left:50%;top:50%;height:520px;transform:translate(-50%,-50%)">`);
+  const png = shoot("profil", W, H, html);
+  await save(png, "photo-profil.png");
+  fs.copyFileSync(path.join(OUT, "photo-profil.png"), path.join(ROOT, "public/logo-carre.png"));
+  console.log("✓ public/logo-carre.png");
 }
 
 /* ── Publications épinglées 1080 × 1350 : photo sombre, gros titre en lettrage, une ligne en lavande. ── */
@@ -146,8 +182,8 @@ async function specimen() {
 fs.mkdirSync(OUT, { recursive: true });
 await facebookCover();
 await youtubeBanner();
-for (const [file, word] of [["reflet-resultats.png", "RÉSULTATS"], ["reflet-essai.png", "ESSAI"], ["reflet-programmes.png", "PROGRAMMES"], ["reflet-matchs.png", "MATCHS"], ["reflet-parents.png", "PARENTS"], ["reflet-ete-2027.png", "ÉTÉ 2027"], ["reflet-equipe.png", "ÉQUIPE"]] as const) {
-  await highlight(file, word);
+for (const [file, icon] of [["reflet-essai.png", "essai"], ["reflet-avis.png", "avis"], ["reflet-progres.png", "progres"], ["reflet-pratique.png", "pratique"], ["reflet-coachs.png", "coachs"], ["reflet-ete-2027.png", "ete"], ["reflet-faq.png", "faq"]] as const) {
+  await highlight(file, icon);
 }
 await pinned("instagram-epingle-1-essai.jpg", "DSC05480.jpg", "45% 30%", ["ESSAI", "GRATUIT"], "Une vraie pratique avec son groupe d'âge", "Sans engagement · lien en bio");
 await pinned("instagram-epingle-2-filles.jpg", "DSC02229.jpg", "50% 20%", ["100 %", "FILLES"], "Un soccer pensé pour elles · 8 à 14 ans", "Sainte-Thérèse · Prévost · Terrebonne");
@@ -158,8 +194,7 @@ await pinned("instagram-epingle-3-parents.jpg", "HLT-mental.jpg", "40% 5%", ["IL
 await reelCover("couverture-reel-geste.jpg", "inscription-year-2015.jpg", "55% 50%", "LE GESTE", "Ball mastery · le geste du jour");
 await reelCover("couverture-reel-match.jpg", "inscription-year-2014-2013.jpg", "50% 40%", "JOUR DE MATCH", "On ne lâche rien");
 await reelCover("couverture-reel-progres.jpg", "DSC03078.jpg", "50% 45%", "AVANT / APRÈS", "Sa progression en une saison");
-fs.copyFileSync(path.join(ROOT, "public/logo-carre.png"), path.join(OUT, "photo-profil.png"));
-console.log("✓ photo-profil.png");
+await profile();
 await specimen();
 fs.rmSync(TMP, { recursive: true, force: true });
 

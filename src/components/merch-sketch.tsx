@@ -1,4 +1,4 @@
-import { ballSvg, raincoatSvg, trainingMatSvg, type SketchColors } from "@/lib/merch-sketch";
+import { ballSvg, raincoatSvg, trainingMatSvg, type BallDesign, type SketchColors } from "@/lib/merch-sketch";
 import { rune, runeWidth } from "@/lib/valkyria-rune";
 
 /** Lettrage du dos : NEW VALKYRIA en Valkyria Rune, prénom de la joueuse dessous (même rendu que les planches). */
@@ -30,13 +30,7 @@ export function MatSketch({ c }: { c: SketchColors }) {
   return <div dangerouslySetInnerHTML={{ __html: trainingMatSvg({ c, ...matMarks(c) }) }} />;
 }
 
-/** NEW VALKYRIA sous l'écusson du ballon. */
-export function ballMark(c: SketchColors): string {
-  const size = 150 / (runeWidth("NEW VALKYRIA", { tracking: 1.5 }) / 10);
-  return rune("NEW VALKYRIA", { x: 200, y: 232, size, color: c.ink, tracking: 1.5, anchor: "middle", weight: 0.2 });
-}
-
-/** Ballon de l'académie (src/lib/merch-sketch.ts). */
-export function BallSketch({ c }: { c: SketchColors }) {
-  return <div dangerouslySetInnerHTML={{ __html: ballSvg({ c, crestHref: "/logo-carre.png", mark: ballMark(c) }) }} />;
+/** Un des designs du ballon (src/lib/merch-sketch.ts, BALL_DESIGNS). */
+export function BallSketch({ d }: { d: BallDesign }) {
+  return <div dangerouslySetInnerHTML={{ __html: ballSvg({ d, crestHref: "/logo-carre.png" }) }} />;
 }
