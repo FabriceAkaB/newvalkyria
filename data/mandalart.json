@@ -2096,8 +2096,8 @@
        "code": "P2.4.03",
        "priority": "star",
        "level": 2,
-       "title": "Mettre en vente l'été 2027 : Valkyria Été (15 séances, 595 $), Sport-Études d'août (399 $) et Solo Été.",
-       "due": "2027-01-15",
+       "title": "Mettre en vente l'été 2027 : Valkyria Été (15 séances, 595 $), Sport-Études d'août (399 $) et Solo Été ; inscriptions ouvertes le 1er février et vendues tout le mois (décision de JP, 9 déc. 2026).",
+       "due": "2027-02-01",
        "owner": "JP",
        "links": [],
        "initialStatus": "a_faire"
@@ -2116,8 +2116,8 @@
        "code": "P2.4.05",
        "priority": "star",
        "level": 1,
-       "title": "Préparer la mise en vente de l'été 2027 un mois d'avance : prix, dates, pages du site et courriel prêts.",
-       "due": "2026-12-15",
+       "title": "Préparer la mise en vente de l'été 2027 un mois d'avance (ouverture le 1er février) : prix, dates, pages du site, plan de paiement étendu et courriel prêts.",
+       "due": "2027-01-15",
        "owner": "JP + Claude Code",
        "links": [],
        "initialStatus": "a_faire",
@@ -2173,6 +2173,18 @@
        "initialStatus": "a_faire",
        "addedOn": "2026-11-02",
        "theme": "Contrainte n°1 : les prospects de l'été 2027 et une équipe qui livre sans JP (22 nov. 2026)"
+      },
+      {
+       "code": "P2.4.10",
+       "priority": "star",
+       "level": 2,
+       "title": "Ouvrir les inscriptions de tous les programmes d'été le 1er février 2027 et vendre tout le mois de février : familles actuelles d'abord (liste chaude, réinscriptions confirmées au sondage du bulletin), puis prospects et publicité ; les programmes commencent en mai.",
+       "due": "2027-02-28",
+       "owner": "JP",
+       "links": [],
+       "initialStatus": "a_faire",
+       "addedOn": "2026-11-02",
+       "theme": "Février : le mois où on vend l'été (9 déc. 2026)"
       }
      ]
     },
@@ -2359,6 +2371,18 @@
         "AU04"
        ],
        "initialStatus": "a_faire"
+      },
+      {
+       "code": "P2.7.04",
+       "priority": "star",
+       "level": 2,
+       "title": "Plan de paiement étendu des programmes d'été : jusqu'à 3 versements (février, mars, avril) pour un début en mai, proposé dans chaque formulaire d'été, le dernier versement payé avant le premier jour.",
+       "due": "2027-01-15",
+       "owner": "JP + Claude Code",
+       "links": [],
+       "initialStatus": "a_faire",
+       "addedOn": "2026-11-02",
+       "theme": "Février : le mois où on vend l'été (9 déc. 2026)"
       }
      ]
     },
@@ -7090,6 +7114,10 @@
    {
     "title": "Machine d'acquisition : 90 jours sur le marketing (25 nov. 2026)",
     "text": "Décision de JP : pendant 3 mois (1er décembre 2026 au 28 février 2027), JP se consacre à l'acquisition (marketing, prospects, publicité, plusieurs canaux selon $100M Leads), à la création de contenu et à sa formation (filmer, tester des créatifs, publicité, marque personnelle). L'indicateur roi est l'essai réservé : c'est l'essai qui fait signer. Plan complet : `docs/strategie/machine-acquisition-90-jours.md` (objectifs par semaine, mois et trimestre, les 4 canaux, l'entonnoir sans perte, 1 000 avis Google, contenu haut, milieu et bas de l'entonnoir, tout filmer, formation de JP)."
+   },
+   {
+    "title": "Février : le mois où on vend l'été (9 déc. 2026)",
+    "text": "Décision de JP : le 10 décembre 2026 est le jour 1 de ses objectifs d'acquisition. Les inscriptions de tous les programmes d'été ouvrent en février 2027 ; tout le mois sert à vendre la saison suivante, avec un plan de paiement étendu (février, mars, avril) pour des programmes qui commencent en mai."
    }
   ]
  },

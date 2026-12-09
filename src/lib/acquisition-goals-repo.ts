@@ -251,7 +251,7 @@ export async function getAcquisitionGoals(now = new Date()): Promise<Acquisition
   const events = eventsWithTrials(data, board);
   const periods = goalPeriods(today).map((p) => {
     const measures = measure(events, p.from, p.to, today);
-    // Avant le 1er décembre, les objectifs sont montrés d'avance : pas de couleur (rien n'est en retard).
+    // Avant le 10 décembre, les objectifs sont montrés d'avance : pas de couleur (rien n'est en retard).
     const paces = Object.fromEntries(METRICS.map((m) => [m, p.goals && !p.preview ? pace(measures[m], p.goals[m], p.elapsed) : null])) as Record<Metric, Pace | null>;
     return { ...p, measures, paces, channels: channelCosts(events, p.from, p.to) };
   });

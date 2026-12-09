@@ -6,7 +6,7 @@ Alex Hormozi conseille d'avoir une offre claire avant d'acheter de la publicité
 
 Ce brouillon reprend ce qui est déjà écrit dans le plan : sections 3 bis et 11, objectifs P2.4, P5.1, P5.2 et P5.3. Les cases **à décider** sont pour JP. Quand la grille est tranchée, elle devient la page « Nos programmes » du site, et chaque programme garde sa page avec son bouton d'inscription.
 
-## Été 2027 (vente de janvier à mai)
+## Été 2027 (inscriptions ouvertes en février, plan de paiement février, mars, avril ; début en mai)
 
 | Programme | Pour qui | Promesse en une phrase | Où | Quand | Prix | Places |
 |---|---|---|---|---|---|---|

@@ -21,16 +21,17 @@ describe("objectifs du plan", () => {
   });
 
   it("périodes du lundi : semaine, semaine dernière, mois, trimestre", () => {
-    const p = goalPeriods("2026-12-09");
+    const p = goalPeriods("2026-12-16");
     expect(p.map((x) => [x.key, x.from, x.to])).toEqual([
-      ["semaine", "2026-12-07", "2026-12-13"],
-      ["semaine-derniere", "2026-11-30", "2026-12-06"],
+      ["semaine", "2026-12-14", "2026-12-20"],
+      ["semaine-derniere", "2026-12-07", "2026-12-13"],
       ["mois", "2026-12-01", "2026-12-31"],
-      ["trimestre", "2026-12-01", "2027-02-28"]
+      ["trimestre", "2026-12-10", "2027-02-28"]
     ]);
     expect(p[0].elapsed).toBeCloseTo(3 / 7);
     const before = goalPeriods("2026-11-25");
     expect(before[2]).toMatchObject({ from: "2026-12-01", preview: true, elapsed: 0 });
+    expect(before[3]).toMatchObject({ from: "2026-12-10", preview: true, elapsed: 0 });
     expect(before[1].goals).toBeNull(); // semaine du 16 nov. : pas d'objectif
   });
 

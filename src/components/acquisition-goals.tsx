@@ -77,7 +77,7 @@ export function AcquisitionGoalsSection({ g, isAdmin }: { g: AcquisitionGoals; i
       <section className="mda-card" id="objectifs" style={{ display: "grid", gap: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
           <div style={{ minWidth: 0, flex: "1 1 320px" }}>
-            <p className="mda-eyebrow" style={{ margin: 0 }}>Machine d&apos;acquisition · 1er décembre au 28 février · revue chaque lundi</p>
+            <p className="mda-eyebrow" style={{ margin: 0 }}>Machine d&apos;acquisition · 10 décembre au 28 février · revue chaque lundi</p>
             <h2 className="mda-h2" style={{ margin: "6px 0 0" }}>Essais réservés cette semaine</h2>
             <p className="mda-num-xl" style={{ margin: "8px 0 0" }}>
               {booked}
@@ -89,7 +89,7 @@ export function AcquisitionGoalsSection({ g, isAdmin }: { g: AcquisitionGoals; i
               </div>
             ) : null}
             <p className="mda-label">
-              {preview ? "Le plan commence le 1er décembre : objectifs de décembre montrés d'avance. " : ""}L&apos;essai est le moment qui fait signer : c&apos;est l&apos;indicateur roi.
+              {preview ? "Le plan commence le 10 décembre : objectifs de décembre montrés d'avance. " : ""}L&apos;essai est le moment qui fait signer : c&apos;est l&apos;indicateur roi.
             </p>
           </div>
           <Link

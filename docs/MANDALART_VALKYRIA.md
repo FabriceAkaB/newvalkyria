@@ -617,7 +617,7 @@ Trio Solo, Team et New Valkyria reproduit de U8 à U12, plus les offres d'été.
 
 - [ ] `P2.4.01` ➜ N1 — Trancher le rôle du Solo : les 5 places sont vendues à 1 455 $ et Privilège est complet. Ajouter des places ou une offre plus haut de gamme. — 30 nov. 2026 · JP
 - [ ] `P2.4.02` ⭐ N2 — Ouvrir des groupes 2017, 2018 et 2019 en janvier, selon les gymnases libres. — 31 janv. 2027 · JP
-- [ ] `P2.4.03` ⭐ N2 — Mettre en vente l'été 2027 : Valkyria Été (15 séances, 595 $), Sport-Études d'août (399 $) et Solo Été. — 15 janv. 2027 · JP
+- [ ] `P2.4.03` ⭐ N2 — Mettre en vente l'été 2027 : Valkyria Été (15 séances, 595 $), Sport-Études d'août (399 $) et Solo Été ; inscriptions ouvertes le 1er février et vendues tout le mois (décision de JP, 9 déc. 2026). — 1er févr. 2027 · JP
 - [ ] `P2.4.04` ➜ N2 — Reproduire le trio Solo, Team et New sur chaque génération U8 à U12. — 31 mars 2027 · JP
 
 #### P2.5 Prix et hausses
@@ -1156,7 +1156,7 @@ Le Valkyria Lab commence cette saison et ne s'arrête plus : il s'améliore chaq
 
 #### P2.4 Échelle d'offres sur 5 générations
 
-- [ ] `P2.4.05` ⭐ N1 — Préparer la mise en vente de l'été 2027 un mois d'avance : prix, dates, pages du site et courriel prêts. — 15 déc. 2026 · JP + Claude Code
+- [ ] `P2.4.05` ⭐ N1 — Préparer la mise en vente de l'été 2027 un mois d'avance (ouverture le 1er février) : prix, dates, pages du site, plan de paiement étendu et courriel prêts. — 15 janv. 2027 · JP + Claude Code
 
 #### P5.2 Camps de jour d'été 2027 (multisites)
 
@@ -1600,6 +1600,18 @@ Décision de JP : pendant 3 mois (1er décembre 2026 au 28 février 2027), JP se
 #### P3.1 Parrainage
 
 - [ ] `P3.1.08` ➜ N1 — Les parents, notre plus gros canal : carte « Invite une amie à l'essai » (lien de parrainage) dans l'espace famille aux bons moments (bulletin, championne du jour, vidéo de progrès), éducateurs récompensés par essai amené. — 15 janv. 2027 · Claude Code
+
+### Février : le mois où on vend l'été (9 déc. 2026)
+
+Décision de JP : le 10 décembre 2026 est le jour 1 de ses objectifs d'acquisition. Les inscriptions de tous les programmes d'été ouvrent en février 2027 ; tout le mois sert à vendre la saison suivante, avec un plan de paiement étendu (février, mars, avril) pour des programmes qui commencent en mai.
+
+#### P2.4 Échelle d'offres sur 5 générations
+
+- [ ] `P2.4.10` ⭐ N2 — Ouvrir les inscriptions de tous les programmes d'été le 1er février 2027 et vendre tout le mois de février : familles actuelles d'abord (liste chaude, réinscriptions confirmées au sondage du bulletin), puis prospects et publicité ; les programmes commencent en mai. — 28 févr. 2027 · JP
+
+#### P2.7 Paiements
+
+- [ ] `P2.7.04` ⭐ N2 — Plan de paiement étendu des programmes d'été : jusqu'à 3 versements (février, mars, avril) pour un début en mai, proposé dans chaque formulaire d'été, le dernier versement payé avant le premier jour. — 15 janv. 2027 · JP + Claude Code
 
 ### Indicateurs ajoutés
 

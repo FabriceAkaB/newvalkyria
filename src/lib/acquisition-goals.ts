@@ -1,11 +1,12 @@
 /** Objectifs d'acquisition des 90 jours (Mandalart P3.8.20, plan « Machine d'acquisition », section 2) :
  *  prospects, essais réservés, essais faits, inscriptions, avis Google, publications et reels d'essai, par semaine,
- *  par mois et pour le trimestre (1er déc. 2026 au 28 févr. 2027) ; coût par prospect, par essai et par inscription,
+ *  par mois et pour le trimestre (10 déc. 2026 au 28 févr. 2027) ; coût par prospect, par essai et par inscription,
  *  par canal. Fichier PUR (testé) : les données sont lues dans acquisition-goals-repo.ts. */
 
 import { ACQUISITION_SOURCES, sourceLabel } from "@/lib/acquisition-core";
 
-export const PLAN_START = "2026-12-01";
+/** Jour 1 des objectifs : 10 déc. 2026 (JP, 9 déc. 2026). */
+export const PLAN_START = "2026-12-10";
 export const PLAN_END = "2027-02-28";
 /** La publicité payante commence le 15 janvier (formation de JP et aimant à prospects d'abord). */
 export const ADS_START = "2027-01-15";
