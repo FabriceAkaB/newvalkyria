@@ -26,6 +26,28 @@ répété par plusieurs sources fiables.
 | 11 | Répondre à chaque avis en moins de 48 h, en nommant « soccer pour filles » naturellement | JP ou Christine | En continu |
 | 12 | Ne jamais changer le nom de la fiche en « New Valkyria soccer filles Terrebonne » (bourrage = suspension) | Tous | Règle |
 
+## A2. Prêt à coller dès que la fiche est validée (préparé le 9 déc. 2026)
+
+Dans l'ordre, 15 minutes, sur business.google.com avec le compte qui gère la fiche :
+
+1. **Photos** (Bureau › « Fiche Google New Valkyria ») : `1-logo.png` en logo, `2-photo-toutes-les-filles.jpg` en couverture,
+   `3` à `7-pratique.jpg` en photos. Jamais de garçons, seulement des filles dont la famille a donné l'autorisation.
+2. **Bouton de réservation** (« Réservations » ou lien « Rendez-vous ») :
+   `https://www.newvalkyria.com/inscription/essai?source=google`
+3. **Services** (Modifier les services), un par ligne, avec le prix tel quel :
+   - Essai gratuit : une pratique pour voir si votre fille aime, 0 $.
+   - New Valkyria (NV) : 20 pratiques techniques semi-privées dans la saison, 653,45 $.
+   - Team Valkyria (TV) : 20 pratiques techniques + 10 pratiques d'équipe et des matchs, 875,95 $.
+   - Solo Valkyria (SV) : 15 pratiques techniques, 10 d'équipe, 5 séances individuelles, 1 454,95 $.
+   - Camps de jour d'été 2027 : sans prix tant qu'il n'est pas décidé (« Liste d'attente ouverte »).
+4. **Lien d'avis** : Accueil de la fiche › « Demander des avis » › copier le lien, puis le coller dans l'admin
+   (Voix des familles › Avis et témoignages). Ça allume tout seul le bouton d'avis après un 9 ou 10 au sondage.
+5. **Première publication Google** (Ajouter une mise à jour) :
+   « Soccer pour filles à Sainte-Thérèse, Prévost et Terrebonne : l'essai est gratuit. New Valkyria, c'est une école de
+   soccer 100 % filles, de 8 à 14 ans, avec des pratiques en petits groupes, un bulletin et des vidéos de progression.
+   Réservez l'essai de votre fille. » Bouton « Réserver » vers le lien du point 2.
+6. **Bing Places et Apple Business Connect** : importer la fiche Google (2 minutes chacun, #30 et #31).
+
 ## B. Avis Google (le levier qui fait le plus monter)
 
 | # | À faire | Qui | État |
