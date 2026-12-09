@@ -16,6 +16,7 @@ import {
 } from "@/lib/social-board-core";
 import { connectionStatuses, readConnection, type ConnectionStatus } from "@/lib/social-connect";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import type { FamilyForm } from "@/lib/social-publications";
 import { syncRefTask } from "@/lib/team-tasks-repo";
 
 /** Tableau de bord du contenu (JP, 9 déc. 2026) : la lecture du matin (cron « reseaux ») range les publications des
@@ -264,6 +265,32 @@ export async function applyWinner(planRowId: string, monday: string): Promise<nu
 
 /* ── Le tableau de bord ───────────────────────────────────────────────── */
 
+/** Formulaires des 6 derniers mois avec leur réponse « Comment nous avez-vous connus ? » (essais filles et garçons,
+ *  inscriptions de la saison, programmes à dates fixes, Sport-Études) : pour savoir ce que chaque réseau rapporte. */
+export async function listFamilyForms(since: string): Promise<FamilyForm[]> {
+  const cols = "parent_email, status, created_at, acquisition_source, acquisition_detail";
+  const read = async (table: string, extra = "") => {
+    const { data, error } = await db().from(table).select(cols + extra).gte("created_at", since).not("acquisition_source", "is", null).limit(5000);
+    if (error) throw error;
+    return (data ?? []) as any[];
+  };
+  const [regs, boys, sp, se] = await Promise.all([read("registrations", ", is_trial"), read("boys_trials"), read("session_program_registrations"), read("sport_etudes_registrations")]);
+  const form = (r: any, kind: FamilyForm["kind"]): FamilyForm => ({
+    day: torontoDay(r.created_at),
+    source: r.acquisition_source ?? null,
+    detail: r.acquisition_detail ?? null,
+    kind,
+    family: String(r.parent_email ?? "").trim().toLowerCase() || `sans-courriel-${r.created_at}`
+  });
+  const paid = (r: any) => r.status === "paid";
+  return [
+    ...regs.map((r) => form(r, r.is_trial ? "essai" : paid(r) ? "inscription" : "autre")),
+    ...boys.map((r) => form(r, "essai")),
+    ...sp.map((r) => form(r, paid(r) ? "inscription" : "autre")),
+    ...se.map((r) => form(r, paid(r) ? "inscription" : "autre"))
+  ];
+}
+
 export interface SocialBoardData {
   today: string;
   posts: BoardPost[];
@@ -272,11 +299,23 @@ export interface SocialBoardData {
   statuses: ConnectionStatus[];
   references: { usernames: string[]; at: string | null; posts: ReferencePost[] };
   lastSync: string | null;
+  /** null : lecture impossible (on montre « — », jamais 0). */
+  forms: FamilyForm[] | null;
 }
 
 export async function getSocialBoard(): Promise<SocialBoardData> {
-  const [posts, stats, rows, statuses, usernames, refPosts] = await Promise.all([listBoardPosts(), listChannelStats(), listPlanRows(), connectionStatuses(), getReferenceUsernames(), getReferencePosts()]);
+  const today = localDay(new Date());
+  const since = new Date(Date.parse(`${today}T12:00:00Z`) - 183 * 86_400_000).toISOString();
+  const [posts, stats, rows, statuses, usernames, refPosts, forms] = await Promise.all([
+    listBoardPosts(),
+    listChannelStats(),
+    listPlanRows(),
+    connectionStatuses(),
+    getReferenceUsernames(),
+    getReferencePosts(),
+    listFamilyForms(since).catch(() => null)
+  ]);
   const lastSync = statuses.map((s) => s.lastSyncAt).filter((x): x is string => !!x).sort().at(-1) ?? null;
-  return { today: localDay(new Date()), posts, stats, rows, statuses, references: { usernames, ...refPosts }, lastSync };
+  return { today, posts, stats, rows, statuses, references: { usernames, ...refPosts }, lastSync, forms };
 }
 

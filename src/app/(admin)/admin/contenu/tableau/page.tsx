@@ -33,6 +33,7 @@ import {
   type WinnerBy,
 } from "@/lib/social-board-core";
 import { getSocialBoard } from "@/lib/social-board-repo";
+import { familiesByNetwork, formatWatch, totalsOf } from "@/lib/social-publications";
 
 export const metadata = {
   title: "Création de contenu — Tableau de bord",
@@ -73,6 +74,7 @@ export default async function TableauPage() {
   );
 
   const head = headline(posts, PLAN90_START);
+  const watched = totalsOf(posts.filter((p) => p.posted_on >= PLAN90_START));
   const followers = followerSummary(stats, PLAN90_START);
   const week = followerSummary(stats, addDaysIso(today, -7));
   const perDay = followersPerDay(stats, today, 30);
@@ -126,6 +128,7 @@ export default async function TableauPage() {
   const days = [...new Set(upcoming.map((r) => r.publishOn!))];
 
   const since30 = addDaysIso(today, -29);
+  const fam30 = d.forms ? familiesByNetwork(d.forms, since30) : null;
   const netRows = (["instagram", "facebook", "youtube", "tiktok"] as const).map(
     (network) => {
       const f = followers.byNetwork.find((x) => x.network === network);
@@ -140,8 +143,11 @@ export default async function TableauPage() {
         return v.length ? v.reduce((a, b) => a + Number(b), 0) : null;
       };
       const views = sum("views");
+      const fam = fam30?.rows.find((x) => x.network === network) ?? null;
       return {
         network,
+        watch: totalsOf(mine).watchSeconds,
+        trials: fam ? fam.trials : null,
         followers: f?.followers ?? null,
         week: w?.gained ?? null,
         posts: mine.length,
@@ -241,6 +247,15 @@ export default async function TableauPage() {
             </p>
           </div>
           <div className="sb-kpi">
+            <p className="sb-kpi-label">Temps regardé</p>
+            <p className="sb-kpi-value">{formatWatch(watched.watchSeconds)}</p>
+            <p className="sb-kpi-sub">
+              {watched.avgWatchSeconds !== null
+                ? `${Math.round(watched.avgWatchSeconds)} s en moyenne par vue`
+                : "Instagram, Facebook et YouTube le donnent"}
+            </p>
+          </div>
+          <div className="sb-kpi">
             <p className="sb-kpi-label">Enregistrements</p>
             <p className="sb-kpi-value">{fmtInt(head.saves)}</p>
             <p className="sb-kpi-sub">
@@ -265,7 +280,7 @@ export default async function TableauPage() {
         <section className="sb-card">
           <div className="sb-card-head">
             <h2>Tes reels qui marchent le mieux</h2>
-            <Link href="/admin/reseaux">Toutes les publications →</Link>
+            <Link href="/admin/contenu/tableau/publications?tri=vues&type=video">Toutes les publications →</Link>
           </div>
           {best.length ? (
             <div className="sb-reels">
@@ -532,8 +547,10 @@ export default async function TableauPage() {
                   <th>Publications</th>
                   <th>Vues</th>
                   <th>Vues par publication</th>
+                  <th>Temps regardé</th>
                   <th>Enregistrements</th>
                   <th>Partages</th>
+                  <th>Essais demandés</th>
                 </tr>
               </thead>
               <tbody>
@@ -562,8 +579,10 @@ export default async function TableauPage() {
                       <td>{r.posts}</td>
                       <td>{fmtInt(r.views)}</td>
                       <td>{fmtInt(r.avg)}</td>
+                      <td>{formatWatch(r.watch)}</td>
                       <td>{fmtInt(r.saves)}</td>
                       <td>{fmtInt(r.shares)}</td>
+                      <td>{r.trials === null ? "—" : r.trials}</td>
                     </tr>
                   );
                 })}
@@ -571,8 +590,10 @@ export default async function TableauPage() {
             </table>
           </div>
           <p className="sb-muted" style={{ marginTop: 10 }}>
-            Un réseau pas branché s&apos;entre encore à la main dans{" "}
-            <Link href="/admin/reseaux">Réseaux sociaux</Link>.
+            Essais demandés = familles qui ont rempli le formulaire d&apos;essai en disant nous avoir connus par ce réseau
+            (30 derniers jours). Chaque publication, son temps regardé et ce qu&apos;elle rapporte :{" "}
+            <Link href="/admin/contenu/tableau/publications">Mes publications</Link>. Un réseau pas branché s&apos;entre
+            encore à la main dans <Link href="/admin/reseaux">Réseaux sociaux</Link>.
           </p>
         </section>
 
@@ -624,7 +645,7 @@ export default async function TableauPage() {
         </section>
 
         {toLink.length ? (
-          <section className="sb-card">
+          <section className="sb-card" id="relier">
             <div className="sb-card-head">
               <h2>À relier au calendrier ({toLink.length})</h2>
               <span className="sb-muted">Pour savoir quel crochet a gagné</span>
