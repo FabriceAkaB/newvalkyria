@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { TrialOfferPanel } from "@/components/admin-trial-offer";
 import { STEP_DEFS, type FunnelRow, type TrialStep } from "@/lib/trial-funnel";
 
 const DAY_FR = (iso: string) => {
@@ -145,6 +146,11 @@ export function TrialFunnelRow({
           </div>
         ) : null}
       </div>
+      {row.table === "registrations" && (row.stage === "fait" || row.stage === "offre") ? (
+        <div style={{ marginTop: 8 }}>
+          <TrialOfferPanel registrationId={row.id} onSent={() => record("offre")} />
+        </div>
+      ) : null}
       <div style={{ marginTop: 8 }}>
         <button type="button" className="mda-task-more" onClick={() => setOpen((o) => !o)} aria-expanded={open} style={{ display: "inline-flex", alignItems: "center", gap: 4, minHeight: 32 }}>
           Noter autre chose <ChevronDown size={13} aria-hidden style={{ transform: open ? "rotate(180deg)" : undefined }} />
