@@ -588,10 +588,10 @@ export const ADMIN_NAV: AdminNavSection[] = [
       },
       {
         key: "mes-connaissances",
-        label: "Mes connaissances",
+        label: "Mon 2e cerveau",
         icon: "list",
-        description: "Les livres, vidéos, cours et conseils que j'accumule : ce que j'en retiens et comment je l'applique.",
-        tabs: [{ href: "/admin/moi/connaissances", label: "Mes connaissances", adminOnly: true }]
+        description: "Mes idées et mes pensées, et ce que j'apprends (livres, vidéos, cours, mentors) : ce que j'en retiens et comment je l'applique.",
+        tabs: [{ href: "/admin/moi/connaissances", label: "Mon 2e cerveau", adminOnly: true }]
       }
     ]
   },

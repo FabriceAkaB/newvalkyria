@@ -95,9 +95,18 @@ export interface AcquisitionValue {
   /** null = le parent n'a pas répondu (question facultative). */
   hasBusiness: boolean | null;
   businessName: string;
+  /** Portrait de la famille (facultatif, JP 10 déc. 2026) : nombre d'enfants et combien jouent au soccer. */
+  children?: number | null;
+  soccerKids?: number | null;
 }
 
-export const EMPTY_ACQUISITION: AcquisitionValue = { source: "", detail: "", hasBusiness: null, businessName: "" };
+export const EMPTY_ACQUISITION: AcquisitionValue = { source: "", detail: "", hasBusiness: null, businessName: "", children: null, soccerKids: null };
+
+/** Nombre d'enfants accepté (1 à 12) ; null sinon. */
+export function familyCount(value: unknown, min = 1): number | null {
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+  return Number.isInteger(n) && n >= min && n <= 12 ? n : null;
+}
 
 export type AcquisitionErrors = Partial<Record<"source" | "detail" | "businessName", string>>;
 
@@ -130,6 +139,8 @@ export interface AcquisitionPayload {
   detail?: string;
   hasBusiness?: boolean | null;
   businessName?: string;
+  children?: number;
+  soccerKids?: number;
 }
 
 /** Ce que le formulaire envoie à la route (`acquisition` dans le corps JSON). */
@@ -140,7 +151,9 @@ export function toAcquisitionPayload(value: AcquisitionValue, detailOverride?: s
     source: value.source,
     ...(detail ? { detail } : {}),
     hasBusiness: value.hasBusiness,
-    ...(value.hasBusiness && value.businessName.trim() ? { businessName: value.businessName.trim() } : {})
+    ...(value.hasBusiness && value.businessName.trim() ? { businessName: value.businessName.trim() } : {}),
+    ...(familyCount(value.children) !== null ? { children: value.children as number } : {}),
+    ...(familyCount(value.soccerKids, 0) !== null ? { soccerKids: value.soccerKids as number } : {})
   };
 }
 
@@ -149,6 +162,8 @@ export interface AcquisitionColumns {
   acquisition_detail: string | null;
   has_business: boolean | null;
   business_name: string | null;
+  family_children: number | null;
+  family_soccer_children: number | null;
 }
 
 const clip = (s: unknown, max: number): string | null => {
@@ -168,9 +183,16 @@ export function acquisitionColumns(input: unknown): AcquisitionColumns | null {
     acquisition_source: source,
     acquisition_detail: source ? clip(raw.detail, 200) : null,
     has_business: hasBusiness,
-    business_name: hasBusiness ? clip(raw.businessName, 160) : null
+    business_name: hasBusiness ? clip(raw.businessName, 160) : null,
+    family_children: familyCount(raw.children),
+    family_soccer_children: null
   };
-  return columns.acquisition_source || columns.has_business !== null ? columns : null;
+  const soccer = familyCount(raw.soccerKids, 0);
+  // Jamais plus de joueuses ou joueurs que d'enfants.
+  columns.family_soccer_children = soccer === null ? null : columns.family_children === null ? soccer : Math.min(soccer, columns.family_children);
+  return columns.acquisition_source || columns.has_business !== null || columns.family_children !== null || columns.family_soccer_children !== null
+    ? columns
+    : null;
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -197,6 +219,9 @@ export interface AcqRecord {
   detail: string | null;
   hasBusiness: boolean | null;
   businessName: string | null;
+  /** Portrait de la famille (facultatif) : enfants en tout, et combien jouent au soccer. */
+  children?: number | null;
+  soccerKids?: number | null;
 }
 
 /** Texte comparable : sans accents, minuscules, espaces et traits d'union simplifiés. */
@@ -438,4 +463,66 @@ export function acquisitionHeadline(channels: ChannelRow[], share: KnownShare): 
   }
   const pct = Math.round(top.share * 100);
   return `${top.label} : ${pct} % des inscriptions dont la source est connue`;
+}
+
+/* ════════════════════════════════════════════════════════════
+   Portrait des familles (JP, 10 déc. 2026 : base pour les projets futurs)
+   ════════════════════════════════════════════════════════════ */
+
+export interface FamilyPortrait {
+  /** Familles (par courriel du parent) qui ont répondu au moins une des deux questions. */
+  answered: number;
+  families: number;
+  /** Répartition par nombre d'enfants : 1, 2, 3, 4 et plus. */
+  byChildren: { label: string; count: number }[];
+  avgChildren: number | null;
+  /** Enfants en tout dans les familles qui ont répondu. */
+  totalChildren: number;
+  /** Enfants qui jouent au soccer (chez nous ou ailleurs). */
+  soccerKids: number;
+  /** Enfants qui ne jouent pas encore au soccer : frères et sœurs à inviter (camps, parascolaire, garçons). */
+  notPlaying: number;
+  /** Familles avec au moins 2 enfants : rabais famille, semi-privé entre sœurs, projets à plusieurs. */
+  multiKid: number;
+}
+
+/** Une réponse par famille : la plus récente. Fonction pure. */
+export function familyPortrait(records: AcqRecord[]): FamilyPortrait {
+  const latest = new Map<string, { children: number | null; soccer: number | null; at: string }>();
+  const families = new Set<string>();
+  for (const r of records) {
+    const key = familyKey(r.parentEmail, r.parentName);
+    families.add(key);
+    const children = r.children ?? null;
+    const soccer = r.soccerKids ?? null;
+    if (children === null && soccer === null) continue;
+    const prev = latest.get(key);
+    if (!prev || r.createdAt > prev.at) latest.set(key, { children, soccer, at: r.createdAt });
+  }
+  const buckets = [0, 0, 0, 0];
+  let totalChildren = 0;
+  let withChildren = 0;
+  let soccerKids = 0;
+  let notPlaying = 0;
+  let multiKid = 0;
+  for (const { children, soccer } of latest.values()) {
+    if (children !== null) {
+      buckets[Math.min(children, 4) - 1] += 1;
+      totalChildren += children;
+      withChildren += 1;
+      if (children >= 2) multiKid += 1;
+      if (soccer !== null) notPlaying += Math.max(0, children - soccer);
+    }
+    if (soccer !== null) soccerKids += soccer;
+  }
+  return {
+    answered: latest.size,
+    families: families.size,
+    byChildren: ["1 enfant", "2 enfants", "3 enfants", "4 et plus"].map((label, i) => ({ label, count: buckets[i] })),
+    avgChildren: withChildren ? Math.round((totalChildren / withChildren) * 10) / 10 : null,
+    totalChildren,
+    soccerKids,
+    notPlaying,
+    multiKid
+  };
 }

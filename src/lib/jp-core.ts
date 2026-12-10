@@ -183,7 +183,7 @@ export function nutritionDay(meals: Meal[], day: string) {
 
 // ───────────────────────── Connaissances ─────────────────────────
 
-export const SOURCE_LABEL = { livre: "Livre", video: "Vidéo", cours: "Cours", balado: "Balado", mentor: "Mentor", article: "Article", experience: "Expérience vécue" } as const;
+export const SOURCE_LABEL = { livre: "Livre", video: "Vidéo", cours: "Cours", balado: "Balado", mentor: "Mentor", article: "Article", experience: "Expérience vécue", idee: "Mon idée" } as const;
 export type SourceType = keyof typeof SOURCE_LABEL;
 export const KNOWLEDGE_STATUS_LABEL = { "a-lire": "À lire / écouter", "en-cours": "En cours", fini: "Fini" } as const;
 

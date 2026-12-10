@@ -32,7 +32,19 @@ export const METRIC_DEFS: Record<Metric, { label: string; help: string }> = {
 export const WEEKLY_GOALS: Record<string, GoalSet> = {
   "2026-12": { prospects: 10, trialsBooked: 4, trialsDone: null, inscriptions: 2, reviews: 5, posts: 21, trialReels: 17 },
   "2027-01": { prospects: 25, trialsBooked: 8, trialsDone: null, inscriptions: 4, reviews: 5, posts: 21, trialReels: 17 },
-  "2027-02": { prospects: 40, trialsBooked: 12, trialsDone: null, inscriptions: 6, reviews: 5, posts: 21, trialReels: 17 }
+  "2027-02": { prospects: 40, trialsBooked: 12, trialsDone: null, inscriptions: 6, reviews: 5, posts: 21, trialReels: 17 },
+  // Plan marketing sur 12 mois (docs/strategie/plan-marketing-12-mois-2027.md, 10 déc. 2026) : environ 2 200 prospects
+  // pour 706 000 $ de ventes en 2027 ; inscriptions = enfants inscrits, camps compris ; au plus 2 reels d'essai par jour.
+  "2027-03": { prospects: 70, trialsBooked: 12, trialsDone: null, inscriptions: 35, reviews: 5, posts: 21, trialReels: 14 },
+  "2027-04": { prospects: 70, trialsBooked: 12, trialsDone: null, inscriptions: 35, reviews: 5, posts: 21, trialReels: 14 },
+  "2027-05": { prospects: 50, trialsBooked: 10, trialsDone: null, inscriptions: 30, reviews: 5, posts: 21, trialReels: 14 },
+  "2027-06": { prospects: 35, trialsBooked: 8, trialsDone: null, inscriptions: 20, reviews: 5, posts: 21, trialReels: 14 },
+  "2027-07": { prospects: 25, trialsBooked: 5, trialsDone: null, inscriptions: 10, reviews: 5, posts: 21, trialReels: 14 },
+  "2027-08": { prospects: 45, trialsBooked: 10, trialsDone: null, inscriptions: 20, reviews: 5, posts: 21, trialReels: 14 },
+  "2027-09": { prospects: 45, trialsBooked: 10, trialsDone: null, inscriptions: 20, reviews: 5, posts: 21, trialReels: 14 },
+  "2027-10": { prospects: 30, trialsBooked: 8, trialsDone: null, inscriptions: 12, reviews: 5, posts: 21, trialReels: 14 },
+  "2027-11": { prospects: 30, trialsBooked: 8, trialsDone: null, inscriptions: 10, reviews: 5, posts: 21, trialReels: 14 },
+  "2027-12": { prospects: 25, trialsBooked: 5, trialsDone: null, inscriptions: 8, reviews: 5, posts: 21, trialReels: 14 }
 };
 /** Trimestre au 28 février (≈ du plan ; publications et tests de crochets : calendrier de contenu du 27 nov., content-plan-90.ts). */
 export const QUARTER_GOALS: GoalSet = { prospects: 300, trialsBooked: 100, trialsDone: null, inscriptions: 50, reviews: 60, posts: 282, trialReels: 230 };
@@ -104,7 +116,8 @@ export function goalPeriods(today: string): GoalPeriod[] {
   const last = addDays(mon, -7);
   const thisWeek = weeklyGoalsFor(mon);
   const lastWeek = weeklyGoalsFor(last);
-  const month = today < PLAN_START ? PLAN_START.slice(0, 7) : today > PLAN_END ? PLAN_END.slice(0, 7) : today.slice(0, 7);
+  const lastMonth = Object.keys(WEEKLY_GOALS).sort().pop() as string;
+  const month = today < PLAN_START ? PLAN_START.slice(0, 7) : today.slice(0, 7) > lastMonth ? lastMonth : today.slice(0, 7);
   const mFrom = `${month}-01`;
   const mTo = `${month}-${String(daysInMonth(month)).padStart(2, "0")}`;
   return [

@@ -204,6 +204,40 @@ export default async function AcquisitionPage() {
           </p>
         </section>
 
+        <section className="mda-card" id="portrait">
+          <h2 className="mda-h2">Portrait des familles</h2>
+          <p className="mda-sub">
+            « Combien d&apos;enfants avez-vous ? » et « Combien jouent au soccer ? », demandés (facultatif) dans chaque formulaire d&apos;inscription et d&apos;essai depuis le 10 déc. 2026. La base pour les projets futurs : rabais famille, camps, parascolaire, garçons.
+          </p>
+          {s.portrait.answered === 0 ? (
+            <p style={{ margin: 0, color: "var(--adm-text-3)" }}>Aucune famille n&apos;a encore répondu : les réponses arrivent avec chaque nouvelle inscription et chaque nouvel essai.</p>
+          ) : (
+            <>
+              <div className="mda-cols-4">
+                <div>
+                  <p className="mda-num">{s.portrait.answered}</p>
+                  <p className="mda-label">Familles qui ont répondu, sur {s.portrait.families}</p>
+                </div>
+                <div>
+                  <p className="mda-num">{s.portrait.avgChildren === null ? "—" : s.portrait.avgChildren.toLocaleString("fr-CA")}</p>
+                  <p className="mda-label">Enfants par famille en moyenne</p>
+                </div>
+                <div>
+                  <p className="mda-num">{s.portrait.multiKid}</p>
+                  <p className="mda-label">Familles avec 2 enfants ou plus</p>
+                </div>
+                <div>
+                  <p className="mda-num">{s.portrait.notPlaying}</p>
+                  <p className="mda-label">Enfants qui ne jouent pas encore au soccer (sur {s.portrait.totalChildren})</p>
+                </div>
+              </div>
+              <p className="mda-label" style={{ marginTop: 16 }}>
+                {s.portrait.byChildren.map((b) => `${b.label} : ${b.count}`).join(" · ")} · {plural(s.portrait.soccerKids, "enfant")} qui jouent au soccer
+              </p>
+            </>
+          )}
+        </section>
+
         <section className="mda-card-flush" id="entreprises">
           <div className="mda-card-head">
             <div>

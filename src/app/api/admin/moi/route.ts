@@ -47,7 +47,7 @@ const schema = z.discriminatedUnion("action", [
     action: z.literal("knowledge-save"),
     id: z.string().uuid().optional(),
     title: z.string().min(2).max(300),
-    sourceType: z.enum(["livre", "video", "cours", "balado", "mentor", "article", "experience"]),
+    sourceType: z.enum(["livre", "video", "cours", "balado", "mentor", "article", "experience", "idee"]),
     author: z.string().max(200).nullable().optional(),
     url: z.string().max(1000).nullable().optional(),
     status: z.enum(["a-lire", "en-cours", "fini"]),

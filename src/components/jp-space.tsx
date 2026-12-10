@@ -445,14 +445,15 @@ const SOURCES = [
   ["balado", "Balado"],
   ["mentor", "Mentor"],
   ["article", "Article"],
-  ["experience", "Expérience vécue"]
+  ["experience", "Expérience vécue"],
+  ["idee", "Mon idée ou ma pensée"]
 ] as const;
 
 export function KnowledgeForm({ item, onClose }: { item?: KnowledgeItem; onClose?: () => void }) {
   const { busy, error, run } = useAction();
   const [f, setF] = useState({
     title: item?.title ?? "",
-    sourceType: item?.source_type ?? "livre",
+    sourceType: item?.source_type ?? "idee",
     author: item?.author ?? "",
     url: item?.url ?? "",
     status: item?.status ?? "en-cours",

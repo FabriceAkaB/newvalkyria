@@ -11,7 +11,15 @@ describe("objectifs du plan", () => {
     expect(weeklyGoalsFor("2026-12-28").month).toBe("2026-12"); // jeudi 31 déc.
     expect(weeklyGoalsFor("2027-01-25").goals.trialsBooked).toBe(8);
     expect(weeklyGoalsFor("2027-02-22").goals.prospects).toBe(40);
-    expect(weeklyGoalsFor("2027-03-15")).toMatchObject({ month: "2027-02", preview: false });
+    expect(weeklyGoalsFor("2027-03-15")).toMatchObject({ month: "2027-03", preview: false });
+    expect(weeklyGoalsFor("2027-03-15").goals.prospects).toBe(70);
+    expect(weeklyGoalsFor("2028-02-07")).toMatchObject({ month: "2027-12", preview: false });
+  });
+
+  it("plan de 12 mois : le mois en cours garde ses objectifs après février", () => {
+    const p = goalPeriods("2027-04-14");
+    expect(p.find((x) => x.key === "mois")).toMatchObject({ from: "2027-04-01", to: "2027-04-30" });
+    expect(goalPeriods("2028-03-01").find((x) => x.key === "mois")?.from).toBe("2027-12-01");
   });
 
   it("mois : cible de la semaine × jours ÷ 7", () => {
