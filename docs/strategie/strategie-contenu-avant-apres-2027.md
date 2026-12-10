@@ -282,3 +282,45 @@ programmées infonuagiques de Claude Code (en cours de vérification).
 2. Les 3 gestes signature de l'avant-après (section 2) et la mise à jour des programmes Maestro sur 10 semaines.
 3. Le barème des points « Amène ton amie » et le cadeau de l'amie (section 7).
 4. Le budget publicitaire de février (section 6).
+
+---
+
+## 13. Ce qu'on publie : elles progressent, et elles adorent ça
+
+Deux preuves, toujours tirées de nos vraies pratiques et du coaching privé :
+
+**Elles progressent (la preuve par le chiffre)**
+- L'avant-après de chaque fille : touches en 30 s, semaine 0 → 10 → 15 (section 2).
+- Le coaching privé (solo du Club des Recrues, 8 séances) : séance 1 contre séance 8, finition et ball mastery, pieds et but
+  seulement. C'est le résultat le plus rapide et le plus net à montrer.
+- « Travaillé mardi, réussi dimanche » : le geste du thème de la semaine, puis le même geste en match (seulement les filles
+  autorisées, sinon de dos ou de loin).
+
+**Elles adorent ça (la preuve par le plaisir)**
+- Le vrai chiffre : **9,1 sur 10 de plaisir**, d'après 335 réponses des filles à la borne sur 30 pratiques (relevé du 10 déc. 2026).
+  On le remet à jour chaque mois, jamais arrondi à la hausse.
+- Les moments de joie : le tournoi de fin de pratique (célébrations filmées de dos), les championnes du jour, les rires, les
+  « high-five », le son du gymnase.
+- La parole des filles et des parents : les entrevues cosy (autorisation exigée pour un visage).
+
+Chaque semaine, au moins 5 des 21 publications montrent une progression et au moins 3 montrent le plaisir.
+
+## 14. Comment on s'assure que ça se rend (les garde-fous)
+
+On ne compte pas sur la motivation, on compte sur le système.
+
+1. **Will reçoit sa liste de plans avant chaque pratique**, dans son portail, tirée du plan de la pratique (avant-après + corps +
+   plans d'ambiance). Il n'a pas à réfléchir à quoi filmer.
+2. **Chaque fille est cochée.** La page « Demandes de vidéos du jour » montre qui est filmée ; la tâche du jour de JP se coche
+   seule quand chaque fille est filmée ou absente.
+3. **Une personne par pièce** : Will capte et monte, JP fait les accroches et approuve, Christine fait les conversations,
+   Noura anime les entrevues. Personne n'attend personne.
+4. **Toujours 14 jours d'avance.** La réserve de publications prêtes ne descend jamais sous 14 jours ; sinon, alerte dans
+   Aujourd'hui et le prochain tournage sert d'abord à la remplir.
+5. **Les 5 minutes d'approbation de JP sont dans son agenda chaque matin**, parce que rien ne sort sans son clic.
+6. **La revue du lundi (15 min)** : gagnant de la semaine, publications sorties contre prévues, filles filmées, conversations.
+   Un retard se rattrape la semaine même, pas plus tard.
+7. **Plan B si Will est absent** : l'éducatrice pose le téléphone sur le trépied au cône marqué et filme seulement le ball
+   mastery (30 s par fille). L'avant-après ne saute jamais une prise.
+8. **Le tableau de score** dans le tableau de bord du contenu : abonnés, publications, essais, conversations, filles filmées.
+   Si un chiffre est rouge deux lundis de suite, on change la façon de faire, pas l'objectif.
