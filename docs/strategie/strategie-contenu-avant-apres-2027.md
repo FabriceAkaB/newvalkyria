@@ -330,3 +330,44 @@ On ne compte pas sur la motivation, on compte sur le système.
 Du 14 déc. 2026 au 10 janv. 2027 : 10 formats × 3 reels d'essai (30 reels, environ 1 par jour), verdicts le 13 janv.,
 2e tour des 3 meilleurs jusqu'au 31 janv., format signature nommé le 1er févr. et repris chaque semaine et dans les pubs.
 Tout le détail : `docs/marketing/labo-formats-30-jours.md`.
+
+## 16. Le calcul de la croissance, la règle des 100 et les agents à construire (10 déc. 2026)
+
+Page visuelle avec calculateur : https://claude.ai/artifact/CDsWBEvipWmXePLhrZnp5C
+
+**Départ (pages publiques, 10 déc. 2026)** : Facebook 58, YouTube 6, TikTok 2, Instagram inconnu (profil caché sans connexion ;
+se lira au branchement de Meta).
+
+**Combien de vidéos** (estimation prudente, à corriger chaque lundi avec les vrais chiffres) :
+
+| Réseau | Objectif au 10 déc. 2027 | Publications par jour | Publications dans l'année | Vues par vidéo (1er → 12e mois) | Abonnés pour 1 000 vues | Résultat estimé |
+|---|---|---|---|---|---|---|
+| Instagram | 10 000 | 3 (dont 1 reel d'essai) | ≈ 1 100 | 300 → 5 000 | 4 | ≈ 11 600 en nov. 2027 |
+| Facebook | 5 000 | 2 | ≈ 730 | 200 → 3 500 | 2,5 | ≈ 5 000 avec les pubs (+160 par mois dès février) |
+| YouTube | 1 000 | 2 Shorts + 1 longue par mois | ≈ 730 | 100 → 2 000 | 0,7 | ≈ 1 000 (+40 par mois avec la vidéo longue) |
+| TikTok | aucun (portée et tests) | 2 | ≈ 730 | 300 → 4 000 | 2 | ≈ 3 000 |
+
+Soit **≈ 365 vidéos tournées** dans l'année (7 par semaine, lundis et jeudis), chacune en 3 versions avec 3 crochets,
+publiées sur les 4 réseaux, et **≈ 3 millions de vues** sur Instagram.
+
+**Hormozi, plus → mieux → nouveau** : plus (14 déc. au 28 févr. : 3 vidéos par jour, 100 actions par jour, rien d'autre ne
+change) ; mieux (dès le 13 janv., chaque lundi : labo des formats, gagnant repris 3 fois, une amélioration à la fois) ;
+nouveau (quand ça plafonne : pubs avec les gagnants dès le 1er févr. si un essai coûte moins de 30 $, vidéo YouTube longue
+chaque mois, collab avec une Rose, groupes Facebook de parents, JP Coach).
+
+**Règle des 100 répartie sur le « Core Four »** : contenu 100 minutes par jour (Will 60, JP 40) ; contacts chauds 100 par jour
+(JP 40, Christine 40, contacts du jour) ; contacts froids 10 par jour (écoles, services de garde, clubs, entreprises, par
+Christine) ; pubs 20 $ par jour dès le 1er févr., jusqu'à 100 $ seulement si un essai coûte moins de 30 $. Plus le parrainage.
+
+**Agents à construire, dans l'ordre** (en plus des 5 existants) :
+1. **Monteur** : vidéo brute de Will → sous-titres, 3 versions avec 3 crochets, formats de chaque réseau, prêtes à approuver.
+2. **Publicateur multi-réseaux** : le même clic de JP publie sur Facebook, YouTube Shorts et TikTok.
+3. **Vigie internationale** : chaque semaine, les vidéos de la concurrence qui font 5 fois les vues normales de leur compte
+   aux États-Unis, en Angleterre, en Espagne, au Brésil et en France (ball mastery, filles, entraînement jeunesse) ; concept
+   réécrit pour nos parents, sans visage, ajouté au labo : 2 concepts étrangers par semaine, 3 essais chacun. Accès officiels
+   seulement (Business Discovery d'Instagram, recherche YouTube, centre créatif de TikTok). On copie l'idée, jamais la vidéo,
+   la musique ni le texte.
+4. **Gardien de la réserve** : 14 jours de vidéos prêtes, sinon alerte et liste de ce que Will filme d'abord.
+5. **Rapport du lundi** : abonnés contre le rythme visé, gagnant, règle des 100, une décision.
+6. **Recycleur** : les 10 % meilleures vidéos ressorties après 60 jours avec un nouveau crochet.
+7. **Pubs** (dès février) : une pub par gagnant, suivi du coût par essai ; JP approuve chaque dollar.
