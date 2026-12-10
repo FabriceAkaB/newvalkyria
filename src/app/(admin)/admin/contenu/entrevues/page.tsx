@@ -1,11 +1,14 @@
-import { CandidatePicker, InterviewTable, SlotDelete, SlotForm } from "@/components/content-admin";
+import { CandidatePicker, InterviewTable, SlotDelete, SlotForm, SoloSlotsButton } from "@/components/content-admin";
 import { requireAdmin } from "@/lib/admin-auth";
-import { FILMED_STATUSES, INTERVIEW_GOAL, INTERVIEW_GUIDE, INTERVIEW_SETUP, INTERVIEWS_START, interviewsPerWeek, slotRemaining } from "@/lib/content-core";
+import { COSY_GUIDE, COSY_SETUP, FILMED_STATUSES, INTERVIEW_GOAL, INTERVIEW_GUIDE, INTERVIEW_SETUP, INTERVIEWS_START, interviewsPerWeek, slotRemaining, soloInterviewSlots } from "@/lib/content-core";
 import { slotLabel } from "@/lib/content-format";
-import { interviewCandidates, listInterviews, listSlots } from "@/lib/content-repo";
+import { interviewCandidates, listInterviews, listSlots, soloDays } from "@/lib/content-repo";
 
 export const metadata = { title: "Entrevues — Création de contenu", robots: "noindex" };
 export const dynamic = "force-dynamic";
+
+const COSY_FROM = "2027-01-04";
+const COSY_TO = "2027-02-28";
 
 const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
@@ -14,7 +17,11 @@ const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "Ameri
 export default async function EntrevuesPage() {
   await requireAdmin();
   const today = todayIso();
-  const [slots, interviews, candidates] = await Promise.all([listSlots(), listInterviews(), interviewCandidates()]);
+  const [slots, interviews, candidates, solos] = await Promise.all([listSlots(), listInterviews(), interviewCandidates(), soloDays(COSY_FROM, COSY_TO).catch(() => [])]);
+  const cosyProposed = soloInterviewSlots(solos, COSY_FROM, COSY_TO).filter((p) => !slots.some((s) => s.day === p.day && s.start_time.slice(0, 5) === p.startTime));
+  const cosyTaken = new Set(interviews.filter((i) => i.kind === "cosy").map((i) => i.registration_id));
+  const cosyYes = candidates.filter((c) => c.imageConsent && !cosyTaken.has(c.registrationId));
+  const cosyAsk = candidates.filter((c) => !c.imageConsent).length;
   const filmed = interviews.filter((i) => FILMED_STATUSES.includes(i.status)).length;
   const upcoming = slots.filter((s) => s.day >= today);
   const slotOptions = slots.map((s) => ({ ...s, label: slotLabel(s) }));
@@ -32,6 +39,31 @@ export default async function EntrevuesPage() {
             {interviewsPerWeek(filmed, today)} par semaine. Les familles reçoivent une invitation et choisissent elles-mêmes leur moment : on sait qui vient quand.
           </p>
         </header>
+
+        <section className="mda-card">
+          <h2 className="mda-h2" style={{ marginTop: 0 }}>Entrevues cosy de janvier et février (journées solo, Noura filme)</h2>
+          <p style={{ margin: "0 0 10px", color: "var(--adm-text-2)", fontSize: "0.9rem" }}>
+            Pendant les solos du vendredi et du samedi au Club des Recrues : deux plages de 25 minutes juste après le dernier solo. Une joueuse assise, parfois avec un parent, qui parle à JP. À visage découvert : seulement les familles qui ont donné l&apos;autorisation photo.
+          </p>
+          {cosyProposed.length ? (
+            <>
+              <ul style={{ margin: "0 0 10px", paddingLeft: 18, fontSize: "0.88rem", display: "grid", gap: 3 }}>
+                {cosyProposed.map((p) => (
+                  <li key={`${p.day}-${p.startTime}`}>
+                    {slotLabel({ day: p.day, start_time: p.startTime, end_time: p.endTime, place: p.place })}
+                  </li>
+                ))}
+              </ul>
+              <SoloSlotsButton from={COSY_FROM} to={COSY_TO} count={cosyProposed.length} />
+            </>
+          ) : (
+            <p style={{ margin: "0 0 10px", fontSize: "0.88rem" }}>{solos.length ? "Les plages des journées solo sont déjà ajoutées (voir 1. ci-dessous)." : "Aucune journée solo trouvée dans MonClubSportif entre le 4 janvier et le 28 février."}</p>
+          )}
+          <p style={{ margin: "12px 0 0", fontSize: "0.88rem" }}>
+            <strong>{cosyYes.length}</strong> fille{cosyYes.length > 1 ? "s" : ""} peu{cosyYes.length > 1 ? "vent" : "t"} être filmée{cosyYes.length > 1 ? "s" : ""} à visage découvert
+            {cosyYes.length ? ` : ${cosyYes.map((c) => c.player).join(", ")}` : ""}. {cosyAsk} famille{cosyAsk > 1 ? "s" : ""} sans autorisation : leur demander l&apos;autorisation photo d&apos;abord (Mon compte de l&apos;espace famille). Choisis-les en 2. avec « Entrevue cosy » ; rien ne part sans ton clic « Envoyer l&apos;invitation ».
+          </p>
+        </section>
 
         <section className="mda-card">
           <h2 className="mda-h2" style={{ marginTop: 0 }}>1. Les journées d&apos;entrevues</h2>
@@ -68,7 +100,7 @@ export default async function EntrevuesPage() {
         </section>
 
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
-          {INTERVIEW_GUIDE.map((g) => (
+          {[...COSY_GUIDE, ...INTERVIEW_GUIDE].map((g) => (
             <section key={`${g.who}-${g.when}`} className="mda-card">
               <h2 className="mda-h2" style={{ marginTop: 0 }}>
                 🎙️ {g.who} · {g.when}
@@ -84,6 +116,14 @@ export default async function EntrevuesPage() {
             <h2 className="mda-h2" style={{ marginTop: 0 }}>🎬 Installer l&apos;entrevue</h2>
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.88rem", display: "grid", gap: 5, lineHeight: 1.5 }}>
               {INTERVIEW_SETUP.map((q) => (
+                <li key={q}>{q}</li>
+              ))}
+            </ul>
+          </section>
+          <section className="mda-card">
+            <h2 className="mda-h2" style={{ marginTop: 0 }}>Installer l&apos;entrevue cosy</h2>
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.88rem", display: "grid", gap: 5, lineHeight: 1.5 }}>
+              {COSY_SETUP.map((q) => (
                 <li key={q}>{q}</li>
               ))}
             </ul>

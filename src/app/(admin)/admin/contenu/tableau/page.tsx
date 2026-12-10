@@ -16,6 +16,8 @@ import {
   addDaysIso,
   bestReels,
   CONNECTIONS,
+  followerGoals,
+  FOLLOWER_GOAL_DEADLINE,
   followerSummary,
   followersPerDay,
   headline,
@@ -78,6 +80,7 @@ export default async function TableauPage() {
   const followers = followerSummary(stats, PLAN90_START);
   const week = followerSummary(stats, addDaysIso(today, -7));
   const perDay = followersPerDay(stats, today, 30);
+  const goals = followerGoals(followers, week, today);
   const best = bestReels(posts, 6);
   const results = planResults(rows, posts);
   const thisMonday = mondayOf(today);
@@ -283,6 +286,30 @@ export default async function TableauPage() {
                 : "La vidéo la plus vue apparaîtra ici"}
             </p>
           </div>
+        </section>
+
+        <section className="sb-card" id="objectifs">
+          <div className="sb-card-head">
+            <h2>Objectif d&apos;un an : la référence du soccer pour filles</h2>
+            <span className="sb-muted">d&apos;ici le {longDate(FOLLOWER_GOAL_DEADLINE)}</span>
+          </div>
+          <ul className="sb-list">
+            {goals.map((g) => (
+              <li key={g.network}>
+                <span>
+                  <strong>{networkLabel(g.network)}</strong> : {fmtInt(g.followers)} sur {fmtInt(g.goal)} abonnés
+                  {g.pct !== null ? ` (${g.pct} %)` : ""}
+                </span>
+                <span className="sb-sub">
+                  {g.perWeekNeeded === null
+                    ? "Pas encore de relevé : le rythme à tenir s'affichera au premier branchement."
+                    : g.missing === 0
+                      ? "Objectif atteint."
+                      : `Il manque ${fmtInt(g.missing)} abonnés : ${fmtInt(g.perWeekNeeded)} par semaine à gagner${g.lastWeek !== null ? ` · cette semaine : ${g.lastWeek >= 0 ? "+" : ""}${fmtInt(g.lastWeek)} (${g.onTrack ? "dans le rythme" : "en retard"})` : ""}.`}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <div className="sb-grid">

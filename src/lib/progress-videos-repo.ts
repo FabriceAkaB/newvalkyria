@@ -1,3 +1,4 @@
+import { CYCLE_KEY, cycleLabel, cycleWeek, normalizeCycle, type CycleSettings } from "@/lib/before-after";
 import { CLUB_ID } from "@/lib/club";
 import {
   CHECKPOINTS,
@@ -39,6 +40,10 @@ export interface ProgressVideo {
   filmedOn: string | null;
   /** Pratique de la demande de vidéos, s'il y a lieu. */
   activityId: string | null;
+  /** Semaine du cycle avant-après de 10 semaines (0 = l'avant), calculée au dépôt. */
+  cycleWeek?: number | null;
+  /** Le geste filmé (même geste à la semaine 0 et à la fin). */
+  gesture?: string | null;
   uploadedBy?: string | null;
   url?: string | null;
 }
@@ -52,8 +57,24 @@ const map = (r: any): ProgressVideo => ({
   createdAt: typeof r.created_at === "string" ? r.created_at : new Date(r.created_at).toISOString(),
   filmedOn: r.filmed_on ? String(r.filmed_on).slice(0, 10) : null,
   activityId: r.activity_id ?? null,
+  cycleWeek: r.cycle_week ?? null,
+  gesture: r.gesture ?? null,
   uploadedBy: r.uploaded_by ?? null
 });
+
+/** Le cycle avant-après (`app_settings` « cycle_avant_apres » : début et nombre de semaines). */
+export async function getBeforeAfterCycle(): Promise<CycleSettings> {
+  const { data } = await db().from("app_settings").select("value").eq("key", CYCLE_KEY).maybeSingle();
+  let raw: unknown = data?.value ?? null;
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      raw = null;
+    }
+  }
+  return normalizeCycle(raw);
+}
 const torontoDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
 async function activeSeason(): Promise<{ id: string; starts_on: string; ends_on: string } | null> {
@@ -105,7 +126,7 @@ export async function createProgressUpload(registrationId: string, file: { fileN
 }
 
 /** Relie la vidéo arrivée dans le stockage à la fille, au jour filmé et, s'il y a lieu, à l'étape et à la pratique. */
-export async function attachProgressVideo(input: { registrationId: string; checkpoint?: unknown; title?: unknown; note?: unknown; path: string; fileName?: string; uploadedBy: string; filmedOn?: unknown; activityId?: unknown }): Promise<ProgressVideo> {
+export async function attachProgressVideo(input: { registrationId: string; checkpoint?: unknown; title?: unknown; note?: unknown; path: string; fileName?: string; uploadedBy: string; filmedOn?: unknown; activityId?: unknown; gesture?: unknown }): Promise<ProgressVideo> {
   if (input.checkpoint != null && input.checkpoint !== "" && input.checkpoint !== "autre" && !isCheckpoint(input.checkpoint)) throw new Error("Étape de la saison invalide");
   const folder = `${CLUB_ID}/${input.registrationId}`;
   const name = input.path.startsWith(`${folder}/`) ? input.path.slice(folder.length + 1) : "";
@@ -124,11 +145,11 @@ export async function attachProgressVideo(input: { registrationId: string; check
     activityId = act.id;
     filmedOn = String(act.activity_date).slice(0, 10);
   }
-  const season = await activeSeason();
+  const [season, cycle] = await Promise.all([activeSeason(), getBeforeAfterCycle()]);
   const clean = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
   const { data, error } = await db()
     .from("player_progress_videos")
-    .insert({ club_id: CLUB_ID, season_id: season?.id ?? null, registration_id: input.registrationId, checkpoint: parseCheckpoint(input.checkpoint), title: clean(input.title, 80) ?? "Ball mastery", note: clean(input.note, 1000), storage_path: input.path, file_name: input.fileName ?? null, uploaded_by: input.uploadedBy, filmed_on: filmedOn, activity_id: activityId })
+    .insert({ club_id: CLUB_ID, season_id: season?.id ?? null, registration_id: input.registrationId, checkpoint: parseCheckpoint(input.checkpoint), title: clean(input.title, 80) ?? "Ball mastery", note: clean(input.note, 1000), storage_path: input.path, file_name: input.fileName ?? null, uploaded_by: input.uploadedBy, filmed_on: filmedOn, activity_id: activityId, cycle_week: cycleWeek(cycle, filmedOn), gesture: clean(input.gesture, 80) ?? (clean(input.title, 80) && !/^ball mastery$/i.test(String(input.title).trim()) ? clean(input.title, 80) : null) })
     .select("*")
     .single();
   if (error) throw new Error(error.message);
@@ -316,7 +337,7 @@ export async function loadVideoRequests(from: string, to: string, opts: { withPh
 }
 
 /** L'écran des demandes : les jours autour d'aujourd'hui (4 semaines avant, 1 semaine après) et le détail du jour ouvert. */
-export async function getVideoRequestScreen(wanted?: string | null): Promise<{ today: string; days: { day: string; summary: RequestSummary }[]; current: RequestDay | null; currentDay: string | null }> {
+export async function getVideoRequestScreen(wanted?: string | null): Promise<{ today: string; days: { day: string; summary: RequestSummary }[]; current: RequestDay | null; currentDay: string | null; cycle: string }> {
   const today = torontoDay();
   const target = isIsoDay(wanted) ? wanted : null;
   let from = addDaysIso(today, -28);
@@ -326,7 +347,8 @@ export async function getVideoRequestScreen(wanted?: string | null): Promise<{ t
   const list = await loadVideoRequests(from, to);
   const currentDay = pickRequestDay(list.map((d) => d.day), today, target);
   const current = currentDay ? ((await loadVideoRequests(currentDay, currentDay, { withPhotosFor: currentDay }))[0] ?? { day: currentDay, activities: [], summary: summarizeRequest([]) }) : null;
-  return { today, days: list.map((d) => ({ day: d.day, summary: d.summary })), current, currentDay };
+  const cycle = cycleLabel(await getBeforeAfterCycle(), currentDay ?? today);
+  return { today, days: list.map((d) => ({ day: d.day, summary: d.summary })), current, currentDay, cycle };
 }
 
 /** « Absente ce jour-là » (réversible). Décocher une fille que MonClubSportif dit absente la remet « à filmer ». */
@@ -385,7 +407,7 @@ export async function handleProgressVideoAction(body: Record<string, unknown> | 
     return { ...(await createProgressUpload(body.registrationId, { fileName: body.fileName, contentType: body.contentType })) };
   }
   if (body?.action === "relier" && typeof body.registrationId === "string" && typeof body.path === "string") {
-    const video = await attachProgressVideo({ registrationId: body.registrationId, checkpoint: body.checkpoint, title: body.title, note: body.note, path: body.path, fileName: typeof body.fileName === "string" ? body.fileName : undefined, uploadedBy: by, filmedOn: body.filmedOn, activityId: body.activityId });
+    const video = await attachProgressVideo({ registrationId: body.registrationId, checkpoint: body.checkpoint, title: body.title, note: body.note, path: body.path, fileName: typeof body.fileName === "string" ? body.fileName : undefined, uploadedBy: by, filmedOn: body.filmedOn, activityId: body.activityId, gesture: body.gesture });
     return { video };
   }
   if (body?.action === "voir" && typeof body.id === "string") return { url: await progressVideoUrl(body.id) };

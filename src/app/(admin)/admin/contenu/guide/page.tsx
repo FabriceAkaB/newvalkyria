@@ -1,4 +1,6 @@
 import { ShootingGuide } from "@/components/shooting-guide";
+import { WillShootDay } from "@/components/will-shoot-day";
+import { getShootDays } from "@/lib/before-after-repo";
 import { requireAdmin } from "@/lib/admin-auth";
 import { imageConsentCount } from "@/lib/content-repo";
 
@@ -9,7 +11,7 @@ export const dynamic = "force-dynamic";
  *  chaque format et les règles. Le même guide est dans le portail des éducateurs (/entraineur/guide-tournage). */
 export default async function GuideTournagePage() {
   await requireAdmin();
-  const consent = await imageConsentCount().catch(() => null);
+  const [consent, days] = await Promise.all([imageConsentCount().catch(() => null), getShootDays().catch(() => [])]);
   return (
     <div className="admin-content">
       <div className="admin-section mda" style={{ maxWidth: 1100 }}>
@@ -21,6 +23,7 @@ export default async function GuideTournagePage() {
             « Guide de tournage ».
           </p>
         </header>
+        <WillShootDay days={days} />
         <ShootingGuide consent={consent} />
       </div>
     </div>

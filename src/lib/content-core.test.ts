@@ -38,3 +38,30 @@ describe("Création de contenu : règles", () => {
     expect(w[1].days[2].items).toHaveLength(1);
   });
 });
+
+describe("entrevues cosy des journées solo", () => {
+  it("deux plages après le dernier solo, vendredis et samedis au Club des Recrues seulement", async () => {
+    const { soloInterviewSlots, COSY_GUIDE } = await import("@/lib/content-core");
+    const s = soloInterviewSlots(
+      [
+        { day: "2027-01-08", lastEnd: "19:45", location: "Club des Recrues, Blainville" },
+        { day: "2027-01-12", lastEnd: "19:45", location: "École Saint-Gabriel" },
+        { day: "2027-03-05", lastEnd: "19:45", location: "Club des Recrues" }
+      ],
+      "2027-01-04",
+      "2027-02-28"
+    );
+    expect(s).toHaveLength(2);
+    expect(s[0]).toMatchObject({ day: "2027-01-08", startTime: "19:45", endTime: "20:10", capacity: 1 });
+    expect(s[1].startTime).toBe("20:10");
+    expect(COSY_GUIDE.map((g) => g.who)).toEqual(["Joueuse", "Parent"]);
+  });
+});
+
+describe("entrevues cosy : jamais tard le soir", () => {
+  it("avant le premier solo quand le dernier finit après 20 h", async () => {
+    const { soloInterviewSlots } = await import("@/lib/content-core");
+    const s = soloInterviewSlots([{ day: "2027-01-09", lastEnd: "20:45", firstStart: "17:00", location: "Club des Recrues" }], "2027-01-04", "2027-02-28");
+    expect(s.map((x) => x.startTime)).toEqual(["16:10", "16:35"]);
+  });
+});

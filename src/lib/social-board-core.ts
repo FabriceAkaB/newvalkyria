@@ -440,3 +440,48 @@ export function parseUsernames(input: string): string[] {
   }
   return out.slice(0, 15);
 }
+
+/* ── Objectifs d'un an (JP, 10 déc. 2026 : être LA référence du soccer pour filles) ───────────────────────────── */
+
+export const FOLLOWER_GOAL_DEADLINE = "2027-12-10";
+export const FOLLOWER_GOALS: { network: FollowerNetwork; goal: number }[] = [
+  { network: "instagram", goal: 10000 },
+  { network: "facebook", goal: 5000 },
+  { network: "youtube", goal: 1000 }
+];
+
+export interface FollowerGoalRow {
+  network: FollowerNetwork;
+  goal: number;
+  /** Abonnés au dernier relevé ; null = pas encore lu (jamais un faux chiffre). */
+  followers: number | null;
+  /** Ce qui manque pour l'objectif. */
+  missing: number | null;
+  /** Abonnés à gagner par semaine d'ici l'échéance. */
+  perWeekNeeded: number | null;
+  /** Gagnés les 7 derniers jours (rythme réel). */
+  lastWeek: number | null;
+  /** Le rythme réel suffit. */
+  onTrack: boolean | null;
+  pct: number | null;
+}
+
+export function followerGoals(total: FollowerSummary, week: FollowerSummary, today: string, deadline = FOLLOWER_GOAL_DEADLINE): FollowerGoalRow[] {
+  const weeksLeft = Math.max(1, Math.ceil((parse(deadline) - parse(today)) / (7 * DAY)));
+  return FOLLOWER_GOALS.map(({ network, goal }) => {
+    const followers = total.byNetwork.find((n) => n.network === network)?.followers ?? null;
+    const lastWeek = week.byNetwork.find((n) => n.network === network)?.gained ?? null;
+    const missing = followers === null ? null : Math.max(0, goal - followers);
+    const perWeekNeeded = missing === null ? null : Math.ceil(missing / weeksLeft);
+    return {
+      network,
+      goal,
+      followers,
+      missing,
+      perWeekNeeded,
+      lastWeek,
+      onTrack: perWeekNeeded === null || lastWeek === null ? null : lastWeek >= perWeekNeeded,
+      pct: followers === null ? null : Math.min(100, Math.round((followers / goal) * 100))
+    };
+  });
+}

@@ -1633,6 +1633,7 @@ Décision de JP : le 10 décembre 2026 est le jour 1 de ses objectifs d'acquisit
 | `essais_semaine` | Essais réservés par semaine | à mesurer | 12 par semaine | 28 févr. 2027 | manuel | L'indicateur roi du plan d'acquisition : essais réservés (toutes sources) ; 4 par semaine en décembre, 8 en janvier, 12 en février. Relevé chaque lundi (P3.8.20). |
 | `avis_google_total` | Avis Google cumulés de l'académie | 0 | 1 000 avis | 31 déc. 2028 | manuel | Jalons : 100 au 30 juin 2027, 300 au 31 déc. 2027 (P3.8.19). |
 | `publications_semaine` | Publications de l'académie par semaine | 0 | 7 + 3 à 5 reels d'essai | 31 janv. 2027 | manuel | Comptes Instagram, Facebook et TikTok de New Valkyria (pas JP Coach). |
+| `abonnes_reseaux` | Abonnés Instagram + Facebook + YouTube de l'académie | à mesurer (10 déc. 2026) | 16 000 (10 000 Instagram, 5 000 Facebook, 1 000 YouTube) | 10 déc. 2027 | auto | Dernier relevé de chaque réseau branché (Tableau de bord du contenu, lu chaque matin) ; objectif de JP du 10 déc. 2026 : devenir la référence du soccer pour filles. |
 
 ### Automatisations ajoutées
 

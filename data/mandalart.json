@@ -467,6 +467,16 @@
    "source": "manuel",
    "how": "Comptes Instagram, Facebook et TikTok de New Valkyria (pas JP Coach).",
    "addedOn": "2026-11-02"
+  },
+  {
+   "id": "abonnes_reseaux",
+   "label": "Abonnés Instagram + Facebook + YouTube de l'académie",
+   "start": "à mesurer (10 déc. 2026)",
+   "target": "16 000 (10 000 Instagram, 5 000 Facebook, 1 000 YouTube)",
+   "due": "2027-12-10",
+   "source": "auto",
+   "how": "Dernier relevé de chaque réseau branché (Tableau de bord du contenu, lu chaque matin) ; objectif de JP du 10 déc. 2026 : devenir la référence du soccer pour filles.",
+   "addedOn": "2026-11-02"
   }
  ],
  "levels": [

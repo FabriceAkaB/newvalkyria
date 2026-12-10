@@ -58,3 +58,18 @@ describe("guide de tournage", () => {
     expect(all).not.toMatch(/—/);
   });
 });
+
+describe("ce que Will filme", () => {
+  it("suit le plan et met l'avant-après au ball mastery", async () => {
+    const { dayShootPlan } = await import("@/lib/shooting-guide-core");
+    const p = dayShootPlan({ blocks: [{ type: "Ball mastery", title: "Ball mastery", from: 18 * 60, minutes: 15 }, { type: "Match", title: "Match", from: 19 * 60, minutes: 20 }], cycle: "Semaine 0", consentNames: [], boysGroup: false });
+    expect(p.shots[0].at).toBe("17 h 50");
+    expect(p.shots.some((s) => s.what.startsWith("AVANT-APRÈS"))).toBe(true);
+    expect(p.reminders[0]).toBe("Semaine 0");
+    expect(p.reminders.join(" ")).toMatch(/Aucune fille de ce groupe/);
+  });
+  it("ne filme jamais les garçons", async () => {
+    const { dayShootPlan } = await import("@/lib/shooting-guide-core");
+    expect(dayShootPlan({ blocks: [{ type: "Ball mastery", title: "BM", from: 600, minutes: 10 }], cycle: null, consentNames: [], boysGroup: true }).shots).toEqual([]);
+  });
+});

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { DEFAULT_FILMER, INTERVIEW_STATUS, type InterviewSlot, type InterviewStatus } from "@/lib/content-core";
+import { DEFAULT_FILMER, INTERVIEW_STATUS, interviewKindLabel, type InterviewSlot, type InterviewStatus } from "@/lib/content-core";
 
 /** Espace Création de contenu : les petites actions (cocher une captation, journées d'entrevues, entrevues, invitations). */
 
@@ -130,21 +130,23 @@ export function SlotDelete({ id }: { id: string }) {
 
 /* ── Choisir les filles à interviewer ── */
 
-export function CandidatePicker({ candidates }: { candidates: { registrationId: string; player: string; group: string; taken: boolean }[] }) {
+export function CandidatePicker({ candidates }: { candidates: { registrationId: string; player: string; group: string; taken: boolean; imageConsent?: boolean }[] }) {
   const { busy, error, run } = useAction();
   const [picked, setPicked] = useState<string[]>([]);
-  const [kind, setKind] = useState<"debut" | "fin">("debut");
+  const [kind, setKind] = useState<"debut" | "fin" | "cosy">("debut");
   const [withParent, setWithParent] = useState(true);
   const [q, setQ] = useState("");
-  const shown = useMemo(() => candidates.filter((c) => !c.taken && `${c.player} ${c.group}`.toLowerCase().includes(q.toLowerCase())), [candidates, q]);
+  // Entrevue cosy à visage découvert : seulement les filles dont la famille a donné l'autorisation photo.
+  const shown = useMemo(() => candidates.filter((c) => !c.taken && (kind !== "cosy" || c.imageConsent) && `${c.player} ${c.group}`.toLowerCase().includes(q.toLowerCase())), [candidates, q, kind]);
   const groups = [...new Set(shown.map((c) => c.group))];
   return (
     <div style={{ display: "grid", gap: 10 }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <input className="admin-input" style={{ flex: "1 1 200px" }} placeholder="Chercher une joueuse ou un groupe" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="admin-input" style={{ width: "auto" }} value={kind} onChange={(e) => setKind(e.target.value as "debut" | "fin")}>
+        <select className="admin-input" style={{ width: "auto" }} value={kind} onChange={(e) => { setKind(e.target.value as "debut" | "fin" | "cosy"); setPicked([]); }}>
           <option value="debut">Entrevue de début</option>
           <option value="fin">Entrevue de fin</option>
+          <option value="cosy">Entrevue cosy (autorisation photo)</option>
         </select>
         <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: "0.85rem", color: "var(--adm-text)" }}>
           <input type="checkbox" checked={withParent} onChange={(e) => setWithParent(e.target.checked)} /> Avec un parent
@@ -196,7 +198,7 @@ export interface InterviewRow {
   id: string;
   player_name: string;
   parent_email: string | null;
-  kind: "debut" | "fin";
+  kind: "debut" | "fin" | "cosy";
   with_parent: boolean;
   slot_id: string | null;
   status: InterviewStatus;
@@ -259,7 +261,7 @@ export function InterviewTable({ rows, slots }: { rows: InterviewRow[]; slots: (
                   {!r.parent_email ? <div style={{ ...small, color: "var(--adm-warn)" }}>Pas de courriel</div> : null}
                 </td>
                 <td style={small}>
-                  {r.kind === "debut" ? "Début" : "Fin"}
+                  {interviewKindLabel(r.kind)}
                   {r.with_parent ? " + parent" : ""}
                 </td>
                 <td>
@@ -382,6 +384,22 @@ export function Plan90SeedButton({ missing }: { missing: number }) {
         {busy ? "Ajout…" : `Ajouter les ${missing} publications du plan`}
       </button>
       {done ? <span style={small}>{done}</span> : null}
+      {error ? <p style={errStyle}>{error}</p> : null}
+    </div>
+  );
+}
+
+/* ── Entrevues cosy : plages proposées sur les journées solo ── */
+
+export function SoloSlotsButton({ from, to, count }: { from: string; to: string; count: number }) {
+  const { busy, error, run } = useAction();
+  const [done, setDone] = useState<string | null>(null);
+  return (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <button type="button" className="admin-btn-primary" disabled={busy || !count} onClick={() => run(() => post({ action: "slots-solo", from, to })).then((r) => r && setDone(`${r.added} plage(s) ajoutée(s).`))}>
+        Ajouter ces {count} plages
+      </button>
+      {done ? <span style={{ fontSize: "0.82rem", color: "var(--adm-good)" }}>{done}</span> : null}
       {error ? <p style={errStyle}>{error}</p> : null}
     </div>
   );

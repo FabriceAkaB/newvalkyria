@@ -616,3 +616,21 @@ export const CONTENT_AGENTS: ContentAgent[] = [
   { id: "communaute", name: "Gestionnaire de communauté", when: "Toutes les heures", scheduledTask: null, does: "Lit les commentaires et les messages privés Instagram et prépare une réponse pour chacun ; rien ne part sans un clic.", validates: "JP ou Christine", where: "/admin/contenu/agents/communaute" },
   { id: "contacts", name: "Contacts du jour", when: "Chaque matin à 7 h 30", scheduledTask: "nv-agent-contacts-du-jour", does: "Choisit 10 familles à joindre (actuelles pour une amie, anciennes pour l'été, essais pour un merci, prospects, réseau de Christine), vérifiées par le nom et le courriel, avec un message prêt à copier.", validates: "JP ou Christine envoient eux-mêmes", where: "/admin/relances/contacts" }
 ];
+
+/* ── La règle des 100 (Hormozi, $100M Leads ; JP 10 déc. 2026) ────────────────────────────────────────────────── */
+
+/** 100 gestes par jour vers de vraies personnes : messages, commentaires sur leurs publications, réponses aux leurs.
+ *  Les 10 contacts du jour comptent comme des messages. Jamais d'offre ni de prix aux familles de l'essai. */
+export const HUNDRED_GOAL = 100;
+export type HundredKind = "message" | "commentaire" | "reponse";
+export const HUNDRED_KINDS: { id: HundredKind; label: string; how: string }[] = [
+  { id: "message", label: "Messages", how: "Un message privé ou un texto à une famille, un club, une école, un parent rencontré." },
+  { id: "commentaire", label: "Commentaires", how: "Un vrai commentaire sur la publication d'un parent, d'un club ou d'une école de la région." },
+  { id: "reponse", label: "Réponses", how: "Répondre à un commentaire ou à un message reçu (Communauté), le jour même." }
+];
+
+export function hundredProgress(counts: Partial<Record<HundredKind, number>> | null | undefined, contactsDone: number): { total: number; byKind: Record<HundredKind, number>; pct: number; left: number } {
+  const byKind = { message: Math.max(0, counts?.message ?? 0) + contactsDone, commentaire: Math.max(0, counts?.commentaire ?? 0), reponse: Math.max(0, counts?.reponse ?? 0) };
+  const total = byKind.message + byKind.commentaire + byKind.reponse;
+  return { total, byKind, pct: Math.min(100, Math.round((total / HUNDRED_GOAL) * 100)), left: Math.max(0, HUNDRED_GOAL - total) };
+}

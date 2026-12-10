@@ -3,6 +3,7 @@ import { z, ZodError } from "zod";
 
 import { getCurrentAdminRole } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit-repo";
+import { createMontageScript, montageSources, setBeforeAfterCycle } from "@/lib/before-after-repo";
 import {
   approveReel,
   deleteScript,
@@ -48,10 +49,14 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("publish-now"), id }),
   z.object({ action: z.literal("inbox") }),
   z.object({ action: z.literal("reply"), id, text: z.string().min(1).max(1000) }),
-  z.object({ action: z.literal("ignore"), id })
+  z.object({ action: z.literal("ignore"), id }),
+  // Studio avant-après : réglage du cycle, sources signées, création du reel.
+  z.object({ action: z.literal("cycle"), start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), weeks: z.number().int().min(4).max(20) }),
+  z.object({ action: z.literal("montage-sources"), registrationId: id, beforeId: id, afterId: id }),
+  z.object({ action: z.literal("montage-create"), registrationId: id, beforeId: id, afterId: id })
 ]);
 
-const ADMIN_ONLY = new Set(["settings", "pause", "approve", "unapprove", "publish-now"]);
+const ADMIN_ONLY = new Set(["settings", "pause", "approve", "unapprove", "publish-now", "cycle"]);
 
 /** Agents du contenu (machine à contenu, JP 10 déc. 2026). Admin et gérante : scripts, préparation des reels,
  *  communauté (Christine valide aussi les réponses). JP seulement : interrupteurs, approuver et publier. */
@@ -71,6 +76,12 @@ export async function POST(request: Request) {
       case "pause":
         await setMachineSetting({ pause: { agent: body.agent, paused: body.paused } }, by);
         break;
+      case "cycle":
+        return NextResponse.json({ ok: true, cycle: await setBeforeAfterCycle({ start: body.start, weeks: body.weeks }) });
+      case "montage-sources":
+        return NextResponse.json({ ok: true, ...(await montageSources(body.registrationId, body.beforeId, body.afterId)) });
+      case "montage-create":
+        return NextResponse.json({ ok: true, ...(await createMontageScript({ registrationId: body.registrationId, beforeId: body.beforeId, afterId: body.afterId, by })) });
       case "scenariste":
         return NextResponse.json({ ok: true, ...(await runScenariste({ by: `Scénariste (lancé par ${by})` })) });
       case "apprentissage":

@@ -22,7 +22,7 @@ export default async function VideoRequestsPage({ searchParams }: { searchParams
             <h1 className="mda-h1">Demandes de vidéos du jour</h1>
             <p className="mda-lead">Chaque fille attendue à la pratique, filmée le jour même : dépose ses capsules depuis le téléphone au bord du terrain ou depuis l&apos;ordinateur. Toutes ses vidéos se retrouvent dans sa fiche (clic sur son nom).</p>
           </header>
-          <VideoRequestBoard endpoint="/api/admin/coaching/progression-video" basePath="/admin/coaching/progression-video/demandes" fichePath="/admin/coaching/progression-video/joueuse" today={screen.today} days={screen.days} current={screen.current} />
+          <VideoRequestBoard endpoint="/api/admin/coaching/progression-video" basePath="/admin/coaching/progression-video/demandes" fichePath="/admin/coaching/progression-video/joueuse" today={screen.today} days={screen.days} current={screen.current} cycle={screen.cycle} />
         </div>
       </div>
     </>

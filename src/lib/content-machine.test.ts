@@ -224,3 +224,14 @@ describe("agents", () => {
     expect(CONTENT_AGENTS.every((a) => a.where.startsWith("/admin/"))).toBe(true);
   });
 });
+
+describe("règle des 100", () => {
+  it("les contacts du jour comptent comme messages", async () => {
+    const { hundredProgress } = await import("@/lib/content-machine");
+    const p = hundredProgress({ commentaire: 20, reponse: 5, message: 30 }, 10);
+    expect(p.total).toBe(65);
+    expect(p.byKind.message).toBe(40);
+    expect(p.left).toBe(35);
+    expect(hundredProgress(null, 0).pct).toBe(0);
+  });
+});

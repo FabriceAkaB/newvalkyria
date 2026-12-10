@@ -249,6 +249,17 @@ export async function computeRealFigures(today = new Date().toLocaleDateString("
     /* objectifs d'acquisition indisponibles */
   }
 
+  // abonnes_reseaux : dernier relevé Instagram + Facebook + YouTube (Tableau de bord du contenu, objectif d'un an).
+  try {
+    const { listChannelStats } = await import("@/lib/marketing-posts");
+    const { followerSummary } = await import("@/lib/social-board-core");
+    const sum = followerSummary((await listChannelStats()) as any, today);
+    const nets = sum.byNetwork.filter((n) => ["instagram", "facebook", "youtube"].includes(n.network) && n.followers !== null);
+    if (nets.length) auto.abonnes_reseaux = { value: nets.reduce((a, n) => a + (n.followers ?? 0), 0), note: `Dernier relevé : ${nets.map((n) => `${n.network} ${n.followers}`).join(", ")}.` };
+  } catch {
+    /* réseaux pas encore branchés */
+  }
+
   return { auto, cohorts, retention: { previousFamilies: summer.size, returned, lost }, monthsCents, activeSeason };
 }
 

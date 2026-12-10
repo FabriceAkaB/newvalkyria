@@ -31,8 +31,9 @@ function db() {
 const AUTO_NOTE = "Lu automatiquement";
 const REFERENCES_KEY = "reseaux_references";
 const REFERENCES_CACHE_KEY = "reseaux_references_lus";
-/** Comptes de référence par défaut (docs/concurrence/) ; JP en ajoute dans le tableau de bord. */
-export const DEFAULT_REFERENCES = ["footie.elite"];
+/** Comptes de référence par défaut, du plus utile au moins utile (docs/concurrence/reseaux-soccer-feminin-2026-12.md,
+ *  relevé du 10 déc. 2026) ; JP en ajoute ou en retire dans le tableau de bord. */
+export const DEFAULT_REFERENCES = ["alexramostraining", "coervercoaching", "fitsoccerqueen", "girlssoccernetwork", "footie.elite", "rosesmtlfc"];
 
 const BOARD_COLUMNS =
   "id, group_id, network, format, paid, posted_on, url, title, theme, views, likes, comments, shares, saves, followers_gained, spend_cents, leads, registrations, note, stats_updated_at, created_at, external_id, source, caption, thumbnail_url, duration_seconds, avg_watch_seconds, retention_pct, reach, posted_at";

@@ -267,8 +267,8 @@ function ActivityCard({ endpoint, activity, fichePath }: { endpoint: string; act
         <ProgressBar s={s} />
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
           <label style={{ display: "grid", gap: 4, fontSize: "0.8rem", color: "var(--adm-text-2)", flex: "1 1 160px", minWidth: 0 }}>
-            Exercice filmé
-            <input className="admin-input" style={{ width: "100%" }} value={title} onChange={(e) => setTitle(e.target.value)} />
+            Geste filmé (le même à la semaine 0 et à la fin)
+            <input className="admin-input" style={{ width: "100%" }} value={title} placeholder="ex. Two Cones Vertical" onChange={(e) => setTitle(e.target.value)} />
           </label>
           <label style={{ display: "grid", gap: 4, fontSize: "0.8rem", color: "var(--adm-text-2)", flex: "1 1 160px", minWidth: 0 }}>
             Étape de la saison (facultatif)
@@ -294,7 +294,7 @@ function ActivityCard({ endpoint, activity, fichePath }: { endpoint: string; act
 }
 
 /** L'écran « Demandes de vidéos du jour » : les jours de pratique (pastilles), puis chaque groupe et ses filles. */
-export function VideoRequestBoard({ endpoint, basePath, fichePath, today, days, current }: { endpoint: string; basePath: string; fichePath: string; today: string; days: { day: string; summary: RequestSummary }[]; current: RequestDay | null }) {
+export function VideoRequestBoard({ endpoint, basePath, fichePath, today, days, current, cycle }: { endpoint: string; basePath: string; fichePath: string; today: string; days: { day: string; summary: RequestSummary }[]; current: RequestDay | null; cycle?: string }) {
   return (
     <div style={{ display: "grid", gap: 16 }}>
       {days.length > 0 && (
@@ -321,6 +321,7 @@ export function VideoRequestBoard({ endpoint, basePath, fichePath, today, days, 
             <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--adm-text-3)", textTransform: "capitalize" }}>{longDay(current.day)}</p>
             <p style={{ margin: 0, fontSize: "1.5rem", fontWeight: 700, color: "var(--adm-text)", letterSpacing: "-0.01em" }}>{current.activities.length ? summaryLabel(current.summary) : "Aucune pratique de filles ce jour-là"}</p>
             {current.activities.length > 0 && <ProgressBar s={current.summary} />}
+            {cycle ? <p style={{ margin: 0, fontSize: "0.9rem", fontWeight: 600, color: "var(--adm-accent)" }}>Avant-après : {cycle}</p> : null}
             <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--adm-text-2)" }}>
               Plusieurs capsules par fille si besoin. Une fille absente : « Absente ce jour-là » (si on dépose sa vidéo plus tard, on voit qu&apos;elle n&apos;était pas là). Les absences de MonClubSportif sont déjà cochées.
             </p>
@@ -371,8 +372,8 @@ export function PlayerVideoFicheView({ endpoint, fiche, today }: { endpoint: str
             <input type="date" className="admin-input" value={filmedOn} max={today} onChange={(e) => setFilmedOn(e.target.value || today)} />
           </label>
           <label style={{ display: "grid", gap: 4, fontSize: "0.8rem", color: "var(--adm-text-2)", flex: "1 1 150px", minWidth: 0 }}>
-            Exercice filmé
-            <input className="admin-input" style={{ width: "100%" }} value={title} onChange={(e) => setTitle(e.target.value)} />
+            Geste filmé (le même à la semaine 0 et à la fin)
+            <input className="admin-input" style={{ width: "100%" }} value={title} placeholder="ex. Two Cones Vertical" onChange={(e) => setTitle(e.target.value)} />
           </label>
           <label style={{ display: "grid", gap: 4, fontSize: "0.8rem", color: "var(--adm-text-2)", flex: "1 1 150px", minWidth: 0 }}>
             Étape (facultatif)

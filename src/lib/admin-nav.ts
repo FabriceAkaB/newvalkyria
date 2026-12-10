@@ -494,6 +494,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [
           { href: "/admin/contenu/agents", label: "Les agents" },
           { href: "/admin/contenu/agents/scripts", label: "Scripts et reels d'essai" },
+          { href: "/admin/contenu/agents/avant-apres", label: "Avant-après" },
           { href: "/admin/contenu/agents/communaute", label: "Commentaires et messages" }
         ]
       },

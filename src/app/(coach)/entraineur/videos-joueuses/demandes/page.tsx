@@ -31,7 +31,7 @@ export default async function CoachVideoRequestsPage({ searchParams }: { searchP
               <h1 className="coach-title coach-title--xl">Demandes de vidéos du jour</h1>
               <p className="coach-sub">Filme chaque fille (toujours le même exercice, même angle) et dépose ses capsules ici, le jour même. La photo t&apos;aide à la reconnaître. Une fille pas là : « Absente ce jour-là ».</p>
               <div style={{ marginTop: 16 }}>
-                <VideoRequestBoard endpoint="/api/coach/progression-video" basePath="/entraineur/videos-joueuses/demandes" fichePath="/entraineur/videos-joueuses/joueuse" today={screen.today} days={screen.days} current={screen.current} />
+                <VideoRequestBoard endpoint="/api/coach/progression-video" basePath="/entraineur/videos-joueuses/demandes" fichePath="/entraineur/videos-joueuses/joueuse" today={screen.today} days={screen.days} current={screen.current} cycle={screen.cycle} />
               </div>
             </>
           )}

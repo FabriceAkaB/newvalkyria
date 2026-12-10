@@ -312,3 +312,55 @@ export const CAMERA_KIT = [
   "Caméra 360° et son trépied lesté (pratiques en gymnase)",
   "Savoir quelles filles ont le consentement photo (les seules qu'on montre de face)"
 ];
+
+/* ── Ce que Will filme à chaque pratique (JP, 10 déc. 2026 : Will à la caméra, semaine test dès le 14 déc.) ── */
+
+export interface DayShot {
+  /** Heure de début du bloc, « 18 h 15 ». */
+  at: string;
+  block: string;
+  what: string;
+  shot: ShotId;
+  count: number;
+}
+
+const hourLabel = (min: number) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
+
+/** Les plans du jour, bloc par bloc, d'après le plan de la pratique (type de bloc du plan). Le ball mastery porte
+ *  toujours l'avant-après : pieds et ballon, même angle, même geste que la semaine 0. */
+export function dayShootPlan(input: {
+  blocks: { type: string; title: string; from: number; minutes: number }[];
+  /** Phrase du cycle avant-après de la semaine (cycleLabel). */
+  cycle: string | null;
+  /** Filles qui ont l'autorisation photo (prénom + initiale). */
+  consentNames: string[];
+  boysGroup: boolean;
+}): { shots: DayShot[]; reminders: string[] } {
+  if (input.boysGroup) return { shots: [], reminders: ["Pratique de garçons : on ne filme pas, jamais."] };
+  const shots: DayShot[] = [];
+  const add = (b: { title: string; from: number }, what: string, shot: ShotId, count: number) => shots.push({ at: hourLabel(b.from), block: b.title, what, shot, count });
+  const sorted = [...input.blocks].sort((a, b) => a.from - b.from);
+  if (sorted[0]) add({ title: "Avant la pratique", from: sorted[0].from - 10 }, "Le terrain installé, les ballons, l'arrivée des filles de dos.", "ambiance", 3);
+  for (const b of sorted) {
+    const t = b.type.toLowerCase();
+    if (t.includes("ball mastery")) {
+      add(b, "AVANT-APRÈS : pieds et ballon, caméra au sol à 2 m, de côté, 10 secondes par fille sur le geste du jour. Même angle, même geste à chaque fois.", "pieds", 6);
+      add(b, "Le geste du jour au ralenti, 2 filles.", "ralenti", 2);
+    } else if (t.includes("rondo")) add(b, "Le rondo vu de haut ou de loin : les passes qui s'enchaînent.", "large", 1);
+    else if (t.includes("technique") || t.includes("tactique")) {
+      add(b, "L'exercice en entier, de loin, pour qu'on comprenne comment il marche.", "large", 1);
+      add(b, "La coach qui montre ou corrige (on l'entend).", "moyen", 2);
+    } else if (t.includes("jeu") || t.includes("match") || t.includes("forme")) {
+      add(b, "Une action complète, de loin.", "large", 2);
+      add(b, "Les célébrations et les encouragements, de dos ou de loin.", "reaction", 3);
+    } else if (t.includes("calme") || t.includes("fin")) add(b, "Le cercle de fin et le cri d'équipe, de loin.", "large", 1);
+  }
+  const reminders = [
+    "Personne n'est reconnaissable (visage, nom, numéro, voix) sauf les filles qui ont l'autorisation photo.",
+    input.consentNames.length ? `Autorisation photo dans ce groupe : ${input.consentNames.join(", ")}.` : "Aucune fille de ce groupe n'a l'autorisation photo : seulement pieds, dos et plans de loin.",
+    "Téléphone à la verticale, 1080p, 30 images par seconde ; ne jamais filmer dans le vestiaire ni la toilette.",
+    "Déposer les clips le soir même dans Vidéos des joueuses (une capsule par fille pour l'avant-après)."
+  ];
+  if (input.cycle) reminders.unshift(input.cycle);
+  return { shots, reminders };
+}

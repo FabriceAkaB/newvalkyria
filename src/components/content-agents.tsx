@@ -7,14 +7,14 @@ import { CONSENT_RULE } from "@/lib/content-machine";
 
 /** Gestes des agents du contenu (/admin/contenu/agents/*) et des contacts du jour (/admin/relances/contacts). */
 
-async function post(url: string, body: object): Promise<any> {
+export async function post(url: string, body: object): Promise<any> {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error ?? "Erreur");
   return data;
 }
 
-const AGENTS = "/api/admin/contenu/agents";
+export const AGENTS = "/api/admin/contenu/agents";
 
 function useAction(url = AGENTS) {
   const router = useRouter();
@@ -159,7 +159,7 @@ export function ScriptStatus({ id, status }: { id: string; status: string }) {
 
 /* ── Le publicateur : vidéo, légende, heure, approbation ─────────────── */
 
-function putFile(url: string, file: File, onProgress: (p: number) => void): Promise<void> {
+export function putFile(url: string, file: File, onProgress: (p: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", url);
@@ -343,6 +343,30 @@ export function InboxReply({ id, suggested, disabled }: { id: string; suggested:
 /* ── Les contacts du jour ────────────────────────────────────────────── */
 
 const CONTACTS = "/api/admin/relances/contacts";
+
+export function HundredCounter({ kinds }: { kinds: { id: "message" | "commentaire" | "reponse"; label: string; count: number }[] }) {
+  const { busy, msg, run } = useAction(CONTACTS);
+  return (
+    <div className="ca-hundred">
+      {kinds.map((k) => (
+        <div key={k.id} className="ca-hundred-kind">
+          <span>
+            {k.label} <strong>{k.count}</strong>
+          </span>
+          <div className="sb-row">
+            <button type="button" className="sb-btn" disabled={busy || k.count <= 0} aria-label={`Retirer un ${k.label.toLowerCase()}`} onClick={() => run({ action: "count", kind: k.id, delta: -1 }, () => "Corrigé.")}>
+              −1
+            </button>
+            <button type="button" className="sb-btn sb-btn-primary" disabled={busy} aria-label={`Ajouter un ${k.label.toLowerCase()}`} onClick={() => run({ action: "count", kind: k.id, delta: 1 }, () => "+1")}>
+              +1
+            </button>
+          </div>
+        </div>
+      ))}
+      <Msg msg={msg} />
+    </div>
+  );
+}
 
 export function RefreshContacts() {
   const { busy, msg, run } = useAction(CONTACTS);

@@ -1,5 +1,7 @@
 import { CoachTopbar } from "@/components/coach-topbar";
 import { ShootingGuide } from "@/components/shooting-guide";
+import { WillShootDay } from "@/components/will-shoot-day";
+import { getShootDays } from "@/lib/before-after-repo";
 import { requireCoach } from "@/lib/coach-auth";
 import { getCoach } from "@/lib/coaches-repo";
 import { imageConsentCount } from "@/lib/content-repo";
@@ -11,7 +13,7 @@ export const dynamic = "force-dynamic";
  *  pendant la pratique. Le même contenu que /admin/contenu/guide. */
 export default async function CoachShootingGuidePage() {
   const coachId = await requireCoach();
-  const [coach, consent] = await Promise.all([getCoach(coachId), imageConsentCount().catch(() => null)]);
+  const [coach, consent, days] = await Promise.all([getCoach(coachId), imageConsentCount().catch(() => null), getShootDays().catch(() => [])]);
   return (
     <>
       <CoachTopbar coachName={coach ? `${coach.first_name} ${coach.last_name}` : "Entraîneur"} />
@@ -22,6 +24,7 @@ export default async function CoachShootingGuidePage() {
             <h1 className="coach-title coach-title--xl">Guide de tournage</h1>
             <p className="coach-sub">Quoi filmer à chaque pratique, comment le filmer et comment on le monte. Les coachs coachent, la caméra filme.</p>
           </div>
+          <WillShootDay days={days} />
           <ShootingGuide consent={consent} />
         </div>
       </div>

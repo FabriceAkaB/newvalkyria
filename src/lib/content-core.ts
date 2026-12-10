@@ -152,6 +152,67 @@ export const INTERVIEW_GUIDE: { who: string; when: string; questions: string[] }
   }
 ];
 
+/* ── Entrevues cosy des journées solo (JP, 10 déc. 2026) ──────────────────────────────────────────────────── */
+
+export type InterviewKind = "debut" | "fin" | "cosy";
+export const interviewKindLabel = (k: string) => (k === "cosy" ? "Cosy" : k === "fin" ? "Fin" : "Début");
+
+/** Au retour des vacances, pendant les journées de pratiques individuelles (solos du vendredi et du samedi au Club des
+ *  Recrues) : une joueuse invitée, assise, parfois avec un parent, filmée par Noura. À visage découvert : seulement
+ *  les familles qui ont donné l'autorisation photo. */
+export const COSY_GUIDE: { who: string; when: string; questions: string[] }[] = [
+  {
+    who: "Joueuse",
+    when: "Entrevue cosy (assise, 10 minutes)",
+    questions: [
+      "Raconte-moi ta première pratique chez nous : comment tu te sentais ?",
+      "C'est quoi, le geste avec le ballon dont tu es la plus fière ?",
+      "Qu'est-ce qui a changé depuis que tu fais du ball mastery à chaque pratique ?",
+      "Quand ça devient difficile, qu'est-ce qui t'aide à continuer ?",
+      "Qu'est-ce que tu aimes le plus de jouer juste avec des filles ?",
+      "Ton rêve dans le soccer, c'est quoi ?",
+      "Si une amie hésitait à venir, tu lui dirais quoi ?"
+    ]
+  },
+  {
+    who: "Parent",
+    when: "Entrevue cosy (assis à côté de sa fille ou seul)",
+    questions: [
+      "Comment était votre fille avec le ballon avant New Valkyria ?",
+      "Quel moment vous a fait dire : « ça marche » ?",
+      "Qu'est-ce que vous voyez à la maison (confiance, routine, plaisir) ?",
+      "Qu'est-ce qui vous a rassuré comme parent (encadrement, filles seulement, suivi) ?",
+      "Que diriez-vous à un parent qui hésite à inscrire sa fille ?"
+    ]
+  }
+];
+
+export const COSY_SETUP = [
+  "Deux chaises ou un divan, une lumière douce de côté, la bannière New Valkyria derrière : on veut une conversation, pas une conférence.",
+  "Noura filme en 4K vertical, cadrage taille, micro-cravate sur chaque personne ; un 2e angle serré si possible.",
+  "La personne parle à JP (ou à la coach), jamais à la caméra.",
+  "À visage découvert : seulement si la famille a donné l'autorisation photo (case dans Mon compte). Sinon, on demande l'autorisation d'abord.",
+  "10 minutes par joueuse, 5 de plus avec un parent ; fichier « AAAA-MM-JJ Prénom cosy ».",
+  "Au montage : un reel de 30 s par réponse forte, une version longue pour YouTube, une citation en image."
+];
+
+/** Les plages proposées : deux plages de 25 minutes juste après le dernier solo de chaque vendredi et samedi au
+ *  Club des Recrues (Noura est déjà là pour filmer) ; si le dernier solo finit après 20 h, juste avant le premier. */
+export function soloInterviewSlots(days: { day: string; lastEnd: string; firstStart?: string | null; location: string | null }[], from: string, to: string): { day: string; startTime: string; endTime: string; place: string; capacity: number; note: string }[] {
+  const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const out: { day: string; startTime: string; endTime: string; place: string; capacity: number; note: string }[] = [];
+  for (const d of days) {
+    const day = d.day.slice(0, 10);
+    const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
+    if (day < from || day > to || (dow !== 5 && dow !== 6) || !/recrues/i.test(d.location ?? "")) continue;
+    const late = toMin(d.lastEnd) > 20 * 60 && d.firstStart && toMin(d.firstStart) >= 9 * 60;
+    const end = late ? toMin(d.firstStart!) - 50 : toMin(d.lastEnd);
+    for (const k of [0, 1]) out.push({ day, startTime: hm(end + k * 25), endTime: hm(end + (k + 1) * 25), place: "Club des Recrues", capacity: 1, note: "Entrevue cosy, journée solo (Noura filme)" });
+  }
+  return out;
+}
+
 /** Jours de match : chaque joueuse en photo (fiches, bulletins, publications, souvenirs pour les familles). */
 export const MATCH_PHOTOS = [
   "Avant le match : une photo portrait de chaque joueuse en chandail New Valkyria, fond propre (même cadrage pour toutes).",

@@ -8,9 +8,11 @@ import {
   FILMED_STATUSES,
   interviewsPerWeek,
   slotRemaining,
+  soloInterviewSlots,
   weekQuotas,
   weekStart,
   type CalendarItem,
+  type InterviewKind,
   type InterviewSlot,
   type InterviewStatus,
   type WeekQuota
@@ -122,7 +124,7 @@ export interface Interview {
   player_name: string;
   parent_name: string | null;
   parent_email: string | null;
-  kind: "debut" | "fin";
+  kind: InterviewKind;
   with_parent: boolean;
   slot_id: string | null;
   status: InterviewStatus;
@@ -152,16 +154,46 @@ export async function addSlot(input: { day: string; startTime: string; endTime: 
   if (error) throw error;
 }
 
+/** Les journées solo (équipes MonClubSportif « … Solo ») entre deux dates : jour, fin du dernier solo, lieu. */
+export async function soloDays(from: string, to: string): Promise<{ day: string; lastEnd: string; firstStart: string | null; location: string | null }[]> {
+  const { data: teams } = await db().from("mcs_teams").select("id").eq("club_id", CLUB_ID).ilike("name", "%solo%");
+  const ids = ((teams ?? []) as any[]).map((t) => t.id);
+  if (!ids.length) return [];
+  const { data, error } = await db().from("mcs_events").select("event_date, start_time, end_time, location").in("team_id", ids).gte("event_date", from).lte("event_date", to);
+  if (error) throw error;
+  const by = new Map<string, { day: string; lastEnd: string; firstStart: string | null; location: string | null }>();
+  for (const e of (data ?? []) as any[]) {
+    const day = String(e.event_date).slice(0, 10);
+    const end = String(e.end_time ?? e.start_time ?? "").slice(0, 5);
+    const start = String(e.start_time ?? "").slice(0, 5);
+    if (!/^\d{2}:\d{2}$/.test(end)) continue;
+    const cur = by.get(day);
+    const firstStart = /^\d{2}:\d{2}$/.test(start) && (!cur?.firstStart || start < cur.firstStart) ? start : (cur?.firstStart ?? null);
+    by.set(day, { day, lastEnd: !cur || end > cur.lastEnd ? end : cur.lastEnd, firstStart, location: cur?.location ?? e.location ?? null });
+  }
+  return [...by.values()].sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/** Ajoute les plages d'entrevues cosy proposées sur les journées solo (sans doublon : même jour, même heure). */
+export async function addSoloInterviewSlots(from: string, to: string): Promise<number> {
+  const [days, existing] = await Promise.all([soloDays(from, to), listSlots()]);
+  const rows = soloInterviewSlots(days, from, to).filter((p) => !existing.some((s) => s.day === p.day && s.start_time.slice(0, 5) === p.startTime));
+  if (!rows.length) return 0;
+  const { error } = await db().from("content_interview_slots").insert(rows.map((r) => ({ club_id: CLUB_ID, day: r.day, start_time: r.startTime, end_time: r.endTime, place: r.place, capacity: r.capacity, note: r.note })));
+  if (error) throw error;
+  return rows.length;
+}
+
 export async function deleteSlot(id: string): Promise<void> {
   const { error } = await db().from("content_interview_slots").delete().eq("club_id", CLUB_ID).eq("id", id);
   if (error) throw error;
 }
 
 /** Joueuses inscrites (saison active, payées) : candidates aux entrevues, une ligne par fille. */
-export async function interviewCandidates(): Promise<{ registrationId: string; player: string; parentName: string | null; parentEmail: string | null; group: string }[]> {
+export async function interviewCandidates(): Promise<{ registrationId: string; player: string; parentName: string | null; parentEmail: string | null; group: string; imageConsent: boolean }[]> {
   const { data, error } = await db()
     .from("registrations")
-    .select("id, player_first_name, player_last_name, parent_name, parent_email, category_id, program_id, is_trial, time_slot_template:time_slot_templates(day, start_time)")
+    .select("id, player_first_name, player_last_name, parent_name, parent_email, category_id, program_id, is_trial, image_consent, players(image_consent), time_slot_template:time_slot_templates(day, start_time)")
     .eq("season_id", SEASON_DB_ID)
     .eq("status", "paid")
     .eq("is_trial", false);
@@ -174,16 +206,18 @@ export async function interviewCandidates(): Promise<{ registrationId: string; p
     if (seen.has(key)) continue;
     seen.add(key);
     const slot = r.time_slot_template;
-    out.push({ registrationId: r.id, player, parentName: r.parent_name ?? null, parentEmail: r.parent_email?.trim().toLowerCase() || null, group: `${r.category_id ?? ""}${slot?.day ? ` · ${slot.day} ${String(slot.start_time).slice(0, 5)}` : ""}` });
+    out.push({ registrationId: r.id, player, parentName: r.parent_name ?? null, parentEmail: r.parent_email?.trim().toLowerCase() || null, group: `${r.category_id ?? ""}${slot?.day ? ` · ${slot.day} ${String(slot.start_time).slice(0, 5)}` : ""}`, imageConsent: r.image_consent === true || r.players?.image_consent === true });
   }
   return out.sort((a, b) => a.group.localeCompare(b.group, "fr") || a.player.localeCompare(b.player, "fr"));
 }
 
-export async function addInterviews(registrationIds: string[], kind: "debut" | "fin", withParent: boolean): Promise<number> {
+export async function addInterviews(registrationIds: string[], kind: InterviewKind, withParent: boolean): Promise<number> {
   if (!registrationIds.length) return 0;
   const [cands, existing] = await Promise.all([interviewCandidates(), listInterviews()]);
   const rows = cands
     .filter((c) => registrationIds.includes(c.registrationId))
+    // Entrevue cosy à visage découvert : seulement avec l'autorisation photo de la famille.
+    .filter((c) => kind !== "cosy" || c.imageConsent)
     .filter((c) => !existing.some((e) => e.registration_id === c.registrationId && e.kind === kind))
     .map((c) => ({ club_id: CLUB_ID, token: randomBytes(12).toString("base64url"), registration_id: c.registrationId, player_name: c.player, parent_name: c.parentName, parent_email: c.parentEmail, kind, with_parent: withParent, status: "a_inviter" }));
   if (!rows.length) return 0;

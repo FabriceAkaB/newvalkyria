@@ -30,6 +30,7 @@ import {
   type PracticeIdea,
   type ReferenceIdea,
   type ScriptContext,
+  type HundredKind,
   type ScriptDraft
 } from "@/lib/content-machine";
 import { hookIdOf, planResults, referenceHits, type ReferencePost } from "@/lib/social-board-core";
@@ -161,6 +162,9 @@ export interface ScriptRow {
 const SCRIPT_COLS =
   "id, title, hook, message, shots, angle, cta, caption, status, shoot_on, publish_on, publish_at, publish_state, trial_reel, trial_strategy, video_path, approved_by, approved_at, consent_checked_at, published_at, publish_error, ig_media_id, ig_container_id, post_group_id, content_family, funnel, inspiration, created_at";
 
+/** Les agents dont les scripts passent par la file de publication : le scénariste et le studio avant-après. */
+export const MACHINE_AGENTS = ["scenariste", "avant-apres"];
+
 const toScript = (r: any): ScriptRow => ({
   id: r.id,
   title: r.title,
@@ -197,7 +201,7 @@ export async function listScripts(sinceDays = 21): Promise<ScriptRow[]> {
     .from("jp_video_shoots")
     .select(SCRIPT_COLS)
     .eq("club_id", CLUB_ID)
-    .eq("agent", "scenariste")
+    .in("agent", MACHINE_AGENTS)
     .or(`created_at.gte.${since},publish_state.not.is.null`)
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
@@ -318,20 +322,20 @@ export async function runScenariste(opts: { drafts?: unknown[]; by?: string; now
 export async function updateScript(id: string, patch: { title?: string; hook?: string; message?: string; shots?: string; caption?: string; cta?: string; status?: string }): Promise<void> {
   const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
   for (const [k, v] of Object.entries(patch)) if (v !== undefined) row[k] = v;
-  const { error } = await db().from("jp_video_shoots").update(row).eq("club_id", CLUB_ID).eq("id", id).eq("agent", "scenariste");
+  const { error } = await db().from("jp_video_shoots").update(row).eq("club_id", CLUB_ID).eq("id", id).in("agent", MACHINE_AGENTS);
   if (error) throw new Error(error.message);
 }
 
 export async function deleteScript(id: string): Promise<void> {
-  const { data } = await db().from("jp_video_shoots").select("publish_state").eq("club_id", CLUB_ID).eq("id", id).eq("agent", "scenariste").maybeSingle();
+  const { data } = await db().from("jp_video_shoots").select("publish_state").eq("club_id", CLUB_ID).eq("id", id).in("agent", MACHINE_AGENTS).maybeSingle();
   if (data?.publish_state === "publie" || data?.publish_state === "en_traitement") throw new Error("Ce reel est déjà parti chez Instagram.");
-  await db().from("jp_video_shoots").delete().eq("club_id", CLUB_ID).eq("id", id).eq("agent", "scenariste");
+  await db().from("jp_video_shoots").delete().eq("club_id", CLUB_ID).eq("id", id).in("agent", MACHINE_AGENTS);
 }
 
 /* ── Le publicateur ───────────────────────────────────────────────────── */
 
 async function getScript(id: string): Promise<(ScriptRow & { igContainerId: string | null }) | null> {
-  const { data } = await db().from("jp_video_shoots").select(SCRIPT_COLS).eq("club_id", CLUB_ID).eq("id", id).eq("agent", "scenariste").maybeSingle();
+  const { data } = await db().from("jp_video_shoots").select(SCRIPT_COLS).eq("club_id", CLUB_ID).eq("id", id).in("agent", MACHINE_AGENTS).maybeSingle();
   return data ? { ...toScript(data), igContainerId: data.ig_container_id ?? null } : null;
 }
 
@@ -432,7 +436,7 @@ export async function publishDueReels(now = new Date(), onlyId?: string): Promis
   const settings = await getMachineSettings();
   if (settings.paused.publicateur || !settings.publish) return out;
   const connected = await metaConnected();
-  let q = db().from("jp_video_shoots").select(SCRIPT_COLS).eq("club_id", CLUB_ID).eq("agent", "scenariste").in("publish_state", ["approuve", "en_traitement"]);
+  let q = db().from("jp_video_shoots").select(SCRIPT_COLS).eq("club_id", CLUB_ID).in("agent", MACHINE_AGENTS).in("publish_state", ["approuve", "en_traitement"]);
   if (onlyId) q = q.eq("id", onlyId);
   const { data } = await q;
   for (const r of (data ?? []) as any[]) {
@@ -471,7 +475,7 @@ export async function runApprentissage(now = new Date()): Promise<Learnings | nu
   const settings = await getMachineSettings();
   if (settings.paused.apprentissage) return getLearnings();
   const posts = await listBoardPosts();
-  const { data: published } = await db().from("jp_video_shoots").select("id, ig_media_id, post_group_id").eq("club_id", CLUB_ID).eq("agent", "scenariste").not("ig_media_id", "is", null);
+  const { data: published } = await db().from("jp_video_shoots").select("id, ig_media_id, post_group_id").eq("club_id", CLUB_ID).in("agent", MACHINE_AGENTS).not("ig_media_id", "is", null);
   for (const r of (published ?? []) as any[]) {
     const p = posts.find((x) => x.network === "instagram" && x.external_id === r.ig_media_id);
     if (p && p.group_id !== r.post_group_id) await linkPost(p.id, r.id).catch(() => undefined);
@@ -610,6 +614,8 @@ interface ContactsState {
   done: Record<string, { at: string; by: string }>;
   /** Clés contactées ces 30 derniers jours (pour les fiches sans courriel). */
   history: { key: string; day: string }[];
+  /** Règle des 100 : gestes du jour comptés à la main (les contacts du jour s'ajoutent aux messages). */
+  actions?: Partial<Record<HundredKind, number>>;
 }
 
 const contactKey = (c: Pick<ContactCandidate, "parentEmail" | "girl" | "lastName">) => emailKey(c.parentEmail) || `p:${personKey(c.girl, c.lastName)}`;
@@ -698,7 +704,7 @@ export async function getDailyContacts(opts: { refresh?: boolean; now?: Date } =
   if (saved && saved.day === day && !opts.refresh) return saved;
   const history = (saved?.history ?? []).filter((h) => h.day >= addDays(day, -30));
   const settings = await getMachineSettings();
-  if (settings.paused.contacts) return { day, items: [], done: {}, history };
+  if (settings.paused.contacts) return { day, items: [], done: {}, history, actions: saved && saved.day === day ? saved.actions : {} };
   const candidates = await contactCandidates(now);
   const keep = saved && saved.day === day ? saved.items.filter((i) => saved.done[i.key]) : [];
   const exclude = await recentlyContacted(now, history);
@@ -710,10 +716,20 @@ export async function getDailyContacts(opts: { refresh?: boolean; now?: Date } =
       c.inviteUrl = await getTrialInviteUrl(c.parentEmail, c.parentName).catch(() => null);
       c.message = contactMessage(c);
     }
-  const state: ContactsState = { day, items: [...keep, ...list], done: saved && saved.day === day ? saved.done : {}, history };
+  const state: ContactsState = { day, items: [...keep, ...list], done: saved && saved.day === day ? saved.done : {}, history, actions: saved && saved.day === day ? (saved.actions ?? {}) : {} };
   await writeJson("contacts_du_jour", state);
   await recordRun("contacts", `${state.items.length} familles à joindre aujourd'hui.`);
   return state;
+}
+
+/** +1 (ou −1 pour corriger) à un geste de la règle des 100. */
+export async function countHundred(kind: HundredKind, delta: 1 | -1): Promise<Partial<Record<HundredKind, number>>> {
+  const state = await getDailyContacts();
+  const actions = { ...(state.actions ?? {}) };
+  actions[kind] = Math.max(0, (actions[kind] ?? 0) + delta);
+  state.actions = actions;
+  await writeJson("contacts_du_jour", state);
+  return actions;
 }
 
 /** « C'est envoyé » : noté dans le journal des relances (ou au fil de la fiche de prospect), une ligne par joueuse. */

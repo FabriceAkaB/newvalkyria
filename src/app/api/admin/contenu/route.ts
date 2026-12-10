@@ -3,7 +3,7 @@ import { z, ZodError } from "zod";
 
 import { getCurrentAdminRole } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit-repo";
-import { addInterviews, addSlot, deleteInterview, deleteSlot, inviteInterviews, seedPlan90, setCapture, updateInterview } from "@/lib/content-repo";
+import { addInterviews, addSlot, addSoloInterviewSlots, deleteInterview, deleteSlot, inviteInterviews, seedPlan90, setCapture, updateInterview } from "@/lib/content-repo";
 import { jsonError } from "@/lib/http";
 import { deleteShoot, saveShoot, setShootStatus } from "@/lib/video-shoots-repo";
 import { shootActions } from "@/lib/video-shoots-schema";
@@ -19,7 +19,8 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("capture"), activityId: z.string().uuid(), kind: z.enum(["ball_mastery_360", "photos_match"]), done: z.boolean(), url: z.string().max(500).nullable().optional(), filmedBy: z.string().max(80).nullable().optional(), note: z.string().max(500).nullable().optional() }),
   z.object({ action: z.literal("slot-add"), day: date, startTime: time, endTime: time, place: z.string().min(2).max(200), capacity: z.number().int().min(1).max(40), note: z.string().max(300).nullable().optional() }),
   z.object({ action: z.literal("slot-delete"), id: z.string().uuid() }),
-  z.object({ action: z.literal("interview-add"), registrationIds: z.array(z.string().uuid()).min(1).max(200), kind: z.enum(["debut", "fin"]), withParent: z.boolean() }),
+  z.object({ action: z.literal("interview-add"), registrationIds: z.array(z.string().uuid()).min(1).max(200), kind: z.enum(["debut", "fin", "cosy"]), withParent: z.boolean() }),
+  z.object({ action: z.literal("slots-solo"), from: date, to: date }),
   z.object({ action: z.literal("interview-update"), id: z.string().uuid(), status: interviewStatus.optional(), slotId: z.string().uuid().nullable().optional(), videoUrl: z.string().max(500).nullable().optional(), note: z.string().max(1000).nullable().optional() }),
   z.object({ action: z.literal("interview-delete"), id: z.string().uuid() }),
   z.object({ action: z.literal("interview-invite"), ids: z.array(z.string().uuid()).min(1).max(200) }),
@@ -50,6 +51,8 @@ export async function POST(request: Request) {
       case "slot-add":
         await addSlot(body);
         break;
+      case "slots-solo":
+        return NextResponse.json({ ok: true, added: await addSoloInterviewSlots(body.from, body.to) });
       case "slot-delete":
         await deleteSlot(body.id);
         break;

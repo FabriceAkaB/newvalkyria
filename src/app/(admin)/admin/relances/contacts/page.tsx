@@ -3,9 +3,9 @@ import "@/components/content-agents.css";
 
 import Link from "next/link";
 
-import { ContactActions, CopyButton, RefreshContacts } from "@/components/content-agents";
+import { ContactActions, CopyButton, HundredCounter, RefreshContacts } from "@/components/content-agents";
 import { requireAdmin } from "@/lib/admin-auth";
-import { CONTACT_KINDS, contactKindLabel, MAGNET_SLUG } from "@/lib/content-machine";
+import { CONTACT_KINDS, contactKindLabel, HUNDRED_GOAL, HUNDRED_KINDS, hundredProgress, MAGNET_SLUG } from "@/lib/content-machine";
 import { getDailyContacts, magnetLeads } from "@/lib/content-machine-repo";
 
 export const metadata = { title: "Contacts du jour", robots: "noindex" };
@@ -19,6 +19,7 @@ export default async function ContactsPage() {
   const [state, magnet] = await Promise.all([getDailyContacts(), magnetLeads(30).catch(() => ({ count: 0, last: [] }))]);
   const done = Object.keys(state.done).length;
   const magnetUrl = `https://www.newvalkyria.com/${MAGNET_SLUG}`;
+  const hundred = hundredProgress(state.actions, done);
   return (
     <div className="admin-content">
       <div className="sb">
@@ -41,6 +42,29 @@ export default async function ContactsPage() {
           </div>
           <RefreshContacts />
         </header>
+
+        <section className="sb-card" id="regle-des-100">
+          <div className="sb-card-head">
+            <h2>La règle des 100 : {hundred.total} sur {HUNDRED_GOAL} aujourd&apos;hui</h2>
+            <span className="sb-muted">{hundred.left ? `encore ${hundred.left}` : "Journée gagnée"}</span>
+          </div>
+          <div className="ca-progress" role="progressbar" aria-valuemin={0} aria-valuemax={HUNDRED_GOAL} aria-valuenow={hundred.total}>
+            <span style={{ width: `${hundred.pct}%` }} />
+          </div>
+          <p className="sb-muted" style={{ margin: "10px 0" }}>
+            100 gestes par jour vers de vraies personnes, toi et Christine ensemble : plus de conversations, plus d&apos;essais. Les contacts du jour envoyés comptent déjà comme messages. Aux familles de l&apos;essai : un merci, jamais d&apos;offre ni de prix.
+          </p>
+          <HundredCounter kinds={HUNDRED_KINDS.map((k) => ({ id: k.id, label: k.label, count: k.id === "message" ? hundred.byKind.message - done : hundred.byKind[k.id] }))} />
+          <ul className="sb-list" style={{ marginTop: 10 }}>
+            {HUNDRED_KINDS.map((k) => (
+              <li key={k.id}>
+                <span className="sb-sub">
+                  {k.label} : {k.how}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <section className="sb-card">
           <div className="sb-card-head">

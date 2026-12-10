@@ -140,3 +140,16 @@ describe("tableau de bord du contenu", () => {
     expect(parseUsernames("@Footie.Elite, https://www.instagram.com/autre_compte/ ; @footie.elite")).toEqual(["footie.elite", "autre_compte"]);
   });
 });
+
+describe("objectifs d'un an", () => {
+  it("rythme par semaine et jamais de faux chiffre", async () => {
+    const { followerGoals } = await import("@/lib/social-board-core");
+    const sum = (ig: number | null, gained: number | null) => ({ total: ig, gained, from: null, byNetwork: [{ network: "instagram" as const, followers: ig, gained, lastDay: "2026-12-10" }, { network: "facebook" as const, followers: null, gained: null, lastDay: null }, { network: "youtube" as const, followers: null, gained: null, lastDay: null }, { network: "tiktok" as const, followers: null, gained: null, lastDay: null }] });
+    const g = followerGoals(sum(500, null), sum(500, 200), "2026-12-10");
+    const ig = g.find((x) => x.network === "instagram")!;
+    expect(ig.missing).toBe(9500);
+    expect(ig.perWeekNeeded).toBe(Math.ceil(9500 / 53)); // 365 jours = 53 semaines entamées
+    expect(ig.onTrack).toBe(true);
+    expect(g.find((x) => x.network === "facebook")!.perWeekNeeded).toBeNull();
+  });
+});
