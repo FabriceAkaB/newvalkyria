@@ -163,7 +163,8 @@ const SCRIPT_COLS =
   "id, title, hook, message, shots, angle, cta, caption, status, shoot_on, publish_on, publish_at, publish_state, trial_reel, trial_strategy, video_path, approved_by, approved_at, consent_checked_at, published_at, publish_error, ig_media_id, ig_container_id, post_group_id, content_family, funnel, inspiration, created_at";
 
 /** Les agents dont les scripts passent par la file de publication : le scénariste et le studio avant-après. */
-export const MACHINE_AGENTS = ["scenariste", "avant-apres"];
+/** Les lignes qui passent par la file des agents (approbation de JP, case d'autorisation, publicateur). */
+export const MACHINE_AGENTS = ["scenariste", "avant-apres", "labo"];
 
 const toScript = (r: any): ScriptRow => ({
   id: r.id,
@@ -202,7 +203,7 @@ export async function listScripts(sinceDays = 21): Promise<ScriptRow[]> {
     .select(SCRIPT_COLS)
     .eq("club_id", CLUB_ID)
     .in("agent", MACHINE_AGENTS)
-    .or(`created_at.gte.${since},publish_state.not.is.null`)
+    .or(`created_at.gte.${since},publish_state.not.is.null,publish_on.gte.${since.slice(0, 10)}`)
     .order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []).map(toScript);
@@ -397,7 +398,7 @@ async function setPublish(id: string, row: Record<string, unknown>): Promise<voi
 }
 
 /** Publie un reel approuvé dont l'heure est arrivée (ou continue un reel qu'Instagram traitait encore). */
-async function publishOne(s: ScriptRow & { igContainerId: string | null }, settings: MachineSettings, connected: boolean, now: Date): Promise<string> {
+async function publishOne(s: ScriptRow & { igContainerId: string | null }, settings: MachineSettings, connected: boolean, now: Date, trialsToday = 0): Promise<string> {
   if (s.publishState === "en_traitement" && s.igContainerId) {
     const status = await containerStatus(s.igContainerId);
     if (status === "FINISHED") {
@@ -411,7 +412,7 @@ async function publishOne(s: ScriptRow & { igContainerId: string | null }, setti
     }
     return "en_traitement";
   }
-  const blockers = publishBlockers({ now, publishEnabled: settings.publish, metaConnected: connected, videoPath: s.videoPath, caption: s.caption, publishAt: s.publishAt, approvedAt: s.approvedAt, consentCheckedAt: s.consentCheckedAt, state: s.publishState });
+  const blockers = publishBlockers({ now, publishEnabled: settings.publish, metaConnected: connected, videoPath: s.videoPath, caption: s.caption, publishAt: s.publishAt, approvedAt: s.approvedAt, consentCheckedAt: s.consentCheckedAt, state: s.publishState, trialReel: s.trialReel, trialsToday });
   if (blockers.length) return "attente";
   const { data } = await db().storage.from(REELS_BUCKET).createSignedUrl(s.videoPath!, 3 * 3600);
   if (!data?.signedUrl) throw new Error("Lien de la vidéo impossible.");
@@ -439,10 +440,15 @@ export async function publishDueReels(now = new Date(), onlyId?: string): Promis
   let q = db().from("jp_video_shoots").select(SCRIPT_COLS).eq("club_id", CLUB_ID).in("agent", MACHINE_AGENTS).in("publish_state", ["approuve", "en_traitement"]);
   if (onlyId) q = q.eq("id", onlyId);
   const { data } = await q;
+  // Reels d'essai déjà partis aujourd'hui (ou en traitement chez Instagram) : 2 par jour au plus.
+  const day = torontoDay(now);
+  const { data: sent } = await db().from("jp_video_shoots").select("published_at, publish_state").eq("club_id", CLUB_ID).eq("trial_reel", true).in("publish_state", ["publie", "en_traitement"]);
+  let trialsToday = ((sent ?? []) as any[]).filter((x) => x.publish_state === "en_traitement" || (x.published_at && torontoDay(new Date(x.published_at)) === day)).length;
   for (const r of (data ?? []) as any[]) {
     const s = { ...toScript(r), igContainerId: r.ig_container_id ?? null };
     try {
-      const res = await publishOne(s, settings, connected, now);
+      const res = await publishOne(s, settings, connected, now, trialsToday);
+      if ((res === "publie" || res === "en_traitement") && s.trialReel && s.publishState !== "en_traitement") trialsToday++;
       if (res === "publie") out.published++;
       else out.waiting++;
     } catch (e) {

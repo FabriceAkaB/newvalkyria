@@ -224,8 +224,43 @@ export async function syncSocial(): Promise<SyncReport> {
     }
   }
   report.linked = await autoLink().catch(() => 0);
+  await snapshot72h().catch((e) => report.errors.push(e instanceof Error ? e.message : String(e)));
   await syncConnectionTasks(await connectionStatuses());
   return report;
+}
+
+/** Garde les mesures de chaque publication lue 72 h après sa sortie (verdicts du labo des formats). Lue plus tard
+ *  (après 96 h), le relevé est marqué « en retard ». */
+export async function snapshot72h(now = new Date()): Promise<number> {
+  const { retentionOf } = await import("@/lib/social-board-core");
+  const { snapshotDue } = await import("@/lib/labo-formats");
+  const { data } = await db().from("marketing_posts").select("id, posted_at, views, shares, saves, retention_pct, avg_watch_seconds, duration_seconds").eq("club_id", CLUB_ID).is("metrics_72h", null).not("posted_at", "is", null).gte("posted_at", new Date(now.getTime() - 60 * 86_400_000).toISOString());
+  let n = 0;
+  for (const p of (data ?? []) as any[]) {
+    if (!snapshotDue(p.posted_at, now)) continue;
+    const late = now.getTime() - Date.parse(p.posted_at) > 96 * 3_600_000;
+    const metrics = { views: p.views ?? null, shares: p.shares ?? null, saves: p.saves ?? null, retention: retentionOf(p), read_at: now.toISOString(), late };
+    await db().from("marketing_posts").update({ metrics_72h: metrics }).eq("id", p.id);
+    n++;
+  }
+  return n;
+}
+
+/** Les résultats du labo des formats : chaque essai publié, relié à sa publication Instagram, lu à 72 h. */
+export async function getLaboResults(): Promise<{ verdicts: ReturnType<typeof import("@/lib/labo-formats").laboVerdicts>; published: number; late: number }> {
+  const { laboVerdicts, LABO_SERIES, laboFormat } = await import("@/lib/labo-formats");
+  const { data: rows } = await db().from("jp_video_shoots").select("id, inspiration, post_group_id, publish_state").eq("club_id", CLUB_ID).eq("series", LABO_SERIES);
+  const groups = ((rows ?? []) as any[]).map((r) => r.post_group_id).filter(Boolean);
+  const { data: posts } = groups.length ? await db().from("marketing_posts").select("group_id, network, metrics_72h").eq("club_id", CLUB_ID).eq("network", "instagram").in("group_id", groups) : { data: [] };
+  let late = 0;
+  const trials = ((rows ?? []) as any[])
+    .filter((r) => laboFormat(r.inspiration?.labo?.format))
+    .map((r) => {
+      const m = ((posts ?? []) as any[]).find((p) => p.group_id && p.group_id === r.post_group_id)?.metrics_72h ?? null;
+      if (m?.late) late++;
+      return { format: r.inspiration.labo.format, metrics: m ? { views: m.views ?? null, retention: m.retention ?? null, shares: m.shares ?? null, saves: m.saves ?? null } : null };
+    });
+  return { verdicts: laboVerdicts(trials), published: ((rows ?? []) as any[]).filter((r) => r.publish_state === "publie").length, late };
 }
 
 /* ── Gestes du tableau de bord ────────────────────────────────────────── */

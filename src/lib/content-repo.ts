@@ -399,7 +399,8 @@ export async function seedPlan90(): Promise<{ added: number; updated: number; re
       angle: p.angle,
       networks: p.networks,
       hook: p.hook,
-      message: `${p.message}\nTournage : ${longDate(p.shootOn)}.\nAppel à l'action : ${p.cta} (lien dans la bio).`,
+      message: `${p.message}\nTournage : ${longDate(p.shootOn)}.\nInstagram : ${p.trialReel ? "reel d'essai (montré aux non-abonnés)" : p.format === "carrousel" ? "carrousel" : "reel normal (déjà 2 reels d'essai ce jour-là)"}.${p.proof ? `\nPreuve : ${p.proof === "progres" ? "elles progressent" : "elles adorent ça"}.` : ""}\nAppel à l'action : ${p.cta} (lien dans la bio).`,
+      trial_reel: !!p.trialReel,
       shots: p.shots,
       format: formatOf(p.format).label,
       funnel: p.funnel,
@@ -443,6 +444,40 @@ export async function seedPlan90(): Promise<{ added: number; updated: number; re
       if (e) throw e;
       toInsert.push(row);
     } else if (have.status === "idee") {
+      const { error: e } = await db().from("jp_video_shoots").update({ ...row, updated_at: now }).eq("id", have.id);
+      if (e) throw e;
+    }
+  }
+  // Le labo des formats (30 reels d'essai du 15 déc. au 10 janv.) : dans la file des agents, une ligne par essai.
+  const { laboTrials, LABO_SERIES, LABO_AGENT, LABO_CTA } = await import("@/lib/labo-formats");
+  const { data: labo } = await db().from("jp_video_shoots").select("id, title, status, publish_state").eq("club_id", CLUB_ID).eq("series", LABO_SERIES);
+  for (const [n, t] of laboTrials().entries()) {
+    const key = `${t.format.id} ·`;
+    const trialKey = `(essai ${t.trial} sur 3)`;
+    const row = {
+      title: t.title,
+      hook: t.hook,
+      message: `${t.format.what}\nPourquoi : ${t.format.why}\nUn format = une seule chose qui change : même sujet (le ball mastery), même appel, 15 à 25 s. ${t.format.shotBy === "JP" ? "JP face caméra ; aucune fille de face." : "Pieds et ballon, de dos ou de loin : aucune fille de face, jamais de garçons."}\nTourné par ${t.format.shotBy} le ${longDate(t.format.shootOn)}. Lu 72 h après la publication ; verdict le 13 janv.`,
+      angle: `Labo des formats · ${t.format.id} · ${t.format.name}`,
+      cta: LABO_CTA,
+      publish_on: t.date,
+      shoot_on: t.format.shootOn,
+      post_kind: "essai",
+      trial_reel: true,
+      format: "Reel de 15 à 25 s",
+      networks: ["instagram"],
+      funnel: t.format.funnel,
+      content_family: t.format.family,
+      people: t.format.shotBy === "JP" ? "JP face caméra" : "Pieds et ballon seulement (aucune fille de face)",
+      inspiration: { labo: { format: t.format.id, trial: t.trial }, faceless: t.format.shotBy === "JP" ? "jp" : "pieds-ballon" },
+      sort_order: 800 + n
+    };
+    const have = ((labo ?? []) as any[]).find((r) => String(r.title).includes(key) && String(r.title).includes(trialKey));
+    if (!have) {
+      const { error: e } = await db().from("jp_video_shoots").insert({ club_id: CLUB_ID, account: "newvalkyria", series: LABO_SERIES, agent: LABO_AGENT, mandalart_code: PLAN90_CODE, status: "idee", ...row });
+      if (e) throw e;
+      toInsert.push(row);
+    } else if (have.status === "idee" && !have.publish_state) {
       const { error: e } = await db().from("jp_video_shoots").update({ ...row, updated_at: now }).eq("id", have.id);
       if (e) throw e;
     }

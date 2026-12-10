@@ -11,6 +11,7 @@
  *  - Contacts du jour : 10 familles à joindre avec un message prêt à copier. */
 
 import { CTA } from "@/lib/shooting-guide-core";
+import { MAX_TRIAL_REELS_PER_DAY } from "@/lib/labo-formats";
 
 /* ── Les dates qui ne bougent pas ─────────────────────────────────────── */
 
@@ -282,6 +283,9 @@ export interface PublishCheckInput {
   /** JP a coché `CONSENT_RULE` en approuvant. */
   consentCheckedAt: string | null;
   state: string | null;
+  /** Reel d'essai Instagram, et combien sont déjà partis aujourd'hui (2 par jour au plus, labo compris). */
+  trialReel?: boolean;
+  trialsToday?: number;
 }
 
 /** Ce qui empêche encore une publication (liste vide = elle peut partir). Jamais avant le 14 déc. 2026, jamais sans
@@ -302,6 +306,7 @@ export function publishBlockers(x: PublishCheckInput, opts: { ignoreTime?: boole
     else if (Date.parse(x.publishAt) > x.now.getTime()) out.push("L'heure de publication n'est pas arrivée.");
     else if (torontoDay(x.publishAt) < NO_PUBLISH_BEFORE) out.push("L'heure choisie tombe avant le 14 décembre 2026.");
   }
+  if (x.trialReel && (x.trialsToday ?? 0) >= MAX_TRIAL_REELS_PER_DAY) out.push(`Déjà ${MAX_TRIAL_REELS_PER_DAY} reels d'essai publiés aujourd'hui : Instagram peut les bloquer au-delà. Il partira demain.`);
   if (x.state === "publie") out.push("Déjà publié.");
   return out;
 }

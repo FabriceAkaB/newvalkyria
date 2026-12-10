@@ -157,4 +157,46 @@ describe("calendrier de contenu 90 jours, volume Hormozi", () => {
     // Amène ton amie n°1 annoncé avant la semaine du 25 janv.
     expect(plan.some((p) => p.date === "2027-01-17" && /amène ton amie/i.test(p.title))).toBe(true);
   });
+
+  it("section 13 : chaque semaine dès le 14 déc., au moins 5 « elles progressent » et 3 « elles adorent ça »", () => {
+    for (let w = planWeek("2026-12-20"); w <= 12; w++) {
+      const list = plan.filter((p) => p.week === w);
+      expect(list.filter((p) => p.proof === "progres").length).toBeGreaterThanOrEqual(5);
+      expect(list.filter((p) => p.proof === "plaisir").length).toBeGreaterThanOrEqual(3);
+    }
+  });
+  it("jamais plus de 2 reels d'essai Instagram par jour, labo des formats compris", async () => {
+    const { laboTrialsOn, laboTrials, LABO_FORMATS } = await import("@/lib/labo-formats");
+    const days = new Set(plan.map((p) => p.date));
+    for (const d of days) expect(plan.filter((p) => p.date === d && p.trialReel).length + laboTrialsOn(d)).toBeLessThanOrEqual(2);
+    for (const p of plan.filter((x) => x.trialReel)) expect(p.format).not.toBe("carrousel");
+    const trials = laboTrials();
+    expect(trials).toHaveLength(30);
+    for (const f of LABO_FORMATS) expect(trials.filter((t) => t.format.id === f.id).map((t) => t.trial)).toEqual([1, 2, 3]);
+    expect(new Set(trials.map((t) => t.hook)).size).toBe(30);
+    expect(trials[0].date).toBe("2026-12-15");
+    expect(trials.at(-1)!.date).toBe("2027-01-10");
+    // Tout se tourne la semaine du 14 déc. ; JP face caméra le 14 pour F2, F5, F8 et F10.
+    for (const f of LABO_FORMATS) expect(["2026-12-14", "2026-12-17"]).toContain(f.shootOn);
+    expect(LABO_FORMATS.filter((f) => f.shotBy === "JP").map((f) => f.id)).toEqual(["F2", "F5", "F8", "F10"]);
+    // Les crochets du labo ne répètent pas ceux du calendrier.
+    const planHooks = new Set(plan.map((p) => p.hook));
+    for (const t of trials) expect(planHooks.has(t.hook)).toBe(false);
+  });
+
+  it("section 14 : toujours 14 jours d'avance, on compte les jours prêts consécutifs", async () => {
+    const { contentReserve, nextShootDay } = await import("@/lib/content-plan-90");
+    const rows = [
+      { date: "2026-12-14", status: "monte" },
+      { date: "2026-12-15", status: "publie" },
+      { date: "2026-12-16", status: "idee" },
+      { date: "2026-12-17", status: "monte" },
+      { date: "2027-02-27", status: "idee" }
+    ];
+    expect(contentReserve(rows, "2026-12-14")).toEqual({ days: 2, firstGap: "2026-12-16", missing: 1 });
+    expect(contentReserve([{ date: "2026-12-14", status: "monte" }], "2026-12-14").days).toBe(14);
+    expect(nextShootDay("2026-12-15")).toBe("2026-12-17");
+    expect(nextShootDay("2026-12-14")).toBe("2026-12-14");
+  });
 });
+

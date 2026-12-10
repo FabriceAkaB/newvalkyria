@@ -364,3 +364,12 @@ export function dayShootPlan(input: {
   if (input.cycle) reminders.unshift(input.cycle);
   return { shots, reminders };
 }
+
+/** Plan B si Will est absent (stratégie avant-après, section 14) : l'avant-après ne saute jamais une prise. */
+export const WILL_PLAN_B = [
+  "Will absent : l'éducatrice responsable pose le téléphone de l'académie sur le trépied, au cône marqué (même endroit, même angle que d'habitude).",
+  "Elle filme seulement le ball mastery : 30 secondes par fille, des pieds aux genoux, le geste demandé. Rien d'autre.",
+  "Elle dit le prénom de la fille hors champ au début de chaque clip (pour retrouver qui est qui), sans montrer de visage.",
+  "Après la pratique, les clips vont à JP ou à Will, qui les déposent dans « Demandes de vidéos du jour » et comptent les touches."
+];
+

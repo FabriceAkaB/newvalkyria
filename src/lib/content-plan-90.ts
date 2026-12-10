@@ -12,6 +12,7 @@
  *  Les publications vont dans jp_video_shoots (série « plan-90 », seedPlan90 dans content-repo.ts). */
 
 import { CTA, formatOf, type FormatId } from "@/lib/shooting-guide-core";
+import { laboTrialsOn, MAX_TRIAL_REELS_PER_DAY } from "@/lib/labo-formats";
 
 export const PLAN90_START = "2026-11-30";
 export const PLAN90_END = "2027-02-27";
@@ -505,7 +506,7 @@ const TOPICS_REALIGNED: Record<number, Topic[]> = {
     { title: "Le plus beau moment de 2026 de nos joueuses", hook: "On leur a demandé leur plus beau moment de 2026.", message: "Les souvenirs de l'année, dits par nos filles (tourné avant les Fêtes, filles autorisées ou de dos).", format: "reel30" },
     { title: "Ce qu'elles souhaitent pour 2027", hook: "Leur souhait de soccer pour 2027.", message: "Les objectifs de nos filles pour l'année (tourné avant les Fêtes).", format: "reel30" },
     { title: "Sœurs à l'académie", hook: "Deux sœurs, deux groupes, une même passion.", message: "À New Valkyria, c'est souvent une histoire de famille.", format: "reel30" },
-    { title: "La championne de la semaine", hook: "Elle n'a rien lâché cette semaine.", message: "Ce qu'on récompense : l'effort, l'attitude, l'aide aux autres.", format: "reel30" },
+    { title: "Le tournoi de fin de pratique : elles adorent ça", hook: "Écoute ce qui se passe à la fin d'une pratique.", message: "Le tournoi de fin de pratique : célébrations filmées de dos, cris, high-five, le son du gymnase.", format: "reel30" },
     { title: "Entrevue cosy n°1 : sa première pratique", hook: "Elle raconte sa première pratique chez nous.", message: "La première entrevue cosy, filmée pendant les journées solo." },
     { title: "Elle a amené son amie", hook: "Elle a amené son amie. Voici ce qu'elle en dit.", message: "Amène ton amie, raconté par une joueuse." },
     { title: "Entrevue cosy n°2 : une maman raconte", hook: "Sa maman ne s'attendait pas à ça.", message: "Une joueuse et son parent racontent le changement." },
@@ -533,8 +534,8 @@ const TOPICS_REALIGNED: Record<number, Topic[]> = {
     { title: "Avant / après : la jongle", hook: "3 jongles en septembre. Combien maintenant ?", message: "La jongle, le progrès le plus facile à voir (tourné avant les Fêtes)." },
     { title: "Une saison en 30 secondes : septembre à décembre", hook: "Une saison en 30 secondes.", message: "Le progrès de nos filles, de septembre à décembre (tourné avant les Fêtes)." },
     { title: "Le même cône, le même angle", hook: "Notre protocole tient en une phrase.", message: "La semaine 0 des filles absentes en décembre, filmée exactement comme les autres." },
-    { title: "Avant / après : le contrôle de balle", hook: "Le ballon rebondissait partout. Plus maintenant.", message: "Le premier contact, avant et après." },
-    { title: "Avant / après : la conduite de balle", hook: "Regarde ses pieds, puis regarde-les aujourd'hui.", message: "La conduite de balle, avant et après." },
+    { title: "Travaillé mardi, réussi dimanche", hook: "Travaillé mardi. Réussi dimanche.", message: "Le geste du thème de la semaine à la pratique, puis le même geste en match (filles autorisées seulement, sinon de dos ou de loin)." },
+    { title: "Coaching privé : séance 1 contre séance 8", hook: "Séance 1. Séance 8. Même fille, même but.", message: "Le solo du Club des Recrues (8 séances) : finition et ball mastery, pieds et but seulement. Le résultat le plus rapide à montrer." },
     { title: "Deux amies, le même geste", hook: "Deux amies, le même geste, le même jour.", message: "Amène ton amie : la joueuse et son amie, pieds et ballon." },
     { title: "Avant / après : le pied faible", hook: "Son pied gauche en septembre. Et maintenant ?", message: "Le pied faible, avant et après." },
     { title: "Avant / après : la semelle", hook: "Le ballon collé au pied, semaine après semaine.", message: "La semelle, avant et après." },
@@ -544,7 +545,7 @@ const TOPICS_REALIGNED: Record<number, Topic[]> = {
   // Dimanche : l'invitation (bas de l'entonnoir) ; la promesse de 20 semaines dès février.
   0: [
     { title: "Le cadeau de Noël qui bouge", hook: "Le cadeau qui bouge : un essai gratuit.", message: "Offrir une première pratique pour commencer l'année." },
-    { title: "9,1 sur 10 de plaisir, selon nos filles", hook: "9,1 sur 10 : la note que nos filles donnent à leurs pratiques.", message: "335 réponses des filles à la fin de 30 pratiques (relevé du 10 déc. 2026)." },
+    { title: "9,1 sur 10 de plaisir, selon nos filles", hook: "9,1 sur 10 : la note que nos filles donnent à leurs pratiques.", message: "335 réponses des filles à la borne sur 30 pratiques (relevé du 10 déc. 2026). Relire le chiffre le jour du tournage dans /admin/coaching/sondage : on montre le vrai, jamais arrondi à la hausse." },
     { title: "Janvier : se joindre en cours de saison", hook: "Nouvelle année, nouveau sport ?", message: "On peut se joindre en cours de saison : la première pratique est gratuite." },
     { title: "Comment se passe un essai gratuit", hook: "Voici exactement ce qui se passe à un essai.", message: "L'arrivée, la pratique, le mot de la coach : rien à prévoir sauf des espadrilles." },
     { title: "Amène ton amie : du 25 au 31 janvier", hook: "Du 25 au 31 janvier, ta fille peut amener une amie.", message: "Amène ton amie n°1 : l'amie essaie gratuitement avec son amie, dans son groupe." },
@@ -560,6 +561,33 @@ const inHolidays = (iso: string) => iso >= HOLIDAYS.from && iso <= HOLIDAYS.to;
 
 /** Le vendredi des journées solo où se tourne l'entrevue cosy publiée ce jeudi (6 jours avant). */
 const interviewShoot = (date: string) => addDays(date, -6);
+
+/** La preuve que montre une publication (section 13) : l'avant-après = elles progressent ; les histoires (championnes,
+ *  tournoi, entrevues), le chiffre de plaisir = elles adorent ça. */
+export function proofOf(p: { family: Family; title: string; message?: string }): "progres" | "plaisir" | undefined {
+  if (p.family === "demonstratif" || /séance 1 contre séance 8|réussi dimanche/i.test(p.title)) return "progres";
+  if (p.family === "histoires" || /plaisir|tournoi|adorent/i.test(p.title)) return "plaisir";
+  return undefined;
+}
+
+/** Reels d'essai Instagram : jamais plus de 2 par jour au total. Le labo des formats passe d'abord ; le calendrier
+ *  garde ensuite la version B (le test de crochet), puis la A. Les autres sortent en reels normaux (le crochet se
+ *  compare quand même). Le carrousel du dimanche n'est jamais un reel d'essai. */
+function markTrialsAndProofs(posts: PlanPost[]): PlanPost[] {
+  const byDay = new Map<string, PlanPost[]>();
+  for (const p of posts) byDay.set(p.date, [...(byDay.get(p.date) ?? []), p]);
+  for (const [date, list] of byDay) {
+    let room = Math.max(0, MAX_TRIAL_REELS_PER_DAY - laboTrialsOn(date));
+    const order = [...list].filter((p) => p.postKind === "essai" && p.format !== "carrousel").sort((a, b) => "BAC".indexOf(a.version) - "BAC".indexOf(b.version));
+    for (const p of list) p.trialReel = false;
+    for (const p of order) if (room > 0) {
+      p.trialReel = true;
+      room--;
+    }
+  }
+  for (const p of posts) if (p.date >= REALIGN_FROM) p.proof = proofOf(p);
+  return posts;
+}
 
 /* ── Le volume : 3 publications par jour, tirées du même tournage ─────── */
 
@@ -604,6 +632,10 @@ export interface PlanPost {
   hookId?: string;
   /** Vrai = reprise du crochet gagnant de la semaine passée. */
   winnerReuse?: boolean;
+  /** Publié sur Instagram en reel d'essai (montré aux non-abonnés) : 2 par jour au plus, labo des formats compris. */
+  trialReel?: boolean;
+  /** « Elles progressent » ou « elles adorent ça » (stratégie, section 13). */
+  proof?: "progres" | "plaisir";
   message: string;
   cta: string;
   angle: string;
@@ -739,7 +771,7 @@ export function buildPlan90(): PlanPost[] {
       });
     }
   }
-  return out;
+  return markTrialsAndProofs(out);
 }
 
 /** Les publications du plan que seedPlan90 ajoute (sans les jours préparés à part). */
@@ -791,3 +823,35 @@ export const YOUTUBE_LONG: { date: string; shootOn: string; title: string; hook:
   { date: "2027-01-24", shootOn: "2027-01-15", title: "Vidéo longue YouTube n°2 : une entrevue cosy complète", hook: "Une joueuse et sa maman, 15 minutes, sans filtre.", message: "L'entrevue cosy complète (famille avec l'autorisation photo), d'où sortent 5 à 10 courts.", family: "histoires" },
   { date: "2027-02-21", shootOn: "2027-02-15", title: "Vidéo longue YouTube n°3 : une pratique de A à Z", hook: "Une pratique New Valkyria, du début à la fin.", message: "Une pratique complète filmée par Will, du montage du terrain au cercle de fin (pieds, dos et filles autorisées).", family: "coulisses" }
 ];
+
+/* ── Toujours 14 jours d'avance (stratégie, section 14) ──────────────────────────────────────────────────── */
+
+export const RESERVE_DAYS = 14;
+/** Une publication est prête quand elle est montée (ou déjà publiée). */
+export const READY_STATUSES = ["monte", "publie"];
+
+/** Combien de jours de publications sont prêts d'avance, à partir d'aujourd'hui (jours consécutifs où chaque
+ *  publication du calendrier est montée). S'arrête au premier jour pas prêt, ou à la fin du calendrier. */
+export function contentReserve(rows: { date: string; status: string }[], today: string, target = RESERVE_DAYS): { days: number; firstGap: string | null; missing: number } {
+  const last = rows.reduce((m, r) => (r.date > m ? r.date : m), "");
+  let days = 0;
+  for (let i = 0; i < target; i++) {
+    const d = addDays(today, i);
+    if (d > last) return { days: target, firstGap: null, missing: 0 };
+    const list = rows.filter((r) => r.date === d);
+    const notReady = list.filter((r) => !READY_STATUSES.includes(r.status)).length;
+    if (notReady) return { days, firstGap: d, missing: rows.filter((r) => r.date >= d && r.date < addDays(today, target) && !READY_STATUSES.includes(r.status)).length };
+    days++;
+  }
+  return { days, firstGap: null, missing: 0 };
+}
+
+/** Le prochain jour de tournage (lundi ou jeudi) à partir d'aujourd'hui. */
+export function nextShootDay(today: string): string {
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(today, i);
+    if (SHOOT_DAYS.some((s) => s.day === dow(d))) return d;
+  }
+  return today;
+}
+

@@ -572,6 +572,36 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
     );
   }
 
+  // ── Contenu : toujours 14 jours de publications prêtes d'avance (stratégie avant-après, section 14) ──
+  {
+    const { contentReserve, nextShootDay, PLAN90_END, PLAN90_SERIES, REALIGN_FROM, RESERVE_DAYS } = await import("@/lib/content-plan-90");
+    if (today >= REALIGN_FROM && today <= PLAN90_END) {
+      const shoots = await rows(db().from("jp_video_shoots").select("publish_on, status").eq("series", PLAN90_SERIES).gte("publish_on", today).lte("publish_on", localDay(new Date(now + RESERVE_DAYS * DAY_MS))));
+      const r = contentReserve(shoots.map((x: any) => ({ date: String(x.publish_on).slice(0, 10), status: String(x.status) })), today);
+      const items: TodayItem[] =
+        r.days < RESERVE_DAYS
+          ? [
+              {
+                title: `${r.days} jour${r.days > 1 ? "s" : ""} de publications prêts sur ${RESERVE_DAYS}`,
+                detail: `${r.missing} publication${r.missing > 1 ? "s" : ""} à tourner ou monter d'ici 14 jours${r.firstGap ? `, la première le ${shortDay(r.firstGap)}` : ""}. Le prochain tournage (${shortDay(nextShootDay(today))}) sert d'abord à remplir la réserve.`,
+                href: "/admin/contenu/calendrier"
+              }
+            ]
+          : [];
+      sections.push(
+        section({
+          key: "contenu-reserve",
+          title: "Contenu : 14 jours d'avance",
+          level: r.days < 3 ? "rouge" : r.days < RESERVE_DAYS ? "orange" : "info",
+          emptyText: `${RESERVE_DAYS} jours de publications prêts d'avance.`,
+          href: "/admin/contenu/calendrier",
+          hrefLabel: "Calendrier de contenu",
+          items
+        })
+      );
+    }
+  }
+
   // ── Voix des familles : chaque idée ou commentaire reçoit une réponse ; plus de 3 jours sans réponse = rouge ──
   {
     const { listIdeas } = await import("@/lib/idea-box-repo");

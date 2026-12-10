@@ -34,7 +34,8 @@ import {
   type PlanResult,
   type WinnerBy,
 } from "@/lib/social-board-core";
-import { getSocialBoard } from "@/lib/social-board-repo";
+import { LABO_FROM, LABO_TO, LABO_VERDICTS, VERDICT_LABEL } from "@/lib/labo-formats";
+import { getLaboResults, getSocialBoard } from "@/lib/social-board-repo";
 import { familiesByNetwork, formatWatch, totalsOf } from "@/lib/social-publications";
 
 export const metadata = {
@@ -68,7 +69,7 @@ const atTime = (iso: string) =>
  *  autres, futurs posts du calendrier 90 jours, statistiques par réseau et crochets gagnants. Lu chaque matin à 7 h. */
 export default async function TableauPage() {
   const role = await requireAdmin({ roles: ["admin", "gerante"] });
-  const d = await getSocialBoard();
+  const [d, labo] = await Promise.all([getSocialBoard(), getLaboResults().catch(() => null)]);
   const { today, posts, stats, rows } = d;
   const connected = d.statuses.filter((s) => s.connected);
   const missing = CONNECTIONS.filter(
@@ -287,6 +288,44 @@ export default async function TableauPage() {
             </p>
           </div>
         </section>
+
+        {labo ? (
+          <section className="sb-card" id="labo">
+            <div className="sb-card-head">
+              <h2>Labo des formats : le verdict de chaque format</h2>
+              <span className="sb-muted">
+                du {shortDate(LABO_FROM)} au {shortDate(LABO_TO)} · verdicts le {longDate(LABO_VERDICTS)}
+              </span>
+            </div>
+            <p className="sb-sub" style={{ margin: "0 0 10px" }}>
+              Chaque essai est lu 72 h après sa sortie. La médiane des 3 essais d&apos;un format est comparée à la médiane du labo
+              {labo.verdicts.lab.read
+                ? ` (${labo.verdicts.lab.read} essai${labo.verdicts.lab.read > 1 ? "s" : ""} lu${labo.verdicts.lab.read > 1 ? "s" : ""} : ${pct(labo.verdicts.lab.retention) ?? "—"} qui restent, ${labo.verdicts.lab.sharesPer1000 === null ? "—" : labo.verdicts.lab.sharesPer1000.toFixed(1).replace(".", ",")} partages et enregistrements pour 1 000 vues, ${labo.verdicts.lab.views === null ? "—" : fmtInt(Math.round(labo.verdicts.lab.views))} vues)`
+                : " (aucun essai lu pour l'instant)"}
+              . Gagnant : au-dessus sur au moins 2 mesures, dont la rétention.{labo.late ? ` ${labo.late} relevé${labo.late > 1 ? "s" : ""} lu${labo.late > 1 ? "s" : ""} après 96 h.` : ""}
+            </p>
+            <ul className="sb-list">
+              {labo.verdicts.results.map((r) => (
+                <li key={r.format.id}>
+                  <span>
+                    <strong>
+                      {r.format.id} · {r.format.name}
+                    </strong>{" "}
+                    : {VERDICT_LABEL[r.verdict]}
+                    {r.verdict === "en-cours" ? ` (${r.read} essai${r.read > 1 ? "s" : ""} lu${r.read > 1 ? "s" : ""} sur 3)` : ""}
+                  </span>
+                  <span className="sb-sub">
+                    Rétention {pct(r.retention) ?? "—"}
+                    {r.above.retention === null ? "" : r.above.retention ? " ↑" : " ↓"} · partages + enregistrements{" "}
+                    {r.sharesPer1000 === null ? "—" : r.sharesPer1000.toFixed(1).replace(".", ",")} pour 1 000 vues
+                    {r.above.sharesPer1000 === null ? "" : r.above.sharesPer1000 ? " ↑" : " ↓"} · vues {r.views === null ? "—" : fmtInt(Math.round(r.views))}
+                    {r.above.views === null ? "" : r.above.views ? " ↑" : " ↓"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
 
         <section className="sb-card" id="objectifs">
           <div className="sb-card-head">
