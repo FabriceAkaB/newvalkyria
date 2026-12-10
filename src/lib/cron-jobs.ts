@@ -34,7 +34,8 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Demandes de vidéos de progression du jour (tâche cochée toute seule)",
     "Rappel aux éducateurs de noter les exercices, avis « rapport fini »",
     "Résumé du jour aux parents à 18 h et message de la semaine (si activé)",
-    "Vidéos Veo rangées et copiées dans notre stockage"
+    "Vidéos Veo rangées et copiées dans notre stockage",
+    "Machine à contenu : publie les reels d'essai Instagram que JP a approuvés (jamais avant le 14 déc. 2026, seulement si la permission de publier est activée) et prépare une réponse pour chaque nouveau commentaire ou message (rien ne part sans un clic)"
   ],
   "charge-installments": ["Prélève les versements dus (programmes et saison)", "Rappel 3 jours avant le 2e versement des programmes garçons", "Versement refusé : lien à la famille pour payer avec une autre carte"],
   "mandalart-lundi": ["Courriel Mandalart du lundi et instantané de la semaine", "Résumé de la boîte à idées (s'il y en a eu)", "Rappel du bilan de la semaine"],
@@ -55,7 +56,8 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Lit Instagram, Facebook, YouTube et TikTok branchés : abonnés du jour, publications, vues, % qui restent, enregistrements et partages",
     "Relie les publications au calendrier 90 jours (le crochet retrouvé dans la légende) pour trouver le crochet gagnant",
     "Relit ce qui cartonne chez les comptes de référence (Instagram)",
-    "Une tâche de JP pour chaque réseau pas encore branché, cochée toute seule une fois branché"
+    "Une tâche de JP pour chaque réseau pas encore branché, cochée toute seule une fois branché",
+    "Machine à contenu : la leçon des reels publiés (ce qui retient le mieux), les 3 scripts du jour sans IA (réécrits par la tâche programmée de l'app Claude quand le Mac est ouvert) et les 10 contacts du jour"
   ]
 };
 

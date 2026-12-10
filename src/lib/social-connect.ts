@@ -29,6 +29,8 @@ export interface StoredConnection {
   connectedAt?: string;
   lastSyncAt?: string;
   lastError?: string | null;
+  /** Permissions accordées au branchement (Meta). */
+  scopes?: string[];
 }
 
 export interface ConnectionStatus {
@@ -41,6 +43,8 @@ export interface ConnectionStatus {
   connectedAt: string | null;
   lastSyncAt: string | null;
   lastError: string | null;
+  /** Permissions accordées (Meta), sans secret. */
+  scopes: string[];
 }
 
 const IDS: ConnectionId[] = ["meta", "youtube", "tiktok"];
@@ -101,7 +105,8 @@ export async function connectionStatuses(): Promise<ConnectionStatus[]> {
         appIdHint: c?.appId ? `${c.appId.slice(0, 4)}…` : null,
         connectedAt: c?.connectedAt ?? null,
         lastSyncAt: c?.lastSyncAt ?? null,
-        lastError: c?.lastError ?? null
+        lastError: c?.lastError ?? null,
+        scopes: c?.scopes ?? []
       };
     })
   );
@@ -141,11 +146,14 @@ const n = (x: unknown): number | null => (x === null || x === undefined || x ===
 /* ── Connexion (OAuth) ────────────────────────────────────────────────── */
 
 const META_SCOPES = ["pages_show_list", "pages_read_engagement", "read_insights", "instagram_basic", "instagram_manage_insights", "business_management"];
+/** Permissions de plus, demandées seulement quand JP active lui-même l'interrupteur (machine à contenu). */
+export const META_PUBLISH_SCOPES = ["instagram_content_publish"];
+export const META_COMMUNITY_SCOPES = ["instagram_manage_comments", "instagram_manage_messages", "pages_messaging"];
 const GOOGLE_SCOPES = ["https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/yt-analytics.readonly"];
 const TIKTOK_SCOPES = ["user.info.basic", "user.info.stats", "video.list"];
 
-export function authUrl(id: ConnectionId, c: StoredConnection, redirectUri: string, state: string): string {
-  if (id === "meta") return `https://www.facebook.com/v25.0/dialog/oauth?${qs({ client_id: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: META_SCOPES.join(",") })}`;
+export function authUrl(id: ConnectionId, c: StoredConnection, redirectUri: string, state: string, extraScopes: string[] = []): string {
+  if (id === "meta") return `https://www.facebook.com/v25.0/dialog/oauth?${qs({ client_id: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: [...META_SCOPES, ...extraScopes].join(",") })}`;
   if (id === "youtube")
     return `https://accounts.google.com/o/oauth2/v2/auth?${qs({ client_id: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: GOOGLE_SCOPES.join(" "), access_type: "offline", prompt: "consent", include_granted_scopes: "true" })}`;
   return `https://www.tiktok.com/v2/auth/authorize/?${qs({ client_key: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: TIKTOK_SCOPES.join(",") })}`;
@@ -167,7 +175,13 @@ export async function finishAuth(id: ConnectionId, code: string, redirectUri: st
     if (!page) throw new Error("Aucune page Facebook trouvée : se connecter avec le compte qui gère la page New Valkyria et cocher la page.");
     const ig = page.instagram_business_account;
     const account = `${page.name}${ig?.username ? ` · @${ig.username}` : " (Instagram pas relié à la page)"}`;
-    await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: page.access_token, pageId: page.id, igUserId: ig?.id, account, connectedAt: now, lastError: null });
+    let granted: string[] = [];
+    try {
+      granted = ((await call(`${GRAPH}/me/permissions?${qs({ access_token: long.access_token })}`))?.data ?? []).filter((p: any) => p.status === "granted").map((p: any) => String(p.permission));
+    } catch {
+      granted = [];
+    }
+    await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: page.access_token, pageId: page.id, igUserId: ig?.id, account, connectedAt: now, lastError: null, scopes: granted });
     return account;
   }
   if (id === "youtube") {
@@ -440,3 +454,106 @@ export async function readConnection(id: ConnectionId, opts: { references?: stri
   }
 }
 
+
+/* ── Publier un reel d'essai (machine à contenu, JP 10 déc. 2026) ──────────
+ *  Seulement après le clic de JP et l'interrupteur qu'il active lui-même (content-machine-repo.ts). Flux Meta :
+ *  1. POST /<IG_ID>/media (media_type REELS, video_url, caption, trial_params {graduation_strategy}) → conteneur ;
+ *  2. GET /<conteneur>?fields=status_code jusqu'à FINISHED (IN_PROGRESS, ERROR, EXPIRED après 24 h) ;
+ *  3. POST /<IG_ID>/media_publish (creation_id). Limite Meta : 50 publications par 24 h. */
+
+export type TrialStrategy = "MANUAL" | "SS_PERFORMANCE";
+
+export async function createReelContainer(input: { videoUrl: string; caption: string; trial: boolean; strategy: TrialStrategy }): Promise<string> {
+  const c = await getConnection("meta");
+  if (!c?.igUserId || !c.token) throw new Error("Instagram n'est pas branché.");
+  const fields: Record<string, string> = { media_type: "REELS", video_url: input.videoUrl, caption: input.caption, access_token: c.token };
+  if (input.trial) fields.trial_params = JSON.stringify({ graduation_strategy: input.strategy });
+  const res = await call(`${GRAPH}/${c.igUserId}/media`, form(fields));
+  if (!res?.id) throw new Error("Instagram n'a pas créé la vidéo.");
+  return String(res.id);
+}
+
+export async function containerStatus(containerId: string): Promise<string> {
+  const c = await getConnection("meta");
+  if (!c?.token) throw new Error("Instagram n'est pas branché.");
+  const res = await call(`${GRAPH}/${containerId}?${qs({ fields: "status_code", access_token: c.token })}`);
+  return String(res?.status_code ?? "IN_PROGRESS");
+}
+
+export async function publishContainer(containerId: string): Promise<{ mediaId: string; permalink: string | null }> {
+  const c = await getConnection("meta");
+  if (!c?.igUserId || !c.token) throw new Error("Instagram n'est pas branché.");
+  const res = await call(`${GRAPH}/${c.igUserId}/media_publish`, form({ creation_id: containerId, access_token: c.token }));
+  const mediaId = String(res?.id ?? "");
+  if (!mediaId) throw new Error("Instagram n'a pas publié la vidéo.");
+  let permalink: string | null = null;
+  try {
+    permalink = (await call(`${GRAPH}/${mediaId}?${qs({ fields: "permalink", access_token: c.token })}`))?.permalink ?? null;
+  } catch {
+    permalink = null;
+  }
+  return { mediaId, permalink };
+}
+
+/* ── Commentaires et messages privés (gestionnaire de communauté) ─────── */
+
+export interface InboxReading {
+  network: "instagram";
+  kind: "commentaire" | "message";
+  externalId: string;
+  threadId: string | null;
+  mediaPermalink: string | null;
+  mediaCaption: string | null;
+  author: string | null;
+  authorId: string | null;
+  text: string;
+  receivedAt: string | null;
+}
+
+/** Les commentaires des 15 dernières publications et les messages privés récents (les nôtres exclus). */
+export async function readInbox(opts: { messages: boolean }): Promise<{ items: InboxReading[]; warnings: string[] }> {
+  const c = await getConnection("meta");
+  const out: InboxReading[] = [];
+  const warnings: string[] = [];
+  if (!c?.igUserId || !c.token) return { items: out, warnings: ["Instagram n'est pas branché."] };
+  const me = (await call(`${GRAPH}/${c.igUserId}?${qs({ fields: "username", access_token: c.token })}`).catch(() => null))?.username ?? null;
+  const media = (await call(`${GRAPH}/${c.igUserId}/media?${qs({ fields: "id,permalink,caption", limit: "15", access_token: c.token })}`))?.data ?? [];
+  for (const m of media) {
+    try {
+      const comments = (await call(`${GRAPH}/${m.id}/comments?${qs({ fields: "id,text,username,timestamp,from{id,username}", limit: "50", access_token: c.token })}`))?.data ?? [];
+      for (const k of comments) {
+        const author = k.username ?? k.from?.username ?? null;
+        if (me && author === me) continue;
+        out.push({ network: "instagram", kind: "commentaire", externalId: String(k.id), threadId: String(m.id), mediaPermalink: m.permalink ?? null, mediaCaption: m.caption ?? null, author, authorId: k.from?.id ?? null, text: String(k.text ?? ""), receivedAt: k.timestamp ?? null });
+      }
+    } catch (e) {
+      warnings.push(`Commentaires pas lus : ${e instanceof Error ? e.message : "erreur"}`);
+      break;
+    }
+  }
+  if (opts.messages && c.pageId) {
+    try {
+      const convs = (await call(`${GRAPH}/${c.pageId}/conversations?${qs({ platform: "instagram", fields: "id,messages.limit(5){id,message,from,created_time}", limit: "25", access_token: c.token })}`))?.data ?? [];
+      for (const conv of convs)
+        for (const msg of conv.messages?.data ?? []) {
+          if (msg.from?.id === c.igUserId || (me && msg.from?.username === me)) continue;
+          out.push({ network: "instagram", kind: "message", externalId: String(msg.id), threadId: String(conv.id), mediaPermalink: null, mediaCaption: null, author: msg.from?.username ?? null, authorId: msg.from?.id ?? null, text: String(msg.message ?? ""), receivedAt: msg.created_time ?? null });
+        }
+    } catch (e) {
+      warnings.push(`Messages privés pas lus : ${e instanceof Error ? e.message : "erreur"}`);
+    }
+  }
+  return { items: out, warnings };
+}
+
+/** Envoie la réponse validée : réponse sous le commentaire, ou message privé (dans les 24 h du message reçu). */
+export async function sendInboxReply(item: { kind: "commentaire" | "message"; externalId: string; authorId: string | null }, text: string): Promise<void> {
+  const c = await getConnection("meta");
+  if (!c?.token) throw new Error("Instagram n'est pas branché.");
+  if (item.kind === "commentaire") {
+    await call(`${GRAPH}/${item.externalId}/replies`, form({ message: text, access_token: c.token }));
+    return;
+  }
+  if (!c.pageId || !item.authorId) throw new Error("Destinataire du message introuvable.");
+  await call(`${GRAPH}/${c.pageId}/messages`, form({ recipient: JSON.stringify({ id: item.authorId }), message: JSON.stringify({ text }), messaging_type: "RESPONSE", access_token: c.token }));
+}

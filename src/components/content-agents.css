@@ -1,0 +1,40 @@
+/* Agents du contenu et contacts du jour : complète social-board.css (mêmes jetons --adm-*). */
+.ca-agents { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.ca-agent { display: grid; gap: 8px; align-content: start; }
+.ca-agent h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--adm-text); }
+.ca-agent p { margin: 0; font-size: 13.5px; color: var(--adm-text-2); line-height: 1.5; }
+.ca-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--adm-text-3); }
+.ca-switch { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 12px 0; }
+.ca-switch + .ca-switch { border-top: 1px solid var(--adm-line); }
+.ca-switch .sb-msg { grid-column: 1 / -1; }
+.ca-switch-label { margin: 0 0 2px; font-size: 14px; font-weight: 600; color: var(--adm-text); }
+.ca-howto { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; color: var(--adm-text-2); line-height: 1.5; }
+.ca-scripts { display: grid; gap: 12px; }
+.ca-script { display: grid; gap: 10px; }
+.ca-script-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
+.ca-script-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--adm-text); }
+.ca-hook { margin: 0; font-size: 17px; font-weight: 600; color: var(--adm-accent-strong); line-height: 1.35; }
+.ca-block { margin: 0; white-space: pre-line; font-size: 13.5px; line-height: 1.55; color: var(--adm-text-2); }
+.ca-label { margin: 0 0 2px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--adm-text-3); }
+.ca-details { border-top: 1px solid var(--adm-line); padding-top: 10px; }
+.ca-details summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--adm-accent); min-height: 32px; display: flex; align-items: center; }
+.ca-prep { display: grid; gap: 12px; margin-top: 10px; }
+.ca-field { display: grid; gap: 4px; font-size: 12.5px; color: var(--adm-text-3); }
+.ca-textarea { padding: 8px 10px; line-height: 1.5; resize: vertical; width: 100%; font-size: 14px; }
+.ca-grid2 { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.ca-inbox { list-style: none; margin: 0; padding: 0; display: grid; }
+.ca-inbox > li { padding: 14px 0; display: grid; gap: 8px; }
+.ca-inbox > li + li { border-top: 1px solid var(--adm-line); }
+.ca-quote { margin: 0; padding: 10px 12px; border-radius: var(--adm-radius-sm); background: var(--adm-surface-2); color: var(--adm-text); font-size: 14px; line-height: 1.5; }
+.ca-reply { display: grid; gap: 8px; }
+.ca-contacts { list-style: none; margin: 0; padding: 0; display: grid; }
+.ca-contacts > li { padding: 14px 0; display: grid; gap: 8px; }
+.ca-contacts > li + li { border-top: 1px solid var(--adm-line); }
+.ca-contact-head { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.ca-contact-head strong { font-size: 15px; color: var(--adm-text); }
+.ca-tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--adm-accent-soft); color: var(--adm-accent-strong); }
+.ca-done { opacity: 0.6; }
+@media (max-width: 640px) {
+  .ca-switch { grid-template-columns: 1fr; }
+  .ca-agents { grid-template-columns: 1fr; }
+}

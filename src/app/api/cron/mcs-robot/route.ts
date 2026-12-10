@@ -70,6 +70,9 @@ export async function GET(request: Request) {
   // De 8 h à 23 h : la demande de vidéos de progression du jour (et des 3 jours d'avant) → tâche de JP
   // « videos-progression:<date> » tant qu'il reste des filles sans vidéo ni absence, cochée toute seule quand tout est fait.
   const progressVideos = hour >= 8 ? await import("@/lib/progress-videos-repo").then((m) => m.syncRecentVideoRequestTasks()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" })) : null;
+  // Machine à contenu (JP, 10 déc. 2026) : publie les reels d'essai que JP a approuvés (jamais avant le 14 déc., jamais
+  // sans l'interrupteur qu'il active lui-même) et prépare une réponse pour chaque nouveau commentaire ou message.
+  const contentMachine = await import("@/lib/content-machine-repo").then((m) => m.runContentMachineHourly()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
   // Toutes les heures : les enregistrements Veo « Newval … » prêts sont rangés (match → familles, pratique → éducateurs) ;
   // un match que Veo prépare encore est repris à l'heure suivante, jusqu'à ce qu'il soit disponible.
   const veo = await syncVeo().then((r) => ({ ok: r.ok, skipped: r.skipped, rangees: r.results.filter((x) => x.outcome === "rangee").length })).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
@@ -78,5 +81,5 @@ export async function GET(request: Request) {
   const archive = await archiveVideos({ deadline: started + (maxDuration - 20) * 1000 })
     .then((r) => ({ done: r.done.length, progress: r.progress, errors: r.errors.map((e) => e.error) }))
     .catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
-  return NextResponse.json({ ok: true, onboarding, tournaments, trialEve, parentNews, weeklyMessage, emails, mcsPosts, matchInvites, surveyReminders, todayPresences, practiceInvites, progressVideos, exerciseRatings, reportNotices, bounces, synced, robot, members, reminders, tasks, month, attendance, veo, archive });
+  return NextResponse.json({ ok: true, onboarding, tournaments, trialEve, parentNews, weeklyMessage, emails, mcsPosts, matchInvites, surveyReminders, todayPresences, practiceInvites, progressVideos, contentMachine, exerciseRatings, reportNotices, bounces, synced, robot, members, reminders, tasks, month, attendance, veo, archive });
 }

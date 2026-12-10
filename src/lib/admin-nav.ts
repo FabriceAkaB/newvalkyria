@@ -110,6 +110,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [
           { href: "/admin/relances/prospects", label: "Liste des prospects" },
           { href: "/admin/relances/essais", label: "Entonnoir des essais" },
+          { href: "/admin/relances/contacts", label: "Contacts du jour" },
           { href: "/admin/saison/{saison}/essais", label: "Inscriptions aux essais" },
           { href: "/admin/essais-dates", label: "Dates d'essai" },
           { href: "/admin/essais-calendrier", label: "Calendrier des essais" }
@@ -483,6 +484,17 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/contenu/tableau", label: "Tableau de bord" },
           { href: "/admin/contenu/tableau/publications", label: "Mes publications" },
           { href: "/admin/contenu/tableau/branchements", label: "Branchements", adminOnly: true }
+        ]
+      },
+      {
+        key: "contenu-agents",
+        label: "Agents du contenu",
+        icon: "flask",
+        description: "Scripts du jour, reels d'essai Instagram, leçon du soir et réponses aux commentaires : rien ne part sans ton clic.",
+        tabs: [
+          { href: "/admin/contenu/agents", label: "Les agents" },
+          { href: "/admin/contenu/agents/scripts", label: "Scripts et reels d'essai" },
+          { href: "/admin/contenu/agents/communaute", label: "Commentaires et messages" }
         ]
       },
       {

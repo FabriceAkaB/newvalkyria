@@ -7,6 +7,7 @@ import { logAudit } from "@/lib/audit-repo";
 import { env } from "@/lib/env";
 import { connectionOf, type ConnectionId } from "@/lib/social-board-core";
 import { syncConnectionTasks } from "@/lib/social-board-repo";
+import { extraMetaScopes } from "@/lib/content-machine-repo";
 import { authUrl, finishAuth, getConnection } from "@/lib/social-connect";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +63,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const conn = await getConnection(id);
   if (!conn?.appId || !conn.appSecret) return NextResponse.redirect(back(request, { erreur: `${info.label} : entrer d'abord les deux clés de l'application.` }));
   const state = randomBytes(16).toString("hex");
-  const r = NextResponse.redirect(authUrl(id, conn, redirectUri(request, id), state));
+  // Publier et répondre ne sont demandés à Meta que si JP a activé lui-même ces interrupteurs (Agents du contenu).
+  const extra = id === "meta" ? await extraMetaScopes().catch(() => []) : [];
+  const r = NextResponse.redirect(authUrl(id, conn, redirectUri(request, id), state, extra));
   r.cookies.set(STATE_COOKIE, `${id}:${state}`, { path: "/api/admin/reseaux", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 900 });
   return r;
 }

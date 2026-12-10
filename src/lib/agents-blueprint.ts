@@ -166,15 +166,32 @@ export const AGENT_BLUEPRINTS: AgentBlueprint[] = [
       { title: "Plan de captation de la semaine : pratiques, matchs, événements", when: "Chaque dimanche", mode: "brouillon", state: "partiel", validation: "JP approuve", existing: "Espace Contenu /admin/contenu : quotas, ball mastery 360° à chaque pratique, photos à chaque match (content_captures), calendrier de publication" },
       { title: "Brouillons de publications et de légendes", when: "Vidéo ou photo prête", mode: "brouillon", state: "partiel", validation: "JP publie", existing: "Publications et réseaux /admin/reseaux (marketing_posts)" },
       { title: "Vérifier le consentement à l'image avant toute publication d'une joueuse", when: "Avant chaque publication", mode: "regle", state: "partiel", validation: null, existing: "players.image_consent" },
-      { title: "Projet entrevues avant/après et études des meilleurs clubs", when: "Chaque mois", mode: "brouillon", state: "partiel", validation: "JP", existing: "Entrevues /admin/contenu/entrevues : journées, invitations, suivi (content_interviews)" }
+      { title: "Projet entrevues avant/après et études des meilleurs clubs", when: "Chaque mois", mode: "brouillon", state: "partiel", validation: "JP", existing: "Entrevues /admin/contenu/entrevues : journées, invitations, suivi (content_interviews)" },
+      { title: "Scénariste : 3 scripts de reels d'essai par jour (accroche × corps × appel), d'après ce qui fait 5 fois la normale chez les comptes de référence et la pratique du jour, réécrits pour le parent d'une fille de 8 à 14 ans des Laurentides", when: "Chaque matin à 7 h (tâche programmée de l'app Claude nv-agent-scenariste ; le cron reseaux écrit la version sans IA si le Mac est fermé)", mode: "brouillon", state: "existe", validation: "JP choisit ce qu'il filme", existing: "content-machine.ts (draftScripts, sanitizeDraft), runScenariste, scripts/agents/agent.ts, /admin/contenu/agents/scripts" },
+      { title: "Publicateur : reel d'essai Instagram (trial_params, montré aux non-abonnés) préparé avec vidéo, légende et heure", when: "Toutes les heures (cron mcs-robot), seulement après « Approuver »", mode: "brouillon", state: "existe", validation: "JP (bouton Approuver ; interrupteur « publier » activé par lui-même) ; jamais avant le 14 déc. 2026", existing: "publishDueReels, createReelContainer, publishBlockers, stockage privé reels-a-publier", missing: "Essai réel avec le compte Instagram une fois branché" },
+      { title: "Apprentissage : vues et rétention des reels, leçon (famille, format, appel, crochet court ou question) qui nourrit le scénariste du lendemain", when: "Chaque soir à 21 h (tâche programmée nv-agent-apprentissage) et à 7 h (cron reseaux)", mode: "regle", state: "existe", validation: null, existing: "learnFrom, runApprentissage (app_settings « agent_apprentissage »), weekRanking et Reprise du gagnant du tableau de bord" },
+      { title: "Gestionnaire de communauté : une réponse préparée pour chaque commentaire et message privé Instagram", when: "Toutes les heures (cron mcs-robot), si JP a activé la communauté", mode: "brouillon", state: "partiel", validation: "JP ou Christine (Valider et envoyer)", existing: "social_inbox, replyIntent, suggestReply, /admin/contenu/agents/communaute", missing: "Permissions Meta instagram_manage_comments et instagram_manage_messages accordées au branchement" },
+      { title: "Contacts du jour ($100M Leads) : 10 familles à joindre (actuelles pour une amie, anciennes pour l'été, essais pour un merci, prospects, réseau de Christine), vérifiées par le nom et le courriel, message prêt à copier", when: "Chaque matin à 7 h (cron reseaux) ; résumé à 7 h 30 (tâche programmée nv-agent-contacts-du-jour)", mode: "brouillon", state: "existe", validation: "JP ou Christine envoient eux-mêmes, « C'est envoyé » note dans outreach_log", existing: "buildDailyContacts, getDailyContacts, markContactDone, /admin/relances/contacts" },
+      { title: "Aimant à prospects : la routine de ball mastery de 10 minutes contre le courriel du parent", when: "Formulaire /routine-maison", mode: "regle", state: "existe", validation: null, existing: "createMagnetLead : fiche trial_prospects + tâche prospect:<id> + routine par courriel (Christine en copie)" }
     ],
-    reads: ["coach_activities", "mcs_events", "match_slots", "marketing_posts", "marketing_channel_stats", "players", "jp_video_shoots", "content_captures", "content_interviews", "content_interview_slots"],
-    writes: ["marketing_posts", "jp_video_shoots", "audit_log"],
+    reads: ["coach_activities", "mcs_events", "match_slots", "marketing_posts", "marketing_channel_stats", "players", "jp_video_shoots", "content_captures", "content_interviews", "content_interview_slots", "social_inbox", "trial_prospects", "outreach_log", "method_gestures", "season_themes"],
+    writes: ["marketing_posts", "jp_video_shoots", "audit_log", "social_inbox", "trial_prospects", "outreach_log"],
     forbidden: ["registrations", "registration_payment_plans", "revenue_income", "lab_submissions", "player_evaluations"],
-    tools: [AUDIT, { module: "marketing-posts", fn: "listPosts", why: "Publications prévues et faites." }, { module: "marketing-posts", fn: "addPost", why: "Déposer un brouillon de publication." }, { module: "mcs-teams-repo", fn: "getEventsBetween", why: "Matchs et événements à filmer." }],
-    channels: ["Réseaux sociaux (publication par JP)"],
-    secrets: ["ANTHROPIC_API_KEY"],
-    knowledge: ["$100M Leads (Alex Hormozi) : Core Four (contacts chauds, contenu, contacts froids, pub), règle des 100 par jour, Lead Getters (parents, partenaires)", "$100M Offers (Alex Hormozi) : équation de valeur, garantie, bonus, rareté, urgence", "Concours « toi et ton amie gagnez » et Bourse Valkyria (P3.1.06, P3.6.04)", "Voix et image de marque Valkyria", "Loi 25 : aucun nom d'enfant sans consentement écrit"]
+    tools: [
+      AUDIT,
+      { module: "marketing-posts", fn: "listPosts", why: "Publications prévues et faites." },
+      { module: "marketing-posts", fn: "addPost", why: "Déposer un brouillon de publication." },
+      { module: "mcs-teams-repo", fn: "getEventsBetween", why: "Matchs et événements à filmer." },
+      { module: "content-machine-repo", fn: "getScriptContext", why: "Ce que le scénariste lit le matin (références 5×, pratique du jour, crochets C0xx, leçon d'hier)." },
+      { module: "content-machine-repo", fn: "runScenariste", why: "Ranger les 3 scripts du jour dans jp_video_shoots." },
+      { module: "content-machine-repo", fn: "runApprentissage", why: "Tirer la leçon des reels." },
+      { module: "content-machine-repo", fn: "publishDueReels", why: "Publier les reels approuvés par JP (jamais avant le 14 déc. 2026)." },
+      { module: "content-machine-repo", fn: "syncInbox", why: "Lire les commentaires et messages, préparer les réponses." },
+      { module: "content-machine-repo", fn: "getDailyContacts", why: "Les 10 contacts du jour." }
+    ],
+    channels: ["Réseaux sociaux (publication après le clic de JP)", "Tâches programmées de l'app Claude sur le Mac de JP (abonnement, sans crédit d'API)"],
+    secrets: ["Jeton Meta chiffré (app_settings « reseau_meta »)"],
+    knowledge: ["$100M Leads (Alex Hormozi) : Core Four (contacts chauds, contenu, contacts froids, pub), règle des 100 par jour, Lead Getters (parents, partenaires), aimant à prospects", "Reel de @neofromone (10 déc. 2026) : vidéos 5 fois la normale, réécrites pour un client idéal précis, reels d'essai aux non-abonnés, apprendre des statistiques", "docs/marketing/hormozi/ (accroches × corps × appels)", "$100M Offers (Alex Hormozi) : équation de valeur, garantie, bonus, rareté, urgence", "Concours « toi et ton amie gagnez » et Bourse Valkyria (P3.1.06, P3.6.04)", "Voix et image de marque Valkyria", "Loi 25 : aucun nom d'enfant sans consentement écrit"]
   },
   {
     id: "A06",
