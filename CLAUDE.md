@@ -121,6 +121,7 @@ Tout paiement passe par `src/app/api/stripe/webhook/route.ts`, qui aiguille selo
 (demi-saison → saison complète, `registrationId`), `installment-retry` (versement échoué), `sportetudes`, `sessionprogram`
 (programmes à dates fixes et privés), `match-slot`, `terrain-rental`, `shop-order`, `sponsorship`, `partnership-offer`.
 Un nouveau type de paiement = un nouveau `checkoutType` traité dans ce webhook, jamais un deuxième webhook.
+Paiement **sans métadonnée** (lien Stripe générique ou fait à la main, JP 9 déc. 2026) : le webhook retrouve la famille qui a rempli un formulaire (inscription en attente de la saison, par courriel puis par nom du parent) dont l'offre personnelle ou le prix du programme égale le montant, puis le traite comme `special-offer` ou `trial-conversion` (inscription, courriel, robot MonClubSportif) ; sinon tâche de JP `stripe-non-relie:<session>` (`stripe-orphan-match.ts` pur, `stripe-orphan-repo.ts`).
 Le webhook gère aussi `checkout.session.expired` (libère les réservations) et `charge.refunded` (programmes privés seulement).
 
 ## Conventions

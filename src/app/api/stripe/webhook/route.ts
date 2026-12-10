@@ -44,6 +44,7 @@ import { closeOtherOffersForSlot, onPartnershipOptionPaid } from "@/lib/partners
 import { markRentalPaid, releaseRentalBySession } from "@/lib/terrain-rentals-repo";
 import { getOfferByToken, markOfferPaid } from "@/lib/special-offers";
 import { savePlanCard } from "@/lib/plan-card";
+import { flagOrphanPayment, resolveOrphanPayment } from "@/lib/stripe-orphan-repo";
 
 /** Le robot MonClubSportif tourne après la réponse à Stripe : on lui laisse le temps de finir. */
 export const maxDuration = 120;
@@ -76,7 +77,25 @@ export async function POST(request: Request) {
 
   if (event.type === "checkout.session.completed") {
     const session = event.data.object as Stripe.Checkout.Session;
-    const checkoutType = session.metadata?.checkoutType ?? (session.mode === "setup" ? "trial" : "elite");
+    let checkoutType = session.metadata?.checkoutType ?? (session.mode === "setup" ? "trial" : "elite");
+
+    // Paiement par un lien Stripe sans métadonnée (JP, 9 déc. 2026) : on retrouve la famille qui a rempli un formulaire
+    // (offre personnelle ou prix de son programme, par courriel puis par nom) et on l'inscrit comme si le lien était le bon.
+    if (!session.metadata?.checkoutType && !session.metadata?.leadId && session.mode === "payment" && session.payment_status === "paid") {
+      try {
+        const resolved = await resolveOrphanPayment(session);
+        if (resolved.metadata) {
+          session.metadata = { ...(session.metadata ?? {}), ...resolved.metadata };
+          checkoutType = resolved.metadata.checkoutType;
+        } else {
+          after(async () => {
+            await flagOrphanPayment(session, resolved.match.kind === "none" ? resolved.match.reason : "inconnu").catch((err) => console.error("Orphan payment task failed", err));
+          });
+        }
+      } catch (error) {
+        console.error("Unable to resolve orphan Stripe payment", error);
+      }
+    }
 
     // MonClubSportif tout de suite (robot A12) : la joueuse payée entre dans ses équipes (invitation au parent, calendrier,
     // photo) et l'adversaire qui paie sa plage est écrit sur le match. Lancé après la réponse à Stripe, jamais bloquant.
