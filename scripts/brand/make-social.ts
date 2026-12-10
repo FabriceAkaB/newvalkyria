@@ -179,7 +179,25 @@ async function specimen() {
   await save(shoot("spec", W, H, html), "lettrage-valkyria-rune.png");
 }
 
+
+/* ── Couverture Google (JP, 10 déc. 2026 : « le logo de l'académie en premier ») 1200 × 675 : le logo
+   au centre sur fond nuit, rien près des bords (Google recadre). Sortie dans public/brand/google. ── */
+async function googleLogoCover() {
+  const W = 1200, H = 675;
+  const LOGO = `file://${path.join(ROOT, "public/logo.png")}`;
+  const html = page(W, H, `
+    <div class="bg" style="background:radial-gradient(circle at 50% 45%,${C.violet} 0%,${C.nuit} 62%)"></div>
+    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">
+      <img src="${LOGO}" style="height:500px;width:auto;display:block;filter:drop-shadow(0 10px 30px rgba(0,0,0,.45))">
+    </div>`);
+  const png = shoot("google-cover", W, H, html);
+  const { default: sharp } = await import(path.join(ROOT, "node_modules/sharp/lib/index.js"));
+  await sharp(png).jpeg({ quality: 90, mozjpeg: true }).toFile(path.join(ROOT, "public/brand/google/0-couverture-logo.jpg"));
+  console.log("✓ google/0-couverture-logo.jpg");
+}
+
 fs.mkdirSync(OUT, { recursive: true });
+if (process.argv.includes("--google")) { await googleLogoCover(); process.exit(0); }
 await facebookCover();
 await youtubeBanner();
 for (const [file, icon] of [["reflet-essai.png", "essai"], ["reflet-avis.png", "avis"], ["reflet-progres.png", "progres"], ["reflet-pratique.png", "pratique"], ["reflet-coachs.png", "coachs"], ["reflet-ete-2027.png", "ete"], ["reflet-faq.png", "faq"]] as const) {
