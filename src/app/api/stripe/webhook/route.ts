@@ -635,7 +635,7 @@ export async function POST(request: Request) {
     // ── Boutique — commande en base de données ──
     if (checkoutType === "shop-order") {
       const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : undefined;
-      const order = await markOrderPaidByCheckoutSession(session.id, paymentIntentId);
+      const order = await markOrderPaidByCheckoutSession(session.id, paymentIntentId, session.amount_total ?? null);
       if (order) {
         // Toute commande payée devient une tâche de JP (demande de JP, 15 nov. 2026).
         await import("@/lib/shop-repo").then((m) => m.syncOrderTask(order.id)).catch((error) => console.error("Unable to create the order task", error));

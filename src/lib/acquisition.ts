@@ -5,7 +5,6 @@ import {
   acquisitionColumns,
   acquisitionHeadline,
   businessFamilies,
-  familyPortrait,
   channelBreakdown,
   familiesWithoutSource,
   isAcquisitionSource,
@@ -18,7 +17,6 @@ import {
   type AcqTable,
   type AcquisitionSource,
   type BusinessFamily,
-  type FamilyPortrait,
   type ChannelRow,
   type FamilyGroup,
   type KnownShare,
@@ -54,10 +52,7 @@ export const acquisitionField = {
       source: z.string().max(40).optional(),
       detail: z.string().max(400).optional(),
       hasBusiness: z.boolean().nullable().optional(),
-      businessName: z.string().max(300).optional(),
-      // Vérifiés par acquisitionColumns : une valeur bizarre est ignorée sans faire tomber la source.
-      children: z.unknown().optional(),
-      soccerKids: z.unknown().optional()
+      businessName: z.string().max(300).optional()
     })
     .optional()
     .catch(undefined)
@@ -72,8 +67,6 @@ export async function saveAcquisition(table: AcqTable, id: string | null | undef
   const patch: Record<string, unknown> = {};
   if (columns.acquisition_source) Object.assign(patch, { acquisition_source: columns.acquisition_source, acquisition_detail: columns.acquisition_detail });
   if (columns.has_business !== null) Object.assign(patch, { has_business: columns.has_business, business_name: columns.business_name });
-  if (columns.family_children !== null) patch.family_children = columns.family_children;
-  if (columns.family_soccer_children !== null) patch.family_soccer_children = columns.family_soccer_children;
   try {
     const { error } = await db().from(table).update(patch).eq("id", id);
     if (error) throw new Error(error.message);
@@ -88,7 +81,7 @@ export async function saveAcquisition(table: AcqTable, id: string | null | undef
    Chargement : toutes les inscriptions et tous les essais, même forme
    ════════════════════════════════════════════════════════════ */
 
-const ACQ_COLS = "acquisition_source, acquisition_detail, has_business, business_name, family_children, family_soccer_children";
+const ACQ_COLS = "acquisition_source, acquisition_detail, has_business, business_name";
 
 interface Loaded {
   activeSeason: string;
@@ -120,9 +113,7 @@ function record(table: AcqTable, r: any, program: string, parent: { name: string
     source: r.acquisition_source ?? null,
     detail: r.acquisition_detail ?? null,
     hasBusiness: r.has_business ?? null,
-    businessName: r.business_name ?? null,
-    children: r.family_children ?? null,
-    soccerKids: r.family_soccer_children ?? null
+    businessName: r.business_name ?? null
   };
 }
 
@@ -238,8 +229,6 @@ export interface AcquisitionStats {
   /** Essais de la saison dont la source est connue. */
   trialsWithSource: number;
   businesses: BusinessFamily[];
-  /** Portrait des familles (enfants, combien jouent au soccer). */
-  portrait: FamilyPortrait;
   withoutSource: FamilyGroup[];
   referrals: ReferralStats;
 }
@@ -302,7 +291,6 @@ export async function getAcquisitionStats(): Promise<AcquisitionStats> {
     trialsCount: data.trials.length,
     convertedTrials: data.trials.filter((t) => t.converted).length,
     trialsWithSource: data.trials.filter((t) => isAcquisitionSource(t.source)).length,
-    portrait: familyPortrait(data.all),
     businesses: businessFamilies(data.all, sponsors.map((s) => ({ companyName: s.company_name, contactEmail: s.contact_email }))),
     withoutSource: familiesWithoutSource(data.inscriptions),
     referrals: referralStats(data)

@@ -25,3 +25,19 @@ describe("joueuses confirmées pour la prochaine saison", () => {
     ]);
   });
 });
+
+describe("portrait des familles (sondage du bulletin)", () => {
+  it("la réponse la plus récente compte, « 5 et plus » = 5, jamais plus de joueurs que d'enfants", async () => {
+    const { familyPortrait, parseCount } = await import("@/lib/return-intents");
+    expect(parseCount("5 et plus")).toBe(5);
+    expect(parseCount("beaucoup")).toBeNull();
+    const p = familyPortrait([
+      { parentEmail: "a@x.ca", children: "2", soccer: "1", at: "2026-12-01" },
+      { parentEmail: "A@x.ca", children: "3", soccer: "1", at: "2026-12-05" },
+      { parentEmail: "b@x.ca", children: "1", soccer: "4", at: "2026-12-02" },
+      { parentEmail: "c@x.ca", children: "", soccer: "", at: "2026-12-02" }
+    ]);
+    expect(p).toMatchObject({ answered: 2, avgChildren: 2, totalChildren: 4, soccerKids: 2, notPlaying: 2, multiKid: 1 });
+    expect(p.byChildren.map((b) => b.count)).toEqual([1, 0, 1, 0]);
+  });
+});

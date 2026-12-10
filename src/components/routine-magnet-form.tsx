@@ -85,7 +85,7 @@ export function RoutineMagnetForm({ initialSource, routine }: { initialSource: {
         </label>
       </div>
       <input type="text" name="site" tabIndex={-1} autoComplete="off" aria-hidden="true" value={form.site} onChange={(e) => set("site", e.target.value)} style={{ position: "absolute", left: "-9999px", width: 1, height: 1 }} />
-      <AcquisitionFields value={acquisition} onChange={setAcquisition} errors={tried ? errs : undefined} showBusiness={false} showFamily={false} />
+      <AcquisitionFields value={acquisition} onChange={setAcquisition} errors={tried ? errs : undefined} showBusiness={false} />
       {error ? <p className="nv27-pay-error">{error}</p> : null}
       <button type="submit" className="nv27-btn-primary" disabled={busy}>
         {busy ? "Envoi…" : "Recevoir la routine gratuite"}

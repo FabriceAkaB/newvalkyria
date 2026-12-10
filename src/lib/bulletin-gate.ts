@@ -30,6 +30,9 @@ export const GATE_QUESTIONS: SurveyQuestion[] = [
   { id: "retour", type: "choix", required: true, label: "Comptez-vous la réinscrire à la prochaine saison ?", help: "Votre réponse nous aide à garder sa place et à préparer les groupes.", options: ["Oui", "Peut-être", "Non"] },
   { id: "retour_pourquoi", type: "texte", label: "Pourquoi ? (facultatif)" },
   { id: "projets", type: "choix_multiple", label: "Quels projets l'intéressent ?", options: GATE_PROJECTS },
+  // Portrait de la famille (JP, 10 déc. 2026) : demandé ici, aux familles membres, jamais dans les formulaires d'inscription.
+  { id: "famille_enfants", type: "choix", label: "Combien d'enfants avez-vous ?", help: "Pour préparer des activités pour toute la famille.", options: ["1", "2", "3", "4", "5 et plus"] },
+  { id: "famille_soccer", type: "choix", label: "Combien jouent au soccer (chez nous ou ailleurs) ?", options: ["1", "2", "3", "4", "5 et plus"] },
   { id: "famille_amie", type: "texte", label: "Connaissez-vous une famille qui aimerait essayer ? Son prénom et comment la joindre (avec son accord).", help: "Nous l'appellerons pour lui offrir un essai." },
   { id: GATE_IDS.sentence, type: "texte", label: "En une phrase, que diriez-vous à un parent qui hésite ?" },
   { id: GATE_IDS.sentenceOk, type: "oui_non", label: "Pouvons-nous citer cette phrase (avec votre prénom seulement) ?" }

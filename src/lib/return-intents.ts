@@ -91,3 +91,76 @@ export function byProgram(list: GirlIntent[]): ProgramIntent[] {
   }
   return [...m.values()].sort((a, b) => b.oui + b.peutEtre - (a.oui + a.peutEtre) || a.program.localeCompare(b.program));
 }
+
+/* ── Portrait des familles (JP, 10 déc. 2026) : « Combien d'enfants avez-vous ? » et « Combien jouent au soccer ? »,
+   posées dans le sondage qui ouvre le bulletin (familles membres seulement). La base des projets futurs. ── */
+
+export const FAMILY_CHILDREN_ID = "famille_enfants";
+export const FAMILY_SOCCER_ID = "famille_soccer";
+
+/** « 3 » → 3, « 5 et plus » → 5 ; autre chose → null. */
+export function parseCount(v: unknown): number | null {
+  const m = String(v ?? "").trim().match(/^(\d+)/);
+  const n = m ? Number(m[1]) : NaN;
+  return Number.isInteger(n) && n >= 0 && n <= 12 ? n : null;
+}
+
+export interface PortraitResponse {
+  parentEmail: string;
+  children: unknown;
+  soccer: unknown;
+  at: string;
+}
+
+export interface FamilyPortrait {
+  /** Familles (par courriel) qui ont répondu au moins une des deux questions. */
+  answered: number;
+  byChildren: { label: string; count: number }[];
+  avgChildren: number | null;
+  totalChildren: number;
+  soccerKids: number;
+  /** Frères et sœurs qui ne jouent pas encore au soccer : à inviter aux camps, au parascolaire, chez les garçons. */
+  notPlaying: number;
+  /** Familles de 2 enfants ou plus : rabais famille, semi-privé entre sœurs. */
+  multiKid: number;
+}
+
+/** La réponse la plus récente de chaque famille compte. Jamais plus de joueurs que d'enfants. */
+export function familyPortrait(responses: PortraitResponse[]): FamilyPortrait {
+  const latest = new Map<string, { children: number | null; soccer: number | null; at: string }>();
+  for (const r of responses) {
+    const key = String(r.parentEmail ?? "").trim().toLowerCase();
+    if (!key) continue;
+    const children = parseCount(r.children);
+    let soccer = parseCount(r.soccer);
+    if (children === null && soccer === null) continue;
+    if (children !== null && soccer !== null) soccer = Math.min(soccer, children);
+    const prev = latest.get(key);
+    if (!prev || r.at > prev.at) latest.set(key, { children: children && children > 0 ? children : null, soccer, at: r.at });
+  }
+  const buckets = [0, 0, 0, 0];
+  let totalChildren = 0;
+  let withChildren = 0;
+  let soccerKids = 0;
+  let notPlaying = 0;
+  let multiKid = 0;
+  for (const { children, soccer } of latest.values()) {
+    if (children !== null) {
+      buckets[Math.min(children, 4) - 1] += 1;
+      totalChildren += children;
+      withChildren += 1;
+      if (children >= 2) multiKid += 1;
+      if (soccer !== null) notPlaying += Math.max(0, children - soccer);
+    }
+    if (soccer !== null) soccerKids += soccer;
+  }
+  return {
+    answered: latest.size,
+    byChildren: ["1 enfant", "2 enfants", "3 enfants", "4 et plus"].map((label, i) => ({ label, count: buckets[i] })),
+    avgChildren: withChildren ? Math.round((totalChildren / withChildren) * 10) / 10 : null,
+    totalChildren,
+    soccerKids,
+    notPlaying,
+    multiKid
+  };
+}

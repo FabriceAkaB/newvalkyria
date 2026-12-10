@@ -15,8 +15,7 @@ export function AcquisitionFields({
   errors,
   brand = "nv",
   referralElsewhere = false,
-  showBusiness = true,
-  showFamily = true
+  showBusiness = true
 }: {
   value: AcquisitionValue;
   onChange: (next: AcquisitionValue) => void;
@@ -25,8 +24,6 @@ export function AcquisitionFields({
   brand?: "nv" | "atlantic";
   referralElsewhere?: boolean;
   showBusiness?: boolean;
-  /** Portrait de la famille (facultatif) : combien d'enfants, combien jouent au soccer. */
-  showFamily?: boolean;
 }) {
   const uid = useId();
   const def = sourceDef(value.source);
@@ -100,64 +97,6 @@ export function AcquisitionFields({
           />
           {errors?.detail ? <span className="insc-field-error">{errors.detail}</span> : null}
         </label>
-      ) : null}
-
-      {showFamily ? (
-        <div style={{ display: "grid", gap: "0.6rem" }}>
-          <p id={`${uid}-f`} className="nv27-form-help" style={{ margin: 0, color: "#ecebf0", fontWeight: 600 }}>
-            Combien d&apos;enfants avez-vous&nbsp;? <span style={{ color: "#8f8e96", fontWeight: 400 }}>(facultatif)</span>
-            <span style={{ display: "block", fontSize: "0.76rem", color: "#8f8e96", fontWeight: 400, marginTop: 4, lineHeight: 1.45 }}>
-              Ça nous aide à préparer des activités pour toute la famille.
-            </span>
-          </p>
-          <div role="radiogroup" aria-labelledby={`${uid}-f`} style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-            {[1, 2, 3, 4, 5].map((n) => {
-              const on = value.children === n;
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  className={`nv27-yesno-btn${on ? " nv27-yesno-on" : ""}`}
-                  style={yesNo}
-                  onClick={() =>
-                    on
-                      ? onChange({ ...value, children: null, soccerKids: null })
-                      : onChange({ ...value, children: n, soccerKids: value.soccerKids == null ? null : Math.min(value.soccerKids, n) })
-                  }
-                >
-                  {n === 5 ? "5 et +" : n}
-                </button>
-              );
-            })}
-          </div>
-          {value.children ? (
-            <>
-              <p id={`${uid}-s`} className="nv27-form-help" style={{ margin: 0, color: "#ecebf0", fontWeight: 600 }}>
-                Combien jouent au soccer (chez nous ou ailleurs)&nbsp;?
-              </p>
-              <div role="radiogroup" aria-labelledby={`${uid}-s`} style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-                {Array.from({ length: value.children + 1 }, (_, n) => n).map((n) => {
-                  const on = value.soccerKids === n;
-                  return (
-                    <button
-                      key={n}
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      className={`nv27-yesno-btn${on ? " nv27-yesno-on" : ""}`}
-                      style={yesNo}
-                      onClick={() => onChange({ ...value, soccerKids: on ? null : n })}
-                    >
-                      {n === 5 && value.children === 5 ? "5 et +" : n}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          ) : null}
-        </div>
       ) : null}
 
       {showBusiness ? (

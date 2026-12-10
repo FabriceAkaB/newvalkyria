@@ -4,6 +4,7 @@ import { ProjectActions } from "@/components/project-actions";
 import { requireAdmin } from "@/lib/admin-auth";
 import { DECISION_LABEL, JP_HOUR_TARGET_CENTS, MAYBE_CONVERSION, YES_CONVERSION, type Decision } from "@/lib/project-pipeline";
 import { getProjectBoard } from "@/lib/project-pipeline-repo";
+import { getFamilyPortrait } from "@/lib/return-intents-repo";
 
 export const metadata = { title: "Intérêt des familles — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ const pct = (x: number) => `${Math.round(x * 100)} %`;
  *  une heure de JP. La décision se prend dans la fiche (Lancer un projet). */
 export default async function ProjectsPage() {
   await requireAdmin({ roles: ["admin"] });
-  const { rows, surveys } = await getProjectBoard();
+  const [{ rows, surveys }, portrait] = await Promise.all([getProjectBoard(), getFamilyPortrait()]);
   const toLaunch = rows.filter((r) => r.evaluation.decision === "lancer");
   // Le sondage « Nos projets 2027 » (la liste à cocher commune), pas le plus récent : celui des tournois sonde un seul projet.
   const survey = surveys.find((s) => s.checklist) ?? surveys[0] ?? null;
@@ -53,6 +54,40 @@ export default async function ProjectsPage() {
             ) : null}
           </p>
         </header>
+
+        <section className="mda-card" id="portrait">
+          <h2 className="mda-h2" style={{ marginTop: 0 }}>Portrait des familles</h2>
+          <p className="mda-sub">
+            « Combien d&apos;enfants avez-vous ? » et « Combien jouent au soccer ? », demandés aux familles membres dans le sondage qui ouvre le bulletin (jamais dans les formulaires d&apos;inscription). La base pour chiffrer les projets : rabais famille, camps, parascolaire, garçons.
+          </p>
+          {portrait.answered === 0 ? (
+            <p className="mda-muted" style={{ margin: 0 }}>Aucune famille n&apos;a encore répondu : les réponses arrivent avec le sondage du bulletin.</p>
+          ) : (
+            <>
+              <div className="mda-cols-4">
+                <div>
+                  <p className="mda-num">{portrait.answered}</p>
+                  <p className="mda-label">Familles qui ont répondu</p>
+                </div>
+                <div>
+                  <p className="mda-num">{portrait.avgChildren === null ? "—" : portrait.avgChildren.toLocaleString("fr-CA")}</p>
+                  <p className="mda-label">Enfants par famille en moyenne</p>
+                </div>
+                <div>
+                  <p className="mda-num">{portrait.multiKid}</p>
+                  <p className="mda-label">Familles de 2 enfants ou plus</p>
+                </div>
+                <div>
+                  <p className="mda-num">{portrait.notPlaying}</p>
+                  <p className="mda-label">Enfants qui ne jouent pas encore au soccer (sur {portrait.totalChildren})</p>
+                </div>
+              </div>
+              <p className="mda-label" style={{ marginTop: 16 }}>
+                {portrait.byChildren.map((b) => `${b.label} : ${b.count}`).join(" · ")} · {portrait.soccerKids} enfant{portrait.soccerKids > 1 ? "s" : ""} qui jouent au soccer
+              </p>
+            </>
+          )}
+        </section>
 
         <section className="mda-card-flush">
           <div className="admin-table-wrap mda-scroll" style={{ margin: 0, border: 0, boxShadow: "none" }}>

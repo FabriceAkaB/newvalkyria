@@ -490,7 +490,9 @@ export async function updateOrderStatus(id: string, status: OrderStatus): Promis
 
 export async function markOrderPaidByCheckoutSession(
   checkoutSessionId: string,
-  paymentIntentId: string | undefined
+  paymentIntentId: string | undefined,
+  /** Montant réellement payé (Stripe `amount_total`) : plus bas que le total quand un code promo a servi. */
+  amountPaidCents?: number | null
 ): Promise<ShopOrderWithItems | null> {
   const supabase = db();
   const { data: order, error } = await supabase
@@ -501,6 +503,15 @@ export async function markOrderPaidByCheckoutSession(
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!order) return null;
+
+  // Code promo (JP, 10 déc. 2026) : le total devient le montant payé, le rabais est noté sur la commande.
+  if (typeof amountPaidCents === "number" && amountPaidCents >= 0 && amountPaidCents < order.total_cents) {
+    const discount = order.total_cents - amountPaidCents;
+    const note = [order.notes, `Code promo : rabais de ${(discount / 100).toFixed(2).replace(".", ",")} $`].filter(Boolean).join(" · ");
+    await supabase.from("shop_orders").update({ total_cents: amountPaidCents, notes: note }).eq("id", order.id);
+    order.total_cents = amountPaidCents;
+    order.notes = note;
+  }
 
   const { data: items, error: itemsErr } = await supabase.from("shop_order_items").select("*").eq("order_id", order.id);
   if (itemsErr) throw new Error(itemsErr.message);

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { byProgram, girlIntents, RETURN_QUESTION_ID, type GirlIntent, type ProgramIntent } from "@/lib/return-intents";
+import { byProgram, FAMILY_CHILDREN_ID, FAMILY_SOCCER_ID, familyPortrait, girlIntents, RETURN_QUESTION_ID, type FamilyPortrait, type GirlIntent, type ProgramIntent } from "@/lib/return-intents";
 import { getActiveSeasonId } from "@/lib/season-admin-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -52,4 +52,19 @@ export async function getReturnOverview(): Promise<ReturnOverview> {
     empty.totals
   );
   return { seasonId, girls: list, programs: per, totals };
+}
+
+/** Portrait des familles membres : réponses des sondages des bulletins (la plus récente de chaque famille). */
+export async function getFamilyPortrait(): Promise<FamilyPortrait> {
+  const db = getSupabaseAdminClient() as any;
+  const { data: surveys } = await db.from("surveys").select("id").eq("kind", "bulletin");
+  const ids = ((surveys ?? []) as any[]).map((s) => s.id);
+  const { data: resp } = ids.length
+    ? await db.from("survey_responses").select("answers, created_at, invite:survey_invites(parent_email)").in("survey_id", ids)
+    : { data: [] };
+  return familyPortrait(
+    ((resp ?? []) as any[])
+      .filter((r) => r.invite?.parent_email)
+      .map((r) => ({ parentEmail: r.invite.parent_email, children: r.answers?.[FAMILY_CHILDREN_ID], soccer: r.answers?.[FAMILY_SOCCER_ID], at: r.created_at }))
+  );
 }

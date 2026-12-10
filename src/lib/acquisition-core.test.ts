@@ -5,7 +5,6 @@ import {
   ACQUISITION_SOURCE_IDS,
   EMPTY_ACQUISITION,
   acquisitionColumns,
-  familyPortrait,
   acquisitionErrors,
   acquisitionHeadline,
   businessFamilies,
@@ -99,9 +98,9 @@ describe("envoi et enregistrement", () => {
     expect(acquisitionColumns(undefined)).toBeNull();
     expect(acquisitionColumns("parrainage")).toBeNull();
     expect(acquisitionColumns({ source: "pas-un-canal" })).toBeNull();
-    expect(acquisitionColumns({ source: "google", detail: "  très   loin " })).toEqual({ acquisition_source: "google", acquisition_detail: "très loin", has_business: null, business_name: null, family_children: null, family_soccer_children: null });
+    expect(acquisitionColumns({ source: "google", detail: "  très   loin " })).toEqual({ acquisition_source: "google", acquisition_detail: "très loin", has_business: null, business_name: null });
     // Entreprise sans source : on garde quand même l'entreprise.
-    expect(acquisitionColumns({ source: "x", hasBusiness: true, businessName: "Roy inc." })).toEqual({ acquisition_source: null, acquisition_detail: null, has_business: true, business_name: "Roy inc.", family_children: null, family_soccer_children: null });
+    expect(acquisitionColumns({ source: "x", hasBusiness: true, businessName: "Roy inc." })).toEqual({ acquisition_source: null, acquisition_detail: null, has_business: true, business_name: "Roy inc." });
     // « Non » efface le nom envoyé par erreur.
     expect(acquisitionColumns({ source: "camp", hasBusiness: false, businessName: "Roy" })?.business_name).toBeNull();
     expect(acquisitionColumns({ source: "autre", detail: "x".repeat(500) })?.acquisition_detail).toHaveLength(200);
@@ -205,26 +204,5 @@ describe("entreprises et codes de référence", () => {
       codes
     );
     expect(m.map((x) => x.code)).toEqual(["ABC123", "XYZ999", "XYZ999", null]);
-  });
-});
-
-describe("portrait de la famille", () => {
-  it("colonnes : enfants de 1 à 12, joueurs jamais plus que les enfants, valeur bizarre ignorée", () => {
-    expect(acquisitionColumns({ children: 3, soccerKids: 5 })).toMatchObject({ family_children: 3, family_soccer_children: 3, acquisition_source: null });
-    expect(acquisitionColumns({ source: "google", children: "deux", soccerKids: 0 })).toMatchObject({ family_children: null, family_soccer_children: 0 });
-    expect(acquisitionColumns({ children: 0 })).toBeNull();
-    expect(toAcquisitionPayload({ ...EMPTY_ACQUISITION, source: "google", children: 2, soccerKids: 1 })).toMatchObject({ children: 2, soccerKids: 1 });
-  });
-
-  it("une réponse par famille (la plus récente), frères et sœurs qui ne jouent pas encore", () => {
-    const base = { table: "registrations" as const, program: "Saison", playerFirst: "A", playerLast: "B", parentName: "P", parentPhone: null, source: null, detail: null, hasBusiness: null, businessName: null };
-    const p = familyPortrait([
-      { ...base, id: "1", parentEmail: "a@x.ca", createdAt: "2026-12-01", children: 2, soccerKids: 1 },
-      { ...base, id: "2", parentEmail: "A@x.ca", createdAt: "2026-12-05", children: 3, soccerKids: 1 },
-      { ...base, id: "3", parentEmail: "b@x.ca", createdAt: "2026-12-02", children: 1, soccerKids: 1 },
-      { ...base, id: "4", parentEmail: "c@x.ca", createdAt: "2026-12-02" }
-    ]);
-    expect(p).toMatchObject({ answered: 2, families: 3, avgChildren: 2, totalChildren: 4, soccerKids: 2, notPlaying: 2, multiKid: 1 });
-    expect(p.byChildren.map((b) => b.count)).toEqual([1, 0, 1, 0]);
   });
 });
