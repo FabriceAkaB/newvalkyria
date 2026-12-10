@@ -5,7 +5,7 @@ import { computeAssignment } from "@/lib/coach-payroll";
 import { getPayrollRows, type PayrollRow } from "@/lib/coach-payroll-data";
 import { hasReportHour, isBoysActivity, PAY_HOLD_LABEL, REPORT_HOUR, REPORT_REQUIRED_TYPES, REPORT_RULE_V2_START } from "@/lib/coach-report";
 import { getAllAssignments, getAllCoachTypeRates, type Coach, type CoachActivity, type CoachAssignment } from "@/lib/coaches-repo";
-import { nextPayPeriod, payPeriodOf, type PayPeriod } from "@/lib/pay-periods";
+import { nextPayPeriod, payDateForLine, payPeriodOf, type PayPeriod } from "@/lib/pay-periods";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Les lignes de paie d'un éducateur, toutes périodes : ce qui est fait (compté ou retenu) d'après la paie, puis ce
@@ -32,6 +32,7 @@ export function buildPayLines(coachId: string, today: string, rows: PayrollRow[]
         hours: REPORT_HOUR,
         cents: r.reportHourCents,
         state: earned ? "compte" : "retenu",
+        earnedAt: earned ? r.reportDoneAt : null,
         why: earned ? null : r.hold ? PAY_HOLD_LABEL[r.hold] : r.missingDetail.length ? `Rapport pas fini : ${r.missingDetail.join(", ")}` : "Rapport pas fini"
       });
     }
@@ -50,6 +51,7 @@ export function buildPayLines(coachId: string, today: string, rows: PayrollRow[]
       lines.push({ activityId: a.activity_id, date: d, start: String(a.activity.end_time).slice(0, 5), end: String(a.activity.end_time).slice(0, 5), label: "Heure de rapport du jour", hours: REPORT_HOUR, cents: Math.round(REPORT_HOUR * c.rateCents), state: "prevu" });
     }
   }
+  for (const l of lines) l.payDate = payDateForLine(l, today);
   return lines.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
 }
 
@@ -70,7 +72,9 @@ export async function getCoachPay(coachId: string, today: string, offset = 0): P
   const period = offset ? payPeriodOf(new Date(Date.parse(`${current.from}T12:00:00Z`) - offset * 14 * 86_400_000).toISOString().slice(0, 10)) : current;
   const { rows, all, rate, deductions } = await loadPaySources();
   const allLines = buildPayLines(coachId, today, rows, all, rate);
-  const lines = allLines.filter((l) => l.date >= period.from && l.date <= period.to);
+  // Les lignes de cette paie : celles de sa période, moins les rapports finis en retard (paie suivante), plus ceux
+  // d'avant qui y ont été reportés (JP, 10 déc. 2026).
+  const lines = allLines.filter((l) => (l.payDate ?? payPeriodOf(l.date).payDate) === period.payDate);
   return { period, lines, summary: summarizePay(lines, deductions), bank: payBank(allLines, today) };
 }
 

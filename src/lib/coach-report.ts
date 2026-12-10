@@ -256,12 +256,13 @@ export interface ReportStatus {
 /** Programmes de garçons : pas de rapport ni d'heure de rapport (le rapport est pour les programmes de filles). */
 export const isBoysActivity = (a: { title?: string | null; category?: string | null }) => /gar[cç]on/i.test(`${a.title ?? ""} ${a.category ?? ""}`);
 
-export function reportRequired(activity: { activity_type: string; organization?: string | null; title?: string | null; category?: string | null }, rosterSize: number): boolean {
-  return REPORT_REQUIRED_TYPES.includes(activity.activity_type) && !activity.organization && !isBoysActivity(activity) && rosterSize > 0;
+export function reportRequired(activity: { activity_type: string; organization?: string | null; title?: string | null; category?: string | null; report_waived_at?: string | null }, rosterSize: number): boolean {
+  // `report_waived_at` : JP a décidé qu'aucun rapport n'est possible pour cette pratique (ex. 7 et 9 déc. 2026).
+  return REPORT_REQUIRED_TYPES.includes(activity.activity_type) && !activity.organization && !isBoysActivity(activity) && !activity.report_waived_at && rosterSize > 0;
 }
 
 export function computeReport(input: {
-  activity: { activity_type: string; organization?: string | null; activity_date?: string | null; title?: string | null; category?: string | null };
+  activity: { activity_type: string; organization?: string | null; activity_date?: string | null; title?: string | null; category?: string | null; report_waived_at?: string | null };
   roster: ReportPlayer[];
   attendance: ReportAttendance[];
   evaluations: ReportEvaluation[];

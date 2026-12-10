@@ -15,6 +15,10 @@ export interface PayLine {
   why?: string | null;
   /** Déjà versé (séance marquée payée dans l'admin). */
   paid?: boolean;
+  /** Quand la ligne a été comptée (rapport fini ou heures approuvées), si on le sait. */
+  earnedAt?: string | null;
+  /** La paie où elle entre (`payDateForLine` : un rapport fini en retard passe à la paie suivante). */
+  payDate?: string;
 }
 
 export interface Deduction {

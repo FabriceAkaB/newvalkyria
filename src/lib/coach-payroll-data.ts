@@ -44,6 +44,8 @@ export interface PayrollRow {
   coachHasEmail: boolean;
   /** Heures approuvées par JP (qui, quand), sinon null. */
   approvedBy: string | null;
+  /** Rapport fini (courriel de confirmation) ou heures approuvées : quand. Sert à la paie où le rapport entre. */
+  reportDoneAt: string | null;
 }
 
 export interface PayrollFilters {
@@ -177,7 +179,8 @@ export async function getPayrollRows(): Promise<PayrollRow[]> {
       missingDetail: reportMissing(report, hasReportHour(a.coach.role) ? a.coach_id : undefined),
       reminderSentAt: a.reminder_sent_at ?? null,
       coachHasEmail: Boolean(a.coach.email),
-      approvedBy: approved ? a.pay_approved_by ?? "JP" : null
+      approvedBy: approved ? a.pay_approved_by ?? "JP" : null,
+      reportDoneAt: ((a as { report_confirmed_at?: string | null }).report_confirmed_at ?? null) || (approved ? a.pay_approved_at ?? null : null)
     };
   });
 }

@@ -739,6 +739,11 @@ export async function getActivityReports(activities: ReportActivity[]): Promise<
   const concerned = activities.filter((a) => String(a.activity_date).slice(0, 10) >= REPORT_RULE_START && REPORT_REQUIRED_TYPES.includes(a.activity_type) && !a.organization && !/gar[cç]on/i.test(`${a.title ?? ""} ${a.category ?? ""}`));
   const out = new Map<string, ReportStatus>();
   if (!concerned.length) return out;
+  // Pratiques où JP a dit qu'aucun rapport n'est possible : rien d'exigé (pas d'heure retenue, pas de relance).
+  const { data: waivedRows } = await db().from("coach_activities").select("id").in("id", concerned.map((a) => a.id)).not("report_waived_at", "is", null);
+  const waived = new Set(((waivedRows ?? []) as { id: string }[]).map((r) => r.id));
+  for (let i = concerned.length - 1; i >= 0; i--) if (waived.has(concerned[i].id)) concerned.splice(i, 1);
+  if (!concerned.length) return out;
   const ids = concerned.map((a) => a.id);
   const [{ slots, regs }, { data: att, error: e1 }, { data: evals, error: e2 }, { data: debriefs }] = await Promise.all([
     loadRosterSources(),

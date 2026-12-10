@@ -8,7 +8,7 @@
  *     la dernière pratique du jour annonce aussi l'heure de rapport des coachs (remplace « rapports du jour complets »). */
 
 import type { PayLine } from "@/lib/coach-pay";
-import { DEFAULT_PAY_SCHEDULE, nextPayPeriod, periodFor, type PayPeriod, type PaySchedule } from "@/lib/pay-periods";
+import { DEFAULT_PAY_SCHEDULE, nextPayPeriod, payDateForLine, periodFor, type PayPeriod, type PaySchedule } from "@/lib/pay-periods";
 
 /* ── 1. Séances enlevées de la paie ─────────────────────────────────── */
 
@@ -79,7 +79,8 @@ export function payBank(lines: PayLine[], today: string, s: PaySchedule = DEFAUL
   const kept = lines.filter((l) => l.state !== "absent");
   const cur = nextPayPeriod(today, s);
   const nxt = periodFor(addDays(cur.payDate, s.everyDays), s);
-  const inP = (p: PayPeriod) => kept.filter((l) => l.date >= p.from && l.date <= p.to);
+  // Une ligne entre dans la paie calculée par `payDateForLine` (rapport fini en retard = paie suivante).
+  const inP = (p: PayPeriod) => kept.filter((l) => (l.payDate ?? payDateForLine(l, today, s)) === p.payDate);
   const earned = kept.filter((l) => l.state === "compte");
   const paid = earned.filter((l) => l.paid);
   const owed = earned.filter((l) => !l.paid);

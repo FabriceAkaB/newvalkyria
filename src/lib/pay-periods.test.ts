@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nextPayPeriod, payPeriodOf, periodFor } from "@/lib/pay-periods";
+import { nextPayPeriod, payCloseDay, payDateForLine, payPeriodOf, periodFor } from "@/lib/pay-periods";
 
 describe("calendrier de paie", () => {
   it("paie du vendredi 13 novembre = du dimanche 25 octobre au samedi 7 novembre", () => {
@@ -15,5 +15,29 @@ describe("calendrier de paie", () => {
     expect(payPeriodOf("2026-11-07").payDate).toBe("2026-11-13");
     expect(payPeriodOf("2026-11-08").payDate).toBe("2026-11-27");
     expect(payPeriodOf("2026-10-25").payDate).toBe("2026-11-13");
+  });
+});
+
+describe("rapport fini en retard : paie suivante (JP, 10 déc. 2026)", () => {
+  // Paie du vendredi 11 déc. : pratiques du 22 nov. au 5 déc., fermée le mercredi 9 déc. au soir.
+  it("ferme la paie le mercredi soir", () => {
+    expect(payCloseDay("2026-12-11")).toBe("2026-12-09");
+  });
+  it("compté à temps : la paie de la pratique", () => {
+    expect(payDateForLine({ date: "2026-12-02", state: "compte", earnedAt: "2026-12-03T02:00:00Z" }, "2026-12-10")).toBe("2026-12-11");
+    expect(payDateForLine({ date: "2026-12-02", state: "compte", earnedAt: null }, "2026-12-10")).toBe("2026-12-11");
+    // Mercredi 23 h à Montréal = jeudi 4 h UTC : encore à temps.
+    expect(payDateForLine({ date: "2026-12-02", state: "compte", earnedAt: "2026-12-10T04:00:00Z" }, "2026-12-10")).toBe("2026-12-11");
+  });
+  it("rapport fini le jeudi : paie suivante", () => {
+    expect(payDateForLine({ date: "2026-12-02", state: "compte", earnedAt: "2026-12-10T15:00:00Z" }, "2026-12-10")).toBe("2026-12-25");
+  });
+  it("encore en attente : paie suivante une fois la paie fermée", () => {
+    expect(payDateForLine({ date: "2026-12-02", state: "retenu" }, "2026-12-08")).toBe("2026-12-11");
+    expect(payDateForLine({ date: "2026-12-02", state: "retenu" }, "2026-12-10")).toBe("2026-12-25");
+  });
+  it("déjà versée ou prévue : jamais déplacée", () => {
+    expect(payDateForLine({ date: "2026-12-02", state: "compte", earnedAt: "2026-12-20T15:00:00Z", paid: true }, "2026-12-21")).toBe("2026-12-11");
+    expect(payDateForLine({ date: "2026-12-14", state: "prevu" }, "2026-12-10")).toBe("2026-12-25");
   });
 });

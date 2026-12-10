@@ -38,3 +38,39 @@ export function payPeriodOf(activityDate: string, s: PaySchedule = DEFAULT_PAY_S
   const n = Math.floor(diffDays(activityDate, first.from) / s.everyDays);
   return periodFor(addDays(s.firstPayDate, n * s.everyDays), s);
 }
+
+/* ── Rapport fini en retard : payé à la paie suivante (JP, 10 déc. 2026) ──────────────────────────────
+ * Une paie se ferme le mercredi soir avant le vendredi de paie (`PAY_CLOSE_DAYS_BEFORE` jours avant). Ce qui est
+ * compté après la fermeture (rapport fini ou heures approuvées en retard), ou encore en attente une fois la paie
+ * fermée, passe à la paie suivante, même si la pratique tombe dans la période de la paie fermée. */
+
+/** La paie se ferme ce nombre de jours avant la date de paie (vendredi → mercredi soir, 23 h 59). */
+export const PAY_CLOSE_DAYS_BEFORE = 2;
+
+/** Dernier jour (heure de Montréal) où ce qui est compté entre encore dans cette paie. */
+export function payCloseDay(payDate: string): string {
+  return addDays(payDate, -PAY_CLOSE_DAYS_BEFORE);
+}
+
+/** Le jour, à Montréal, d'un horodatage. */
+export function montrealDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+}
+
+/** Première paie, à partir de `payDate`, encore ouverte le jour `day`. */
+function firstOpenPay(payDate: string, day: string, s: PaySchedule): string {
+  let p = payDate;
+  while (day > payCloseDay(p)) p = addDays(p, s.everyDays);
+  return p;
+}
+
+/** La paie où entre une ligne de paie :
+ *  - déjà versée ou prévue : la paie de la période de la pratique ;
+ *  - comptée : celle de la pratique, sauf si elle a été comptée (`earnedAt`) après la fermeture de cette paie ;
+ *  - en attente : celle de la pratique tant qu'elle est ouverte, sinon la prochaine paie encore ouverte. */
+export function payDateForLine(line: { date: string; state: string; earnedAt?: string | null; paid?: boolean | null }, today: string, s: PaySchedule = DEFAULT_PAY_SCHEDULE): string {
+  const natural = payPeriodOf(line.date, s).payDate;
+  if (line.paid || line.state === "prevu") return natural;
+  if (line.state === "compte") return line.earnedAt ? firstOpenPay(natural, montrealDay(line.earnedAt), s) : natural;
+  return firstOpenPay(natural, today, s);
+}

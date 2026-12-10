@@ -131,7 +131,9 @@ export async function notifyPracticeConfirmations(coachId: string, day: string):
         }
       }
     }
-    const period = payPeriodOf(day);
+    // Rapport fini après la fermeture de la paie (mercredi soir) : l'heure de rapport entre dans la paie suivante.
+    const rhPay = reportHourInfo ? dayLines.find((x) => x.label === "Heure de rapport du jour")?.payDate : undefined;
+    const period = { payDate: rhPay ?? payPeriodOf(day).payDate };
     const mail = practiceConfirmEmail({
       firstName: String(coach.first_name ?? "").trim() || "coach",
       practices,
