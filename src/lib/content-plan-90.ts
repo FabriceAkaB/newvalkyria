@@ -53,7 +53,7 @@ export type Family = "educatif" | "demonstratif" | "coulisses" | "histoires" | "
 export const FAMILIES: { id: Family; label: string; funnels: Funnel[]; angle: string; examples: string }[] = [
   { id: "educatif", label: "Éducatif", funnels: ["haut", "milieu"], angle: "Éducatif (un geste expliqué)", examples: "Un geste expliqué en 30 s, l'erreur que font 90 % des filles, un exercice à la maison (Valkyria Lab)" },
   { id: "demonstratif", label: "Démonstratif", funnels: ["haut", "milieu"], angle: "Preuve (avant/après, résultat)", examples: "Ball mastery en musique, défis, avant/après d'une fille" },
-  { id: "coulisses", label: "Coulisses et éducateurs", funnels: ["milieu"], angle: "Coulisses d'une pratique", examples: "Une coach qui explique son exercice, la préparation d'une pratique" },
+  { id: "coulisses", label: "Coulisses et éducateurs", funnels: ["haut", "milieu"], angle: "Coulisses d'une pratique", examples: "Une coach qui explique son exercice, la préparation d'une pratique" },
   { id: "histoires", label: "Histoires de joueuses", funnels: ["milieu", "bas"], angle: "Appartenance (Valkyria Family)", examples: "L'entrevue de la semaine, la championne du jour" },
   { id: "preuve", label: "Preuve et offre", funnels: ["bas"], angle: "Offre (évaluation gratuite, essai)", examples: "Témoignages de parents, progrès filmés, « Réserve l'essai », camps d'été" }
 ];
@@ -232,6 +232,26 @@ const HOOKS_BY_FAMILY: Record<Family, string[]> = {
 
 const FAMILY_ORDER: Family[] = ["educatif", "demonstratif", "coulisses", "histoires", "preuve"];
 
+/** Crochets ajoutés le 10 déc. 2026 : les coulisses de l'avant-après (le mercredi, version C) en demandent un de plus
+ *  par semaine. */
+const HOOKS_ADDED: Partial<Record<Family, string[]>> = {
+  coulisses: [
+    "Un cône, un trépied, 30 secondes : voici notre protocole.",
+    "Pourquoi on filme seulement les pieds de nos joueuses.",
+    "Ce que notre caméraman filme à chaque pratique.",
+    "On compte chaque touche. Pour vrai.",
+    "Le même endroit, le même angle, chaque fois. Voici pourquoi.",
+    "Ce qui se passe avant qu'on appuie sur « enregistrer ».",
+    "Comment on prépare une pratique de 90 minutes.",
+    "Ce qu'une coach regarde pendant le ball mastery.",
+    "On ne filme jamais un visage sans permission. Voici comment on fait.",
+    "La partie de la pratique que les parents ne voient jamais.",
+    "Pourquoi chaque fille a sa fiche vidéo.",
+    "Le moment préféré de nos coachs dans une pratique.",
+    "Trente secondes chrono : comment on mesure le progrès."
+  ]
+};
+
 /** La banque, dans l'ordre où on les teste : une famille après l'autre (C01 à C50 comme avant), puis la suite des
  *  familles qui en ont encore. Chaque famille en a autant que ses tournages en demandent (voir buildPlan90). */
 export const HOOK_BANK: Hook[] = (() => {
@@ -242,6 +262,8 @@ export const HOOK_BANK: Hook[] = (() => {
       const text = HOOKS_BY_FAMILY[family][round];
       if (text) out.push({ id: `C${String(out.length + 1).padStart(3, "0")}`, family, text });
     }
+  // Ajoutés le 10 déc. 2026 (stratégie avant-après) : à la suite, pour ne jamais renuméroter un crochet déjà testé.
+  for (const family of FAMILY_ORDER) for (const text of HOOKS_ADDED[family] ?? []) out.push({ id: `C${String(out.length + 1).padStart(3, "0")}`, family, text });
   return out;
 })();
 
@@ -392,6 +414,153 @@ const LAUNCH_TOPICS: Record<string, Topic> = {
   "2026-11-30": { title: "Jour 1 : la semelle à la maison", hook: "Ta fille a 5 minutes ? Voici l'exercice.", message: "Un exercice du Valkyria Lab, à faire dans le salon dès ce soir." }
 };
 
+/* ── Réalignement sur la stratégie avant-après (JP, 10 déc. 2026, docs/strategie/strategie-contenu-avant-apres-2027.md) ── */
+
+/** À partir du lundi 14 déc. 2026, les sujets suivent les 5 piliers de la stratégie ; avant, rien ne change. */
+export const REALIGN_FROM = "2026-12-14";
+/** Vacances des Fêtes, sans pratique : on publie la banque des tournages de décembre et le défi des Fêtes du Lab. */
+export const HOLIDAYS = { from: "2026-12-21", to: "2027-01-03" };
+/** La banque des Fêtes se tourne le jeudi 17 déc. ; JP filme toutes les routines du défi des Fêtes le lundi 21 déc. */
+export const HOLIDAY_BANK_SHOOT = "2026-12-17";
+export const HOLIDAY_LAB_SHOOT = "2026-12-21";
+/** La promesse publique (on vise 10 semaines en interne). */
+export const PUBLIC_PROMISE = "En 20 semaines, ta fille est à l'aise avec le ballon. On te le prouve en vidéo.";
+export const PROMISE_FROM = "2027-02-01";
+
+/** Les 5 piliers (section 3 de la stratégie) et leur part des 21 publications de la semaine. */
+export const PILLARS: { id: string; label: string; family: Family; share: number; perWeek: number }[] = [
+  { id: "avant-apres", label: "Avant-après (preuve)", family: "demonstratif", share: 25, perWeek: 5 },
+  { id: "educatif", label: "Éducatif et à la maison (Valkyria Lab)", family: "educatif", share: 30, perWeek: 6 },
+  { id: "coulisses", label: "Coulisses de la méthode", family: "coulisses", share: 20, perWeek: 4 },
+  { id: "histoires", label: "Histoires (entrevues cosy)", family: "histoires", share: 15, perWeek: 3 },
+  { id: "invitation", label: "Invitation (essai, été, Amène ton amie)", family: "preuve", share: 10, perWeek: 3 }
+];
+export const pillarOf = (family: string | null | undefined) => PILLARS.find((p) => p.family === family);
+
+/** Les campagnes « Amène ton amie » (section 7) : l'annonce aux familles, puis la semaine même. */
+export const BRING_A_FRIEND = [
+  { n: 1, label: "Rentrée de janvier", announce: "2027-01-11", from: "2027-01-25", to: "2027-01-31" },
+  { n: 2, label: "Printemps", announce: "2027-03-08", from: "2027-03-22", to: "2027-03-28" }
+];
+
+/** Une place par jour à partir du 14 déc. : le mercredi et le samedi deviennent l'avant-après ; le jeudi, les histoires. */
+const DAY_SLOT_REALIGNED: Record<number, { funnel: Funnel; family: Family; format: FormatId }> = {
+  0: { funnel: "bas", family: "preuve", format: "carrousel" },
+  1: { funnel: "haut", family: "educatif", format: "reel30" },
+  2: { funnel: "milieu", family: "coulisses", format: "reel30" },
+  3: { funnel: "haut", family: "demonstratif", format: "avant_apres" },
+  4: { funnel: "milieu", family: "histoires", format: "entrevue" },
+  5: { funnel: "haut", family: "educatif", format: "lab" },
+  6: { funnel: "milieu", family: "demonstratif", format: "avant_apres" }
+};
+
+/** Les sujets à partir du 14 déc., semaine par semaine (indice 0 = la semaine du lundi 14 déc. ; le dimanche 20 déc.
+ *  est l'indice 0 du dimanche). */
+const TOPICS_REALIGNED: Record<number, Topic[]> = {
+  // Lundi : un geste expliqué (pendant les Fêtes : le défi des Fêtes du Valkyria Lab).
+  1: [
+    { title: "Le geste de l'avant-après : Two Cones Vertical", hook: "Le geste qu'on va filmer chez chaque fille cette semaine.", message: "Two Cones Vertical, expliqué en 30 secondes : c'est le geste de notre avant-après." },
+    { title: "Défi des Fêtes Valkyria Lab, jour 1 : la semelle dans le salon", hook: "Défi des Fêtes : une routine par jour, 10 minutes.", message: "Le défi des Fêtes du Valkyria Lab commence : une routine maison par jour, une story chaque jour.", format: "lab" },
+    { title: "Défi des Fêtes Valkyria Lab, jour 8 : le pied faible", hook: "Jour 8 du défi : on passe au pied faible.", message: "Une routine pour le pied faible, à faire dans le salon pendant le congé.", format: "lab" },
+    { title: "L'erreur au premier contact, après les Fêtes", hook: "Le premier contact après 2 semaines de congé.", message: "On reprend avec un pied souple : le ballon reste à soi." },
+    { title: "Regarder avant de recevoir", hook: "Les meilleures font ceci AVANT de toucher le ballon.", message: "Un coup d'œil avant la passe, et on sait déjà quoi faire." },
+    { title: "La semelle intérieur-extérieur en 3 repères", hook: "Le geste que même une débutante réussit en une semaine.", message: "Le 2e geste de notre avant-après, expliqué simplement." },
+    { title: "Le crochet intérieur pour se retourner", hook: "Un seul geste pour sortir de la pression.", message: "Le crochet intérieur permet de changer de direction sans perdre le ballon." },
+    { title: "Protéger le ballon avec son corps", hook: "Petite, mais impossible à déposséder.", message: "Le corps entre l'adversaire et le ballon, les bras pour sentir." },
+    { title: "La conduite en petits touchers", hook: "Grands touchers, ballon perdu. Regarde la différence.", message: "Un toucher à chaque pas : le ballon reste à soi." },
+    { title: "Frapper avec le coup de pied : 3 repères", hook: "Elle frappe de la pointe ? Voici 3 repères simples.", message: "Pied d'appui à côté du ballon, cheville bloquée, on frappe au centre." },
+    { title: "Ouvrir le corps pour recevoir", hook: "Elle reçoit dos au jeu ? Un pas change tout.", message: "De côté, on voit le terrain et on reçoit vers l'avant." }
+  ],
+  // Mardi : les coulisses de la méthode.
+  2: [
+    { title: "Semaine 0 : pourquoi on filme les pieds de chaque fille", hook: "Cette semaine, on filme les pieds de toutes nos joueuses.", message: "Le début de l'avant-après : chaque fille, le même geste, le même angle, 30 secondes." },
+    { title: "Une pratique Valkyria en 30 secondes", hook: "Une pratique Valkyria en 30 secondes.", message: "Des éducateurs formés, une méthode commune, des filles au centre (tourné avant les Fêtes)." },
+    { title: "Les plus beaux moments de décembre", hook: "Attends la fin.", message: "Un mois de pratiques en 30 secondes (tourné avant les Fêtes)." },
+    { title: "Nouvelle année : les objectifs de nos coachs", hook: "2027 : ce que nos coachs veulent voir chez vos filles.", message: "Chaque coach a des objectifs pour son groupe, partagés avec les familles." },
+    { title: "Le thème de la semaine, expliqué par la coach", hook: "Voici pourquoi on fait cet exercice.", message: "Chaque exercice a un but précis, choisi pour le thème de la semaine." },
+    { title: "Rencontre une éducatrice", hook: "Pourquoi elle a choisi de coacher des filles.", message: "Nos éducatrices mènent la pratique : des modèles pour nos joueuses." },
+    { title: "Comment on accueille une amie à l'essai", hook: "Sa première pratique, avec sa meilleure amie.", message: "Amène ton amie : comment on accueille une fille qui vient essayer avec son amie." },
+    { title: "Le plan d'une pratique, minute par minute", hook: "Il est 17 h 30, le gymnase est vide. Voici ce qu'on fait.", message: "Chaque pratique est préparée d'avance, exercice par exercice." },
+    { title: "Des équipes où personne n'est choisie en dernier", hook: "Des équipes où personne n'est choisie en dernier.", message: "Le site prépare des équipes nouvelles à chaque pratique, pour que toutes jouent avec toutes." },
+    { title: "Une coach qui corrige un geste", hook: "Ce que la coach voit, et que tu ne vois pas.", message: "Une correction, un geste qui change, en 20 secondes." },
+    { title: "Le laboratoire des coachs", hook: "Ce qu'on teste cette semaine.", message: "Nos coachs testent de nouveaux exercices et gardent seulement ceux qui marchent." }
+  ],
+  // Mercredi : l'avant-après (version C : ses coulisses).
+  3: [
+    { title: "Semaine 0 : on compte ses touches en 30 secondes", hook: "On filme ses pieds aujourd'hui. On revient dans quelques semaines.", message: "Le départ de l'avant-après : 30 secondes, on compte les touches propres. Le chiffre est vrai." },
+    { title: "Combien de touches en 30 secondes ?", hook: "Combien de touches en 30 secondes pour ta fille ?", message: "Le test de la semaine 0, à refaire à la maison pendant les Fêtes (tourné avant les Fêtes)." },
+    { title: "Défi des Fêtes : compte tes touches", hook: "Défi des Fêtes : bats ton chiffre de décembre.", message: "Le même test de 30 secondes, à la maison (tourné avant les Fêtes)." },
+    { title: "Septembre et janvier : le même geste", hook: "Même fille, même geste, 4 mois plus tard.", message: "Les filles qui avaient une vidéo de début de saison : le premier vrai avant-après." },
+    { title: "Avant-après : la semelle intérieur-extérieur", hook: "Regarde ses pieds en septembre. Puis aujourd'hui.", message: "Le 2e geste signature, avant et après." },
+    { title: "Le chiffre qui ne ment pas", hook: "Ses touches en 30 secondes, en septembre puis en janvier.", message: "On montre le vrai nombre de touches, compté à chaque prise." },
+    { title: "La semaine 0 de son amie", hook: "Son amie est venue essayer. On a filmé ses pieds.", message: "Amène ton amie : chaque amie a sa vidéo semaine 0, comme nos joueuses." },
+    { title: "Avant-après : Two Cones Vertical", hook: "Le même exercice, filmé du même endroit.", message: "Le 1er geste signature, avant et après." },
+    { title: "5 filles, 5 avant-après", hook: "Cinq filles. Le même geste. Regarde la différence.", message: "Une compilation : pieds et ballon seulement." },
+    { title: "Ce que la répétition fait en quelques semaines", hook: "Ce n'est pas du talent. C'est de la répétition.", message: "Un geste raté en décembre, réussi en février." },
+    { title: "Avant-après : le geste de fin de programme", hook: "Le geste le plus difficile du programme. Avant, puis maintenant.", message: "Le 3e geste signature, choisi par JP." }
+  ],
+  // Jeudi : les histoires (entrevues cosy dès le 21 janv.).
+  4: [
+    { title: "La championne de la semaine", hook: "La championne de la semaine, et pourquoi.", message: "Chaque semaine, une fille est mise de l'avant pour son effort.", format: "reel30" },
+    { title: "Le plus beau moment de 2026 de nos joueuses", hook: "On leur a demandé leur plus beau moment de 2026.", message: "Les souvenirs de l'année, dits par nos filles (tourné avant les Fêtes, filles autorisées ou de dos).", format: "reel30" },
+    { title: "Ce qu'elles souhaitent pour 2027", hook: "Leur souhait de soccer pour 2027.", message: "Les objectifs de nos filles pour l'année (tourné avant les Fêtes).", format: "reel30" },
+    { title: "Sœurs à l'académie", hook: "Deux sœurs, deux groupes, une même passion.", message: "À New Valkyria, c'est souvent une histoire de famille.", format: "reel30" },
+    { title: "La championne de la semaine", hook: "Elle n'a rien lâché cette semaine.", message: "Ce qu'on récompense : l'effort, l'attitude, l'aide aux autres.", format: "reel30" },
+    { title: "Entrevue cosy n°1 : sa première pratique", hook: "Elle raconte sa première pratique chez nous.", message: "La première entrevue cosy, filmée pendant les journées solo." },
+    { title: "Elle a amené son amie", hook: "Elle a amené son amie. Voici ce qu'elle en dit.", message: "Amène ton amie, raconté par une joueuse." },
+    { title: "Entrevue cosy n°2 : une maman raconte", hook: "Sa maman ne s'attendait pas à ça.", message: "Une joueuse et son parent racontent le changement." },
+    { title: "Entrevue cosy n°3 : son geste préféré", hook: "Son geste préféré, en 10 secondes.", message: "Ce qu'elle aime à l'académie, et ce qu'elle vise." },
+    { title: "Entrevue cosy n°4 : entre filles, on ose plus", hook: "Pourquoi elle voulait une équipe juste de filles.", message: "Entre filles, on ose plus." },
+    { title: "Entrevue cosy n°5 : son message aux filles qui hésitent", hook: "Elle a un message pour les filles qui hésitent.", message: "Une joueuse parle directement aux filles qui n'osent pas encore." }
+  ],
+  // Vendredi : à la maison (Valkyria Lab).
+  5: [
+    { title: "À la maison : la routine de 10 minutes", hook: "5 minutes dans le salon, pas besoin de terrain.", message: "La routine maison du Valkyria Lab (commente ROUTINE pour la recevoir)." },
+    { title: "Défi des Fêtes Valkyria Lab, jour 5 : le mur, ton meilleur partenaire", hook: "Un mur, un ballon, 10 minutes.", message: "Passes et contrôles contre un mur, une story chaque jour du défi." },
+    { title: "Défi des Fêtes Valkyria Lab, jour 12 : 100 touches pour commencer 2027", hook: "100 touches pour commencer l'année.", message: "Le dernier jour du défi des Fêtes." },
+    { title: "Le défi de janvier : 31 jours de touches", hook: "31 jours, 100 touches par jour. Tu embarques ?", message: "Un défi d'un mois, à cocher chaque jour." },
+    { title: "À la maison : le geste de l'avant-après", hook: "Le geste qu'on filme, à pratiquer 5 minutes par jour.", message: "Le geste signature, à la maison : c'est ce qui fera l'après." },
+    { title: "À la maison : la conduite en 8 autour de 2 chaises", hook: "Deux chaises, un ballon : l'exercice parfait.", message: "La conduite en 8 travaille les deux pieds." },
+    { title: "À la maison avec ton amie : le défi à deux", hook: "Le défi à faire avec ta meilleure amie.", message: "Un exercice à deux, pour la semaine Amène ton amie." },
+    { title: "À la maison : le pied faible", hook: "5 minutes par jour sur le pied faible.", message: "5 minutes par jour sur le pied faible changent tout en un mois." },
+    { title: "À la maison : petits espaces, ballon collé", hook: "Dans un corridor ? Encore mieux.", message: "Les petits espaces obligent les petits touchers." },
+    { title: "À la maison : la routine avant l'école", hook: "5 minutes avant l'autobus.", message: "Une routine courte, tous les matins." },
+    { title: "À la maison : compte tes touches en 30 secondes", hook: "Combien de touches en 30 secondes ce mois-ci ?", message: "On se mesure pour voir le progrès, comme à l'académie." }
+  ],
+  // Samedi : l'avant-après.
+  6: [
+    { title: "Pourquoi on filme seulement les pieds", hook: "Pieds et ballon : pourquoi on ne montre pas les visages.", message: "On protège nos joueuses, et le progrès se voit dans les pieds." },
+    { title: "Avant / après : la jongle", hook: "3 jongles en septembre. Combien maintenant ?", message: "La jongle, le progrès le plus facile à voir (tourné avant les Fêtes)." },
+    { title: "Une saison en 30 secondes : septembre à décembre", hook: "Une saison en 30 secondes.", message: "Le progrès de nos filles, de septembre à décembre (tourné avant les Fêtes)." },
+    { title: "Le même cône, le même angle", hook: "Notre protocole tient en une phrase.", message: "La semaine 0 des filles absentes en décembre, filmée exactement comme les autres." },
+    { title: "Avant / après : le contrôle de balle", hook: "Le ballon rebondissait partout. Plus maintenant.", message: "Le premier contact, avant et après." },
+    { title: "Avant / après : la conduite de balle", hook: "Regarde ses pieds, puis regarde-les aujourd'hui.", message: "La conduite de balle, avant et après." },
+    { title: "Deux amies, le même geste", hook: "Deux amies, le même geste, le même jour.", message: "Amène ton amie : la joueuse et son amie, pieds et ballon." },
+    { title: "Avant / après : le pied faible", hook: "Son pied gauche en septembre. Et maintenant ?", message: "Le pied faible, avant et après." },
+    { title: "Avant / après : la semelle", hook: "Le ballon collé au pied, semaine après semaine.", message: "La semelle, avant et après." },
+    { title: "Compilation : la semaine 0 et aujourd'hui", hook: "Cinq filles, deux dates, une différence.", message: "Les avant-après de la saison, pieds et ballon." },
+    { title: "Le bilan de 90 jours en avant-après", hook: "90 jours de touches en 30 secondes.", message: "Ce que la répétition fait en un trimestre." }
+  ],
+  // Dimanche : l'invitation (bas de l'entonnoir) ; la promesse de 20 semaines dès février.
+  0: [
+    { title: "Le cadeau de Noël qui bouge", hook: "Le cadeau qui bouge : un essai gratuit.", message: "Offrir une première pratique pour commencer l'année." },
+    { title: "9,1 sur 10 de plaisir, selon nos filles", hook: "9,1 sur 10 : la note que nos filles donnent à leurs pratiques.", message: "335 réponses des filles à la fin de 30 pratiques (relevé du 10 déc. 2026)." },
+    { title: "Janvier : se joindre en cours de saison", hook: "Nouvelle année, nouveau sport ?", message: "On peut se joindre en cours de saison : la première pratique est gratuite." },
+    { title: "Comment se passe un essai gratuit", hook: "Voici exactement ce qui se passe à un essai.", message: "L'arrivée, la pratique, le mot de la coach : rien à prévoir sauf des espadrilles." },
+    { title: "Amène ton amie : du 25 au 31 janvier", hook: "Du 25 au 31 janvier, ta fille peut amener une amie.", message: "Amène ton amie n°1 : l'amie essaie gratuitement avec son amie, dans son groupe." },
+    { title: "Cette semaine, amène ton amie", hook: "Cette semaine, une amie peut venir essayer avec elle.", message: "Amène ton amie : les places sont limitées dans chaque groupe." },
+    { title: "Ton amie a aimé ? L'essai reste gratuit", hook: "Elle a aimé sa première pratique ? Voici la suite.", message: "Merci aux filles qui ont amené une amie ; l'essai gratuit reste ouvert." },
+    { title: "En 20 semaines, à l'aise avec le ballon", hook: "En 20 semaines, ta fille est à l'aise avec le ballon.", message: "On te le prouve en vidéo : le même geste, filmé au début puis toutes les 10 semaines. Les inscriptions de l'été ouvrent." },
+    { title: "Valkyria Été 2027 : 20 semaines, la preuve en vidéo", hook: "On te le prouve en vidéo.", message: "Valkyria Été 2027 : en 20 semaines, ta fille est à l'aise avec le ballon. L'essai gratuit pour commencer dès maintenant." },
+    { title: "Camps de jour de l'été 2027", hook: "Les camps d'été 2027 s'en viennent.", message: "Les camps d'été de New Valkyria ; en 20 semaines, ta fille est à l'aise avec le ballon, on te le prouve en vidéo." }
+  ]
+};
+
+const inHolidays = (iso: string) => iso >= HOLIDAYS.from && iso <= HOLIDAYS.to;
+
+/** Le vendredi des journées solo où se tourne l'entrevue cosy publiée ce jeudi (6 jours avant). */
+const interviewShoot = (date: string) => addDays(date, -6);
+
 /* ── Le volume : 3 publications par jour, tirées du même tournage ─────── */
 
 export const POSTS_PER_DAY = 3;
@@ -463,6 +632,11 @@ const sameHook = (a: string, b: string) => bare(a).includes(bare(b)) || bare(b).
 const topicFor = (date: string): Topic => {
   const launch = LAUNCH_TOPICS[date];
   if (launch) return launch;
+  if (date >= REALIGN_FROM) {
+    const list = TOPICS_REALIGNED[dow(date)];
+    const k = Math.floor((parse(date) - parse(REALIGN_FROM)) / (7 * DAY));
+    return list[Math.min(k, list.length - 1)];
+  }
   const day = dow(date);
   const n = Math.floor((parse(date) - parse(TOPIC_ORIGIN)) / (7 * DAY));
   return TOPICS[day][n % TOPICS[day].length];
@@ -480,13 +654,25 @@ export function buildPlan90(): PlanPost[] {
   for (let d = PLAN90_START; d <= PLAN90_END; d = addDays(d, 1)) {
     const day = dow(d);
     const week = planWeek(d);
-    const slot = DAY_SLOT[day];
+    const realigned = d >= REALIGN_FROM;
+    const slot = (realigned ? DAY_SLOT_REALIGNED : DAY_SLOT)[day];
     const t = topicFor(d);
     const family = t.family ?? slot.family;
     const format = t.format ?? slot.format;
     const videoFormat: FormatId = format === "carrousel" ? "reel30" : format;
     const angle = t.angle ?? familyOf(family)!.angle;
-    const base = { date: d, week, funnel: slot.funnel, family, cta: CTA, angle, shoot: t.title, shootOn: shootDayFor(d) };
+    // Tournage : les Fêtes sans pratique (banque du 17 déc. ou routines du défi filmées par JP le 21 déc.), les
+    // entrevues cosy le vendredi des journées solo, sinon le lundi ou le jeudi.
+    const regular = shootDayFor(d);
+    const shootOn =
+      realigned && day === 4 && t.title.startsWith("Entrevue cosy")
+        ? interviewShoot(d)
+        : realigned && inHolidays(regular)
+          ? family === "educatif" && t.title.startsWith("Défi des Fêtes")
+            ? HOLIDAY_LAB_SHOOT
+            : HOLIDAY_BANK_SHOOT
+          : regular;
+    const base = { date: d, week, funnel: slot.funnel, family, cta: CTA, angle, shoot: t.title, shootOn };
     const sunday = day === 0;
     out.push({
       ...base,
@@ -517,9 +703,28 @@ export function buildPlan90(): PlanPost[] {
       }
       // Le prochain crochet de la famille qui n'est pas déjà celui de la version A (certains crochets de la banque
       // viennent des sujets : ils repassent alors sur une autre vidéo, jamais deux fois le même jour).
-      const at = queue[family].findIndex((h) => !sameHook(h.text, t.hook));
-      if (at < 0) throw new Error(`Banque de crochets « ${family} » épuisée le ${d}`);
-      const [hook] = queue[family].splice(at, 1);
+      const backstage = realigned && day === 3 && version === "C";
+      const fam: Family = backstage ? "coulisses" : family;
+      const at = queue[fam].findIndex((h) => !sameHook(h.text, t.hook));
+      if (at < 0) throw new Error(`Banque de crochets « ${fam} » épuisée le ${d}`);
+      const [hook] = queue[fam].splice(at, 1);
+      if (backstage) {
+        out.push({
+          ...base,
+          family: "coulisses",
+          angle: familyOf("coulisses")!.angle,
+          format: "reel30",
+          postKind: "essai",
+          version,
+          title: `Les coulisses : ${t.title} (version C, crochet ${hook.id})`,
+          hook: hook.text,
+          hookId: hook.id,
+          message: "Le même tournage vu des coulisses : Will, le trépied, le cône, le compte des touches. Pieds et ballon seulement.",
+          networks: networksFor("reel30"),
+          shots: shotsText("reel30")
+        });
+        continue;
+      }
       out.push({
         ...base,
         format: videoFormat,
@@ -578,3 +783,11 @@ export function planProblems(posts: PlanPost[]): string[] {
   }
   return problems;
 }
+
+/** Une vidéo longue YouTube par mois (stratégie, section 3), en plus des 21 publications courtes de la semaine. */
+export const YOUTUBE_LONG_SERIES = "youtube-long";
+export const YOUTUBE_LONG: { date: string; shootOn: string; title: string; hook: string; message: string; family: Family }[] = [
+  { date: "2026-12-27", shootOn: HOLIDAY_BANK_SHOOT, title: "Vidéo longue YouTube n°1 : notre méthode en 10 minutes", hook: "Comment on rend une fille à l'aise avec le ballon.", message: "La méthode New Valkyria expliquée par JP : ball mastery, thème de la semaine, avant-après. Plans de pratiques de décembre (pieds et ballon).", family: "coulisses" },
+  { date: "2027-01-24", shootOn: "2027-01-15", title: "Vidéo longue YouTube n°2 : une entrevue cosy complète", hook: "Une joueuse et sa maman, 15 minutes, sans filtre.", message: "L'entrevue cosy complète (famille avec l'autorisation photo), d'où sortent 5 à 10 courts.", family: "histoires" },
+  { date: "2027-02-21", shootOn: "2027-02-15", title: "Vidéo longue YouTube n°3 : une pratique de A à Z", hook: "Une pratique New Valkyria, du début à la fin.", message: "Une pratique complète filmée par Will, du montage du terrain au cercle de fin (pieds, dos et filles autorisées).", family: "coulisses" }
+];

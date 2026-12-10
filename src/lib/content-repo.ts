@@ -432,6 +432,21 @@ export async function seedPlan90(): Promise<{ added: number; updated: number; re
     const { error: e } = await db().from("jp_video_shoots").insert(toInsert.slice(i, i + 100));
     if (e) throw e;
   }
+  // La vidéo longue YouTube du mois (en plus des 21 courtes) : ajoutée une fois, mise à jour tant qu'elle est une idée.
+  const { YOUTUBE_LONG, YOUTUBE_LONG_SERIES } = await import("@/lib/content-plan-90");
+  const { data: longs } = await db().from("jp_video_shoots").select("id, publish_on, status").eq("club_id", CLUB_ID).eq("series", YOUTUBE_LONG_SERIES);
+  for (const [n, l] of YOUTUBE_LONG.entries()) {
+    const row = { title: l.title, hook: l.hook, message: l.message, publish_on: l.date, shoot_on: l.shootOn, post_kind: "organique", format: "Vidéo longue YouTube (8 à 15 min)", networks: ["youtube"], funnel: "milieu", content_family: l.family, angle: "Vidéo longue (YouTube)", sort_order: 900 + n };
+    const have = ((longs ?? []) as any[]).find((r) => String(r.publish_on).slice(0, 10) === l.date);
+    if (!have) {
+      const { error: e } = await db().from("jp_video_shoots").insert({ club_id: CLUB_ID, account: "newvalkyria", series: YOUTUBE_LONG_SERIES, mandalart_code: PLAN90_CODE, status: "idee", ...row });
+      if (e) throw e;
+      toInsert.push(row);
+    } else if (have.status === "idee") {
+      const { error: e } = await db().from("jp_video_shoots").update({ ...row, updated_at: now }).eq("id", have.id);
+      if (e) throw e;
+    }
+  }
   return { added: toInsert.length, updated, removed: removable.length, kept, total: plan.length };
 }
 

@@ -17,20 +17,22 @@ const NUIT = BRAND_COLORS.find((c) => c.name === "Nuit")?.hex ?? "#09070E";
 const LAVANDE = BRAND_COLORS.find((c) => c.name === "Lavande")?.hex ?? "#B090C8";
 const BLANC = BRAND_COLORS.find((c) => c.name === "Blanc")?.hex ?? "#FFFFFF";
 
-export function CycleForm({ start, weeks }: { start: string; weeks: number }) {
+export function CycleForm({ start, weeks, gestures }: { start: string; weeks: number; gestures: string[] }) {
   const router = useRouter();
   const [s, setS] = useState(start);
   const [w, setW] = useState(weeks);
+  const [g, setG] = useState<string[]>([0, 1, 2].map((i) => gestures[i] ?? ""));
   const [msg, setMsg] = useState<string | null>(null);
   return (
     <form
       className="sb-row"
+      style={{ flexWrap: "wrap" }}
       onSubmit={async (e) => {
         e.preventDefault();
         setMsg(null);
         try {
-          await post(AGENTS, { action: "cycle", start: s, weeks: w });
-          setMsg("Cycle enregistré : chaque vidéo a pris sa semaine.");
+          await post(AGENTS, { action: "cycle", start: s, weeks: w, gestures: g.map((x) => x.trim()) });
+          setMsg("Enregistré : chaque vidéo a pris sa semaine, et Will voit les gestes dans ses demandes.");
           router.refresh();
         } catch (err) {
           setMsg(err instanceof Error ? err.message : "Erreur");
@@ -42,11 +44,17 @@ export function CycleForm({ start, weeks }: { start: string; weeks: number }) {
         <input className="sb-input" type="date" value={s} onChange={(e) => setS(e.target.value)} />
       </label>
       <label className="ca-field">
-        <span>Durée (semaines)</span>
+        <span>Visé en interne (semaines)</span>
         <input className="sb-input" type="number" min={4} max={20} value={w} onChange={(e) => setW(Number(e.target.value))} />
       </label>
+      {g.map((x, i) => (
+        <label key={i} className="ca-field">
+          <span>Geste signature {i + 1}</span>
+          <input className="sb-input" value={x} placeholder={i === 2 ? "Le geste « wow », à choisir" : "ex. Two Cones Vertical"} onChange={(e) => setG(g.map((y, j) => (j === i ? e.target.value : y)))} />
+        </label>
+      ))}
       <button type="submit" className="sb-btn">
-        Enregistrer le cycle
+        Enregistrer
       </button>
       {msg ? <span className="sb-muted">{msg}</span> : null}
     </form>
@@ -66,7 +74,7 @@ const waitFor = (v: HTMLVideoElement) =>
     v.onerror = () => reject(new Error("La vidéo ne s'ouvre pas."));
   });
 
-export function MontageStudio(props: { registrationId: string; beforeId: string; afterId: string; weeksApart: number; gesture: string | null; scriptId: string | null }) {
+export function MontageStudio(props: { registrationId: string; beforeId: string; afterId: string; weeksApart: number; gesture: string | null; scriptId: string | null; touchesBefore?: number | null; touchesAfter?: number | null }) {
   const router = useRouter();
   const canvas = useRef<HTMLCanvasElement>(null);
   const before = useRef<HTMLVideoElement>(null);
@@ -106,8 +114,10 @@ export function MontageStudio(props: { registrationId: string; beforeId: string;
       c.fillStyle = BLANC;
       c.fillText(text, 68, y + 60);
     };
-    label("AVANT · SEMAINE 0", 48);
-    label(`APRÈS · SEMAINE ${props.weeksApart}`, half.h + 48);
+    // Le vrai compte des touches en 30 s, seulement s'il a été noté aux deux prises.
+    const both = typeof props.touchesBefore === "number" && typeof props.touchesAfter === "number";
+    label(`AVANT · SEMAINE 0${both ? ` · ${props.touchesBefore} TOUCHES` : ""}`, 48);
+    label(`APRÈS · SEMAINE ${props.weeksApart}${both ? ` · ${props.touchesAfter} TOUCHES` : ""}`, half.h + 48);
     c.fillStyle = LAVANDE;
     c.font = "700 40px Inter, system-ui, sans-serif";
     c.fillText("NEW VALKYRIA", 40, MONTAGE.height - 56);

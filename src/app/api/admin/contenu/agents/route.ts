@@ -51,7 +51,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("reply"), id, text: z.string().min(1).max(1000) }),
   z.object({ action: z.literal("ignore"), id }),
   // Studio avant-après : réglage du cycle, sources signées, création du reel.
-  z.object({ action: z.literal("cycle"), start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), weeks: z.number().int().min(4).max(20) }),
+  z.object({ action: z.literal("cycle"), start: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), weeks: z.number().int().min(4).max(20).optional(), gestures: z.array(z.string().max(80)).max(3).optional(), captures: z.array(z.object({ id: z.string().max(40).optional(), label: z.string().max(80).optional(), from: z.string(), to: z.string(), week: z.number().int().min(0).max(40) })).max(8).optional() }),
   z.object({ action: z.literal("montage-sources"), registrationId: id, beforeId: id, afterId: id }),
   z.object({ action: z.literal("montage-create"), registrationId: id, beforeId: id, afterId: id })
 ]);
@@ -77,7 +77,7 @@ export async function POST(request: Request) {
         await setMachineSetting({ pause: { agent: body.agent, paused: body.paused } }, by);
         break;
       case "cycle":
-        return NextResponse.json({ ok: true, cycle: await setBeforeAfterCycle({ start: body.start, weeks: body.weeks }) });
+        return NextResponse.json({ ok: true, cycle: await setBeforeAfterCycle({ start: body.start, weeks: body.weeks, gestures: body.gestures, captures: body.captures }) });
       case "montage-sources":
         return NextResponse.json({ ok: true, ...(await montageSources(body.registrationId, body.beforeId, body.afterId)) });
       case "montage-create":

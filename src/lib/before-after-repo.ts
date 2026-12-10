@@ -18,7 +18,10 @@ function db() {
 export { getBeforeAfterCycle };
 
 export async function setBeforeAfterCycle(raw: unknown): Promise<CycleSettings> {
-  const cycle = normalizeCycle(raw);
+  // Ce qui n'est pas envoyé (prises, gestes) garde sa valeur actuelle.
+  const current = await getBeforeAfterCycle();
+  const patch = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const cycle = normalizeCycle({ ...current, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) });
   const { error } = await db().from("app_settings").upsert({ key: CYCLE_KEY, value: JSON.stringify(cycle), updated_at: new Date().toISOString() }, { onConflict: "key" });
   if (error) throw new Error(error.message);
   // Les vidéos déjà déposées prennent leur semaine dans le nouveau cycle.
@@ -48,7 +51,7 @@ const initial = (s: string | null | undefined) => (s?.trim() ? `${s.trim()[0].to
 export async function listMontageGirls(): Promise<{ cycle: CycleSettings; today: string; girls: MontageGirl[] }> {
   const [cycle, vids, scripts] = await Promise.all([
     getBeforeAfterCycle(),
-    db().from("player_progress_videos").select("id, registration_id, filmed_on, created_at, title, gesture, cycle_week").eq("club_id", CLUB_ID).order("created_at"),
+    db().from("player_progress_videos").select("id, registration_id, filmed_on, created_at, title, gesture, cycle_week, touches_30s").eq("club_id", CLUB_ID).order("created_at"),
     db().from("jp_video_shoots").select("id, inspiration").eq("club_id", CLUB_ID).eq("agent", "avant-apres")
   ]);
   if (vids.error) throw new Error(vids.error.message);
@@ -62,7 +65,7 @@ export async function listMontageGirls(): Promise<{ cycle: CycleSettings; today:
   const girls: MontageGirl[] = [];
   for (const [registrationId, list] of byReg) {
     const reg = regById.get(registrationId);
-    const videos: BAVideo[] = list.map((v) => ({ id: v.id, filmedOn: v.filmed_on ? String(v.filmed_on).slice(0, 10) : null, createdAt: String(v.created_at), title: v.title ?? null, gesture: v.gesture ?? null }));
+    const videos: BAVideo[] = list.map((v) => ({ id: v.id, filmedOn: v.filmed_on ? String(v.filmed_on).slice(0, 10) : null, createdAt: String(v.created_at), title: v.title ?? null, gesture: v.gesture ?? null, cycleWeek: v.cycle_week ?? null, touches: v.touches_30s ?? null }));
     const pair = pairForMontage(videos);
     girls.push({
       registrationId,
@@ -101,7 +104,7 @@ export async function createMontageScript(input: { registrationId: string; befor
   if (g.scriptId) return { id: g.scriptId, created: false };
   const { count } = await db().from("jp_video_shoots").select("id", { count: "exact", head: true }).eq("club_id", CLUB_ID).eq("agent", "avant-apres");
   const gesture = g.pair.after.gesture ?? g.pair.before.gesture ?? null;
-  const s = beforeAfterScript({ weeksApart: g.pair.weeksApart, gesture, seed: count ?? 0 });
+  const s = beforeAfterScript({ weeksApart: g.pair.weeksApart, gesture, seed: count ?? 0, touchesBefore: g.pair.before.touches, touchesAfter: g.pair.after.touches });
   const day = torontoDay(new Date());
   const { data, error } = await db()
     .from("jp_video_shoots")

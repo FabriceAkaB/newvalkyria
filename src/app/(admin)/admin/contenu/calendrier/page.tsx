@@ -5,7 +5,7 @@ import { ShootForm } from "@/components/jp-shoots";
 import { requireAdmin } from "@/lib/admin-auth";
 import { addDaysIso, ANGLES, calendarWeeks, filterAccount, NETWORK_LINKS, POST_KINDS, postKindLabel, weekStart, type CalendarAccount, type CalendarItem } from "@/lib/content-core";
 import { shortDate } from "@/lib/content-format";
-import { buildPlan90, FAMILIES, familyOf, FUNNELS, funnelLabel, HOOK_BANK, hooksOf, MIN_TESTS_PER_WEEK, plan90ForSeed, PLAN90_END, PLAN90_START, POSTS_PER_DAY, POSTS_PER_WEEK, SHOOT_DAYS, weekBalance, WINNER_REUSES_PER_WEEK, WINNER_RULE } from "@/lib/content-plan-90";
+import { BRING_A_FRIEND, buildPlan90, FAMILIES, familyOf, FUNNELS, HOLIDAYS, PILLARS, PUBLIC_PROMISE, PROMISE_FROM, REALIGN_FROM, funnelLabel, HOOK_BANK, hooksOf, MIN_TESTS_PER_WEEK, plan90ForSeed, PLAN90_END, PLAN90_START, POSTS_PER_DAY, POSTS_PER_WEEK, SHOOT_DAYS, weekBalance, WINNER_REUSES_PER_WEEK, WINNER_RULE } from "@/lib/content-plan-90";
 import { getCalendarItems, plan90Count } from "@/lib/content-repo";
 import { fmtInt, networkLabel } from "@/lib/marketing-posts-core";
 import { CTA } from "@/lib/shooting-guide-core";
@@ -149,6 +149,12 @@ export default async function CalendrierPage({ searchParams }: { searchParams: P
                 <div style={{ color: "var(--adm-text-2)", marginTop: 2 }}>{f.examples}</div>
               </div>
             ))}
+          </div>
+          <div style={{ marginTop: 14, border: "1px solid var(--adm-line)", borderRadius: 10, padding: "10px 12px", fontSize: "0.85rem", lineHeight: 1.55, color: "var(--adm-text)" }}>
+            <strong>Depuis le {shortDate(REALIGN_FROM)} : la stratégie avant-après.</strong> Chaque semaine, {PILLARS.map((p) => `${p.perWeek} ${p.label.toLowerCase()}`).join(", ")}.
+            Du {shortDate(HOLIDAYS.from)} au {shortDate(HOLIDAYS.to)}, pas de pratique : la banque tournée en décembre et le défi des Fêtes du Valkyria Lab.
+            Entrevues cosy publiées dès le 21 janv. ; Amène ton amie n°{BRING_A_FRIEND[0].n} du {shortDate(BRING_A_FRIEND[0].from)} au {shortDate(BRING_A_FRIEND[0].to)} (n°{BRING_A_FRIEND[1].n} du {shortDate(BRING_A_FRIEND[1].from)} au {shortDate(BRING_A_FRIEND[1].to)}, dans le prochain calendrier) ;
+            dès le {shortDate(PROMISE_FROM)}, le bas de l&apos;entonnoir porte la promesse « {PUBLIC_PROMISE} » ; une vidéo longue YouTube par mois. Le détail : docs/strategie/strategie-contenu-avant-apres-2027.md.
           </div>
         </section>
 

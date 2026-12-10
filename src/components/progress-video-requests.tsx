@@ -201,6 +201,23 @@ function Avatar({ url, name, size = 44 }: { url: string | null; name: string; si
   );
 }
 
+/** Le compte des touches propres en 30 secondes, enregistré dès qu'on quitte le champ. */
+export function TouchesInput({ endpoint, videoId, value, label }: { endpoint: string; videoId: string; value: number | null | undefined; label: string }) {
+  const [v, setV] = useState(value === null || value === undefined ? "" : String(value));
+  const [state, setState] = useState<"" | "ok" | "err">("");
+  const save = async () => {
+    if (v === (value === null || value === undefined ? "" : String(value))) return;
+    const r = await post(endpoint, { action: "touches", id: videoId, touches: v === "" ? null : Number(v) });
+    setState(r.ok ? "ok" : "err");
+  };
+  return (
+    <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: "0.8rem", color: "var(--adm-text-2)" }}>
+      <input className="admin-input" type="number" inputMode="numeric" min={0} max={300} aria-label={label} placeholder="touches" style={{ width: 84, fontSize: "0.85rem" }} value={v} onChange={(e) => { setV(e.target.value); setState(""); }} onBlur={() => void save()} />
+      <span aria-live="polite" style={{ color: state === "err" ? "var(--adm-bad)" : "var(--adm-good)" }}>{state === "ok" ? "enregistré" : state === "err" ? "0 à 300" : "en 30 s"}</span>
+    </label>
+  );
+}
+
 function RequestRow({ endpoint, activityId, player, meta, fichePath }: { endpoint: string; activityId: string; player: RequestPlayer; meta: UploadMeta; fichePath: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -240,6 +257,7 @@ function RequestRow({ endpoint, activityId, player, meta, fichePath }: { endpoin
               <Play size={13} strokeWidth={1.75} aria-hidden /> {i + 1}. {v.title}{v.checkpoint ? ` · ${checkpointLabel(v.checkpoint)}` : ""}
             </button>
           ))}
+          {player.videos.map((v, i) => <TouchesInput key={`t-${v.id}`} endpoint={endpoint} videoId={v.id} value={v.touches} label={`Touches en 30 s, capsule ${i + 1}`} />)}
         </div>
       )}
       {preview && <VideoModal url={preview.url} label={preview.label} onClose={() => setPreview(null)} />}
@@ -247,12 +265,14 @@ function RequestRow({ endpoint, activityId, player, meta, fichePath }: { endpoin
   );
 }
 
-function ActivityCard({ endpoint, activity, fichePath }: { endpoint: string; activity: RequestDay["activities"][number]; fichePath: string }) {
-  const [title, setTitle] = useState("Ball mastery");
+function ActivityCard({ endpoint, activity, fichePath, gestures = [], capture = false }: { endpoint: string; activity: RequestDay["activities"][number]; fichePath: string; gestures?: string[]; capture?: boolean }) {
+  // Pendant une prise de l'avant-après, le 1er geste signature est proposé d'office.
+  const [title, setTitle] = useState(capture && gestures[0] ? gestures[0] : "Ball mastery");
   const [checkpoint, setCheckpoint] = useState<Checkpoint | null>(activity.defaultCheckpoint);
   const [onlyLeft, setOnlyLeft] = useState(false);
   const meta: UploadMeta = { checkpoint, title, activityId: activity.activityId };
   const s = activity.summary;
+  const listId = `gestes-${activity.activityId}`;
   const players = onlyLeft ? activity.players.filter((p) => p.status === "a-filmer") : activity.players;
   return (
     <section className="mda-card-flush">
@@ -268,7 +288,8 @@ function ActivityCard({ endpoint, activity, fichePath }: { endpoint: string; act
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
           <label style={{ display: "grid", gap: 4, fontSize: "0.8rem", color: "var(--adm-text-2)", flex: "1 1 160px", minWidth: 0 }}>
             Geste filmé (le même à la semaine 0 et à la fin)
-            <input className="admin-input" style={{ width: "100%" }} value={title} placeholder="ex. Two Cones Vertical" onChange={(e) => setTitle(e.target.value)} />
+            <input className="admin-input" style={{ width: "100%" }} value={title} list={listId} placeholder="ex. Two Cones Vertical" onChange={(e) => setTitle(e.target.value)} />
+            <datalist id={listId}>{gestures.map((g) => <option key={g} value={g} />)}</datalist>
           </label>
           <label style={{ display: "grid", gap: 4, fontSize: "0.8rem", color: "var(--adm-text-2)", flex: "1 1 160px", minWidth: 0 }}>
             Étape de la saison (facultatif)
@@ -294,7 +315,7 @@ function ActivityCard({ endpoint, activity, fichePath }: { endpoint: string; act
 }
 
 /** L'écran « Demandes de vidéos du jour » : les jours de pratique (pastilles), puis chaque groupe et ses filles. */
-export function VideoRequestBoard({ endpoint, basePath, fichePath, today, days, current, cycle }: { endpoint: string; basePath: string; fichePath: string; today: string; days: { day: string; summary: RequestSummary }[]; current: RequestDay | null; cycle?: string }) {
+export function VideoRequestBoard({ endpoint, basePath, fichePath, today, days, current, cycle, gestures, capture }: { endpoint: string; basePath: string; fichePath: string; today: string; days: { day: string; summary: RequestSummary }[]; current: RequestDay | null; cycle?: string; gestures?: string[]; capture?: boolean }) {
   return (
     <div style={{ display: "grid", gap: 16 }}>
       {days.length > 0 && (
@@ -326,7 +347,7 @@ export function VideoRequestBoard({ endpoint, basePath, fichePath, today, days, 
               Plusieurs capsules par fille si besoin. Une fille absente : « Absente ce jour-là » (si on dépose sa vidéo plus tard, on voit qu&apos;elle n&apos;était pas là). Les absences de MonClubSportif sont déjà cochées.
             </p>
           </div>
-          {current.activities.map((a) => <ActivityCard key={a.activityId} endpoint={endpoint} activity={a} fichePath={fichePath} />)}
+          {current.activities.map((a) => <ActivityCard key={a.activityId} endpoint={endpoint} activity={a} fichePath={fichePath} gestures={gestures} capture={capture} />)}
         </>
       )}
     </div>
@@ -400,6 +421,7 @@ export function PlayerVideoFicheView({ endpoint, fiche, today }: { endpoint: str
                     <option value="">Autre</option>
                     {stageOptions.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
                   </select>
+                  <TouchesInput endpoint={endpoint} videoId={v.id} value={v.touches} label={`Touches en 30 s, ${v.title}`} />
                   <button type="button" className="admin-btn-ghost" aria-label={`Retirer la vidéo ${v.title}`} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.8rem" }} onClick={() => void remove(v.id, v.title)}>
                     <Trash2 size={14} strokeWidth={1.75} aria-hidden /> Retirer
                   </button>

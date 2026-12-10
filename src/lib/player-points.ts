@@ -33,9 +33,13 @@ export interface PointsRules {
   seuilFinSaison: number;
   /** Combien de jours avant la dernière journée de la saison s'ouvre l'échange des grandes récompenses. */
   joursRenouvellement: number;
+  /** Amène ton amie (stratégie avant-après, 10 déc. 2026) : son amie est venue essayer pendant la semaine. */
+  amieEssai: number;
+  /** De plus si son amie s'inscrit. */
+  amieInscrite: number;
 }
 
-export const DEFAULT_RULES: PointsRules = { presence: 5, bienvenue: 25, individuel: 10, groupe: 5, attitude: 10, specialMax: 30, maxParPratique: 30, seuilFinSaison: 200, joursRenouvellement: 30 };
+export const DEFAULT_RULES: PointsRules = { presence: 5, bienvenue: 25, individuel: 10, groupe: 5, attitude: 10, specialMax: 30, maxParPratique: 30, seuilFinSaison: 200, joursRenouvellement: 30, amieEssai: 50, amieInscrite: 100 };
 
 export const RULE_LABELS: Record<keyof PointsRules, string> = {
   bienvenue: "Bienvenue (à l'inscription)",
@@ -46,7 +50,9 @@ export const RULE_LABELS: Record<keyof PointsRules, string> = {
   specialMax: "Partie spéciale : maximum",
   maxParPratique: "Maximum par fille et par pratique",
   seuilFinSaison: "Grandes récompenses : à partir de (points, 0 = aucune)",
-  joursRenouvellement: "Grandes récompenses : ouvertes X jours avant la fin"
+  joursRenouvellement: "Grandes récompenses : ouvertes X jours avant la fin",
+  amieEssai: "Amène ton amie : son amie est venue essayer",
+  amieInscrite: "Amène ton amie : de plus si son amie s'inscrit"
 };
 
 /** Lit le barème enregistré (texte JSON ou objet) ; une valeur manquante ou invalide reprend celle par défaut. */

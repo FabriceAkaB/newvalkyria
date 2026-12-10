@@ -1,27 +1,48 @@
 import { describe, expect, it } from "vitest";
 
-import { beforeAfterScript, cropRect, cycleLabel, cycleMoment, cycleWeek, DEFAULT_CYCLE, normalizeCycle, pairForMontage, type BAVideo } from "@/lib/before-after";
+import { beforeAfterScript, cropRect, cycleLabel, cycleMoment, cycleWeek, DEFAULT_CAPTURES, nextCapture, parseTouches, DEFAULT_CYCLE, normalizeCycle, pairForMontage, type BAVideo } from "@/lib/before-after";
 
 const v = (id: string, filmedOn: string, gesture: string | null = "Two Cones Vertical"): BAVideo => ({ id, filmedOn, createdAt: `${filmedOn}T20:00:00Z`, title: gesture, gesture });
 
 describe("cycle avant-après", () => {
-  it("compte les semaines depuis le lundi de départ", () => {
+  it("chaque prise datée donne sa semaine : 0 (14-19 déc. et 4-9 janv.), 10 (15-20 mars), fin (12-18 avril)", () => {
     expect(cycleWeek(DEFAULT_CYCLE, "2026-12-13")).toBeNull();
     expect(cycleWeek(DEFAULT_CYCLE, "2026-12-14")).toBe(0);
-    expect(cycleWeek(DEFAULT_CYCLE, "2026-12-20")).toBe(0);
-    expect(cycleWeek(DEFAULT_CYCLE, "2026-12-21")).toBe(1);
-    expect(cycleWeek(DEFAULT_CYCLE, "2027-02-22")).toBe(10);
-    expect(cycleMoment(DEFAULT_CYCLE, "2027-02-22")).toBe("apres");
-    expect(cycleMoment(DEFAULT_CYCLE, "2027-01-05")).toBe("pendant");
+    expect(cycleWeek(DEFAULT_CYCLE, "2026-12-19")).toBe(0);
+    expect(cycleWeek(DEFAULT_CYCLE, "2026-12-21")).toBeNull();
+    expect(cycleWeek(DEFAULT_CYCLE, "2027-01-06")).toBe(0);
+    expect(cycleWeek(DEFAULT_CYCLE, "2027-02-22")).toBeNull();
+    expect(cycleWeek(DEFAULT_CYCLE, "2027-03-17")).toBe(10);
+    expect(cycleWeek(DEFAULT_CYCLE, "2027-04-15")).toBe(15);
+    expect(cycleMoment(DEFAULT_CYCLE, "2027-03-16")).toBe("apres");
+    expect(cycleMoment(DEFAULT_CYCLE, "2027-02-01")).toBe("pendant");
+    expect(cycleMoment(DEFAULT_CYCLE, "2026-12-01")).toBe("hors");
   });
-  it("dit quoi filmer", () => {
-    expect(cycleLabel(DEFAULT_CYCLE, "2026-12-15")).toMatch(/AVANT/);
-    expect(cycleLabel(DEFAULT_CYCLE, "2027-02-23")).toMatch(/APRÈS/);
-    expect(cycleLabel(DEFAULT_CYCLE, "2026-12-01")).toMatch(/commence/);
+  it("dit quoi filmer, avec les gestes signature et le compte des touches", () => {
+    const l = cycleLabel(DEFAULT_CYCLE, "2026-12-15");
+    expect(l).toMatch(/AVANT/);
+    expect(l).toMatch(/Two Cones Vertical/);
+    expect(l).toMatch(/touches/);
+    expect(l).toMatch(/3e geste à choisir par JP/);
+    expect(cycleLabel(DEFAULT_CYCLE, "2027-03-16")).toMatch(/APRÈS/);
+    expect(cycleLabel(DEFAULT_CYCLE, "2027-02-01")).toMatch(/Prochaine prise.*15 au 20 mars/);
+    expect(cycleLabel(DEFAULT_CYCLE, "2027-05-01")).toMatch(/finies/);
+    expect(nextCapture(DEFAULT_CYCLE, "2026-12-22")?.id).toBe("s0-janvier");
   });
   it("refuse un réglage farfelu", () => {
     expect(normalizeCycle({ start: "hier", weeks: 99 })).toEqual(DEFAULT_CYCLE);
-    expect(normalizeCycle({ start: "2027-01-04", weeks: 8 })).toEqual({ start: "2027-01-04", weeks: 8 });
+    const c = normalizeCycle({ start: "2027-01-04", weeks: 8, gestures: ["Sole roll"], captures: [{ from: "2027-03-01", to: "2027-02-01", week: 3 }] });
+    expect(c.start).toBe("2027-01-04");
+    expect(c.weeks).toBe(8);
+    expect(c.gestures).toEqual(["Sole roll", "", ""]);
+    expect(c.captures).toEqual(DEFAULT_CAPTURES);
+  });
+  it("le compte des touches en 30 secondes est un vrai chiffre", () => {
+    expect(parseTouches("18")).toBe(18);
+    expect(parseTouches("")).toBeNull();
+    expect(parseTouches(-2)).toBeNull();
+    expect(parseTouches(4.5)).toBeNull();
+    expect(parseTouches(999)).toBeNull();
   });
 });
 
