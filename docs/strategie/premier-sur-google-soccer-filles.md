@@ -30,8 +30,14 @@ répété par plusieurs sources fiables.
 
 Dans l'ordre, 15 minutes, sur business.google.com avec le compte qui gère la fiche :
 
+**Fait par Claude le 9 déc. 2026 (fiche en vérification, tout « en attente » jusqu'à la validation)** : logo, photo de couverture
+(toutes les filles), 7 photos de filles en action (jamais JP, toutes sous 1 Mo : `public/brand/google/`), et les 5 services
+avec prix et description (essai gratuit, NV 653,45 $, TV 875,95 $, Solo à partir de 598,95 $, camps d'été 2027 sans prix).
+Reste après la validation : bouton de réservation (point 2, bloqué par Google avant), lien d'avis (point 4), première
+publication (point 5, pas avant le 14 déc.).
+
 1. **Photos** (Bureau › « Fiche Google New Valkyria ») : `1-logo.png` en logo, `2-photo-toutes-les-filles.jpg` en couverture,
-   `3` à `7-pratique.jpg` en photos. Jamais de garçons, seulement des filles dont la famille a donné l'autorisation.
+   `3` à `9-filles-en-action.jpg` en photos (copies dans `public/brand/google/`). Jamais de garçons, seulement des filles dont la famille a donné l'autorisation.
 2. **Bouton de réservation** (« Réservations » ou lien « Rendez-vous ») :
    `https://www.newvalkyria.com/inscription/essai?source=google`
 3. **Services** (Modifier les services), un par ligne, avec le prix tel quel :
