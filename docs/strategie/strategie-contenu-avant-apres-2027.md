@@ -327,6 +327,6 @@ On ne compte pas sur la motivation, on compte sur le système.
 
 ## 15. Labo des formats et format signature
 
-Du 14 déc. 2026 au 10 janv. 2027 : 10 formats × 3 reels d'essai (30 reels, environ 1 par jour), verdicts le 11 janv.,
+Du 14 déc. 2026 au 10 janv. 2027 : 10 formats × 3 reels d'essai (30 reels, environ 1 par jour), verdicts le 13 janv.,
 2e tour des 3 meilleurs jusqu'au 31 janv., format signature nommé le 1er févr. et repris chaque semaine et dans les pubs.
 Tout le détail : `docs/marketing/labo-formats-30-jours.md`.

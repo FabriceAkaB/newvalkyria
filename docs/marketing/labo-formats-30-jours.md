@@ -60,7 +60,7 @@ le 14 déc. ; chaque reel attend le clic de JP et la case « aucune fille sans a
 | 28 déc. au 3 janv. | 8 | F6, F9, F5, F7, F8 (2e essai) ; F1, F2, F3 (3e essai) |
 | 4 au 10 janv. | 7 | F4, F10, F6, F9, F5, F7, F8 (3e essai) |
 
-Un format est fini quand ses 3 essais ont 72 h. Verdicts du 1er tour : **lundi 11 janv. 2027**.
+Un format est fini quand ses 3 essais ont 72 h. Verdicts du 1er tour : **mercredi 13 janv. 2027** (72 h après le dernier essai du 10 janv.).
 
 ## Comment on juge (le tableau de bord du contenu le lit tout seul)
 
@@ -77,7 +77,7 @@ Pour chaque format, la **médiane de ses 3 essais** sur trois mesures, comparée
 
 ## Trouver le format signature (janvier)
 
-- **11 au 31 janv. : le 2e tour.** Les **3 meilleurs formats** reçoivent 4 essais de plus chacun (12 reels). Celui qui gagne
+- **13 au 31 janv. : le 2e tour.** Les **3 meilleurs formats** reçoivent 4 essais de plus chacun (12 reels). Celui qui gagne
   encore sur la rétention et les partages devient le format signature.
 - Un format signature doit aussi passer 4 conditions :
   1. on peut le refaire **chaque semaine** sans s'épuiser (tourné en 15 min pendant une pratique) ;
@@ -91,6 +91,6 @@ Pour chaque format, la **médiane de ses 3 essais** sur trois mesures, comparée
 ## Qui fait quoi
 
 - **Will** : tourne les plans des formats F1, F3, F4, F6, F9 aux pratiques des 14 et 17 déc. ; monte les 30 reels avant le 20 déc.
-- **JP** : 1 h face caméra le 14 déc. (F2, F5, F8, F10) ; approuve chaque reel ; lit les verdicts le 11 janv.
+- **JP** : 1 h face caméra le 14 déc. (F2, F5, F8, F10) ; approuve chaque reel ; lit les verdicts le 13 janv.
 - **Scénariste** : écrit les 3 crochets de chaque format ; garde la série `labo-formats` dans le calendrier.
 - **Apprentissage** : lit chaque essai à 72 h et range le format dans son verdict.
