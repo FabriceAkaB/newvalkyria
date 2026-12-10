@@ -9,6 +9,25 @@ le parent cherche), **la distance** (on ne la contrôle pas, d'où une présence
 **la notoriété** (avis, liens, mentions, activité). Les IA, elles, recommandent ce qui est écrit clairement et
 répété par plusieurs sources fiables.
 
+## A0. Les 10 mots-clés visés (JP, 10 déc. 2026 : « être 1er sur soccer pour fille »)
+
+Tirés de ce que Google propose quand on tape (saisie semi-automatique, 10 déc.) : peu de recherches par mois dans la région, donc chaque mot gagné compte. La carte Google (fiche validée + avis) pèse plus que le site pour les recherches avec une ville.
+
+| # | Mot-clé | Page qui le vise | État |
+|---|---|---|---|
+| 1 | soccer pour filles (Laurentides) | accueil + `/soccer-filles` | Titre de l'accueil commence par « Soccer pour filles, Laurentides » (10 déc.) |
+| 2 | soccer fille Sainte-Thérèse | `/soccer-filles/sainte-therese` | En ligne, indexation demandée |
+| 3 | soccer fille Terrebonne / cours de soccer enfant Terrebonne | `/soccer-filles/terrebonne` | En ligne, indexation demandée |
+| 4 | soccer fille Blainville | `/soccer-filles/blainville` (Club des Recrues) | Créée le 10 déc. |
+| 5 | soccer fille Prévost / cours de soccer Saint-Jérôme | `/soccer-filles/prevost` | En ligne, indexation demandée |
+| 6 | école de soccer pour filles / académie de soccer féminin Laurentides | accueil, `/equipe` | Titres refaits le 10 déc. |
+| 7 | soccer intérieur enfant / soccer d'hiver filles | blogue « soccer-hiver-filles-laurentides » | En ligne, indexation demandée |
+| 8 | camp de soccer pour filles été 2027 | page à faire dès que les camps sont décidés (#25) | À faire avant février |
+| 9 | entraîneur privé de soccer / cours privé de soccer fille | page des solos à faire (pratiques individuelles au Club des Recrues) | À faire |
+| 10 | essai gratuit soccer fille | `/inscription/essai` | En ligne |
+
+**Le menu sous le résultat (liens de site, comme Revolution FC)** : Google le montre tout seul quand le site a des pages claires et assez de visites ; on ne peut pas le forcer. Fait le 10 déc. : page `/contact` « Nous joindre », titres distincts pour chaque page (méthode, à propos, villes, blogue), liens dans le pied de page, plan du site. Reste : avis Google et visites (réseaux, bio) qui font monter le nom « New Valkyria ».
+
 ## A. Fiche Google (le plus important pour la carte)
 
 | # | À faire | Qui | État |

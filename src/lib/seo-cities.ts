@@ -46,6 +46,16 @@ export const SEO_CITIES: SeoCity[] = [
     when: "le dimanche",
     what: "Pratiques d'équipe des groupes avancés et intermédiaires, et nos matchs contre d'autres clubs et académies.",
     nearby: ["Mascouche", "Lachenaie", "Bois-des-Filion", "Repentigny", "Blainville", "Laval"]
+  },
+  {
+    slug: "blainville",
+    name: "Blainville",
+    region: "Laurentides (Thérèse-De Blainville)",
+    venue: "Club des Recrues (salle d'entraînement intérieure)",
+    address: "99, rue Émilien-Marcoux, local 108, Blainville",
+    when: "le samedi en fin de journée et le vendredi soir",
+    what: "Pratiques individuelles (solo) et semi-privé en très petit groupe : finition, ball mastery et prise de décision.",
+    nearby: ["Sainte-Thérèse", "Mirabel", "Boisbriand", "Rosemère", "Sainte-Anne-des-Plaines", "Terrebonne"]
   }
 ];
 

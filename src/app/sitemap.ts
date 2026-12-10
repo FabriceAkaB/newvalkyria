@@ -19,6 +19,7 @@ const pages = [
   "/boutique",
   "/methode",
   "/equipe",
+  "/contact",
   "/politique-confidentialite",
   "/mentions-legales"
 ];

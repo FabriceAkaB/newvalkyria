@@ -12,7 +12,7 @@ import heroImg from "@/content/image/photos/inscription-cta-547.jpg";
 export const metadata: Metadata = {
   title: "Soccer pour filles dans les Laurentides et Lanaudière | New Valkyria",
   description:
-    "École de soccer 100 % filles de 8 à 14 ans à Sainte-Thérèse, Prévost et Terrebonne : petits groupes, ballon au pied, progression suivie. Essai gratuit.",
+    "École de soccer 100 % filles de 8 à 14 ans à Sainte-Thérèse, Blainville, Prévost et Terrebonne : petits groupes, ballon au pied, progression suivie. Essai gratuit.",
   alternates: { canonical: "/soccer-filles" }
 };
 
@@ -30,7 +30,7 @@ export default function SoccerFillesPage() {
             <span className="nv-label">École de soccer pour filles</span>
             <h1 className="page-hero-title">Soccer pour filles<br />Laurentides et Lanaudière</h1>
             <p className="page-hero-sub">
-              New Valkyria est une école de soccer 100 % filles pour les joueuses de 8 à 14 ans, à Sainte-Thérèse, Prévost et Terrebonne.
+              New Valkyria est une école de soccer 100 % filles pour les joueuses de 8 à 14 ans, à Sainte-Thérèse, Blainville, Prévost et Terrebonne.
             </p>
           </Container>
         </div>

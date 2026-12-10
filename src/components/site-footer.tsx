@@ -55,6 +55,9 @@ export function SiteFooter() {
               <li>
                 <Link href="/blogue" className="footer-link">Blogue</Link>
               </li>
+              <li>
+                <Link href="/contact" className="footer-link">Nous joindre</Link>
+              </li>
             </ul>
           </div>
 

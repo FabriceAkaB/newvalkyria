@@ -7,8 +7,8 @@ import { coachProfile } from "@/lib/site-content";
 import teamPhoto from "@/content/image/photos/newval2_940.jpg";
 
 export const metadata: Metadata = {
-  title: "À propos | New Valkyria",
-  description: "La mission de New Valkyria, nos valeurs d'encadrement et ce qui s'en vient pour l'académie.",
+  title: "À propos : l'académie de soccer féminin des Laurentides | New Valkyria",
+  description: "New Valkyria, l'académie de soccer féminin des Laurentides : notre mission, notre équipe et notre façon d'encadrer les filles de 8 à 14 ans.",
   alternates: { canonical: "/equipe" }
 };
 

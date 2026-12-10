@@ -74,9 +74,9 @@ const parentReviews = [
 ];
 
 export const metadata: Metadata = {
-  title: "New Valkyria | École de soccer 100 % filles, Laurentides · Essai gratuit",
+  title: "Soccer pour filles, Laurentides | New Valkyria, école 100 % filles · Essai gratuit",
   description:
-    "École de soccer 100 % filles dans les Laurentides (Terrebonne, Sainte-Thérèse, Prévost, Rosemère) : groupes semi-privés, ballon au pied dès la 1re minute, progression suivie. Faites un essai gratuit.",
+    "Soccer pour filles de 8 à 14 ans dans les Laurentides et Lanaudière (Sainte-Thérèse, Blainville, Prévost, Terrebonne) : cours en petits groupes 100 % filles, progression suivie. Essai gratuit.",
   alternates: { canonical: "/" }
 };
 

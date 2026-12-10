@@ -16,8 +16,8 @@ const pillarAlts = [
 ];
 
 export const metadata: Metadata = {
-  title: "Méthode | New Valkyria",
-  description: "Approche technique, mentale et physique pour la progression des jeunes joueuses.",
+  title: "Notre méthode d'entraînement de soccer pour filles | New Valkyria",
+  description: "Comment New Valkyria fait progresser les filles au soccer : ballon au pied dès la 1re minute, petits groupes, technique, confiance et bilans aux parents.",
   alternates: { canonical: "/methode" }
 };
 
