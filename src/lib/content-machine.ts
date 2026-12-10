@@ -61,6 +61,12 @@ export const FACELESS_FORMATS: { id: FacelessFormat; label: string; how: string 
   { id: "titres-animes", label: "Gros titres animés", how: "Aucun enfant à l'image : fond Nuit, gros titres en Valkyria Rune, un mot clé par écran (parfait sans autorisation)." },
   { id: "voix-off", label: "Voix off de JP", how: "La voix de JP sur des plans de pieds et de cônes ; on ne voit personne." }
 ];
+/** Loi 25 (JP, 10 déc. 2026) : presque aucune fille n'a l'autorisation photo. Aucun visage reconnaissable d'une fille
+ *  sans autorisation, jamais : le scénariste écrit sans visage, et JP coche cette phrase avant d'approuver un reel. */
+export const CONSENT_RULE =
+  "Aucune fille n'est reconnaissable dans la vidéo (ni visage, ni nom, ni numéro, ni voix), sauf celles qui ont l'autorisation photo.";
+export const CONSENT_SHOTS = "pieds et ballon, plans larges de haut ou de dos, voix de JP, tableau, cônes, texte à l'écran";
+
 export const formatLabel = (id: string | null | undefined) => FACELESS_FORMATS.find((f) => f.id === id)?.label ?? "Sans visage";
 
 /* ── Les 3 appels (un seul geste chaque fois, fiche Hormozi 01) ──────── */
@@ -273,6 +279,8 @@ export interface PublishCheckInput {
   caption: string | null;
   publishAt: string | null;
   approvedAt: string | null;
+  /** JP a coché `CONSENT_RULE` en approuvant. */
+  consentCheckedAt: string | null;
   state: string | null;
 }
 
@@ -288,6 +296,7 @@ export function publishBlockers(x: PublishCheckInput, opts: { ignoreTime?: boole
   if (!x.caption?.trim()) out.push("La légende est vide.");
   else if (x.caption.length > CAPTION_MAX) out.push(`La légende dépasse ${CAPTION_MAX} caractères.`);
   if (!x.approvedAt) out.push("Pas encore approuvé par JP.");
+  else if (!x.consentCheckedAt) out.push("L'autorisation photo n'est pas confirmée : aucune fille sans autorisation ne doit être reconnaissable.");
   if (!opts.ignoreTime) {
     if (!x.publishAt) out.push("Aucune heure de publication choisie.");
     else if (Date.parse(x.publishAt) > x.now.getTime()) out.push("L'heure de publication n'est pas arrivée.");

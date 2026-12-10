@@ -3,6 +3,7 @@
 import { Check, Copy, Play, RefreshCw, Send, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { CONSENT_RULE } from "@/lib/content-machine";
 
 /** Gestes des agents du contenu (/admin/contenu/agents/*) et des contacts du jour (/admin/relances/contacts). */
 
@@ -199,6 +200,7 @@ export function ReelPrep(props: {
   const [trial, setTrial] = useState(props.trialReel);
   const [strategy, setStrategy] = useState(props.trialStrategy);
   const [progress, setProgress] = useState<number | null>(null);
+  const [consent, setConsent] = useState(false);
   const locked = props.state === "publie" || props.state === "en_traitement";
 
   const save = () => {
@@ -263,6 +265,12 @@ export function ReelPrep(props: {
           </select>
         </label>
       </div>
+      {props.isAdmin && !props.approved ? (
+        <label className="ca-consent">
+          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          <span>{CONSENT_RULE}</span>
+        </label>
+      ) : null}
       <div className="sb-row">
         <button type="button" className="sb-btn" disabled={busy} onClick={save}>
           Enregistrer
@@ -290,10 +298,10 @@ export function ReelPrep(props: {
             <button
               type="button"
               className="sb-btn sb-btn-primary"
-              disabled={busy || !props.hasVideo}
+              disabled={busy || !props.hasVideo || !consent}
               onClick={async () => {
                 await save();
-                await run({ action: "approve", id: props.id }, (d) => (d.blockers?.length ? `Approuvé. Il partira quand : ${d.blockers.join(" ")}` : "Approuvé : il partira à l'heure choisie."));
+                await run({ action: "approve", id: props.id, consent }, (d) => (d.blockers?.length ? `Approuvé. Il partira quand : ${d.blockers.join(" ")}` : "Approuvé : il partira à l'heure choisie."));
               }}
             >
               <Check size={15} strokeWidth={1.75} aria-hidden />

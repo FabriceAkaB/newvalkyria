@@ -6,8 +6,8 @@ import Link from "next/link";
 import { CopyButton, ReelPrep, RunButton, ScriptStatus } from "@/components/content-agents";
 import { requireAdmin } from "@/lib/admin-auth";
 import { familyOf, funnelLabel } from "@/lib/content-plan-90";
-import { ctaOf, formatLabel, nextGoodSlot, publishBlockers, PUBLISH_STATE_LABEL, type PublishState } from "@/lib/content-machine";
-import { getMachineSettings, listScripts, type ScriptRow } from "@/lib/content-machine-repo";
+import { CONSENT_SHOTS, ctaOf, formatLabel, nextGoodSlot, publishBlockers, PUBLISH_STATE_LABEL, type PublishState } from "@/lib/content-machine";
+import { getMachineSettings, getPhotoConsentCount, listScripts, type ScriptRow } from "@/lib/content-machine-repo";
 import { connectionStatuses } from "@/lib/social-connect";
 
 export const metadata = { title: "Scripts et reels d'essai", robots: "noindex" };
@@ -22,7 +22,7 @@ const stateTone = (s: string | null) => (s === "publie" ? "good" : s === "erreur
  *  reels d'essai à préparer, approuver et publier. */
 export default async function ScriptsPage() {
   const role = await requireAdmin({ roles: ["admin", "gerante"] });
-  const [scripts, settings, statuses] = await Promise.all([listScripts(21), getMachineSettings(), connectionStatuses()]);
+  const [scripts, settings, statuses, consent] = await Promise.all([listScripts(21), getMachineSettings(), connectionStatuses(), getPhotoConsentCount()]);
   const metaConnected = statuses.some((s) => s.id === "meta" && s.connected);
   const now = new Date();
   const taken = scripts.map((s) => s.publishAt).filter((x): x is string => !!x);
@@ -35,7 +35,7 @@ export default async function ScriptsPage() {
   }
 
   const card = (s: ScriptRow) => {
-    const blockers = publishBlockers({ now, publishEnabled: settings.publish, metaConnected, videoPath: s.videoPath, caption: s.caption, publishAt: s.publishAt, approvedAt: s.approvedAt, state: s.publishState });
+    const blockers = publishBlockers({ now, publishEnabled: settings.publish, metaConnected, videoPath: s.videoPath, caption: s.caption, publishAt: s.publishAt, approvedAt: s.approvedAt, consentCheckedAt: s.consentCheckedAt, state: s.publishState });
     const fam = familyOf(s.family);
     const insp = s.inspiration;
     const scriptText = [`ACCROCHE : ${s.hook ?? ""}`, "", s.message ?? "", "", `APPEL : ${ctaOf(s.cta).text}`, "", "PLANS :", s.shots ?? ""].join("\n");
@@ -132,6 +132,10 @@ export default async function ScriptsPage() {
           </div>
           <RunButton action="scenariste" label="Écrire les scripts du jour" />
         </header>
+
+        <p className="sb-callout">
+          Autorisation photo : {consent ? `${consent.withConsent} filles sur ${consent.total}` : "presque aucune fille"} l&apos;ont. Aucune fille sans autorisation ne doit être reconnaissable : {CONSENT_SHOTS}. Tu le confirmes en cochant la case avant d&apos;approuver chaque reel.
+        </p>
 
         {!settings.publish || !metaConnected ? (
           <p className="sb-callout">

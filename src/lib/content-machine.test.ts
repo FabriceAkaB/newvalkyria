@@ -95,6 +95,7 @@ describe("publicateur", () => {
     caption: "Légende",
     publishAt: "2026-12-14T17:00:00Z",
     approvedAt: "2026-12-13T12:00:00Z",
+    consentCheckedAt: "2026-12-13T12:00:00Z",
     state: "approuve"
   };
 
@@ -108,6 +109,7 @@ describe("publicateur", () => {
     expect(publishBlockers({ ...ready, approvedAt: null }).join(" ")).toMatch(/approuvé/);
     expect(publishBlockers({ ...ready, publishAt: "2026-12-15T17:00:00Z" }).join(" ")).toMatch(/pas arrivée/);
     expect(publishBlockers({ ...ready, state: "publie" }).join(" ")).toMatch(/Déjà/);
+    expect(publishBlockers({ ...ready, consentCheckedAt: null }).join(" ")).toMatch(/autorisation photo/);
   });
 
   it("propose la prochaine bonne heure, jamais avant le 14 décembre", () => {

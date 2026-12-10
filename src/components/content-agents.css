@@ -22,6 +22,8 @@
 .ca-field { display: grid; gap: 4px; font-size: 12.5px; color: var(--adm-text-3); }
 .ca-textarea { padding: 8px 10px; line-height: 1.5; resize: vertical; width: 100%; font-size: 14px; }
 .ca-grid2 { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.ca-consent { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--adm-radius-sm); background: var(--adm-surface-2); color: var(--adm-text); font-size: 13.5px; line-height: 1.45; cursor: pointer; }
+.ca-consent input { margin-top: 3px; accent-color: var(--adm-accent); }
 .ca-inbox { list-style: none; margin: 0; padding: 0; display: grid; }
 .ca-inbox > li { padding: 14px 0; display: grid; gap: 8px; }
 .ca-inbox > li + li { border-top: 1px solid var(--adm-line); }

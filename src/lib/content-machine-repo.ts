@@ -9,6 +9,8 @@ import {
   HOME_ROUTINE,
   isRegistered,
   learnFrom,
+  CONSENT_RULE,
+  CONSENT_SHOTS,
   MAGNET_TITLE,
   normalizeMagnet,
   personKey,
@@ -145,6 +147,7 @@ export interface ScriptRow {
   videoPath: string | null;
   approvedBy: string | null;
   approvedAt: string | null;
+  consentCheckedAt: string | null;
   publishedAt: string | null;
   publishError: string | null;
   igMediaId: string | null;
@@ -156,7 +159,7 @@ export interface ScriptRow {
 }
 
 const SCRIPT_COLS =
-  "id, title, hook, message, shots, angle, cta, caption, status, shoot_on, publish_on, publish_at, publish_state, trial_reel, trial_strategy, video_path, approved_by, approved_at, published_at, publish_error, ig_media_id, ig_container_id, post_group_id, content_family, funnel, inspiration, created_at";
+  "id, title, hook, message, shots, angle, cta, caption, status, shoot_on, publish_on, publish_at, publish_state, trial_reel, trial_strategy, video_path, approved_by, approved_at, consent_checked_at, published_at, publish_error, ig_media_id, ig_container_id, post_group_id, content_family, funnel, inspiration, created_at";
 
 const toScript = (r: any): ScriptRow => ({
   id: r.id,
@@ -177,6 +180,7 @@ const toScript = (r: any): ScriptRow => ({
   videoPath: r.video_path ?? null,
   approvedBy: r.approved_by ?? null,
   approvedAt: r.approved_at ?? null,
+  consentCheckedAt: r.consent_checked_at ?? null,
   publishedAt: r.published_at ?? null,
   publishError: r.publish_error ?? null,
   igMediaId: r.ig_media_id ?? null,
@@ -212,6 +216,23 @@ async function practiceIdea(): Promise<PracticeIdea | null> {
     if (plan.theme || exercises.length) return { group: p.label, theme: plan.theme?.theme ?? null, exercises: exercises.slice(0, 6) };
   }
   return null;
+}
+
+/** Combien de filles ont l'autorisation photo (`players.image_consent`) : presque aucune, d'où les formats sans visage. */
+export async function getPhotoConsentCount(): Promise<{ withConsent: number; total: number } | null> {
+  const [a, b] = await Promise.all([
+    db().from("players").select("id", { count: "exact", head: true }).eq("image_consent", true),
+    db().from("players").select("id", { count: "exact", head: true })
+  ]);
+  if (a.error || b.error || a.count == null || b.count == null) return null;
+  return { withConsent: a.count, total: b.count };
+}
+
+/** La règle de l'autorisation photo telle que le scénariste la reçoit. */
+export async function consentBrief(): Promise<string> {
+  const c = await getPhotoConsentCount();
+  const n = c ? `${c.withConsent} filles sur ${c.total} ont l'autorisation photo` : "Presque aucune fille n'a l'autorisation photo";
+  return `${n} : écris pour des plans où aucune fille n'est reconnaissable (${CONSENT_SHOTS}). ${CONSENT_RULE}`;
 }
 
 /** Tout ce que le scénariste reçoit le matin (aussi donné en JSON à la tâche programmée de l'app Claude). */
@@ -328,7 +349,7 @@ export async function prepareReel(id: string, patch: { videoPath?: string; capti
   const cur = await getScript(id);
   if (!cur) throw new Error("Script introuvable.");
   if (cur.publishState === "publie" || cur.publishState === "en_traitement") throw new Error("Ce reel est déjà parti chez Instagram.");
-  const row: Record<string, unknown> = { updated_at: new Date().toISOString(), approved_at: null, approved_by: null, publish_error: null };
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString(), approved_at: null, approved_by: null, consent_checked_at: null, publish_error: null };
   if (patch.videoPath !== undefined) {
     if (!patch.videoPath.startsWith(`${id}/`)) throw new Error("Vidéo invalide.");
     row.video_path = patch.videoPath;
@@ -351,19 +372,20 @@ async function metaConnected(): Promise<boolean> {
 }
 
 /** « Approuver » : le clic de JP. Refusé tant qu'il manque la vidéo, la légende ou l'heure. */
-export async function approveReel(id: string, by: string): Promise<string[]> {
+export async function approveReel(id: string, by: string, consent: boolean): Promise<string[]> {
+  if (!consent) throw new Error(`Coche d'abord : « ${CONSENT_RULE} »`);
   const cur = await getScript(id);
   if (!cur) throw new Error("Script introuvable.");
   const missing = [!cur.videoPath && "la vidéo montée", !cur.caption?.trim() && "la légende", !cur.publishAt && "l'heure de publication"].filter(Boolean);
   if (missing.length) throw new Error(`Il manque ${missing.join(", ")}.`);
   const now = new Date().toISOString();
-  await db().from("jp_video_shoots").update({ publish_state: "approuve", approved_at: now, approved_by: by, publish_error: null, updated_at: now }).eq("id", id);
+  await db().from("jp_video_shoots").update({ publish_state: "approuve", approved_at: now, approved_by: by, consent_checked_at: now, publish_error: null, updated_at: now }).eq("id", id);
   const settings = await getMachineSettings();
-  return publishBlockers({ now: new Date(), publishEnabled: settings.publish, metaConnected: await metaConnected(), videoPath: cur.videoPath, caption: cur.caption, publishAt: cur.publishAt, approvedAt: now, state: "approuve" }, { ignoreTime: true });
+  return publishBlockers({ now: new Date(), publishEnabled: settings.publish, metaConnected: await metaConnected(), videoPath: cur.videoPath, caption: cur.caption, publishAt: cur.publishAt, approvedAt: now, consentCheckedAt: now, state: "approuve" }, { ignoreTime: true });
 }
 
 export async function unapproveReel(id: string): Promise<void> {
-  await db().from("jp_video_shoots").update({ publish_state: "pret", approved_at: null, approved_by: null, updated_at: new Date().toISOString() }).eq("club_id", CLUB_ID).eq("id", id).eq("publish_state", "approuve");
+  await db().from("jp_video_shoots").update({ publish_state: "pret", approved_at: null, approved_by: null, consent_checked_at: null, updated_at: new Date().toISOString() }).eq("club_id", CLUB_ID).eq("id", id).eq("publish_state", "approuve");
 }
 
 async function setPublish(id: string, row: Record<string, unknown>): Promise<void> {
@@ -385,7 +407,7 @@ async function publishOne(s: ScriptRow & { igContainerId: string | null }, setti
     }
     return "en_traitement";
   }
-  const blockers = publishBlockers({ now, publishEnabled: settings.publish, metaConnected: connected, videoPath: s.videoPath, caption: s.caption, publishAt: s.publishAt, approvedAt: s.approvedAt, state: s.publishState });
+  const blockers = publishBlockers({ now, publishEnabled: settings.publish, metaConnected: connected, videoPath: s.videoPath, caption: s.caption, publishAt: s.publishAt, approvedAt: s.approvedAt, consentCheckedAt: s.consentCheckedAt, state: s.publishState });
   if (blockers.length) return "attente";
   const { data } = await db().storage.from(REELS_BUCKET).createSignedUrl(s.videoPath!, 3 * 3600);
   if (!data?.signedUrl) throw new Error("Lien de la vidéo impossible.");
@@ -435,7 +457,7 @@ export async function publishReelNow(id: string): Promise<{ published: number; w
   if (!cur?.approvedAt) throw new Error("Approuve d'abord ce reel.");
   const now = new Date();
   const settings = await getMachineSettings();
-  const blockers = publishBlockers({ now, publishEnabled: settings.publish, metaConnected: await metaConnected(), videoPath: cur.videoPath, caption: cur.caption, publishAt: cur.publishAt, approvedAt: cur.approvedAt, state: cur.publishState }, { ignoreTime: true });
+  const blockers = publishBlockers({ now, publishEnabled: settings.publish, metaConnected: await metaConnected(), videoPath: cur.videoPath, caption: cur.caption, publishAt: cur.publishAt, approvedAt: cur.approvedAt, consentCheckedAt: cur.consentCheckedAt, state: cur.publishState }, { ignoreTime: true });
   if (blockers.length) throw new Error(`Pas encore possible : ${blockers.join(" ")}`);
   await setPublish(id, { publish_at: now.toISOString(), publish_on: torontoDay(now) });
   return publishDueReels(now, id);

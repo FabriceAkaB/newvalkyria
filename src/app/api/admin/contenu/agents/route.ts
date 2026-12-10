@@ -43,7 +43,7 @@ const schema = z.discriminatedUnion("action", [
     trialReel: z.boolean().optional(),
     trialStrategy: z.enum(["MANUAL", "SS_PERFORMANCE"]).optional()
   }),
-  z.object({ action: z.literal("approve"), id }),
+  z.object({ action: z.literal("approve"), id, consent: z.boolean().optional() }),
   z.object({ action: z.literal("unapprove"), id }),
   z.object({ action: z.literal("publish-now"), id }),
   z.object({ action: z.literal("inbox") }),
@@ -87,7 +87,7 @@ export async function POST(request: Request) {
         await prepareReel(body.id, { videoPath: body.videoPath, caption: body.caption, publishAt: body.publishAt, trialReel: body.trialReel, trialStrategy: body.trialStrategy });
         break;
       case "approve": {
-        const blockers = await approveReel(body.id, by);
+        const blockers = await approveReel(body.id, by, body.consent === true);
         await logAudit({ actorRole: role, actorLabel: by, action: "reel_approuve", entityType: "jp_video_shoots", entityId: body.id, entityLabel: "Reel d'essai approuvé pour publication" }).catch(() => null);
         return NextResponse.json({ ok: true, blockers });
       }
