@@ -16,7 +16,7 @@ export async function post(url: string, body: object): Promise<any> {
 
 export const AGENTS = "/api/admin/contenu/agents";
 
-function useAction(url = AGENTS) {
+export function useAction(url = AGENTS) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
@@ -38,7 +38,7 @@ function useAction(url = AGENTS) {
   return { busy, msg, run, setMsg };
 }
 
-const Msg = ({ msg }: { msg: { tone: "good" | "bad"; text: string } | null }) =>
+export const Msg = ({ msg }: { msg: { tone: "good" | "bad"; text: string } | null }) =>
   msg ? (
     <p className="sb-msg" data-tone={msg.tone} role="status">
       {msg.text}

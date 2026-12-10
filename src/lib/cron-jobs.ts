@@ -35,7 +35,8 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Rappel aux éducateurs de noter les exercices, avis « rapport fini »",
     "Résumé du jour aux parents à 18 h et message de la semaine (si activé)",
     "Vidéos Veo rangées et copiées dans notre stockage",
-    "Machine à contenu : publie les reels d'essai Instagram que JP a approuvés (jamais avant le 14 déc. 2026, seulement si la permission de publier est activée) et prépare une réponse pour chaque nouveau commentaire ou message (rien ne part sans un clic)"
+    "Machine à contenu : publie les reels d'essai Instagram que JP a approuvés (jamais avant le 14 déc. 2026, seulement si la permission de publier est activée) et prépare une réponse pour chaque nouveau commentaire ou message (rien ne part sans un clic)",
+    "Publicateur multi-réseaux : publie aussi sur Facebook (Reels), YouTube (Shorts) et TikTok (brouillon dans l'appli tant que l'app TikTok n'est pas vérifiée) les vidéos que JP a approuvées, seulement sur les réseaux qu'il a activés"
   ],
   "charge-installments": ["Prélève les versements dus (programmes et saison)", "Rappel 3 jours avant le 2e versement des programmes garçons", "Versement refusé : lien à la famille pour payer avec une autre carte"],
   "mandalart-lundi": ["Courriel Mandalart du lundi et instantané de la semaine", "Résumé de la boîte à idées (s'il y en a eu)", "Rappel du bilan de la semaine"],
@@ -57,7 +58,9 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Relie les publications au calendrier 90 jours (le crochet retrouvé dans la légende) pour trouver le crochet gagnant",
     "Relit ce qui cartonne chez les comptes de référence (Instagram)",
     "Une tâche de JP pour chaque réseau pas encore branché, cochée toute seule une fois branché",
-    "Machine à contenu : la leçon des reels publiés (ce qui retient le mieux), les 3 scripts du jour sans IA (réécrits par la tâche programmée de l'app Claude quand le Mac est ouvert) et les 10 contacts du jour"
+    "Machine à contenu : la leçon des reels publiés (ce qui retient le mieux), les 3 scripts du jour sans IA (réécrits par la tâche programmée de l'app Claude quand le Mac est ouvert) et les 10 contacts du jour",
+    "Le lundi : la vigie internationale (vidéos de soccer à 5 fois la normale de leur compte aux États-Unis, en Angleterre, en Espagne, au Brésil et en France, par la recherche YouTube et les comptes Instagram suivis ; JP choisit 2 concepts pour le labo) et le rapport du lundi du contenu (abonnés contre le rythme, gagnant, règle des 100, réserve, une décision dans les tâches de JP)",
+    "Chaque matin : garde chaque publication lue 72 h après sa sortie (verdicts du labo des formats)"
   ]
 };
 

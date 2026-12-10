@@ -155,8 +155,8 @@ const TIKTOK_SCOPES = ["user.info.basic", "user.info.stats", "video.list"];
 export function authUrl(id: ConnectionId, c: StoredConnection, redirectUri: string, state: string, extraScopes: string[] = []): string {
   if (id === "meta") return `https://www.facebook.com/v25.0/dialog/oauth?${qs({ client_id: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: [...META_SCOPES, ...extraScopes].join(",") })}`;
   if (id === "youtube")
-    return `https://accounts.google.com/o/oauth2/v2/auth?${qs({ client_id: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: GOOGLE_SCOPES.join(" "), access_type: "offline", prompt: "consent", include_granted_scopes: "true" })}`;
-  return `https://www.tiktok.com/v2/auth/authorize/?${qs({ client_key: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: TIKTOK_SCOPES.join(",") })}`;
+    return `https://accounts.google.com/o/oauth2/v2/auth?${qs({ client_id: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: [...GOOGLE_SCOPES, ...extraScopes].join(" "), access_type: "offline", prompt: "consent", include_granted_scopes: "true" })}`;
+  return `https://www.tiktok.com/v2/auth/authorize/?${qs({ client_key: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: [...TIKTOK_SCOPES, ...extraScopes].join(",") })}`;
 }
 
 const inSeconds = (s: unknown) => (n(s) ? new Date(Date.now() + Number(s) * 1000).toISOString() : undefined);
@@ -189,13 +189,13 @@ export async function finishAuth(id: ConnectionId, code: string, redirectUri: st
     if (!t.refresh_token) throw new Error("Google n'a pas donné de jeton de rafraîchissement : retirer l'accès dans le compte Google puis rebrancher.");
     const ch = await call(`https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true`, { headers: { Authorization: `Bearer ${t.access_token}` } });
     const title = ch?.items?.[0]?.snippet?.title ?? "Chaîne YouTube";
-    await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: t.access_token, refreshToken: t.refresh_token, tokenExpiresAt: inSeconds(t.expires_in), account: title, connectedAt: now, lastError: null });
+    await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: t.access_token, refreshToken: t.refresh_token, tokenExpiresAt: inSeconds(t.expires_in), account: title, connectedAt: now, lastError: null, scopes: String(t.scope ?? "").split(" ").filter(Boolean) });
     return title;
   }
   const t = await call("https://open.tiktokapis.com/v2/oauth/token/", form({ client_key: c.appId, client_secret: c.appSecret, code, grant_type: "authorization_code", redirect_uri: redirectUri }));
   const u = await call(`https://open.tiktokapis.com/v2/user/info/?fields=display_name`, { headers: { Authorization: `Bearer ${t.access_token}` } });
   const name = u?.data?.user?.display_name ?? "TikTok";
-  await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: t.access_token, refreshToken: t.refresh_token, tokenExpiresAt: inSeconds(t.expires_in), account: name, connectedAt: now, lastError: null });
+  await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: t.access_token, refreshToken: t.refresh_token, tokenExpiresAt: inSeconds(t.expires_in), account: name, connectedAt: now, lastError: null, scopes: String(t.scope ?? "").split(",").filter(Boolean) });
   return name;
 }
 
@@ -493,6 +493,136 @@ export async function publishContainer(containerId: string): Promise<{ mediaId: 
     permalink = null;
   }
   return { mediaId, permalink };
+}
+
+/* ── Publier sur Facebook, YouTube et TikTok (publicateur multi-réseaux, JP 10 déc. 2026) ─────────────────────
+ *  Seulement après le même clic de JP qu'Instagram (content-agents-repo.ts). La vidéo vient du stockage privé par un
+ *  lien signé de quelques heures. Aucune adresse d'API n'est écrite dans une erreur. */
+
+/** Télécharge la vidéo montée (lien signé) pour l'envoyer à YouTube ou TikTok. */
+async function videoBytes(url: string): Promise<ArrayBuffer> {
+  const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(120_000) });
+  if (!res.ok) throw new Error("La vidéo montée ne s'ouvre pas.");
+  return res.arrayBuffer();
+}
+
+/** Facebook Reels : start → envoi par l'adresse de la vidéo → finish (publié). Permission pages_manage_posts. */
+export async function publishFacebookReel(input: { videoUrl: string; description: string }): Promise<{ id: string; url: string }> {
+  const c = await getConnection("meta");
+  if (!c?.pageId || !c.token) throw new Error("Facebook n'est pas branché.");
+  const start = await call(`${GRAPH}/${c.pageId}/video_reels`, form({ upload_phase: "start", access_token: c.token }));
+  const videoId = String(start?.video_id ?? "");
+  if (!videoId) throw new Error("Facebook n'a pas ouvert l'envoi.");
+  await call(`https://rupload.facebook.com/video-upload/v25.0/${videoId}`, { method: "POST", headers: { Authorization: `OAuth ${c.token}`, file_url: input.videoUrl } });
+  await call(`${GRAPH}/${c.pageId}/video_reels`, form({ upload_phase: "finish", video_id: videoId, video_state: "PUBLISHED", description: input.description, access_token: c.token }));
+  return { id: videoId, url: `https://www.facebook.com/reel/${videoId}` };
+}
+
+/** YouTube Shorts : envoi reprenable (vertical de 60 s au plus = Short). Une app Google pas encore vérifiée par
+ *  YouTube ne peut publier qu'en privé : on le signale (privateOnly) et JP la rend publique lui-même. */
+export async function publishYoutubeShort(input: { videoUrl: string; title: string; description: string }): Promise<{ id: string; url: string; privateOnly: boolean }> {
+  const c = await getConnection("youtube");
+  if (!c) throw new Error("YouTube n'est pas branché.");
+  const token = await freshToken("youtube", c);
+  const bytes = await videoBytes(input.videoUrl);
+  const meta = { snippet: { title: input.title.slice(0, 100), description: input.description.slice(0, 5000), categoryId: "17", defaultLanguage: "fr" }, status: { privacyStatus: "public", selfDeclaredMadeForKids: false } };
+  const init = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": String(bytes.byteLength) },
+    body: JSON.stringify(meta),
+    signal: AbortSignal.timeout(25_000)
+  });
+  const location = init.headers.get("location");
+  if (!init.ok || !location) throw new Error(`YouTube a refusé l'envoi (HTTP ${init.status}).`);
+  const put = await fetch(location, { method: "PUT", headers: { "Content-Type": "video/mp4" }, body: bytes, signal: AbortSignal.timeout(240_000) });
+  const body: any = await put.json().catch(() => null);
+  if (!put.ok || !body?.id) throw new Error(`YouTube n'a pas reçu la vidéo (HTTP ${put.status}).`);
+  return { id: String(body.id), url: `https://www.youtube.com/shorts/${body.id}`, privateOnly: body?.status?.privacyStatus === "private" };
+}
+
+/** TikTok : par défaut la vidéo arrive en brouillon dans l'appli TikTok (permission video.upload), où JP touche
+ *  « Publier » ; en publication directe seulement quand JP a indiqué que l'app TikTok est vérifiée (video.publish). */
+export async function publishTiktok(input: { videoUrl: string; caption: string; direct: boolean }): Promise<{ id: string; mode: "brouillon" | "publie"; privateOnly: boolean }> {
+  const c = await getConnection("tiktok");
+  if (!c) throw new Error("TikTok n'est pas branché.");
+  const token = await freshToken("tiktok", c);
+  const bytes = await videoBytes(input.videoUrl);
+  const size = bytes.byteLength;
+  if (size > 64 * 1024 * 1024) throw new Error("Vidéo de plus de 64 Mo : l'exporter plus légère pour TikTok.");
+  const source_info = { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 };
+  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json; charset=UTF-8" };
+  let privacy = "SELF_ONLY";
+  if (input.direct) {
+    const info = await call("https://open.tiktokapis.com/v2/post/publish/creator_info/query/", { method: "POST", headers });
+    const options: string[] = info?.data?.privacy_level_options ?? [];
+    privacy = options.includes("PUBLIC_TO_EVERYONE") ? "PUBLIC_TO_EVERYONE" : "SELF_ONLY";
+  }
+  const init = input.direct
+    ? await call("https://open.tiktokapis.com/v2/post/publish/video/init/", { method: "POST", headers, body: JSON.stringify({ post_info: { title: input.caption.slice(0, 2200), privacy_level: privacy, disable_duet: false, disable_comment: false, disable_stitch: false }, source_info }) })
+    : await call("https://open.tiktokapis.com/v2/post/publish/inbox/video/init/", { method: "POST", headers, body: JSON.stringify({ source_info }) });
+  const uploadUrl = init?.data?.upload_url;
+  const publishId = String(init?.data?.publish_id ?? "");
+  if (!uploadUrl || !publishId) throw new Error("TikTok n'a pas ouvert l'envoi.");
+  const put = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": "video/mp4", "Content-Range": `bytes 0-${size - 1}/${size}` }, body: bytes, signal: AbortSignal.timeout(240_000) });
+  if (!put.ok) throw new Error(`TikTok n'a pas reçu la vidéo (HTTP ${put.status}).`);
+  return { id: publishId, mode: input.direct ? "publie" : "brouillon", privateOnly: input.direct && privacy !== "PUBLIC_TO_EVERYONE" };
+}
+
+/* ── Vigie internationale : recherche YouTube officielle (Data API v3) ─────────────────────────────────────────
+ *  search.list (100 unités) par recherche, puis les statistiques des vidéos et des dernières vidéos de chaque chaîne
+ *  (1 unité chacune) pour la médiane du compte. Jeton de la chaîne branchée ; rien d'autre n'est lu. */
+
+export interface YoutubeWatchItem {
+  videoId: string;
+  channelId: string;
+  channel: string;
+  title: string;
+  views: number | null;
+  postedAt: string | null;
+  normal: number | null;
+}
+
+export async function searchYoutubeWatch(input: { query: string; regionCode: string; lang: string; publishedAfter: string; max?: number }): Promise<YoutubeWatchItem[]> {
+  const c = await getConnection("youtube");
+  if (!c) throw new Error("YouTube n'est pas branché.");
+  const token = await freshToken("youtube", c);
+  const auth = { headers: { Authorization: `Bearer ${token}` } };
+  const API = "https://www.googleapis.com/youtube/v3";
+  const found = await call(`${API}/search?${qs({ part: "snippet", q: input.query, type: "video", videoDuration: "short", order: "viewCount", regionCode: input.regionCode, relevanceLanguage: input.lang, publishedAfter: input.publishedAfter, maxResults: String(input.max ?? 15) })}`, auth);
+  const hits: any[] = found?.items ?? [];
+  if (!hits.length) return [];
+  const ids = hits.map((h) => h.id?.videoId).filter(Boolean);
+  const stats = await call(`${API}/videos?${qs({ part: "statistics,snippet", id: ids.join(",") })}`, auth);
+  const byId = new Map<string, any>((stats?.items ?? []).map((v: any) => [v.id, v]));
+  // Médiane des vues des 20 dernières vidéos de chaque chaîne.
+  const normals = new Map<string, number | null>();
+  for (const channelId of new Set(hits.map((h) => h.snippet?.channelId).filter(Boolean))) {
+    try {
+      const ch = await call(`${API}/channels?${qs({ part: "contentDetails", id: channelId })}`, auth);
+      const uploads = ch?.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+      const list = uploads ? await call(`${API}/playlistItems?${qs({ part: "contentDetails", playlistId: uploads, maxResults: "20" })}`, auth) : null;
+      const vids = (list?.items ?? []).map((i: any) => i.contentDetails?.videoId).filter(Boolean);
+      const vs = vids.length ? await call(`${API}/videos?${qs({ part: "statistics", id: vids.join(",") })}`, auth) : null;
+      const views = (vs?.items ?? []).map((v: any) => n(v.statistics?.viewCount)).filter((x: number | null): x is number => x !== null).sort((a: number, b: number) => a - b);
+      normals.set(channelId, views.length >= 4 ? (views.length % 2 ? views[(views.length - 1) / 2] : (views[views.length / 2 - 1] + views[views.length / 2]) / 2) : null);
+    } catch {
+      normals.set(channelId, null);
+    }
+  }
+  return hits
+    .filter((h) => h.id?.videoId)
+    .map((h) => {
+      const v = byId.get(h.id.videoId);
+      return {
+        videoId: h.id.videoId,
+        channelId: h.snippet?.channelId ?? "",
+        channel: h.snippet?.channelTitle ?? "",
+        title: v?.snippet?.title ?? h.snippet?.title ?? "",
+        views: n(v?.statistics?.viewCount),
+        postedAt: h.snippet?.publishedAt ?? null,
+        normal: normals.get(h.snippet?.channelId) ?? null
+      };
+    });
 }
 
 /* ── Commentaires et messages privés (gestionnaire de communauté) ─────── */

@@ -97,6 +97,20 @@ export default async function ScriptsPage() {
             {s.publishError}
           </p>
         ) : null}
+        {s.publishState && s.networks.some((n) => n !== "instagram") ? (
+          <p className="sb-muted">
+            Aussi :{" "}
+            {s.networks
+              .filter((n) => n !== "instagram")
+              .map((n) => {
+                const p = s.networkPosts[n];
+                const label = n === "facebook" ? "Facebook" : n === "youtube" ? "YouTube" : "TikTok";
+                const state = !p ? "en attente de ton clic et de l'heure" : p.state === "publie" ? `publié${p.privateOnly ? " en privé (app pas encore vérifiée : le rendre public)" : ""}` : p.state === "brouillon" ? "en brouillon dans l'appli TikTok (touche « Publier »)" : p.state === "erreur" ? `erreur : ${p.error ?? ""}` : p.state;
+                return `${label} ${state}`;
+              })
+              .join(" · ")}
+          </p>
+        ) : null}
         {s.publishState !== "publie" && s.publishState !== "en_traitement" ? (
           <details className="ca-details" open={!!s.publishState}>
             <summary>Préparer le reel d&apos;essai (vidéo, légende, heure)</summary>

@@ -205,7 +205,9 @@ export async function syncSocial(): Promise<SyncReport> {
   const report: SyncReport = { read: [], added: 0, updated: 0, linked: 0, references: 0, errors: [] };
   const day = localDay(new Date());
   const statuses = await connectionStatuses();
-  const refs = await getReferenceUsernames();
+  // Les comptes de référence, plus les comptes étrangers de la vigie internationale (lus de la même façon).
+  const watch = await (await import("@/lib/content-agents-repo")).getWatchAccounts().catch(() => []);
+  const refs = [...new Set([...(await getReferenceUsernames()), ...watch.map((a) => a.username)])];
   for (const s of statuses) {
     if (!s.connected) continue;
     try {
@@ -248,8 +250,15 @@ export async function snapshot72h(now = new Date()): Promise<number> {
 
 /** Les résultats du labo des formats : chaque essai publié, relié à sa publication Instagram, lu à 72 h. */
 export async function getLaboResults(): Promise<{ verdicts: ReturnType<typeof import("@/lib/labo-formats").laboVerdicts>; published: number; late: number }> {
-  const { laboVerdicts, LABO_SERIES, laboFormat } = await import("@/lib/labo-formats");
+  const { laboVerdicts, LABO_SERIES, LABO_FORMATS } = await import("@/lib/labo-formats");
   const { data: rows } = await db().from("jp_video_shoots").select("id, inspiration, post_group_id, publish_state").eq("club_id", CLUB_ID).eq("series", LABO_SERIES);
+  // Les concepts de la vigie internationale ajoutés au labo (V1, V2…).
+  const { data: concepts } = await db().from("content_watch").select("labo_format, concept, country, account").eq("club_id", CLUB_ID).eq("status", "retenu").not("labo_format", "is", null);
+  const formats = [
+    ...LABO_FORMATS,
+    ...((concepts ?? []) as any[]).map((c) => ({ ...LABO_FORMATS[0], id: String(c.labo_format), name: String(c.concept?.name ?? c.account), what: String(c.concept?.what ?? ""), why: "Concept de la vigie internationale.", proof: undefined, hooks: (c.concept?.hooks ?? ["", "", ""]) as [string, string, string] }))
+  ];
+  const laboFormat = (id: string | undefined) => formats.find((f) => f.id === id) ?? null;
   const groups = ((rows ?? []) as any[]).map((r) => r.post_group_id).filter(Boolean);
   const { data: posts } = groups.length ? await db().from("marketing_posts").select("group_id, network, metrics_72h").eq("club_id", CLUB_ID).eq("network", "instagram").in("group_id", groups) : { data: [] };
   let late = 0;
@@ -260,7 +269,7 @@ export async function getLaboResults(): Promise<{ verdicts: ReturnType<typeof im
       if (m?.late) late++;
       return { format: r.inspiration.labo.format, metrics: m ? { views: m.views ?? null, retention: m.retention ?? null, shares: m.shares ?? null, saves: m.saves ?? null } : null };
     });
-  return { verdicts: laboVerdicts(trials), published: ((rows ?? []) as any[]).filter((r) => r.publish_state === "publie").length, late };
+  return { verdicts: laboVerdicts(trials, formats), published: ((rows ?? []) as any[]).filter((r) => r.publish_state === "publie").length, late };
 }
 
 /* ── Gestes du tableau de bord ────────────────────────────────────────── */

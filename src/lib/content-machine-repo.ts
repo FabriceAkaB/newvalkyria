@@ -69,11 +69,15 @@ export interface MachineSettings {
   communityAt: string | null;
   /** Agents arrêtés (le bouton Arrêter de chaque agent). */
   paused: Partial<Record<ContentAgentId, boolean>>;
+  /** Publier aussi sur Facebook, YouTube et TikTok après le même clic (un interrupteur par réseau, JP seulement). */
+  networks: { facebook: boolean; youtube: boolean; tiktok: boolean };
+  /** L'app TikTok est vérifiée par TikTok : publication directe (sinon brouillon dans l'appli TikTok). */
+  tiktokDirect: boolean;
 }
 
-const DEFAULT_SETTINGS: MachineSettings = { publish: false, publishBy: null, publishAt: null, community: false, communityBy: null, communityAt: null, paused: {} };
+const DEFAULT_SETTINGS: MachineSettings = { publish: false, publishBy: null, publishAt: null, community: false, communityBy: null, communityAt: null, paused: {}, networks: { facebook: false, youtube: false, tiktok: false }, tiktokDirect: false };
 
-async function readJson<T>(key: string): Promise<{ value: T; at: string } | null> {
+export async function readJson<T>(key: string): Promise<{ value: T; at: string } | null> {
   const { data } = await db().from("app_settings").select("value, updated_at").eq("club_id", CLUB_ID).eq("key", key).maybeSingle();
   if (!data?.value) return null;
   try {
@@ -83,20 +87,22 @@ async function readJson<T>(key: string): Promise<{ value: T; at: string } | null
   }
 }
 
-async function writeJson(key: string, value: unknown): Promise<void> {
+export async function writeJson(key: string, value: unknown): Promise<void> {
   const { error } = await db().from("app_settings").upsert({ club_id: CLUB_ID, key, value: JSON.stringify(value), updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
   if (error) throw new Error(error.message);
 }
 
 export async function getMachineSettings(): Promise<MachineSettings> {
   const s = await readJson<Partial<MachineSettings>>("machine_contenu");
-  return { ...DEFAULT_SETTINGS, ...(s?.value ?? {}), paused: { ...(s?.value?.paused ?? {}) } };
+  return { ...DEFAULT_SETTINGS, ...(s?.value ?? {}), paused: { ...(s?.value?.paused ?? {}) }, networks: { ...DEFAULT_SETTINGS.networks, ...(s?.value?.networks ?? {}) } };
 }
 
-export async function setMachineSetting(patch: { publish?: boolean; community?: boolean; pause?: { agent: ContentAgentId; paused: boolean } }, by: string): Promise<MachineSettings> {
+export async function setMachineSetting(patch: { publish?: boolean; community?: boolean; pause?: { agent: ContentAgentId; paused: boolean }; network?: { id: "facebook" | "youtube" | "tiktok"; on: boolean }; tiktokDirect?: boolean }, by: string): Promise<MachineSettings> {
   const cur = await getMachineSettings();
   const now = new Date().toISOString();
-  const next: MachineSettings = { ...cur, paused: { ...cur.paused } };
+  const next: MachineSettings = { ...cur, paused: { ...cur.paused }, networks: { ...cur.networks } };
+  if (patch.network) next.networks[patch.network.id] = patch.network.on;
+  if (patch.tiktokDirect !== undefined) next.tiktokDirect = patch.tiktokDirect;
   if (patch.publish !== undefined) Object.assign(next, { publish: patch.publish, publishBy: by, publishAt: now });
   if (patch.community !== undefined) Object.assign(next, { community: patch.community, communityBy: by, communityAt: now });
   if (patch.pause) next.paused[patch.pause.agent] = patch.pause.paused;
@@ -110,7 +116,7 @@ export async function getAgentRuns(): Promise<AgentRuns> {
   return (await readJson<AgentRuns>("machine_contenu_passages"))?.value ?? {};
 }
 
-async function recordRun(agent: ContentAgentId, summary: string): Promise<void> {
+export async function recordRun(agent: ContentAgentId, summary: string): Promise<void> {
   const runs = await getAgentRuns();
   runs[agent] = { at: new Date().toISOString(), summary: summary.slice(0, 400) };
   await writeJson("machine_contenu_passages", runs);
@@ -123,8 +129,18 @@ export async function getLearnings(): Promise<Learnings | null> {
 /** Les permissions de plus à demander à Meta au prochain « Brancher » (selon les interrupteurs de JP). */
 export async function extraMetaScopes(): Promise<string[]> {
   const { META_PUBLISH_SCOPES, META_COMMUNITY_SCOPES } = await import("@/lib/social-connect");
+  const { PUBLISH_SCOPES } = await import("@/lib/content-agents-core");
   const s = await getMachineSettings();
-  return [...(s.publish ? META_PUBLISH_SCOPES : []), ...(s.community ? META_COMMUNITY_SCOPES : [])];
+  return [...(s.publish ? META_PUBLISH_SCOPES : []), ...(s.networks.facebook ? PUBLISH_SCOPES.facebook : []), ...(s.community ? META_COMMUNITY_SCOPES : [])];
+}
+
+/** Les permissions de plus pour chaque réseau au prochain « Brancher » : publier seulement si JP l'a activé. */
+export async function extraScopesFor(id: "meta" | "youtube" | "tiktok"): Promise<string[]> {
+  if (id === "meta") return extraMetaScopes();
+  const { PUBLISH_SCOPES } = await import("@/lib/content-agents-core");
+  const s = await getMachineSettings();
+  if (id === "youtube") return s.networks.youtube ? PUBLISH_SCOPES.youtube : [];
+  return s.networks.tiktok ? (s.tiktokDirect ? PUBLISH_SCOPES.tiktok : ["video.upload"]) : [];
 }
 
 /* ── Le scénariste ────────────────────────────────────────────────────── */
@@ -157,14 +173,17 @@ export interface ScriptRow {
   funnel: string | null;
   inspiration: ScriptDraft["inspiration"] & { faceless?: string; day?: string; by?: string };
   createdAt: string;
+  /** Réseaux prévus et état de la publication sur Facebook, YouTube et TikTok (publicateur multi-réseaux). */
+  networks: string[];
+  networkPosts: Record<string, { state: string; url?: string | null; error?: string | null; privateOnly?: boolean }>;
 }
 
 const SCRIPT_COLS =
-  "id, title, hook, message, shots, angle, cta, caption, status, shoot_on, publish_on, publish_at, publish_state, trial_reel, trial_strategy, video_path, approved_by, approved_at, consent_checked_at, published_at, publish_error, ig_media_id, ig_container_id, post_group_id, content_family, funnel, inspiration, created_at";
+  "id, title, hook, message, shots, angle, cta, caption, status, shoot_on, publish_on, publish_at, publish_state, trial_reel, trial_strategy, video_path, approved_by, approved_at, consent_checked_at, published_at, publish_error, ig_media_id, ig_container_id, post_group_id, content_family, funnel, inspiration, created_at, networks, network_posts";
 
 /** Les agents dont les scripts passent par la file de publication : le scénariste et le studio avant-après. */
 /** Les lignes qui passent par la file des agents (approbation de JP, case d'autorisation, publicateur). */
-export const MACHINE_AGENTS = ["scenariste", "avant-apres", "labo"];
+export const MACHINE_AGENTS = ["scenariste", "avant-apres", "labo", "monteur", "recycleur"];
 
 const toScript = (r: any): ScriptRow => ({
   id: r.id,
@@ -193,7 +212,9 @@ const toScript = (r: any): ScriptRow => ({
   family: r.content_family ?? null,
   funnel: r.funnel ?? null,
   inspiration: (r.inspiration ?? null) as ScriptRow["inspiration"],
-  createdAt: r.created_at
+  createdAt: r.created_at,
+  networks: r.networks ?? ["instagram"],
+  networkPosts: r.network_posts ?? {}
 });
 
 export async function listScripts(sinceDays = 21): Promise<ScriptRow[]> {
@@ -622,6 +643,21 @@ interface ContactsState {
   history: { key: string; day: string }[];
   /** Règle des 100 : gestes du jour comptés à la main (les contacts du jour s'ajoutent aux messages). */
   actions?: Partial<Record<HundredKind, number>>;
+  /** Total de la règle des 100 de chaque jour (60 derniers jours), pour le rapport du lundi. */
+  log?: Record<string, number>;
+}
+
+/** Note le total du jour de la règle des 100 (gestes comptés + contacts du jour envoyés). */
+function logHundred(state: ContactsState): void {
+  const total = Object.values(state.actions ?? {}).reduce((a, b) => a + (b ?? 0), 0) + Object.keys(state.done ?? {}).length;
+  const log = Object.fromEntries(Object.entries(state.log ?? {}).filter(([d]) => d >= addDays(state.day, -60)));
+  state.log = { ...log, [state.day]: total };
+}
+
+/** Le total de la règle des 100 de chaque jour, pour le rapport du lundi. */
+export async function getHundredLog(): Promise<Record<string, number>> {
+  const saved = (await readJson<ContactsState>("contacts_du_jour"))?.value ?? null;
+  return saved?.log ?? {};
 }
 
 const contactKey = (c: Pick<ContactCandidate, "parentEmail" | "girl" | "lastName">) => emailKey(c.parentEmail) || `p:${personKey(c.girl, c.lastName)}`;
@@ -710,7 +746,7 @@ export async function getDailyContacts(opts: { refresh?: boolean; now?: Date } =
   if (saved && saved.day === day && !opts.refresh) return saved;
   const history = (saved?.history ?? []).filter((h) => h.day >= addDays(day, -30));
   const settings = await getMachineSettings();
-  if (settings.paused.contacts) return { day, items: [], done: {}, history, actions: saved && saved.day === day ? saved.actions : {} };
+  if (settings.paused.contacts) return { day, items: [], done: {}, history, actions: saved && saved.day === day ? saved.actions : {}, log: saved?.log ?? {} };
   const candidates = await contactCandidates(now);
   const keep = saved && saved.day === day ? saved.items.filter((i) => saved.done[i.key]) : [];
   const exclude = await recentlyContacted(now, history);
@@ -722,7 +758,7 @@ export async function getDailyContacts(opts: { refresh?: boolean; now?: Date } =
       c.inviteUrl = await getTrialInviteUrl(c.parentEmail, c.parentName).catch(() => null);
       c.message = contactMessage(c);
     }
-  const state: ContactsState = { day, items: [...keep, ...list], done: saved && saved.day === day ? saved.done : {}, history, actions: saved && saved.day === day ? (saved.actions ?? {}) : {} };
+  const state: ContactsState = { day, items: [...keep, ...list], done: saved && saved.day === day ? saved.done : {}, history, actions: saved && saved.day === day ? (saved.actions ?? {}) : {}, log: saved?.log ?? {} };
   await writeJson("contacts_du_jour", state);
   await recordRun("contacts", `${state.items.length} familles à joindre aujourd'hui.`);
   return state;
@@ -734,6 +770,7 @@ export async function countHundred(kind: HundredKind, delta: 1 | -1): Promise<Pa
   const actions = { ...(state.actions ?? {}) };
   actions[kind] = Math.max(0, (actions[kind] ?? 0) + delta);
   state.actions = actions;
+  logHundred(state);
   await writeJson("contacts_du_jour", state);
   return actions;
 }
@@ -758,6 +795,7 @@ export async function markContactDone(key: string, by: string): Promise<void> {
   if (c.prospectId) await (await import("@/lib/trial-prospects-repo")).addProspectNote({ id: c.prospectId, text: `Contact du jour (${c.channel}) : ${c.message.slice(0, 300)}`, actor: by });
   state.done[key] = { at: new Date().toISOString(), by };
   state.history.push({ key: contactKey(c), day: state.day });
+  logHundred(state);
   await writeJson("contacts_du_jour", state);
 }
 
@@ -831,6 +869,10 @@ export async function magnetLeads(days = 30): Promise<{ count: number; last: { n
 /** Le passage horaire (cron mcs-robot) : publier ce que JP a approuvé, lire les commentaires. */
 export async function runContentMachineHourly(now = new Date()): Promise<string> {
   const pub = await publishDueReels(now).catch((e) => ({ published: 0, waiting: 0, errors: [e instanceof Error ? e.message : "erreur"] }));
+  // Le publicateur multi-réseaux : Facebook, YouTube, TikTok, après le même clic de JP.
+  const others = await (await import("@/lib/content-agents-repo")).publishNetworksDue(now).catch((e) => ({ published: 0, errors: [e instanceof Error ? e.message : "erreur"] }));
+  pub.published += others.published;
+  pub.errors.push(...others.errors);
   const inbox = await syncInbox().catch((e) => ({ added: 0, warnings: [e instanceof Error ? e.message : "erreur"] }));
   return `reels publiés ${pub.published}, en attente ${pub.waiting}, commentaires nouveaux ${inbox.added}${[...pub.errors, ...inbox.warnings].length ? ` (${[...pub.errors, ...inbox.warnings].join(" · ")})` : ""}`;
 }

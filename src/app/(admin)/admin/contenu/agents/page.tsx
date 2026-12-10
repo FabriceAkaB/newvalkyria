@@ -4,6 +4,9 @@ import "@/components/content-agents.css";
 import Link from "next/link";
 
 import { MachineSwitch, PauseButton, RunButton } from "@/components/content-agents";
+import { AgentRun, NetworkSwitch, RecycleButton, TiktokDirectSwitch } from "@/components/content-agents-more";
+import { RECYCLE_AFTER_DAYS } from "@/lib/content-agents-core";
+import { getMondayReport, getRecycleProposals, getReserve } from "@/lib/content-agents-repo";
 import { requireAdmin } from "@/lib/admin-auth";
 import { CONTENT_AGENTS, ctaOf, formatLabel, NO_PUBLISH_BEFORE } from "@/lib/content-machine";
 import { getAgentRuns, getLearnings, getMachineSettings } from "@/lib/content-machine-repo";
@@ -20,7 +23,8 @@ const atTime = (iso: string) =>
  *  la leçon du soir. */
 export default async function AgentsPage() {
   const role = await requireAdmin({ roles: ["admin", "gerante"] });
-  const [settings, runs, learnings, statuses] = await Promise.all([getMachineSettings(), getAgentRuns(), getLearnings(), connectionStatuses()]);
+  const [settings, runs, learnings, statuses, reserve, report, recycle] = await Promise.all([getMachineSettings(), getAgentRuns(), getLearnings(), connectionStatuses(), getReserve().catch(() => null), getMondayReport(), getRecycleProposals().catch(() => [])]);
+  const connected = (id: string) => statuses.find((s) => s.id === id)?.connected ?? false;
   const meta = statuses.find((s) => s.id === "meta");
   const canPublish = meta?.scopes.includes("instagram_content_publish") ?? false;
   const canComments = meta?.scopes.includes("instagram_manage_comments") ?? false;
@@ -44,6 +48,15 @@ export default async function AgentsPage() {
             </Link>
             <Link className="sb-btn" href="/admin/relances/contacts">
               Contacts du jour
+            </Link>
+            <Link className="sb-btn" href="/admin/contenu/agents/monteur">
+              Monteur
+            </Link>
+            <Link className="sb-btn" href="/admin/contenu/agents/vigie">
+              Vigie internationale
+            </Link>
+            <Link className="sb-btn" href="/admin/contenu/agents/pubs">
+              Pubs
             </Link>
           </div>
         </header>
@@ -71,6 +84,8 @@ export default async function AgentsPage() {
                   </Link>
                   {a.id === "scenariste" ? <RunButton action="scenariste" label="Écrire maintenant" /> : null}
                   {a.id === "apprentissage" ? <RunButton action="apprentissage" label="Apprendre maintenant" /> : null}
+                  {a.id === "vigie" ? <AgentRun action="vigie-run" label="Chercher maintenant" ok="" /> : null}
+                  {a.id === "rapport" ? <AgentRun action="rapport-run" label="Faire le rapport maintenant" ok="Rapport fait : la décision est dans tes tâches." /> : null}
                   {isAdmin ? <PauseButton agent={a.id} paused={paused} /> : null}
                 </div>
               </article>
@@ -128,6 +143,10 @@ export default async function AgentsPage() {
                   label="Lire et répondre aux commentaires et messages"
                   help={`Une réponse est préparée pour chacun ; elle part seulement quand toi ou Christine cliquez. ${settings.community && !canComments ? "À faire : rebrancher Instagram pour accorder « commentaires et messages »." : ""}`}
                 />
+                <NetworkSwitch network="facebook" on={settings.networks.facebook} label="Publier aussi sur Facebook (Reels)" help={`Les mêmes vidéos approuvées, avec la légende Facebook (lien cliquable).${connected("meta") ? "" : " Meta pas encore branché."}`} />
+                <NetworkSwitch network="youtube" on={settings.networks.youtube} label="Publier aussi sur YouTube (Shorts)" help={`Tant que YouTube n'a pas vérifié ton app Google, la vidéo part en privé et tu la rends publique toi-même.${connected("youtube") ? "" : " YouTube pas encore branché."}`} />
+                <NetworkSwitch network="tiktok" on={settings.networks.tiktok} label="Publier aussi sur TikTok" help={`En brouillon dans ton appli TikTok (tu touches « Publier »), ou directement si ton app TikTok est vérifiée.${connected("tiktok") ? "" : " TikTok pas encore branché."}`} />
+                {settings.networks.tiktok ? <TiktokDirectSwitch on={settings.tiktokDirect} /> : null}
               </>
             ) : (
               <p className="sb-muted">
@@ -147,6 +166,67 @@ export default async function AgentsPage() {
             )}
           </section>
         </div>
+
+        <div className="sb-grid">
+          <section className="sb-card" id="rapport">
+            <div className="sb-card-head">
+              <h2>Rapport du lundi</h2>
+              {report ? <span className="sb-muted">Semaine du {report.monday}</span> : null}
+            </div>
+            {report ? (
+              <>
+                <ul className="sb-list">
+                  {report.lines.map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+                </ul>
+                <p className="sb-callout" style={{ marginTop: 10, marginBottom: 0 }}>
+                  <strong>Décision de la semaine :</strong> {report.decision}
+                </p>
+              </>
+            ) : (
+              <p className="sb-empty">Le premier rapport arrive lundi à 7 h (ou « Faire le rapport maintenant »).</p>
+            )}
+          </section>
+
+          <section className="sb-card" id="reserve">
+            <div className="sb-card-head">
+              <h2>Gardien de la réserve</h2>
+            </div>
+            {reserve ? (
+              <p>
+                <strong>
+                  {reserve.days} jour{reserve.days > 1 ? "s" : ""} de vidéos prêtes sur 14
+                </strong>
+                {reserve.first.length ? ` : ${reserve.missing} publication${reserve.missing > 1 ? "s" : ""} à tourner ou monter, la première « ${reserve.first[0].title} ».` : "."}{" "}
+                <Link href="/admin/contenu/agents/monteur">Ce que Will filme d&apos;abord</Link>
+              </p>
+            ) : (
+              <p className="sb-empty">Pas de lecture possible pour l&apos;instant.</p>
+            )}
+          </section>
+        </div>
+
+        <section className="sb-card" id="recycleur">
+          <div className="sb-card-head">
+            <h2>Recycleur : les meilleures vidéos, ressorties avec un nouveau crochet</h2>
+          </div>
+          {recycle.length ? (
+            <div className="ca-scripts">
+              {recycle.map((r) => (
+                <article key={r.id} className="sb-card ca-agent">
+                  <h3>{r.title}</h3>
+                  <p className="sb-muted">
+                    Publiée le {r.publishOn} · {(r.views ?? 0).toLocaleString("fr-CA")} vues · ancien crochet : « {r.hook ?? "—"} »
+                  </p>
+                  {isAdmin ? <RecycleButton id={r.id} hook={r.newHook} /> : <p className="sb-muted">Nouveau crochet proposé : « {r.newHook ?? "—"} » (JP décide).</p>}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="sb-empty">Rien à ressortir pour l&apos;instant : il faut des vidéos publiées depuis au moins {RECYCLE_AFTER_DAYS} jours avec leurs vues lues (dès la fin janvier).</p>
+          )}
+        </section>
 
         <section className="sb-card" id="comment">
           <div className="sb-card-head">

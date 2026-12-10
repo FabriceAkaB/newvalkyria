@@ -482,6 +482,9 @@ export async function seedPlan90(): Promise<{ added: number; updated: number; re
       if (e) throw e;
     }
   }
+  // Les concepts de la vigie ajoutés au labo (V1, V2…) prennent la place d'un reel d'essai du calendrier ces jours-là.
+  const { data: conceptRows } = await db().from("jp_video_shoots").select("publish_on, title").eq("club_id", CLUB_ID).eq("series", LABO_SERIES).like("title", "Labo des formats V%");
+  if (conceptRows?.length) await (await import("@/lib/content-agents-repo")).applyTrialCap((conceptRows as any[]).map((r) => String(r.publish_on).slice(0, 10)));
   return { added: toInsert.length, updated, removed: removable.length, kept, total: plan.length };
 }
 

@@ -22,7 +22,8 @@ export const LABO_READ_HOURS = 72;
 export type LaboFormatId = "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7" | "F8" | "F9" | "F10";
 
 export interface LaboFormat {
-  id: LaboFormatId;
+  /** F1 à F10, puis V1, V2… pour les concepts de la vigie internationale. */
+  id: string;
   name: string;
   what: string;
   why: string;
@@ -146,7 +147,7 @@ const per1000 = (m: TrialMetrics) => (m.views && m.views > 0 && m.shares !== nul
 /** Médiane des 3 essais de chaque format contre la médiane de tous les essais du labo. Gagnant = au-dessus sur au
  *  moins 2 des 3 mesures, dont la rétention ; à retravailler = au-dessus sur au moins une ; abandonné = en dessous
  *  partout. Un format pas encore lu 3 fois reste « en cours ». Aucun chiffre inventé : une mesure absente reste null. */
-export function laboVerdicts(trials: { format: LaboFormatId; metrics: TrialMetrics | null }[]): { results: FormatResult[]; lab: { retention: number | null; sharesPer1000: number | null; views: number | null; read: number } } {
+export function laboVerdicts(trials: { format: string; metrics: TrialMetrics | null }[], formats: LaboFormat[] = LABO_FORMATS): { results: FormatResult[]; lab: { retention: number | null; sharesPer1000: number | null; views: number | null; read: number } } {
   const read = trials.filter((t) => t.metrics);
   const lab = {
     retention: median(nums(read.map((t) => t.metrics!.retention))),
@@ -155,7 +156,7 @@ export function laboVerdicts(trials: { format: LaboFormatId; metrics: TrialMetri
     read: read.length
   };
   const cmp = (v: number | null, ref: number | null) => (v === null || ref === null ? null : v > ref);
-  const results = LABO_FORMATS.map((format) => {
+  const results = formats.map((format) => {
     const mine = read.filter((t) => t.format === format.id).map((t) => t.metrics!);
     const retention = median(nums(mine.map((m) => m.retention)));
     const sharesPer1000 = median(nums(mine.map(per1000)));

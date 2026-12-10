@@ -491,12 +491,15 @@ export const ADMIN_NAV: AdminNavSection[] = [
         key: "contenu-agents",
         label: "Agents du contenu",
         icon: "flask",
-        description: "Scripts du jour, reels d'essai Instagram, leçon du soir et réponses aux commentaires : rien ne part sans ton clic.",
+        description: "Scripts du jour, monteur, reels d'essai sur les 4 réseaux, vigie internationale, rapport du lundi, recycleur et pubs : rien ne part sans ton clic.",
         tabs: [
           { href: "/admin/contenu/agents", label: "Les agents" },
           { href: "/admin/contenu/agents/scripts", label: "Scripts et reels d'essai" },
+          { href: "/admin/contenu/agents/monteur", label: "Monteur" },
           { href: "/admin/contenu/agents/avant-apres", label: "Avant-après" },
-          { href: "/admin/contenu/agents/communaute", label: "Commentaires et messages" }
+          { href: "/admin/contenu/agents/vigie", label: "Vigie internationale" },
+          { href: "/admin/contenu/agents/communaute", label: "Commentaires et messages" },
+          { href: "/admin/contenu/agents/pubs", label: "Pubs" }
         ]
       },
       {

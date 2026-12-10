@@ -56,3 +56,7 @@
 .ca-progress > span { display: block; height: 100%; background: var(--adm-accent); border-radius: 99px; }
 .ca-hundred { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
 .ca-hundred-kind { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--adm-line); border-radius: var(--adm-radius-sm); font-size: 14px; color: var(--adm-text); }
+.ca-form { display: grid; gap: 10px; }
+.ca-form .sb-row { align-items: end; }
+.ca-form input, .ca-form select, .ca-form textarea, .ba-controls textarea { font: inherit; font-size: 13.5px; padding: 7px 9px; border: 1px solid var(--adm-line); border-radius: var(--adm-radius-sm); background: var(--adm-surface); color: var(--adm-text); }
+.ca-day + .ca-day { border-top: 1px solid var(--adm-line); padding-top: 18px; margin-top: 18px; }

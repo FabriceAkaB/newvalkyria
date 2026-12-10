@@ -220,7 +220,7 @@ describe("aimant à prospects", () => {
 
 describe("agents", () => {
   it("chaque agent a ses heures et l'écran où le voir", () => {
-    expect(CONTENT_AGENTS.map((a) => a.id)).toEqual(["scenariste", "publicateur", "apprentissage", "communaute", "contacts"]);
+    expect(CONTENT_AGENTS.map((a) => a.id)).toEqual(["scenariste", "publicateur", "apprentissage", "communaute", "contacts", "monteur", "multi-reseaux", "vigie", "gardien", "rapport", "recycleur", "pubs"]);
     expect(CONTENT_AGENTS.every((a) => a.where.startsWith("/admin/"))).toBe(true);
   });
 });
