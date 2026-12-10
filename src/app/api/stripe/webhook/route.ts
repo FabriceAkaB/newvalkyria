@@ -45,6 +45,7 @@ import { markRentalPaid, releaseRentalBySession } from "@/lib/terrain-rentals-re
 import { getOfferByToken, markOfferPaid } from "@/lib/special-offers";
 import { savePlanCard } from "@/lib/plan-card";
 import { flagOrphanPayment, resolveOrphanPayment } from "@/lib/stripe-orphan-repo";
+import { absorbDuplicateRegistrations } from "@/lib/trial-duplicate-repo";
 
 /** Le robot MonClubSportif tourne après la réponse à Stripe : on lui laisse le temps de finir. */
 export const maxDuration = 120;
@@ -144,6 +145,8 @@ export async function POST(request: Request) {
 
       const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : undefined;
       const registration = await markRegistrationPaidByCheckoutSession(session.id, paymentIntentId);
+      // La même fille déjà à l'essai ou en attente : une seule fiche, l'offre fermée, son cadeau remis (JP, 9 déc. 2026).
+      if (registration) await absorbDuplicateRegistrations(registration as any).catch((error) => console.error("Fiche en double", error));
       if (registration) {
         try {
           const programName = registration.program_id ? PROGRAMS[registration.program_id as ProgramCode]?.name : undefined;
