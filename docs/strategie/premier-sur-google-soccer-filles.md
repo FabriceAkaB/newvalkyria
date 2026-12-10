@@ -13,7 +13,7 @@ répété par plusieurs sources fiables.
 
 | # | À faire | Qui | État |
 |---|---|---|---|
-| 1 | Faire valider la fiche (« mon entreprise » sur Google, « Faire valider ») | JP | **À faire, bloque tout le reste** |
+| 1 | Faire valider la fiche (« mon entreprise » sur Google, « Faire valider ») | JP | **En cours** (10 déc. : « Traitement en cours » chez Google, validation à 0 % ; bloque le bouton de réservation, le lien d'avis et Bing Places) |
 | 2 | Catégorie principale Club de soccer + École de sports + Camp d'été | Claude | Fait |
 | 3 | Description « école de soccer 100 % filles » avec les villes | Claude | Fait |
 | 4 | 20 zones desservies, site, Instagram, Facebook, TikTok, YouTube, heures 9 h à 20 h, ouverture avril 2026 | Claude | Fait |
@@ -77,7 +77,7 @@ publication (point 5, pas avant le 14 déc.).
 | 24 | Ajouter une ville seulement quand on y a vraiment une pratique (Blainville, Saint-Jérôme…) | Claude | Quand ça arrive |
 | 25 | Page « Camp de soccer pour filles été 2027 » dès que les camps sont décidés (recherche forte en février-mai) | Claude | Avant février 2027 |
 | 26 | Page « Ligue / équipe de soccer filles » si on lance la ligue d'hiver | Claude | Si lancée |
-| 27 | Google Search Console vérifiée, sitemap envoyé, suivre les mots qui amènent du monde | Claude | Fait (9 déc. : propriété https://www.newvalkyria.com/ dans le compte Google d'info@, validée par le fichier `public/googleaf3e5830d5f8614e.html` (ne jamais l'effacer), sitemap envoyé (20 pages lues), indexation demandée pour /soccer-filles et les 3 villes) |
+| 27 | Google Search Console vérifiée, sitemap envoyé, suivre les mots qui amènent du monde | Claude | Fait (9 déc. : propriété https://www.newvalkyria.com/ dans le compte Google d'info@, validée par le fichier `public/googleaf3e5830d5f8614e.html` (ne jamais l'effacer), sitemap envoyé (20 pages lues), indexation demandée pour /soccer-filles et les 3 villes ; 10 déc. : 6 pages dans Google (accueil, /soccer-filles, location, 1 article…), les 3 villes, le blogue et 2 articles « détectés, pas encore indexés » : indexation redemandée pour l'accueil (ancien titre encore affiché), les 3 villes, /blogue et 2 articles ; revérifier le 17 déc.) |
 | 28 | Blogue `/blogue` (3 premiers articles faits le 9 déc.), puis un article par mois qui répond à une vraie question de parent (« À quel âge commencer le soccer ? », « Soccer pour filles : club ou académie ? ») | Claude + JP | Chaque mois |
 | 29 | Site rapide au téléphone (photos légères), déjà vérifié avec chaque nouvelle page | Claude | En continu |
 
