@@ -324,3 +324,9 @@ On ne compte pas sur la motivation, on compte sur le système.
    mastery (30 s par fille). L'avant-après ne saute jamais une prise.
 8. **Le tableau de score** dans le tableau de bord du contenu : abonnés, publications, essais, conversations, filles filmées.
    Si un chiffre est rouge deux lundis de suite, on change la façon de faire, pas l'objectif.
+
+## 15. Labo des formats et format signature
+
+Du 14 déc. 2026 au 10 janv. 2027 : 10 formats × 3 reels d'essai (30 reels, environ 1 par jour), verdicts le 11 janv.,
+2e tour des 3 meilleurs jusqu'au 31 janv., format signature nommé le 1er févr. et repris chaque semaine et dans les pubs.
+Tout le détail : `docs/marketing/labo-formats-30-jours.md`.
