@@ -151,7 +151,9 @@ export const shopCheckoutSchema = z.object({
         quantity: z.number().int().positive()
       })
     )
-    .min(1, "Le panier est vide")
+    .min(1, "Le panier est vide"),
+  /** Lien privé d'une offre (ex. « sac-noel ») : le prix est recalculé côté serveur. */
+  offer: z.literal("sac-noel").optional()
 });
 
 export type ProductPayload = z.infer<typeof productSchema>;

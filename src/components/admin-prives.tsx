@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { AdminProgramPageEditor } from "@/components/admin-program-page-editor";
 import { AdminTopbar } from "@/components/admin-topbar";
 import { formatMoney, privateProgramUrl } from "@/lib/private-programs";
 import type { PrivateProgram, PrivateRegistrationRow } from "@/lib/private-programs-repo";
@@ -66,15 +67,17 @@ export function AdminPrives({
     }
   };
 
-  const saveProgram = async (slug: string, patch: Record<string, unknown>) => {
+  const saveProgram = async (slug: string, patch: Record<string, unknown>): Promise<boolean> => {
     setBusy(slug);
     try {
       const res = await fetch("/api/admin/prives", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, ...patch }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error ?? "Erreur");
       flash("Enregistré.");
+      return true;
     } catch (err) {
       flash(err instanceof Error ? err.message : "Erreur");
+      return false;
     } finally {
       setBusy(null);
     }
@@ -320,6 +323,14 @@ export function AdminPrives({
                       </div>
                     </div>
                   )}
+
+                  <AdminProgramPageEditor
+                    program={p}
+                    busy={busy === p.slug}
+                    onSave={async (patch) => {
+                      if (await saveProgram(p.slug, patch)) location.reload();
+                    }}
+                  />
 
                   {/* Calendrier configurable */}
                   <div style={{ marginTop: "0.8rem", borderTop: "1px solid var(--adm-border)", paddingTop: "0.7rem" }}>

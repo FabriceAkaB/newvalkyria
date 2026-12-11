@@ -21,7 +21,7 @@ import {
   setRegistrationCheckoutSession,
   updatePaymentPlanCard
 } from "@/lib/season-admin-repo";
-import { createOrder, decrementProductInventory, markOrderPaidByCheckoutSession } from "@/lib/shop-repo";
+import { cancelOrder, createOrder, decrementProductInventory, markOrderPaidByCheckoutSession } from "@/lib/shop-repo";
 import {
   activatePaymentPlan as activateSessionProgramPaymentPlan,
   enrollInAllDates,
@@ -709,6 +709,14 @@ export async function POST(request: Request) {
         await releaseRentalBySession(session.id);
       } catch (error) {
         console.error("Unable to release expired terrain rental", error);
+      }
+    }
+    // Offre de Noël du sac : la commande abandonnée est annulée pour libérer le sac au prix de Noël.
+    if (session.metadata?.checkoutType === "shop-order" && session.metadata?.offer === "sac-noel" && session.metadata?.orderId) {
+      try {
+        await cancelOrder(session.metadata.orderId);
+      } catch (error) {
+        console.error("Unable to cancel expired Christmas bag order", error);
       }
     }
     if (session.metadata?.privateProgram === "true") {

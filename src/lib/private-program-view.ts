@@ -1,5 +1,6 @@
 import type { PrivateProgramView } from "@/components/private-program-content";
 import { env } from "@/lib/env";
+import { activeEarlyPrice, datesFromOf } from "@/lib/private-program-pricing";
 import { countHeldPlaces, type PrivateProgram } from "@/lib/private-programs-repo";
 import { getProgramDates } from "@/lib/session-programs-repo";
 
@@ -26,6 +27,10 @@ export async function buildPrivateProgramView(program: PrivateProgram, live: boo
   const remaining = Math.max(0, program.max_capacity - held);
   const presentation = (program.presentation ?? {}) as PrivateProgramView["presentation"];
   const waitlistOnly = isWaitlistOnly(program);
+  const early = activeEarlyPrice(program);
+  // Calendrier de la page à partir de presentation.datesFrom (les anciennes séances restent en base, ex. essais passés).
+  const datesFrom = datesFromOf(program.presentation);
+  const shownDates = datesFrom ? dates.filter((d) => d.session_date >= datesFrom) : dates;
 
   return {
     slug: program.slug,
@@ -35,7 +40,9 @@ export async function buildPrivateProgramView(program: PrivateProgram, live: boo
     genderLabel: program.gender === "filles" ? "Filles nées" : program.gender === "mixte" ? "Joueurs nés" : "Garçons nés",
     draft: !live,
     eligibleBirthYears: program.eligible_birth_years ?? [],
-    priceCents: program.price_cents,
+    priceCents: early?.cents ?? program.price_cents,
+    regularPriceCents: program.price_cents,
+    earlyPriceUntil: early?.until ?? null,
     saturdayPackageCents: waitlistOnly ? null : (program.saturday_package_price_cents ?? null),
     capacity: program.max_capacity,
     minCapacity: program.min_capacity,
@@ -46,7 +53,7 @@ export async function buildPrivateProgramView(program: PrivateProgram, live: boo
     installmentFeeCents: program.installment_fee_cents,
     referralDiscountCents: program.referral_discount_cents,
     secondInstallmentDate: program.second_installment_date,
-    dates: waitlistOnly ? [] : dates,
+    dates: waitlistOnly ? [] : shownDates,
     presentation,
     origin: env.publicSiteUrl,
     brand: programBrand(program),

@@ -7,6 +7,7 @@ import { Container } from "@/components/container";
 import { BoysTrialSection } from "@/components/boys-trial-section";
 import { ShareProgramButtons, type ShareProgram } from "@/components/share-program-buttons";
 import { EMPTY_ACQUISITION, acquisitionErrors, firstAcquisitionError, toAcquisitionPayload, type AcquisitionValue } from "@/lib/acquisition-core";
+import { formatDeadline } from "@/lib/private-program-pricing";
 import { capacityLabel, computePrice, formatMoney, isBirthYearEligible, type PaymentOption } from "@/lib/private-programs";
 
 interface DateRow {
@@ -25,6 +26,8 @@ interface Presentation {
   advantages?: string[];
   location?: string;
   coaches?: string[];
+  /** Mardis d'essai gratuit (ex. 5 janvier pour les nouveaux garçons). */
+  trialDates?: string[];
 }
 
 export interface PrivateProgramView {
@@ -36,6 +39,10 @@ export interface PrivateProgramView {
   draft: boolean;
   eligibleBirthYears: string[];
   priceCents: number;
+  /** Prix régulier, quand un prix de lancement est en cours (sinon égal à priceCents). */
+  regularPriceCents?: number;
+  /** Fin du prix de lancement (ISO) ; nul s'il n'y en a pas. */
+  earlyPriceUntil?: string | null;
   /** Forfait « samedi seulement » : pratiques du samedi + matchs inclus ; nul = non offert. */
   saturdayPackageCents: number | null;
   capacity: number;
@@ -349,6 +356,17 @@ export function PrivateProgramContent({ program, initialRef }: { program: Privat
               : `${program.remaining} place${program.remaining !== 1 ? "s" : ""} restante${program.remaining !== 1 ? "s" : ""} sur ${program.capacity}`}
           </p>
 
+          {program.earlyPriceUntil && program.regularPriceCents && program.regularPriceCents > program.priceCents && (
+            <div style={{ ...card, borderColor: "#f5c96b", textAlign: "center" }}>
+              <p style={{ color: "#f5c96b", fontWeight: 800, fontSize: "1.05rem", margin: "0 0 0.2rem" }}>
+                Prix de lancement : {formatMoney(program.priceCents)} au lieu de {formatMoney(program.regularPriceCents)}
+              </p>
+              <p style={{ color: "#c3c2c8", fontSize: "0.85rem", margin: 0 }}>
+                Jusqu&apos;au {formatDeadline(program.earlyPriceUntil)}. Ensuite, le programme est à {formatMoney(program.regularPriceCents)}.
+              </p>
+            </div>
+          )}
+
           {/* ── Présentation ── */}
           <div style={card}>
             <h2 style={h2}>Objectifs de progression</h2>
@@ -398,6 +416,11 @@ export function PrivateProgramContent({ program, initialRef }: { program: Privat
             )}
             {(program.presentation.location || locations.length > 0) && program.dates.length === 0 && program.presentation.location && (
               <p style={{ fontSize: "0.82rem", color: "#c3c2c8", margin: "0.5rem 0 0" }}>Lieu : {program.presentation.location}</p>
+            )}
+            {program.presentation.trialDates && program.presentation.trialDates.length > 0 && (
+              <p style={{ fontSize: "0.82rem", color: "#c3c2c8", margin: "0.6rem 0 0" }}>
+                Séance d&apos;essai gratuite pour les nouveaux joueurs : {program.presentation.trialDates.map((d) => formatSessionDate(d)).join(", ")}.
+              </p>
             )}
             {program.presentation.coaches && program.presentation.coaches.length > 0 && (
               <p style={{ fontSize: "0.82rem", color: "#c3c2c8", margin: "0.6rem 0 0" }}>Entraîneurs : {program.presentation.coaches.join(", ")}</p>

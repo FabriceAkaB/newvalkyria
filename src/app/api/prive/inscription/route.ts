@@ -20,6 +20,7 @@ import {
 import { addLedgerEntry, createProgramReferral, getCreditBalance, normalizeEmail, resolveReferral } from "@/lib/referrals-repo";
 import { getRequestOrigin } from "@/lib/request-origin";
 import { createPaymentPlan, deletePaymentPlan, setRegistrationCheckoutSession } from "@/lib/session-programs-repo";
+import { currentProgramPriceCents } from "@/lib/private-program-pricing";
 import { isWaitlistOnly, programBrand } from "@/lib/private-program-view";
 import { getStripeClient } from "@/lib/stripe";
 import { privateProgramRegistrationSchema } from "@/lib/validations";
@@ -46,7 +47,8 @@ export async function POST(request: Request) {
     if (pkg === "samedi" && program.saturday_package_price_cents == null) {
       return jsonError("Le forfait du samedi n'est pas offert pour ce programme.", 409);
     }
-    const listCents = pkg === "samedi" ? (program.saturday_package_price_cents as number) : program.price_cents;
+    // Prix de lancement (presentation.earlyPrice) tant qu'il est valide, sinon le prix régulier.
+    const listCents = pkg === "samedi" ? (program.saturday_package_price_cents as number) : currentProgramPriceCents(program);
 
     // ── Admissibilité par année de naissance ──
     if (!isBirthYearEligible(payload.birthYear, program.eligible_birth_years)) {
