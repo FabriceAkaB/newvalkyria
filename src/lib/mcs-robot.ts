@@ -474,6 +474,24 @@ export class McsSession {
     if (res.status >= 400) throw new McsRobotError(`Heure refusée par MonClubSportif (${date}).`);
   }
 
+  /** Change le lieu d'une activité existante (le reste inchangé, sans courriel de MonClubSportif) ;
+   *  le lieu est choisi parmi ceux déjà connus de MCS dont le nom commence comme `location`, sinon créé. */
+  async relocateEvent(team: number, season: number, id: number, location: string): Promise<void> {
+    const html = await this.page(MCS_PATHS.eventEdit(team, season, id));
+    const fields = formFields(html, MCS_PATHS.event(team, season, id)).filter(([k]) => k !== "send_by_email");
+    if (!fields.length) throw new McsRobotError("Formulaire de l'activité illisible (balises à revoir).");
+    const options = parse(html).querySelectorAll('select[name="happening[location_id]"] option').map((o) => ({ v: o.getAttribute("value") ?? "", t: o.text.trim() }));
+    const loc = options.find((o) => o.v && o.v !== "new" && o.t.toLowerCase().startsWith(location.toLowerCase().slice(0, 18)));
+    const set: Record<string, string> = { "happening[location_id]": loc?.v ?? "new", "location[name]": loc ? "" : location };
+    const f = new URLSearchParams();
+    for (const [k, v] of fields) if (!(k in set)) f.append(k, v);
+    const duration = fields.find(([k, v]) => k === "happening[duration_minutes]" && v !== "")?.[1];
+    if (duration) f.set("happening[duration_minutes]", duration);
+    for (const [k, v] of Object.entries(set)) f.set(k, v);
+    const res = await this.request(MCS_PATHS.event(team, season, id), { method: "POST", body: f });
+    if (res.status >= 400) throw new McsRobotError(`Lieu refusé par MonClubSportif (${res.status}).`);
+  }
+
   /** Publie un message dans l'équipe (toute l'équipe ou des membres précis) ; rend le numéro de la publication. */
   async createPost(team: number, season: number, post: McsPostInput): Promise<number> {
     const html = await this.page(MCS_PATHS.postCreate(team, season));
