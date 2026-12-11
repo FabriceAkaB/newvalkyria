@@ -443,6 +443,28 @@ export async function createOrder(input: {
   return { orderId, totalCents };
 }
 
+/** Nombre de sacs déjà réservés au prix de Noël (offre /prive/sac-noel) : commandes payées ou remises,
+ *  plus celles en attente de paiement depuis moins de `holdMinutes` (le prix leur est gardé le temps de la page Stripe). */
+export async function countOfferItemsReserved(variantLabel: string, holdMinutes: number): Promise<number> {
+  const supabase = db();
+  const { data: items, error } = await supabase.from("shop_order_items").select("order_id, quantity").eq("variant_label", variantLabel);
+  if (error) throw new Error(error.message);
+  const rows = (items ?? []) as { order_id: string; quantity: number }[];
+  if (rows.length === 0) return 0;
+  const { data: orders, error: ordersErr } = await supabase
+    .from("shop_orders")
+    .select("id, status, created_at")
+    .in("id", [...new Set(rows.map((r) => r.order_id))]);
+  if (ordersErr) throw new Error(ordersErr.message);
+  const holdSince = Date.now() - holdMinutes * 60_000;
+  const counted = new Set(
+    ((orders ?? []) as { id: string; status: OrderStatus; created_at: string }[])
+      .filter((o) => o.status === "paid" || o.status === "fulfilled" || (o.status === "pending" && new Date(o.created_at).getTime() >= holdSince))
+      .map((o) => o.id)
+  );
+  return rows.filter((r) => counted.has(r.order_id)).reduce((sum, r) => sum + r.quantity, 0);
+}
+
 export async function setOrderCheckoutSession(id: string, checkoutSessionId: string): Promise<void> {
   const { error } = await db()
     .from("shop_orders")

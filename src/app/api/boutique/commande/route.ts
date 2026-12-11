@@ -3,7 +3,22 @@ import { ZodError } from "zod";
 
 import { jsonError } from "@/lib/http";
 import { getRequestOrigin } from "@/lib/request-origin";
-import { cancelOrder, createOrder, getProduct, getUniformBundleProducts, setOrderCheckoutSession } from "@/lib/shop-repo";
+import {
+  CHRISTMAS_BAG_HOLD_MINUTES,
+  CHRISTMAS_BAG_LABEL,
+  CHRISTMAS_BAG_MAX_QUANTITY,
+  christmasBagUnitPrices,
+  isChristmasBagOfferOpen
+} from "@/lib/christmas-bag-offer";
+import {
+  cancelOrder,
+  countOfferItemsReserved,
+  createOrder,
+  getProduct,
+  getSignupBonusProduct,
+  getUniformBundleProducts,
+  setOrderCheckoutSession
+} from "@/lib/shop-repo";
 import { getStripeClient } from "@/lib/stripe";
 import { shopCheckoutSchema } from "@/lib/validations";
 
@@ -73,7 +88,31 @@ export async function POST(request: Request) {
       });
     }
 
-    const finalItems = await applyUniformBundleDiscount(resolvedItems);
+    let finalItems: ResolvedItem[];
+    const isChristmasBag = payload.offer === "sac-noel";
+    if (isChristmasBag) {
+      // Offre de Noël du sac à dos (lien privé /prive/sac-noel) : un seul article, le sac, prix par palier.
+      if (!isChristmasBagOfferOpen()) return jsonError("L'offre de Noël sur le sac à dos est terminée.", 409);
+      const bag = await getSignupBonusProduct();
+      const only = resolvedItems[0];
+      if (!bag || resolvedItems.length !== 1 || only.productId !== bag.id || only.variantId) {
+        return jsonError("Cette offre vaut seulement pour le sac à dos New Valkyria.", 422);
+      }
+      if (only.quantity > CHRISTMAS_BAG_MAX_QUANTITY) return jsonError(`${CHRISTMAS_BAG_MAX_QUANTITY} sacs au maximum par commande.`, 422);
+      const reserved = await countOfferItemsReserved(CHRISTMAS_BAG_LABEL, CHRISTMAS_BAG_HOLD_MINUTES + 5);
+      const prices = christmasBagUnitPrices(reserved, only.quantity, bag.price_cents);
+      const byPrice = new Map<number, number>();
+      for (const price of prices) byPrice.set(price, (byPrice.get(price) ?? 0) + 1);
+      finalItems = [...byPrice].map(([price, quantity]) => ({
+        ...only,
+        quantity,
+        unitPriceCents: price,
+        // Le libellé sert à compter les sacs vendus au prix de Noël : le prix régulier n'en porte pas.
+        variantLabel: price < bag.price_cents ? CHRISTMAS_BAG_LABEL : null
+      }));
+    } else {
+      finalItems = await applyUniformBundleDiscount(resolvedItems);
+    }
 
     const { orderId, totalCents } = await createOrder({
       customerName: payload.customerName,
@@ -95,7 +134,9 @@ export async function POST(request: Request) {
         mode: "payment",
         customer_email: payload.customerEmail,
         payment_method_types: ["card"],
-        allow_promotion_codes: true,
+        // Pas de code promo par-dessus le prix de Noël ; la page garde le prix 30 minutes.
+        allow_promotion_codes: !isChristmasBag,
+        ...(isChristmasBag ? { expires_at: Math.floor(Date.now() / 1000) + CHRISTMAS_BAG_HOLD_MINUTES * 60 + 60 } : {}),
         line_items: finalItems.map((item) => ({
           quantity: item.quantity,
           price_data: {
@@ -104,9 +145,9 @@ export async function POST(request: Request) {
             unit_amount: item.unitPriceCents
           }
         })),
-        metadata: { checkoutType: "shop-order", orderId },
+        metadata: { checkoutType: "shop-order", orderId, ...(isChristmasBag ? { offer: "sac-noel" } : {}) },
         success_url: `${baseUrl}/confirmation?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${baseUrl}/boutique?cancelled=1`
+        cancel_url: isChristmasBag ? `${baseUrl}/prive/sac-noel?cancelled=1` : `${baseUrl}/boutique?cancelled=1`
       });
 
       if (!session.url) throw new Error("Stripe n'a pas retourné d'URL de paiement.");

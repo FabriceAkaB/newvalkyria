@@ -4,7 +4,8 @@ import { isAdminRequest } from "@/lib/admin-auth";
 import { jsonError } from "@/lib/http";
 import { updatePrivateProgram } from "@/lib/private-programs-repo";
 
-/** Réglages d'un programme privé : capacité, prix, supplément, rabais, date du 2e versement, ouverture. */
+/** Réglages d'un programme privé : capacité, prix, supplément, rabais, date du 2e versement, ouverture,
+ *  nombre de pratiques et de matchs, texte de la page (presentation, remplacé en entier). */
 export async function PATCH(request: Request) {
   if (!(await isAdminRequest())) return jsonError("Non autorisé", 401);
   const body = (await request.json().catch(() => null)) as {
@@ -19,6 +20,8 @@ export async function PATCH(request: Request) {
     published?: boolean;
     costPerSessionCents?: number;
     fixedCostsCents?: number;
+    practicesCount?: number;
+    matchesCount?: number;
     presentation?: Record<string, unknown>;
   } | null;
   if (!body?.slug) return jsonError("Programme requis", 400);
@@ -36,7 +39,9 @@ export async function PATCH(request: Request) {
       published: typeof body.published === "boolean" ? body.published : undefined,
       costPerSessionCents: int(body.costPerSessionCents),
       fixedCostsCents: int(body.fixedCostsCents),
-      presentation: body.presentation
+      practicesCount: int(body.practicesCount),
+      matchesCount: int(body.matchesCount),
+      presentation: body.presentation && typeof body.presentation === "object" && !Array.isArray(body.presentation) ? body.presentation : undefined
     });
     return NextResponse.json({ ok: true });
   } catch (error) {

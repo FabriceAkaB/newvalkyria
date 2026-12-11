@@ -86,6 +86,8 @@ export async function updatePrivateProgram(
     published: boolean;
     costPerSessionCents: number;
     fixedCostsCents: number;
+    practicesCount: number;
+    matchesCount: number;
     presentation: Record<string, unknown>;
   }>
 ): Promise<void> {
@@ -100,6 +102,8 @@ export async function updatePrivateProgram(
   if (patch.published !== undefined) columns.published = patch.published;
   if (patch.costPerSessionCents !== undefined) columns.cost_per_session_cents = patch.costPerSessionCents;
   if (patch.fixedCostsCents !== undefined) columns.fixed_costs_cents = patch.fixedCostsCents;
+  if (patch.practicesCount !== undefined) columns.practices_count = patch.practicesCount;
+  if (patch.matchesCount !== undefined) columns.matches_count = patch.matchesCount;
   if (patch.presentation !== undefined) columns.presentation = patch.presentation;
   const { error } = await db().from("session_programs").update(columns).eq("slug", slug).eq("is_private", true);
   if (error) throw new Error(error.message);
