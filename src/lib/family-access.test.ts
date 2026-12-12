@@ -20,6 +20,15 @@ describe("accessReason", () => {
     expect(accessReason(dalie, { teamId: "av", eventId: 3, when: "a-venir" }, known)).toBeNull();
     expect(accessReason(dalie, { teamId: "av", eventId: 77, when: "a-venir" }, known)?.kind).toBe("equipe");
   });
+  it("match à l'interne 2016-2017 AV contre INT : les deux équipes le voient (un événement MCS par équipe)", () => {
+    const lea: GirlAccess = { key: "lea int", firstName: "Léa", lastName: "Int", memberships: [{ ...INT, section: "joueuse", eventIds: [40], mcsName: "Léa Int" }] };
+    const match = { teamId: "av", eventId: null, when: "passe" as const, matchEventIds: [2, 40] };
+    expect(accessReason(lea, match, known)?.text).toBe("Léa joue dans l'équipe 2016-2017 INT");
+    expect(accessReason(dalie, match, known)?.kind).toBe("equipe");
+    // Remplaçante assignée à ce match seulement : invitée. Pas assignée : rien.
+    expect(accessReason({ ...lea, memberships: [{ ...INT, eventIds: [40] }] }, match, known)?.kind).toBe("invitee");
+    expect(accessReason(lea, { ...match, matchEventIds: [2] }, known)).toBeNull();
+  });
   it("une équipe inconnue ou vide n'ouvre rien", () => {
     expect(accessReason(dalie, { teamId: null, eventId: null, when: "passe" }, known)).toBeNull();
     expect(familyReason([], { teamId: "av", eventId: 1, when: "passe" }, known)).toBeNull();

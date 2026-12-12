@@ -12,7 +12,7 @@
 import { CLUB_ID } from "@/lib/club";
 import { classifyRecording, dateFromTitle, familyHighlights, highlightsFromVeo, isNewvalRecording, isPracticeRecording, isShowable, montrealParts, periodsFromVeo, type VideoCandidate, type VideoHighlight, type VideoPeriod } from "@/lib/match-videos-core";
 import { familyReason, type GirlAccess } from "@/lib/family-access";
-import { girlsOfParent, loadAccessBase, loadMatchEvents, type AccessBase } from "@/lib/family-access-repo";
+import { girlsOfParent, loadAccessBase, loadMatchEvents, matchEventIdsOf, type AccessBase } from "@/lib/family-access-repo";
 import { loadTeamTargets, openRobotSession } from "@/lib/mcs-robot-runner";
 import { personKey } from "@/lib/mcs-rules";
 import { getVerifiedParentEmail } from "@/lib/parent-repo";
@@ -264,8 +264,9 @@ export async function adminPlayerData(id: string): Promise<PlayerData | null> {
 /** Pourquoi cette famille voit cette vidéo (null = elle n'y a pas droit) : sa fille joue dans l'équipe d'après
  *  MonClubSportif, y était invitée, ou était présente. Jamais d'après le programme payé (JP, 30 nov. 2026 : une famille
  *  recevait les matchs d'une équipe qui n'est pas celle de sa fille). */
-export function videoReason(v: MatchVideo, girls: GirlAccess[], base: Pick<AccessBase, "known">) {
-  return isShowable(v) ? familyReason(girls, { teamId: v.team_id, eventId: v.mcs_event_id === null ? null : Number(v.mcs_event_id), participantKeys: v.participant_keys, when: "passe" }, base.known) : null;
+export function videoReason(v: MatchVideo, girls: GirlAccess[], base: Pick<AccessBase, "known" | "matchEvents">) {
+  const eventId = v.mcs_event_id === null ? null : Number(v.mcs_event_id);
+  return isShowable(v) ? familyReason(girls, { teamId: v.team_id, eventId, participantKeys: v.participant_keys, when: "passe", matchEventIds: matchEventIdsOf(base.matchEvents, v.activity_id, eventId) }, base.known) : null;
 }
 
 export interface FamilyVideo {
@@ -413,7 +414,7 @@ export async function matchesForGirls(girls: GirlAccess[], base: AccessBase): Pr
     const over = c.date < today || (c.date === today && Boolean(c.end) && c.end! <= hm);
     if (!over || c.organization || c.status === "cancelled") continue;
     const mine = shown.filter((x) => (c.filmed ?? []).some((f) => f.id === x.v.id));
-    const r = mine[0]?.r ?? familyReason(girls, { teamId: team.get(teamKey(c.category))?.id ?? null, eventId: null, participantKeys: (c.activityId && present.get(c.activityId)) || [], when: "passe" }, base.known);
+    const r = mine[0]?.r ?? familyReason(girls, { teamId: team.get(teamKey(c.category))?.id ?? null, eventId: null, participantKeys: (c.activityId && present.get(c.activityId)) || [], when: "passe", matchEventIds: matchEventIdsOf(base.matchEvents, c.activityId) }, base.known);
     if (!r) continue;
     mine.forEach((x) => used.add(x.v.id));
     out.push({ id: c.id, date: c.date, start: c.start, teamName: team.get(teamKey(c.category))?.name ?? c.category ?? "", opponent: isUnknownOpponent(c.opponent) ? null : clubPart(c.opponent), logo: c.opponentLogo, location: c.location, because: r.text, upcoming: false, videos: await Promise.all(mine.map((x) => video(x.v))) });

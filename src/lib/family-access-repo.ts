@@ -133,14 +133,44 @@ export interface AccessBase {
   teams: TeamTarget[];
   /** La lecture la plus ancienne d'une équipe (pour l'admin). */
   oldestRead: string | null;
+  /** Les événements MonClubSportif de chaque match du site (activité → événements ; un par équipe pour un match à
+   *  l'interne), et de chaque événement vers tous ceux de son match. */
+  matchEvents?: MatchEventIndex;
+}
+
+export interface MatchEventIndex {
+  byActivity: Map<string, number[]>;
+  byEvent: Map<number, number[]>;
+}
+
+/** Tous les événements du match d'une activité ou d'un événement (vide si inconnu). */
+export function matchEventIdsOf(index: MatchEventIndex | undefined, activityId: string | null | undefined, eventId?: number | null): number[] {
+  if (!index) return [];
+  const out = new Set<number>([...(activityId ? index.byActivity.get(activityId) ?? [] : []), ...(eventId ? index.byEvent.get(eventId) ?? [] : [])]);
+  return [...out];
+}
+
+async function loadMatchEventIndex(): Promise<MatchEventIndex> {
+  const { data, error } = await db().from("coach_activities").select("id, mcs_event_ids").in("activity_type", ["Match", "Tournoi"]).not("mcs_event_ids", "is", null).limit(2000);
+  const byActivity = new Map<string, number[]>();
+  const byEvent = new Map<number, number[]>();
+  if (error) return { byActivity, byEvent };
+  for (const a of (data ?? []) as any[]) {
+    const ids = ((a.mcs_event_ids ?? []) as unknown[]).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+    if (!ids.length) continue;
+    byActivity.set(String(a.id), ids);
+    for (const id of ids) byEvent.set(id, [...new Set([...(byEvent.get(id) ?? []), ...ids])]);
+  }
+  return { byActivity, byEvent };
 }
 
 export async function loadAccessBase(): Promise<AccessBase> {
   const teams = await loadTeamTargets();
-  const [players, { data: members, error }, { data: state }] = await Promise.all([
+  const [players, { data: members, error }, { data: state }, matchEvents] = await Promise.all([
     loadSeasonPlayers(teams),
     db().from("mcs_team_members").select("team_id, mcs_name, player_key, section, event_ids").eq("club_id", CLUB_ID).limit(2000),
-    db().from("mcs_teams").select("id, known_event_ids, members_read_at").eq("club_id", CLUB_ID)
+    db().from("mcs_teams").select("id, known_event_ids, members_read_at").eq("club_id", CLUB_ID),
+    loadMatchEventIndex().catch(() => undefined)
   ]);
   if (error) throw new Error(error.message);
   const team = new Map(teams.map((t) => [t.id, t]));
@@ -152,7 +182,7 @@ export async function loadAccessBase(): Promise<AccessBase> {
   }
   const girls = new Map(players.map((p) => [p.key, { key: p.key, firstName: p.firstName, lastName: p.lastName, memberships: byKey.get(p.key) ?? [] } as GirlAccess]));
   const reads = ((state ?? []) as any[]).filter((s) => team.get(s.id)?.mcs_team_id && s.members_read_at).map((s) => String(s.members_read_at)).sort();
-  return { players, girls, teams, known: new Set(((state ?? []) as any[]).flatMap((s) => (s.known_event_ids ?? []).map(Number))), oldestRead: reads[0] ?? null };
+  return { players, girls, teams, known: new Set(((state ?? []) as any[]).flatMap((s) => (s.known_event_ids ?? []).map(Number))), oldestRead: reads[0] ?? null, matchEvents };
 }
 
 /** Les filles d'un compte parent : le courriel doit être confirmé ; par le courriel de l'inscription, ou par le profil

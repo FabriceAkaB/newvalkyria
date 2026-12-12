@@ -30,6 +30,9 @@ export interface AccessTarget {
   participantKeys?: string[] | null;
   /** match à venir : sans assignation dans MonClubSportif, pas montré. match joué ou vidéo : l'équipe suffit. */
   when: "a-venir" | "passe";
+  /** Tous les événements MonClubSportif du match. Un match entre deux de nos équipes (ex. 2016-2017 AV contre
+   *  2016-2017 INT) a un événement dans chaque équipe : les filles assignées à l'un ou l'autre le voient. */
+  matchEventIds?: readonly number[] | null;
 }
 
 export type AccessKind = "equipe" | "invitee" | "presente";
@@ -53,6 +56,14 @@ export function accessReason(girl: GirlAccess, t: AccessTarget, known: ReadonlyS
   }
   if (played) return { kind: "presente", text: `${name} a joué ce match${m ? ` avec ${teamInText(m.teamName)}` : ""}` };
   if (m && assigned) return { kind: "invitee", text: t.when === "a-venir" ? `${name} est invitée avec ${teamInText(m.teamName)}` : `${name} était invitée avec ${teamInText(m.teamName)}` };
+  // L'autre équipe d'un match à l'interne : assignée dans MonClubSportif à un des événements du match.
+  const ids = new Set(t.matchEventIds ?? []);
+  if (ids.size) {
+    const other = girl.memberships.filter((x) => x.eventIds.some((id) => ids.has(id)));
+    const o = other.find((x) => x.section === "joueuse") ?? other[0];
+    if (o?.section === "joueuse") return { kind: "equipe", text: `${name} joue dans ${teamInText(o.teamName)}` };
+    if (o) return { kind: "invitee", text: t.when === "a-venir" ? `${name} est invitée avec ${teamInText(o.teamName)}` : `${name} était invitée avec ${teamInText(o.teamName)}` };
+  }
   return null;
 }
 
