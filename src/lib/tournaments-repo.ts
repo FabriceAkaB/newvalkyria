@@ -26,6 +26,7 @@ import {
   surveySaysInterested,
   tally,
   yearsMatch,
+  type Lodging,
   type OfferStatus,
   type ResponseLite,
   type Tally,
@@ -75,7 +76,9 @@ export interface ResponseRow {
   birthYear: number | null;
   parentEmail: string | null;
   parentName: string | null;
-  response: TournamentAnswer;
+  /** null = lien personnel envoyé, pas encore de réponse. */
+  response: TournamentAnswer | null;
+  lodging: Lodging | null;
   source: "famille" | "sondage" | "admin";
   respondedAt: string;
   token: string;
@@ -95,7 +98,8 @@ const toRow = (r: any): ResponseRow => ({
   birthYear: r.birth_year ?? null,
   parentEmail: r.parent_email ?? null,
   parentName: r.parent_name ?? null,
-  response: r.response,
+  response: r.response ?? null,
+  lodging: r.lodging ?? null,
   source: r.source,
   respondedAt: r.responded_at,
   token: r.token,
@@ -105,7 +109,7 @@ const toRow = (r: any): ResponseRow => ({
   registrationId: r.registration_id ?? null
 });
 
-const lite = (r: ResponseRow): ResponseLite => ({ id: r.id, response: r.response, respondedAt: r.respondedAt, offerStatus: r.offerStatus });
+const lite = (r: ResponseRow): ResponseLite => ({ id: r.id, response: r.response, lodging: r.lodging, respondedAt: r.respondedAt, offerStatus: r.offerStatus });
 
 function build(p: any, dates: string[], rows: ResponseRow[]): Tournament {
   const settings = readSettings(p.presentation);
@@ -240,6 +244,8 @@ export async function setResponse(input: {
   firstName: string;
   lastName: string;
   answer: TournamentAnswer;
+  /** Avec ou sans hôtel (tournoi qui le demande) ; gardé tel quel s'il n'est pas donné. */
+  lodging?: Lodging | null;
   source: "famille" | "sondage" | "admin";
   birthYear?: number | null;
   playerId?: string | null;
@@ -258,6 +264,8 @@ export async function setResponse(input: {
   if (existing) {
     const patch: Record<string, unknown> = { response: input.answer, updated_at: now };
     if (existing.response !== input.answer) patch.responded_at = now;
+    if (input.answer === "pas_cette_fois") patch.lodging = null;
+    else if (input.lodging !== undefined) patch.lodging = input.lodging;
     if (input.source !== "sondage") patch.source = input.source;
     if (input.parentEmail) patch.parent_email = input.parentEmail.toLowerCase();
     if (input.parentName) patch.parent_name = input.parentName;
@@ -292,6 +300,7 @@ export async function setResponse(input: {
       parent_name: input.parentName ?? null,
       parent_user_id: input.parentUserId ?? null,
       response: input.answer,
+      lodging: input.answer === "pas_cette_fois" ? null : input.lodging ?? null,
       source: input.source,
       token: randomBytes(18).toString("base64url")
     })
@@ -305,14 +314,14 @@ export async function setResponse(input: {
 }
 
 /** Réponse depuis la page à lien privé : la joueuse doit être dans l'équipe visée, au courriel de son inscription. */
-export async function setResponseFromPrivatePage(input: { slug: string; firstName: string; lastName: string; parentEmail: string; answer: TournamentAnswer }) {
+export async function setResponseFromPrivatePage(input: { slug: string; firstName: string; lastName: string; parentEmail: string; answer: TournamentAnswer; lodging?: Lodging | null }) {
   const found = await getTournament(input.slug);
   if (!found || !found.tournament.published) return { ok: false as const, error: "Tournoi introuvable." };
   const key = playerKey(input.firstName, input.lastName);
   const girl = (await getRoster(found.tournament)).find((g) => g.key === key) ?? (found.responses.some((r) => r.playerKey === key) ? (await seasonGirls()).find((g) => g.key === key) : undefined);
   if (!girl) return { ok: false as const, error: "Nous ne trouvons pas cette joueuse dans l'équipe visée par ce tournoi. Vérifiez l'orthographe, ou écrivez-nous à info@newvalkyria.com." };
   if (girl.parentEmail !== input.parentEmail.trim().toLowerCase()) return { ok: false as const, error: "Utilisez le courriel donné à l'inscription de votre fille (ou connectez-vous à votre espace famille)." };
-  return setResponse({ slug: input.slug, firstName: girl.firstName, lastName: girl.lastName, birthYear: girl.birthYear, playerId: girl.playerId, parentEmail: girl.parentEmail, parentName: girl.parentName, answer: input.answer, source: "famille" });
+  return setResponse({ slug: input.slug, firstName: girl.firstName, lastName: girl.lastName, birthYear: girl.birthYear, playerId: girl.playerId, parentEmail: girl.parentEmail, parentName: girl.parentName, answer: input.answer, lodging: input.lodging, source: "famille" });
 }
 
 export async function getResponseByToken(token: string): Promise<ResponseRow | null> {
@@ -321,10 +330,40 @@ export async function getResponseByToken(token: string): Promise<ResponseRow | n
   return data ? toRow(data) : null;
 }
 
-export async function setResponseByToken(token: string, answer: TournamentAnswer) {
+export async function setResponseByToken(token: string, answer: TournamentAnswer, lodging?: Lodging | null) {
   const r = await getResponseByToken(token);
   if (!r) return { ok: false as const, error: "Lien invalide." };
-  return setResponse({ slug: r.programSlug, firstName: r.firstName, lastName: r.lastName, answer, source: "famille" });
+  return setResponse({ slug: r.programSlug, firstName: r.firstName, lastName: r.lastName, answer, lodging, source: "famille" });
+}
+
+/** Lien personnel pour chaque joueuse avant un envoi (JP, 13 déc. 2026) : la ligne existe déjà (réponse gardée)
+ *  ou elle est créée sans réponse. Rend le jeton de chaque joueuse, par clé. */
+export async function ensureInvites(slug: string, girls: { firstName: string; lastName: string; birthYear?: number | null; playerId?: string | null; parentEmail?: string | null; parentName?: string | null }[]): Promise<Map<string, string>> {
+  const found = await getTournament(slug);
+  if (!found) throw new Error("Tournoi introuvable.");
+  const out = new Map<string, string>();
+  for (const r of found.responses) out.set(r.playerKey, r.token);
+  for (const g of girls) {
+    const key = playerKey(g.firstName, g.lastName);
+    if (!key || out.has(key)) continue;
+    const token = randomBytes(18).toString("base64url");
+    const { error } = await db().from("tournament_responses").insert({
+      program_slug: slug,
+      player_key: key,
+      player_id: g.playerId ?? null,
+      player_first_name: g.firstName.trim(),
+      player_last_name: g.lastName.trim(),
+      birth_year: g.birthYear ?? null,
+      parent_email: g.parentEmail?.toLowerCase() ?? null,
+      parent_name: g.parentName ?? null,
+      response: null,
+      source: "admin",
+      token
+    });
+    if (error) throw new Error(error.message);
+    out.set(key, token);
+  }
+  return out;
 }
 
 /* ── Espace famille ─────────────────────────────────────────────────────────────────────────── */
@@ -351,7 +390,7 @@ export async function getFamilyTournaments(userId: string): Promise<FamilyTourna
 }
 
 /** Le parent répond pour une de SES filles (vérifiée par le nom, parmi les inscriptions de la famille). */
-export async function setFamilyResponse(userId: string, input: { slug: string; firstName: string; lastName: string; answer: TournamentAnswer }) {
+export async function setFamilyResponse(userId: string, input: { slug: string; firstName: string; lastName: string; answer: TournamentAnswer; lodging?: Lodging | null }) {
   const regs = await getFamilyRegistrations(userId);
   const key = playerKey(input.firstName, input.lastName);
   if (!regs.some((r) => playerKey(r.firstName, r.lastName) === key)) return { ok: false as const, error: "Cette joueuse n'est pas dans votre famille." };
@@ -360,7 +399,7 @@ export async function setFamilyResponse(userId: string, input: { slug: string; f
   const girl = (await seasonGirls()).find((g) => g.key === key);
   if (!girl || (!isEligible(girl, found.tournament.settings, found.tournament.birthYears) && !found.responses.some((r) => r.playerKey === key))) return { ok: false as const, error: "Ce tournoi ne vise pas l'équipe de votre fille." };
   const account = await getParentAccount(userId);
-  return setResponse({ slug: input.slug, firstName: girl.firstName, lastName: girl.lastName, birthYear: girl.birthYear, playerId: girl.playerId, parentEmail: girl.parentEmail || account?.email, parentName: girl.parentName || account?.fullName, parentUserId: userId, answer: input.answer, source: "famille" });
+  return setResponse({ slug: input.slug, firstName: girl.firstName, lastName: girl.lastName, birthYear: girl.birthYear, playerId: girl.playerId, parentEmail: girl.parentEmail || account?.email, parentName: girl.parentName || account?.fullName, parentUserId: userId, answer: input.answer, lodging: input.lodging, source: "famille" });
 }
 
 /* ── Sondage d'intérêt → premières réponses ─────────────────────────────────────────────────── */
@@ -660,6 +699,7 @@ export interface TournamentInput {
   dates?: string[];
   survey?: { id: string; option: string } | null;
   published?: boolean;
+  lodging?: boolean;
 }
 
 export async function createTournament(input: TournamentInput): Promise<string> {
@@ -708,6 +748,7 @@ export async function updateTournament(slug: string, input: Partial<TournamentIn
   set("teams", n(input.teams));
   set("payDays", n(input.payDays));
   if (typeof input.advancedOnly === "boolean") next.advancedOnly = input.advancedOnly;
+  if (typeof input.lodging === "boolean") next.lodging = input.lodging;
   if (input.survey !== undefined) next.survey = input.survey && input.survey.id && input.survey.option ? input.survey : null;
   const row: Record<string, unknown> = { presentation: { ...found.tournament.presentation, tournament: next }, updated_at: new Date().toISOString() };
   if (input.name?.trim()) row.name = input.name.trim().slice(0, 120);

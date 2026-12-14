@@ -30,7 +30,7 @@ export default async function TournoisPage() {
                 t={toView(tournament)}
                 href={`/tournois/${tournament.slug}`}
                 endpoint="famille"
-                girls={girls.map((g) => ({ firstName: g.firstName, lastName: g.lastName, answer: g.response?.response ?? null, offerStatus: g.response?.offerStatus ?? null, payDeadline: g.response?.payDeadline ?? null, token: g.response?.token ?? null }))}
+                girls={girls.map((g) => ({ firstName: g.firstName, lastName: g.lastName, answer: g.response?.response ?? null, lodging: g.response?.lodging ?? null, offerStatus: g.response?.offerStatus ?? null, payDeadline: g.response?.payDeadline ?? null, token: g.response?.token ?? null }))}
               />
             ))}
           </div>

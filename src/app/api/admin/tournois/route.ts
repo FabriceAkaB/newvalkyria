@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit-repo";
 import { jsonError } from "@/lib/http";
-import type { TournamentAnswer } from "@/lib/tournaments-core";
+import { readLodging, type TournamentAnswer } from "@/lib/tournaments-core";
 import type { TournamentMode } from "@/lib/tournament-followup";
 import { saveFollowup } from "@/lib/tournament-followup-repo";
 import { createTournament, giveGo, importSurveyInterest, setResponse, updateTournament, withdrawOffer, type TournamentInput } from "@/lib/tournaments-repo";
@@ -14,7 +14,7 @@ const ANSWERS: TournamentAnswer[] = ["interessee", "disponible", "pas_cette_fois
 
 export async function POST(request: Request) {
   if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
-  const b = (await request.json().catch(() => null)) as ({ action?: string; slug?: string; responseId?: string; firstName?: string; lastName?: string; answer?: string; birthYear?: number; parentEmail?: string; parentName?: string; mode?: string; step?: string; done?: boolean; note?: string } & Partial<TournamentInput>) | null;
+  const b = (await request.json().catch(() => null)) as ({ action?: string; slug?: string; responseId?: string; firstName?: string; lastName?: string; answer?: string; birthYear?: number; parentEmail?: string; parentName?: string; stay?: string | null; mode?: string; step?: string; done?: boolean; note?: string } & Partial<TournamentInput>) | null;
   if (!b?.action) return jsonError("Action manquante", 400);
   try {
     if (b.action === "creer") {
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     if (b.action === "reponse") {
       const answer = b.answer as TournamentAnswer;
       if (!b.firstName || !ANSWERS.includes(answer)) return jsonError("Réponse incomplète", 400);
-      const res = await setResponse({ slug: b.slug, firstName: b.firstName, lastName: b.lastName ?? "", answer, source: "admin", birthYear: b.birthYear ?? null, parentEmail: b.parentEmail ?? null, parentName: b.parentName ?? null });
+      const res = await setResponse({ slug: b.slug, firstName: b.firstName, lastName: b.lastName ?? "", answer, lodging: readLodging(b.stay), source: "admin", birthYear: b.birthYear ?? null, parentEmail: b.parentEmail ?? null, parentName: b.parentName ?? null });
       if (!res.ok) return jsonError(res.error, 422);
       return NextResponse.json({ ok: true });
     }

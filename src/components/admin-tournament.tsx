@@ -4,7 +4,7 @@ import { Copy, Plus, Rocket } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
-import { ANSWERS, answerLabel, deadlineLabel, money, type OfferStatus, type Tally, type TournamentAnswer, type TournamentSettings } from "@/lib/tournaments-core";
+import { ANSWERS, LODGING_CHOICES, deadlineLabel, fullAnswerLabel, money, type Lodging, type OfferStatus, type Tally, type TournamentAnswer, type TournamentSettings } from "@/lib/tournaments-core";
 
 /** Admin des tournois (JP, 25 nov. 2026) : créer, régler, voir qui est intéressée, disponible, pas cette fois,
  *  sans réponse ou payée, donner le go, retirer une place. Rôle admin seulement (il y a de l'argent). */
@@ -69,7 +69,7 @@ interface Row {
   parentName: string;
   parentEmail: string;
   inRoster: boolean;
-  response: { id: string; answer: TournamentAnswer; source: string; respondedAt: string; offerStatus: OfferStatus | null; payDeadline: string | null } | null;
+  response: { id: string; answer: TournamentAnswer | null; lodging: Lodging | null; source: string; respondedAt: string; offerStatus: OfferStatus | null; payDeadline: string | null } | null;
 }
 
 type Group = "payee" | "offerte" | "disponible" | "interessee" | "pas_cette_fois" | "aucune";
@@ -190,7 +190,15 @@ export function AdminTournament(props: {
           { n: props.tally.disponible, l: "Disponibles" },
           { n: props.tally.interessee, l: "Intéressées" },
           { n: noAnswer, l: "Pas de réponse" },
-          { n: props.tally.paid, l: `Payées · ${money(props.collectedCents)}` }
+          { n: props.tally.paid, l: `Payées · ${money(props.collectedCents)}` },
+          ...(s.lodging
+            ? [
+                { n: props.tally.hotel, l: "Oui, avec hôtel" },
+                { n: props.tally.sansHotel, l: "Oui, sans hôtel" },
+                { n: props.tally.pasCetteFois, l: "Pas cette fois" },
+                { n: props.tally.disponible - props.tally.hotel - props.tally.sansHotel, l: "Oui, hôtel pas précisé" }
+              ]
+            : [])
         ].map((x) => (
           <div key={x.l} className="mda-card">
             <div className="mda-num">{x.n}</div>
@@ -240,7 +248,7 @@ export function AdminTournament(props: {
                         <td style={{ fontSize: "0.85rem", color: "var(--adm-text-2)" }}>
                           {r.response ? (
                             <>
-                              {answerLabel(r.response.answer)} · par {SOURCE[r.response.source] ?? r.response.source}, {shortDate(r.response.respondedAt)}
+                              {r.response.answer ? `${fullAnswerLabel(r.response.answer, r.response.lodging, s.lodging)} · par ${SOURCE[r.response.source] ?? r.response.source}, ${shortDate(r.response.respondedAt)}` : `Lien personnel envoyé, pas encore de réponse`}
                               {r.response.offerStatus === "offerte" && r.response.payDeadline ? <span style={{ display: "block", color: "var(--adm-text)" }}>À payer avant le {deadlineLabel(r.response.payDeadline)}</span> : null}
                               {r.response.offerStatus === "expiree" ? <span style={{ display: "block", color: "var(--adm-warn)" }}>Date limite passée : place donnée à la suivante</span> : null}
                               {r.response.offerStatus === "retiree" ? <span style={{ display: "block" }}>Place rendue</span> : null}
@@ -260,15 +268,22 @@ export function AdminTournament(props: {
                             <select
                               className="admin-input"
                               aria-label={`Réponse pour ${r.firstName}`}
-                              value={r.response?.answer ?? ""}
+                              value={r.response?.answer ? (s.lodging && r.response.answer === "disponible" && r.response.lodging ? `disponible:${r.response.lodging}` : r.response.answer) : ""}
                               disabled={!!busy}
-                              onChange={(e) => e.target.value && run("reponse", { action: "reponse", firstName: r.firstName, lastName: r.lastName, birthYear: r.birthYear, parentEmail: r.parentEmail, parentName: r.parentName, answer: e.target.value })}
+                              onChange={(e) => {
+                                const [answer, stay] = e.target.value.split(":");
+                                if (answer) run("reponse", { action: "reponse", firstName: r.firstName, lastName: r.lastName, birthYear: r.birthYear, parentEmail: r.parentEmail, parentName: r.parentName, answer, stay: stay ?? undefined });
+                              }}
                               style={{ width: "auto", minWidth: 150 }}
                             >
                               <option value="">Noter une réponse…</option>
-                              {ANSWERS.map((a) => (
-                                <option key={a.key} value={a.key}>{a.label}</option>
-                              ))}
+                              {s.lodging
+                                ? [...LODGING_CHOICES.map((c) => ({ v: c.lodging ? `${c.answer}:${c.lodging}` : c.answer, l: c.label })), { v: "interessee", l: "Intéressée, à confirmer" }].map((o) => (
+                                    <option key={o.v} value={o.v}>{o.l}</option>
+                                  ))
+                                : ANSWERS.map((a) => (
+                                    <option key={a.key} value={a.key}>{a.label}</option>
+                                  ))}
                             </select>
                           )}
                         </td>
@@ -312,6 +327,7 @@ function Settings(props: { slug: string; name: string; dates: string[]; birthYea
     teamLabel: s.teamLabel,
     birthYears: props.birthYears.join(", "),
     advancedOnly: s.advancedOnly,
+    lodging: s.lodging,
     dates: props.dates.join(", "),
     location: s.location,
     venue: s.venue ?? "",
@@ -353,6 +369,7 @@ function Settings(props: { slug: string; name: string; dates: string[]; birthYea
             teamLabel: f.teamLabel,
             birthYears: f.birthYears.split(/[\s,;]+/).filter(Boolean),
             advancedOnly: f.advancedOnly,
+            lodging: f.lodging,
             dates: f.dates.split(/[\s,;]+/).filter(Boolean),
             location: f.location,
             venue: f.venue,
@@ -372,6 +389,9 @@ function Settings(props: { slug: string; name: string; dates: string[]; birthYea
         {field("Années de naissance visées", "birthYears", { placeholder: "2015" })}
         <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "0.85rem", color: "var(--adm-text-2)" }}>
           <input type="checkbox" checked={f.advancedOnly} onChange={(e) => setF({ ...f, advancedOnly: e.target.checked })} /> Seulement le groupe avancé (AV)
+        </label>
+        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "0.85rem", color: "var(--adm-text-2)" }}>
+          <input type="checkbox" checked={f.lodging} onChange={(e) => setF({ ...f, lodging: e.target.checked })} /> Demander aux familles si elles prennent une chambre d&apos;hôtel
         </label>
         {field("Dates (AAAA-MM-JJ, séparées par des virgules)", "dates", { placeholder: "2027-02-14, 2027-02-15" })}
         {field("Ville", "location", { placeholder: "Mississauga (Ontario)" })}

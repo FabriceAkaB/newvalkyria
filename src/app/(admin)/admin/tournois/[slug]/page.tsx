@@ -28,7 +28,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       parentName: girl.parentName,
       parentEmail: girl.parentEmail,
       inRoster: true,
-      response: response ? { id: response.id, answer: response.response, source: response.source, respondedAt: response.respondedAt, offerStatus: response.offerStatus, payDeadline: response.payDeadline } : null
+      response: response ? { id: response.id, answer: response.response, lodging: response.lodging, source: response.source, respondedAt: response.respondedAt, offerStatus: response.offerStatus, payDeadline: response.payDeadline } : null
     })),
     ...data.others.map((r) => ({
       key: r.playerKey,
@@ -38,7 +38,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       parentName: r.parentName ?? "",
       parentEmail: r.parentEmail ?? "",
       inRoster: false,
-      response: { id: r.id, answer: r.response, source: r.source, respondedAt: r.respondedAt, offerStatus: r.offerStatus, payDeadline: r.payDeadline }
+      response: { id: r.id, answer: r.response, lodging: r.lodging, source: r.source, respondedAt: r.respondedAt, offerStatus: r.offerStatus, payDeadline: r.payDeadline }
     }))
   ];
   return (

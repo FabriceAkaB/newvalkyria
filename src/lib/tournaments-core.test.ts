@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { costPerPlayerCents, costRange, datesLabel, deadlineLabel, isEligible, isExpired, nextOffers, payDeadline, planGo, playerKey, progress, queue, readSettings, reminderAt, surveySaysInterested, tally, type ResponseLite } from "@/lib/tournaments-core";
+import { costPerPlayerCents, costRange, fullAnswerLabel, readLodging, datesLabel, deadlineLabel, isEligible, isExpired, nextOffers, payDeadline, planGo, playerKey, progress, queue, readSettings, reminderAt, surveySaysInterested, tally, type ResponseLite } from "@/lib/tournaments-core";
 
 const s = readSettings({ tournament: { entryFeeCents: 110000, coachFeeCents: 30000, teams: 1 } });
 const r = (id: string, response: ResponseLite["response"], at: string, offerStatus: ResponseLite["offerStatus"] = null): ResponseLite => ({ id, response, respondedAt: `2026-11-${at}T12:00:00Z`, offerStatus });
@@ -27,7 +27,22 @@ describe("coût par joueuse", () => {
 describe("réponses et minimum", () => {
   const rows = [r("a", "disponible", "20"), r("b", "interessee", "19"), r("c", "pas_cette_fois", "18"), r("d", "interessee", "21", "payee"), r("e", "disponible", "19")];
   it("compte chaque réponse", () => {
-    expect(tally(rows)).toEqual({ disponible: 2, interessee: 2, pasCetteFois: 1, offered: 0, paid: 1 });
+    expect(tally(rows)).toEqual({ disponible: 2, interessee: 2, pasCetteFois: 1, offered: 0, paid: 1, noAnswer: 0, hotel: 0, sansHotel: 0 });
+  });
+  it("hôtel et lien envoyé sans réponse (JP, 13 déc. 2026)", () => {
+    const t = tally([
+      { id: "h", response: "disponible", lodging: "hotel", respondedAt: "2026-12-13T10:00:00Z", offerStatus: null },
+      { id: "s", response: "disponible", lodging: "sans_hotel", respondedAt: "2026-12-13T10:00:00Z", offerStatus: null },
+      { id: "n", response: null, respondedAt: "2026-12-13T10:00:00Z", offerStatus: null }
+    ]);
+    expect(t).toMatchObject({ disponible: 2, hotel: 1, sansHotel: 1, noAnswer: 1, pasCetteFois: 0 });
+    // Une ligne sans réponse n'entre jamais dans la file des places.
+    expect(queue([{ id: "n", response: null, respondedAt: "2026-12-13T10:00:00Z", offerStatus: null }])).toEqual([]);
+    expect(fullAnswerLabel("disponible", "hotel", true)).toBe("Oui, avec hôtel");
+    expect(fullAnswerLabel("disponible", "sans_hotel", true)).toBe("Oui, sans hôtel");
+    expect(fullAnswerLabel("pas_cette_fois", null, true)).toBe("Pas cette fois");
+    expect(readLodging("hotel")).toBe("hotel");
+    expect(readLodging("n'importe quoi")).toBeUndefined();
   });
   it("la barre compte les disponibles et celles qui ont payé", () => {
     expect(progress(rows, 10)).toEqual({ count: 3, min: 10, pct: 30, reached: false });

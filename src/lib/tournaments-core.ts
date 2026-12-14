@@ -16,6 +16,22 @@ export const ANSWERS: { key: TournamentAnswer; label: string; hint: string }[] =
 
 export const answerLabel = (a: TournamentAnswer | null | undefined) => ANSWERS.find((x) => x.key === a)?.label ?? "Pas de réponse";
 
+/** Hôtel (JP, 13 déc. 2026, tournoi loin de la maison) : la famille dit si elle vient avec ou sans chambre d'hôtel. */
+export type Lodging = "hotel" | "sans_hotel";
+export const LODGING_CHOICES: { answer: TournamentAnswer; lodging: Lodging | null; label: string; hint: string }[] = [
+  { answer: "disponible", lodging: "hotel", label: "Oui, avec hôtel", hint: "Elle sera là et nous prenons une chambre au tarif de groupe." },
+  { answer: "disponible", lodging: "sans_hotel", label: "Oui, sans hôtel", hint: "Elle sera là, sans chambre au tarif de groupe." },
+  { answer: "pas_cette_fois", lodging: null, label: "Pas cette fois", hint: "Elle ne participera pas à ce tournoi." }
+];
+/** Valeur reçue d'un formulaire : « hotel », « sans_hotel », sinon undefined (rien à changer). */
+export const readLodging = (v: unknown): Lodging | null | undefined => (v === "hotel" || v === "sans_hotel" ? v : v === null ? null : undefined);
+export const lodgingLabel = (l: Lodging | null | undefined) => (l === "hotel" ? "avec hôtel" : l === "sans_hotel" ? "sans hôtel" : "");
+/** Libellé complet d'une réponse : « Oui, avec hôtel », « Intéressée », « Pas de réponse »… */
+export function fullAnswerLabel(a: TournamentAnswer | null | undefined, l: Lodging | null | undefined, lodgingAsked: boolean): string {
+  if (lodgingAsked && a === "disponible") return l ? `Oui, ${lodgingLabel(l)}` : "Oui";
+  return answerLabel(a);
+}
+
 export interface TournamentSettings {
   imageUrl: string | null;
   location: string;
@@ -44,6 +60,8 @@ export interface TournamentSettings {
   go: { at: string; by: string; priceCents: number; players: number; deadline: string } | null;
   /** Tournoi d'essai : seulement les joueuses de la saison de démonstration le voient, jamais les vraies familles. */
   test: boolean;
+  /** Demander à chaque famille si elle prend une chambre d'hôtel (tournoi loin de la maison). */
+  lodging: boolean;
 }
 
 const int = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : d);
@@ -69,7 +87,8 @@ export function readSettings(presentation: unknown): TournamentSettings {
     reminderHours: Math.min(240, Math.max(1, int(t.reminderHours, 48))),
     survey: t.survey?.id && t.survey?.option ? { id: String(t.survey.id), option: String(t.survey.option) } : null,
     go,
-    test: t.test === true
+    test: t.test === true,
+    lodging: t.lodging === true
   };
 }
 
@@ -91,7 +110,9 @@ export function costRange(s: TournamentSettings, minPlayers: number, maxPlayers:
 
 export interface ResponseLite {
   id: string;
-  response: TournamentAnswer;
+  /** null = lien personnel envoyé, pas encore de réponse. */
+  response: TournamentAnswer | null;
+  lodging?: Lodging | null;
   respondedAt: string;
   offerStatus: OfferStatus | null;
 }
@@ -102,14 +123,23 @@ export interface Tally {
   pasCetteFois: number;
   offered: number;
   paid: number;
+  /** Lien envoyé, pas encore de réponse. */
+  noAnswer: number;
+  /** Disponibles avec ou sans chambre d'hôtel. */
+  hotel: number;
+  sansHotel: number;
 }
 
 export function tally(rows: ResponseLite[]): Tally {
-  const t: Tally = { disponible: 0, interessee: 0, pasCetteFois: 0, offered: 0, paid: 0 };
+  const t: Tally = { disponible: 0, interessee: 0, pasCetteFois: 0, offered: 0, paid: 0, noAnswer: 0, hotel: 0, sansHotel: 0 };
   for (const r of rows) {
-    if (r.response === "disponible") t.disponible++;
-    else if (r.response === "interessee") t.interessee++;
-    else t.pasCetteFois++;
+    if (r.response === "disponible") {
+      t.disponible++;
+      if (r.lodging === "hotel") t.hotel++;
+      else if (r.lodging === "sans_hotel") t.sansHotel++;
+    } else if (r.response === "interessee") t.interessee++;
+    else if (r.response === "pas_cette_fois") t.pasCetteFois++;
+    else t.noAnswer++;
     if (r.offerStatus === "offerte") t.offered++;
     if (r.offerStatus === "payee") t.paid++;
   }
@@ -128,7 +158,7 @@ const byTime = (a: ResponseLite, b: ResponseLite) => a.respondedAt.localeCompare
 /** File pour les places : les disponibles d'abord (premières répondues d'abord), puis les intéressées.
  *  Celles qui ont dit « pas cette fois », dont la place a expiré ou a été retirée n'y sont jamais. */
 export function queue(rows: ResponseLite[]): ResponseLite[] {
-  const free = rows.filter((r) => r.offerStatus === null && r.response !== "pas_cette_fois");
+  const free = rows.filter((r) => r.offerStatus === null && r.response !== "pas_cette_fois" && r.response !== null);
   return [...free.filter((r) => r.response === "disponible").sort(byTime), ...free.filter((r) => r.response === "interessee").sort(byTime)];
 }
 
@@ -233,12 +263,14 @@ export interface TournamentView {
   priceCents: number | null;
   totalFeesCents: number;
   teams: number;
+  lodging: boolean;
 }
 
 export interface GirlAnswer {
   firstName: string;
   lastName: string;
   answer: TournamentAnswer | null;
+  lodging?: Lodging | null;
   offerStatus: OfferStatus | null;
   payDeadline: string | null;
   token: string | null;
@@ -267,6 +299,7 @@ export function toView(t: { slug: string; name: string; dates: string[]; datesLa
     costLow: t.cost.low,
     priceCents: t.settings.go ? t.settings.go.priceCents : null,
     totalFeesCents: totalFeesCents(t.settings),
-    teams: t.settings.teams
+    teams: t.settings.teams,
+    lodging: t.settings.lodging
   };
 }

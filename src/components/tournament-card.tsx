@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { ANSWERS, deadlineLabel, money, type GirlAnswer, type TournamentAnswer, type TournamentView } from "@/lib/tournaments-core";
+import { ANSWERS, LODGING_CHOICES, deadlineLabel, money, type GirlAnswer, type Lodging, type TournamentAnswer, type TournamentView } from "@/lib/tournaments-core";
 
 /** Carte d'un tournoi (JP, 25 nov. 2026), la même dans l'espace famille et sur la page à lien privé :
  *  image, nom, quand, où, équipe visée, coût par joueuse, barre « X sur le minimum », réponse de la famille,
@@ -17,6 +17,14 @@ function Cost({ t }: { t: TournamentView }) {
       <div className="tourn-cost">
         <strong>{money(t.priceCents)}</strong>
         <span>par joueuse, prix fixé au go</span>
+      </div>
+    );
+  }
+  if (!t.totalFeesCents) {
+    return (
+      <div className="tourn-cost">
+        <strong>Coût à confirmer</strong>
+        <span>l&apos;inscription de l&apos;équipe sera partagée entre les joueuses ; le prix exact vous sera donné avant toute inscription</span>
       </div>
     );
   }
@@ -88,23 +96,30 @@ function Header({ t, href }: { t: TournamentView; href?: string }) {
   );
 }
 
-function GirlRow({ girl, slug, endpoint, onChange }: { girl: GirlAnswer; slug: string; endpoint: "famille" | "lien"; onChange: (g: GirlAnswer) => void }) {
+/** Les boutons de réponse : avec le choix de l'hôtel si le tournoi le demande. */
+const choicesFor = (t: TournamentView) =>
+  t.lodging
+    ? LODGING_CHOICES.map((c) => ({ id: c.lodging ? `${c.answer}:${c.lodging}` : c.answer, answer: c.answer, lodging: c.lodging, label: c.label }))
+    : ANSWERS.map((a) => ({ id: a.key, answer: a.key, lodging: null as Lodging | null, label: a.label }));
+
+function GirlRow({ girl, t, endpoint, onChange }: { girl: GirlAnswer; t: TournamentView; endpoint: "famille" | "lien"; onChange: (g: GirlAnswer) => void }) {
+  const slug = t.slug;
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const answer = async (a: TournamentAnswer) => {
-    setBusy(a);
+  const answer = async (a: TournamentAnswer, lodging: Lodging | null, id: string) => {
+    setBusy(id);
     setError(null);
     const res = await fetch(endpoint === "famille" ? "/api/compte/tournois" : "/api/tournois", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(endpoint === "famille" ? { slug, firstName: girl.firstName, lastName: girl.lastName, answer: a } : { token: girl.token, answer: a })
+      body: JSON.stringify(endpoint === "famille" ? { slug, firstName: girl.firstName, lastName: girl.lastName, answer: a, lodging } : { token: girl.token, answer: a, lodging })
     }).catch(() => null);
     const data = await res?.json().catch(() => null);
     setBusy(null);
     if (!res?.ok) return setError(data?.error ?? "Réponse non enregistrée. Réessayez.");
-    onChange({ ...girl, answer: data.answer, offerStatus: data.offerStatus ?? null, token: data.token ?? girl.token });
+    onChange({ ...girl, answer: data.answer, lodging: data.lodging ?? null, offerStatus: data.offerStatus ?? null, token: data.token ?? girl.token });
     router.refresh(); // la barre « X sur le minimum » suit
   };
 
@@ -141,14 +156,19 @@ function GirlRow({ girl, slug, endpoint, onChange }: { girl: GirlAnswer; slug: s
             </div>
           ) : null}
           {girl.offerStatus === "expiree" ? <p className="tourn-note">La date limite est passée : sa place est allée à une autre joueuse. Répondez « Disponible » pour revenir sur la liste.</p> : null}
+          {t.lodging && girl.answer === "interessee" ? <p className="tourn-note">Au sondage, vous nous aviez dit que ça vous intéresse. Confirmez ici votre réponse.</p> : null}
           <div className="tourn-answers" role="group" aria-label={`Réponse pour ${girl.firstName}`}>
-            {ANSWERS.map((a) => (
-              <button key={a.key} type="button" data-on={girl.answer === a.key || undefined} aria-pressed={girl.answer === a.key} disabled={!!busy} onClick={() => answer(a.key)}>
-                {girl.answer === a.key ? <Check aria-hidden /> : null}
-                {busy === a.key ? "…" : a.label}
-              </button>
-            ))}
+            {choicesFor(t).map((c) => {
+              const on = girl.answer === c.answer && (!t.lodging || c.answer !== "disponible" || girl.lodging === c.lodging);
+              return (
+                <button key={c.id} type="button" data-on={on || undefined} aria-pressed={on} disabled={!!busy} onClick={() => answer(c.answer, c.lodging, c.id)}>
+                  {on ? <Check aria-hidden /> : null}
+                  {busy === c.id ? "…" : c.label}
+                </button>
+              );
+            })}
           </div>
+          {girl.answer ? <p className="tourn-note">Réponse enregistrée. Vous pouvez la changer en tout temps avec ce même lien.</p> : null}
         </>
       )}
       {error ? <p className="tourn-error" role="alert">{error}</p> : null}
@@ -170,7 +190,7 @@ export function TournamentCard({ t, girls: initial, endpoint, href, full, childr
           <div className="tourn-girls">
             <p className="tourn-ask">{t.go ? "Les places sont offertes aux familles disponibles, dans l'ordre des réponses." : "Votre réponse nous aide à décider. Rien ne vous engage avant le go."}</p>
             {girls.map((g) => (
-              <GirlRow key={`${g.firstName} ${g.lastName}`} girl={g} slug={t.slug} endpoint={endpoint} onChange={(n) => setGirls((all) => all.map((x) => (x.firstName === n.firstName && x.lastName === n.lastName ? n : x)))} />
+              <GirlRow key={`${g.firstName} ${g.lastName}`} girl={g} t={t} endpoint={endpoint} onChange={(n) => setGirls((all) => all.map((x) => (x.firstName === n.firstName && x.lastName === n.lastName ? n : x)))} />
             ))}
           </div>
         ) : null}
@@ -188,14 +208,14 @@ export function TournamentPublicAnswer({ t }: { t: TournamentView }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const send = async (a: TournamentAnswer) => {
+  const send = async (a: TournamentAnswer, lodging: Lodging | null, label: string) => {
     setBusy(true);
     setMsg(null);
-    const res = await fetch("/api/tournois", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: t.slug, firstName: first, lastName: last, parentEmail: email, answer: a }) }).catch(() => null);
+    const res = await fetch("/api/tournois", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: t.slug, firstName: first, lastName: last, parentEmail: email, answer: a, lodging }) }).catch(() => null);
     const data = await res?.json().catch(() => null);
     setBusy(false);
     if (!res?.ok) return setMsg({ ok: false, text: data?.error ?? "Réponse non enregistrée." });
-    setMsg({ ok: true, text: `Merci ! Réponse notée pour ${first.trim()} : ${ANSWERS.find((x) => x.key === a)?.label}. Au go, vous recevrez un courriel avec le lien de paiement.` });
+    setMsg({ ok: true, text: `Merci ! Réponse notée pour ${first.trim()} : ${label}. Au go, vous recevrez un courriel avec le lien de paiement.` });
   };
 
   const ready = first.trim() && last.trim() && /.+@.+\..+/.test(email.trim());
@@ -217,9 +237,9 @@ export function TournamentPublicAnswer({ t }: { t: TournamentView }) {
         </label>
       </div>
       <div className="tourn-answers" role="group" aria-label="Réponse">
-        {ANSWERS.map((a) => (
-          <button key={a.key} type="button" disabled={busy || !ready} onClick={() => send(a.key)}>
-            {a.label}
+        {choicesFor(t).map((c) => (
+          <button key={c.id} type="button" disabled={busy || !ready} onClick={() => send(c.answer, c.lodging, c.label)}>
+            {c.label}
           </button>
         ))}
       </div>
