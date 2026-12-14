@@ -24,6 +24,12 @@ export const LODGING_CHOICES: { answer: TournamentAnswer; lodging: Lodging | nul
   { answer: "pas_cette_fois", lodging: null, label: "Pas cette fois", hint: "Elle ne participera pas à ce tournoi." }
 ];
 /** Valeur reçue d'un formulaire : « hotel », « sans_hotel », sinon undefined (rien à changer). */
+/** Réponse finale par le lien personnel (JP, 14 déc. 2026) : « Pas cette fois », ou « Oui » avec ou sans hôtel.
+ *  « Intéressée » au sondage ne suffit pas : les rappels continuent tant qu'elle n'a pas choisi. */
+export function hasFinalAnswer(response: string | null | undefined, lodging: string | null | undefined): boolean {
+  return response === "pas_cette_fois" || (response === "disponible" && !!lodging);
+}
+
 export const readLodging = (v: unknown): Lodging | null | undefined => (v === "hotel" || v === "sans_hotel" ? v : v === null ? null : undefined);
 export const lodgingLabel = (l: Lodging | null | undefined) => (l === "hotel" ? "avec hôtel" : l === "sans_hotel" ? "sans hôtel" : "");
 /** Libellé complet d'une réponse : « Oui, avec hôtel », « Intéressée », « Pas de réponse »… */

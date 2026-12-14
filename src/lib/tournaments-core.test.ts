@@ -112,3 +112,15 @@ describe("joueuses visées", () => {
     expect(deadlineLabel("2026-12-03T04:59:00.000Z")).toBe("mercredi 2 décembre");
   });
 });
+
+describe("réponse finale (JP, 14 déc. 2026)", () => {
+  it("intéressée au sondage ou oui sans choix d'hôtel = rappels continuent", async () => {
+    const { hasFinalAnswer } = await import("@/lib/tournaments-core");
+    expect(hasFinalAnswer("interessee", null)).toBe(false);
+    expect(hasFinalAnswer("disponible", null)).toBe(false);
+    expect(hasFinalAnswer(null, null)).toBe(false);
+    expect(hasFinalAnswer("disponible", "hotel")).toBe(true);
+    expect(hasFinalAnswer("disponible", "sans_hotel")).toBe(true);
+    expect(hasFinalAnswer("pas_cette_fois", null)).toBe(true);
+  });
+});

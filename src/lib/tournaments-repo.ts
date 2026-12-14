@@ -26,6 +26,7 @@ import {
   surveySaysInterested,
   tally,
   yearsMatch,
+  hasFinalAnswer,
   type Lodging,
   type OfferStatus,
   type ResponseLite,
@@ -279,6 +280,8 @@ export async function setResponse(input: {
     }
     const { data, error } = await db().from("tournament_responses").update(patch).eq("id", existing.id).select("*").single();
     if (error) return { ok: false, error: error.message };
+    // Réponse finale : ses rappels « pas encore de réponse » ne partiront pas.
+    if (hasFinalAnswer((data as any)?.response, (data as any)?.lodging)) await db().from("scheduled_emails").update({ status: "annule" }).like("ref", `tournoi-relance:${existing.id}:%`).eq("status", "en_attente");
     if (patch.offer_status === "retiree") {
       await cancelReminder(existing.id);
       await fillFreedPlaces(input.slug);
