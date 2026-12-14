@@ -16,7 +16,7 @@ function Cost({ t }: { t: TournamentView }) {
     return (
       <div className="tourn-cost">
         <strong>{money(t.priceCents)}</strong>
-        <span>par joueuse, prix fixé au go</span>
+        <span>{t.go ? "par joueuse, prix fixé au go" : "par joueuse : inscription au tournoi"}</span>
       </div>
     );
   }

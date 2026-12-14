@@ -179,7 +179,9 @@ export function AdminTournament(props: {
         <p className="mda-sub" style={{ margin: 0 }}>
           {go
             ? `Prix fixé au go : ${money(go.priceCents)} par joueuse (${go.players} place${go.players > 1 ? "s" : ""} offerte${go.players > 1 ? "s" : ""}). Chaque famille a jusqu'au ${deadlineLabel(go.deadline)} ; une place non payée passe à la suivante toute seule.`
-            : fees
+            : s.playerPriceCents
+              ? `Prix annoncé aux familles : ${money(s.playerPriceCents)} par joueuse. Au go, ${props.goPreview.players} lien${props.goPreview.players > 1 ? "s" : ""} de paiement à ce prix.`
+              : fees
               ? `Au go maintenant : ${props.goPreview.players} lien${props.goPreview.players > 1 ? "s" : ""} à ${money(props.goPreview.priceCents)} = (${money(s.entryFeeCents)} d'inscription + ${money(s.coachFeeCents)} de coach)${s.teams > 1 ? ` × ${s.teams} équipes` : ""} ÷ ${props.goPreview.players || "?"} joueuse${props.goPreview.players > 1 ? "s" : ""}.`
               : "Indique le prix d'inscription du tournoi et le salaire du coach dans les réglages pour calculer le coût par joueuse."}
         </p>
@@ -336,6 +338,7 @@ function Settings(props: { slug: string; name: string; dates: string[]; birthYea
     imageUrl: s.imageUrl ?? "",
     info: s.info,
     entryFee: dollars(s.entryFeeCents),
+    playerPrice: s.playerPriceCents ? dollars(s.playerPriceCents) : "",
     coachFee: dollars(s.coachFeeCents),
     teams: String(s.teams),
     min: String(props.minPlayers),
@@ -377,7 +380,7 @@ function Settings(props: { slug: string; name: string; dates: string[]; birthYea
             organizerUrl: f.organizerUrl,
             imageUrl: f.imageUrl,
             info: f.info,
-            ...(locked ? {} : { entryFeeCents: cents(f.entryFee), coachFeeCents: cents(f.coachFee), teams: Number(f.teams) || 1, minPlayers: Number(f.min) || 1 }),
+            ...(locked ? {} : { entryFeeCents: cents(f.entryFee), coachFeeCents: cents(f.coachFee), teams: Number(f.teams) || 1, minPlayers: Number(f.min) || 1, playerPriceCents: f.playerPrice.trim() ? cents(f.playerPrice) : null }),
             maxPlayers: Number(f.max) || undefined,
             payDays: Number(f.payDays) || 7,
             survey: f.surveyId.trim() && f.surveyOption.trim() ? { id: f.surveyId.trim(), option: f.surveyOption.trim() } : null
@@ -401,6 +404,7 @@ function Settings(props: { slug: string; name: string; dates: string[]; birthYea
         {field("Image (adresse d'une photo)", "imageUrl", { placeholder: "https://…", wide: true })}
         {field("Informations pour les familles", "info", { area: true, wide: true, placeholder: "Format, nombre de matchs garantis, hébergement, transport…" })}
         {field("Inscription d'une équipe ($, taxes incluses)", "entryFee", { type: "number", disabled: locked })}
+        {field("Prix par joueuse annoncé ($, vide = calculé)", "playerPrice", { type: "number", disabled: locked })}
         {field("Salaire du coach par équipe ($)", "coachFee", { type: "number", disabled: locked })}
         {field("Nombre d'équipes", "teams", { type: "number", disabled: locked })}
         {field("Minimum de joueuses", "min", { type: "number", disabled: locked })}

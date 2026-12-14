@@ -43,6 +43,8 @@ describe("réponses et minimum", () => {
     expect(fullAnswerLabel("pas_cette_fois", null, true)).toBe("Pas cette fois");
     expect(readLodging("hotel")).toBe("hotel");
     expect(readLodging("n'importe quoi")).toBeUndefined();
+    // Prix annoncé aux familles (75 $ à l'Easter Cup) : il remplace le calcul frais ÷ joueuses.
+    expect(costPerPlayerCents({ entryFeeCents: 100000, coachFeeCents: 0, teams: 1, playerPriceCents: 7500 }, 3)).toBe(7500);
   });
   it("la barre compte les disponibles et celles qui ont payé", () => {
     expect(progress(rows, 10)).toEqual({ count: 3, min: 10, pct: 30, reached: false });

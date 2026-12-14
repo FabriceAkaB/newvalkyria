@@ -62,6 +62,8 @@ export interface TournamentSettings {
   test: boolean;
   /** Demander à chaque famille si elle prend une chambre d'hôtel (tournoi loin de la maison). */
   lodging: boolean;
+  /** Prix par joueuse annoncé aux familles (ex. 75 $ pour l'Easter Cup) : remplace le calcul frais ÷ joueuses. */
+  playerPriceCents: number | null;
 }
 
 const int = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : d);
@@ -88,15 +90,19 @@ export function readSettings(presentation: unknown): TournamentSettings {
     survey: t.survey?.id && t.survey?.option ? { id: String(t.survey.id), option: String(t.survey.option) } : null,
     go,
     test: t.test === true,
-    lodging: t.lodging === true
+    lodging: t.lodging === true,
+    playerPriceCents: int(t.playerPriceCents) || null
   };
 }
 
 /** Frais de toutes les équipes : inscription + coach, par équipe. */
-export const totalFeesCents = (s: Pick<TournamentSettings, "entryFeeCents" | "coachFeeCents" | "teams">) => (s.entryFeeCents + s.coachFeeCents) * Math.max(1, s.teams);
+type FeeSettings = Pick<TournamentSettings, "entryFeeCents" | "coachFeeCents" | "teams"> & { playerPriceCents?: number | null };
+
+export const totalFeesCents = (s: FeeSettings) => (s.entryFeeCents + s.coachFeeCents) * Math.max(1, s.teams);
 
 /** Part de chaque joueuse, arrondie au dollar supérieur (la somme couvre toujours les frais). */
-export function costPerPlayerCents(s: Pick<TournamentSettings, "entryFeeCents" | "coachFeeCents" | "teams">, players: number): number | null {
+export function costPerPlayerCents(s: FeeSettings, players: number): number | null {
+  if (s.playerPriceCents) return s.playerPriceCents;
   if (!Number.isFinite(players) || players <= 0) return null;
   const total = totalFeesCents(s);
   if (total <= 0) return 0;
@@ -297,7 +303,7 @@ export function toView(t: { slug: string; name: string; dates: string[]; datesLa
     go: !!t.settings.go,
     costHigh: t.cost.high,
     costLow: t.cost.low,
-    priceCents: t.settings.go ? t.settings.go.priceCents : null,
+    priceCents: t.settings.go ? t.settings.go.priceCents : t.settings.playerPriceCents,
     totalFeesCents: totalFeesCents(t.settings),
     teams: t.settings.teams,
     lodging: t.settings.lodging

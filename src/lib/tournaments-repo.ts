@@ -700,6 +700,7 @@ export interface TournamentInput {
   survey?: { id: string; option: string } | null;
   published?: boolean;
   lodging?: boolean;
+  playerPriceCents?: number | null;
 }
 
 export async function createTournament(input: TournamentInput): Promise<string> {
@@ -749,6 +750,7 @@ export async function updateTournament(slug: string, input: Partial<TournamentIn
   set("payDays", n(input.payDays));
   if (typeof input.advancedOnly === "boolean") next.advancedOnly = input.advancedOnly;
   if (typeof input.lodging === "boolean") next.lodging = input.lodging;
+  if (input.playerPriceCents !== undefined) next.playerPriceCents = n(input.playerPriceCents) || null;
   if (input.survey !== undefined) next.survey = input.survey && input.survey.id && input.survey.option ? input.survey : null;
   const row: Record<string, unknown> = { presentation: { ...found.tournament.presentation, tournament: next }, updated_at: new Date().toISOString() };
   if (input.name?.trim()) row.name = input.name.trim().slice(0, 120);
