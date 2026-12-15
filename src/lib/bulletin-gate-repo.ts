@@ -2,7 +2,7 @@ import { exactEmail } from "@/lib/parent-password";
 import { createHash, randomBytes } from "node:crypto";
 
 import { GATE_INTRO, GATE_QUESTIONS, gateKey, gateTitle, hasEarlyAccess, isGoogleReviewUrl } from "@/lib/bulletin-gate";
-import { periodRange, seasonDates, type BulletinPeriod } from "@/lib/bulletin-report";
+import { parseHeldBulletins, HELD_BULLETINS_KEY, periodRange, seasonDates, type BulletinPeriod } from "@/lib/bulletin-report";
 import { CLUB_ID } from "@/lib/club";
 import { REVIEW_CAMPAIGN } from "@/lib/google-review";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -29,6 +29,11 @@ function parseJson(v: string | null): unknown {
   } catch {
     return null;
   }
+}
+
+/** Les bulletins que JP garde fermés aux familles (réglage « bulletins_retenus »). */
+export async function getHeldBulletins(): Promise<BulletinPeriod[]> {
+  return parseHeldBulletins(await readSetting(HELD_BULLETINS_KEY));
 }
 
 /** Ce compte voit-il les bulletins avant leur date de remise (comptes de test) ? */

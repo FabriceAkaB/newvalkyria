@@ -2,6 +2,7 @@ import { bulletinReadiness, checkFamilyComment, currentPeriod, isReleased, perio
 import { getPlayerAttendanceHistory, getPlayerEvaluations, getPlayerObjectives } from "@/lib/coach-portal-repo";
 import type { BulletinMatch } from "@/lib/match-game";
 import { getPlayerMatches } from "@/lib/match-game-repo";
+import { getHeldBulletins } from "@/lib/bulletin-gate-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Les données d'un bulletin de progression (mi-saison ou fin de saison) pour une inscription. Règles : bulletin-report.ts. */
@@ -71,6 +72,8 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
     opts.audience === "parent" ? { ...m, coaches: m.coaches.map((c) => ({ ...c, comment: null })) } : m
   );
   const readiness = bulletinReadiness(summary.evaluated);
+  // Bulletin retenu par JP : fermé aux familles même après sa date (les comptes de test le voient quand même).
+  const held = opts.audience === "parent" && (await getHeldBulletins().catch(() => [] as BulletinPeriod[])).includes(period);
   const report: BulletinReportData = {
     registrationId,
     player: {
@@ -90,7 +93,7 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
       .filter((c) => c.period === period)
       .map((c) => ({ coachId: c.coach_id ?? null, author: c.author, text: c.body, date: day(c.updated_at) })),
     // Compte de test : voit le bulletin avant sa date, mais jamais sans ses 4 pratiques évaluées.
-    released: isReleased(range, opts.audience, readiness.ready) || (!!opts.earlyAccess && readiness.ready),
+    released: (isReleased(range, opts.audience, readiness.ready) && !held) || (!!opts.earlyAccess && readiness.ready),
     readiness,
     matches,
     audience: opts.audience,

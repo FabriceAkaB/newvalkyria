@@ -158,6 +158,22 @@ export function isReleased(range: PeriodRange, audience: "equipe" | "parent", re
   return audience === "equipe" || (!range.provisional && ready);
 }
 
+/** Bulletins retenus par JP (JP, 15 déc. 2026 : « bloque les bulletins, dis-moi quand tu les rends disponibles ») :
+ *  réglage `app_settings` « bulletins_retenus », liste JSON des périodes gardées fermées aux familles même après leur date
+ *  (ex. ["mi-saison"]). Retirer la période de la liste = le bulletin est remis (derrière le sondage, comme prévu). */
+export const HELD_BULLETINS_KEY = "bulletins_retenus";
+export function parseHeldBulletins(value: unknown): BulletinPeriod[] {
+  let v: unknown = value;
+  if (typeof v === "string") {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return [];
+    }
+  }
+  return Array.isArray(v) ? (v.filter((x) => x === "mi-saison" || x === "fin-saison") as BulletinPeriod[]) : [];
+}
+
 export const FAMILY_COMMENT_MIN = 40;
 export const FAMILY_COMMENT_MAX = 1200;
 

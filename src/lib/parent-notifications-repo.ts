@@ -1,4 +1,5 @@
 import { evaluatedPractices, periodRange, type BulletinPeriod } from "@/lib/bulletin-report";
+import { getHeldBulletins } from "@/lib/bulletin-gate-repo";
 import { CLUB_ID } from "@/lib/club";
 import { env } from "@/lib/env";
 import {
@@ -122,7 +123,8 @@ async function collectNews(today: string): Promise<NewsItem[]> {
       };
       return { "mi-saison": of("mi-saison"), "fin-saison": of("fin-saison") };
     };
-    items.push(...bulletinNews(((regs ?? []) as any[]).map((r) => ({ registrationId: r.id, firstName: first(r.player_first_name), seasonId: r.season_id ?? null, hasActivity: active.has(r.id), evaluated: evaluated(r) })), today));
+    const held = await getHeldBulletins().catch(() => [] as BulletinPeriod[]);
+    items.push(...bulletinNews(((regs ?? []) as any[]).map((r) => ({ registrationId: r.id, firstName: first(r.player_first_name), seasonId: r.season_id ?? null, hasActivity: active.has(r.id), evaluated: evaluated(r) })), today).filter((n) => !held.some((p) => n.key.endsWith(`:${p}`))));
   }
   return items.filter((i) => i.firstName);
 }
