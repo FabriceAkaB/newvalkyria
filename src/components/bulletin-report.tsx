@@ -252,7 +252,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
           <ul className="nvb-words">
             {data.familyComments.map((c, i) => (
               <li key={i}>
-                <p>« {c.text} »</p>
+                <p style={{ whiteSpace: "pre-line" }}>« {c.text} »</p>
                 <span className="nvb-small">{c.author} · {fr(c.date)}</span>
               </li>
             ))}
