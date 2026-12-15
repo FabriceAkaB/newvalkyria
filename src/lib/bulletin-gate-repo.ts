@@ -2,7 +2,7 @@ import { exactEmail } from "@/lib/parent-password";
 import { createHash, randomBytes } from "node:crypto";
 
 import { GATE_INTRO, GATE_QUESTIONS, gateKey, gateTitle, hasEarlyAccess, isGoogleReviewUrl } from "@/lib/bulletin-gate";
-import { parseHeldBulletins, HELD_BULLETINS_KEY, periodRange, seasonDates, type BulletinPeriod } from "@/lib/bulletin-report";
+import { bulletinKey, CONFIRMED_BULLETINS_KEY, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins, HELD_BULLETINS_KEY, periodRange, seasonDates, type BulletinPeriod } from "@/lib/bulletin-report";
 import { CLUB_ID } from "@/lib/club";
 import { REVIEW_CAMPAIGN } from "@/lib/google-review";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -34,6 +34,27 @@ function parseJson(v: string | null): unknown {
 /** Les bulletins que JP garde fermés aux familles (réglage « bulletins_retenus »). */
 export async function getHeldBulletins(): Promise<BulletinPeriod[]> {
   return parseHeldBulletins(await readSetting(HELD_BULLETINS_KEY));
+}
+
+/** Les bulletins déjà confirmés un par un par JP (« registrationId:période »). */
+export async function getConfirmedBulletins(): Promise<Set<string>> {
+  return parseConfirmedBulletins(await readSetting(CONFIRMED_BULLETINS_KEY));
+}
+
+/** Ce bulletin est-il encore retenu pour sa famille ? */
+export async function isBulletinHeld(registrationId: string, period: BulletinPeriod): Promise<boolean> {
+  const [held, confirmed] = await Promise.all([getHeldBulletins(), getConfirmedBulletins()]);
+  return isHeldForFamily(held, confirmed, registrationId, period);
+}
+
+/** JP confirme (ou retire) un bulletin : il est remis à sa famille malgré la retenue de sa période. */
+export async function setBulletinConfirmed(registrationId: string, period: BulletinPeriod, confirmed: boolean): Promise<void> {
+  const set = await getConfirmedBulletins();
+  const key = bulletinKey(registrationId, period);
+  if (confirmed) set.add(key);
+  else set.delete(key);
+  const { error } = await db().from("app_settings").upsert({ club_id: CLUB_ID, key: CONFIRMED_BULLETINS_KEY, value: JSON.stringify([...set]) }, { onConflict: "club_id,key" });
+  if (error) throw new Error(error.message);
 }
 
 /** Ce compte voit-il les bulletins avant leur date de remise (comptes de test) ? */

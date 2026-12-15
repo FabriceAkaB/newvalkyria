@@ -174,6 +174,27 @@ export function parseHeldBulletins(value: unknown): BulletinPeriod[] {
   return Array.isArray(v) ? (v.filter((x) => x === "mi-saison" || x === "fin-saison") as BulletinPeriod[]) : [];
 }
 
+/** Bulletins confirmés un par un par JP (JP, 15 déc. 2026 : « je dois les confirmer individuellement et pouvoir y
+ *  rajouter les derniers détails ») : réglage « bulletins_confirmes », liste JSON de `registrationId:période`. Un
+ *  bulletin retenu mais confirmé est remis à sa famille (derrière le sondage de 2 minutes). */
+export const CONFIRMED_BULLETINS_KEY = "bulletins_confirmes";
+export const bulletinKey = (registrationId: string, period: BulletinPeriod) => `${registrationId}:${period}`;
+export function parseConfirmedBulletins(value: unknown): Set<string> {
+  let v: unknown = value;
+  if (typeof v === "string") {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      return new Set();
+    }
+  }
+  return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && /:(mi-saison|fin-saison)$/.test(x)) : []);
+}
+/** Retenu pour la famille : la période est retenue par JP et ce bulletin-là n'est pas encore confirmé. */
+export function isHeldForFamily(held: BulletinPeriod[], confirmed: Set<string>, registrationId: string, period: BulletinPeriod): boolean {
+  return held.includes(period) && !confirmed.has(bulletinKey(registrationId, period));
+}
+
 export const FAMILY_COMMENT_MIN = 40;
 export const FAMILY_COMMENT_MAX = 1200;
 

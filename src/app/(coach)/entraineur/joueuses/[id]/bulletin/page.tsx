@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 
 import { BulletinReport } from "@/components/bulletin-report";
 import { CoachBulletinComment } from "@/components/coach-bulletin-comment";
+import { CoachBulletinConfirm } from "@/components/coach-bulletin-confirm";
+import { getAdminCoachId } from "@/lib/admin-my-practices";
+import { bulletinKey, type BulletinPeriod } from "@/lib/bulletin-report";
+import { getConfirmedBulletins, getHeldBulletins } from "@/lib/bulletin-gate-repo";
 import { getBulletinReport } from "@/lib/bulletin-repo";
 import { CoachTopbar } from "@/components/coach-topbar";
 import { requireCoach } from "@/lib/coach-auth";
@@ -22,6 +26,11 @@ export default async function CoachBulletinPage({ params, searchParams }: { para
 
   const [coach, data] = await Promise.all([getCoach(coachId), getBulletinReport(id, { period, audience: "equipe" })]);
   if (!data) notFound();
+  // JP seulement : un bulletin retenu se confirme un par un (JP, 15 déc. 2026).
+  const isJp = coachId === (await getAdminCoachId().catch(() => null));
+  const held: BulletinPeriod[] = isJp ? await getHeldBulletins().catch(() => []) : [];
+  const confirmedSet = isJp ? await getConfirmedBulletins().catch(() => new Set<string>()) : new Set<string>();
+  const showConfirm = isJp && held.includes(data.range.period) && !data.range.provisional;
 
   return (
     <>
@@ -31,6 +40,16 @@ export default async function CoachBulletinPage({ params, searchParams }: { para
           <Link href={`/entraineur/joueuses/${id}`} className="admin-btn-ghost" style={{ textDecoration: "none", display: "inline-block", marginBottom: "1rem" }}>
             ← Dossier de la joueuse
           </Link>
+          {showConfirm ? (
+            <CoachBulletinConfirm
+              key={`c-${data.range.period}`}
+              registrationId={id}
+              period={data.range.period}
+              firstName={data.player.firstName}
+              confirmed={confirmedSet.has(bulletinKey(id, data.range.period))}
+              ready={data.readiness.ready}
+            />
+          ) : null}
           {/* Les assistants lisent le bulletin ; seuls les coachs qui remplissent les rapports écrivent le mot pour la famille. */}
           {hasReportHour(coach?.role) ? (
             <CoachBulletinComment
