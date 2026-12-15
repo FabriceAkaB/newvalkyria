@@ -71,7 +71,7 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
   const matches = (await getPlayerMatches(registrationId, range.from, range.to).catch(() => [])).map((m) =>
     opts.audience === "parent" ? { ...m, coaches: m.coaches.map((c) => ({ ...c, comment: null })) } : m
   );
-  const readiness = bulletinReadiness(summary.evaluated);
+  const readiness = bulletinReadiness(summary.evaluated, summary.attendance.present);
   // Bulletin retenu par JP : fermé aux familles même après sa date (les comptes de test le voient quand même).
   const held = opts.audience === "parent" && (await isBulletinHeld(registrationId, period).catch(() => false));
   const report: BulletinReportData = {

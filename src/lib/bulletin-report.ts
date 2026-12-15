@@ -147,7 +147,20 @@ export function evaluatedPractices(evaluations: EvalRow[], from: string, to: str
 }
 
 /** Le bulletin peut-il être produit ? Sinon : « Pas encore assez de pratiques évaluées : X sur 4 ». */
-export function bulletinReadiness(evaluated: number): { ready: boolean; count: number; min: number; message: string | null } {
+/** Règle du 15 déc. 2026 (JP) : « tout ce qui nous a rejoint depuis moins de 6 pratiques, on n'a pas de bulletin pour
+ *  eux ». Avec les présences connues, un bulletin se produit dès 6 pratiques présentes et au moins une pratique évaluée. */
+export const MIN_PRESENT_PRACTICES = 6;
+
+export function bulletinReadiness(evaluated: number, present?: number): { ready: boolean; count: number; min: number; message: string | null } {
+  if (typeof present === "number") {
+    const ready = present >= MIN_PRESENT_PRACTICES && evaluated >= 1;
+    const message = ready
+      ? null
+      : present < MIN_PRESENT_PRACTICES
+        ? `Pas de bulletin cette fois : ${present} pratique${present > 1 ? "s" : ""} sur ${MIN_PRESENT_PRACTICES} (arrivée récente)`
+        : "Aucune pratique évaluée pour l'instant";
+    return { ready, count: present, min: MIN_PRESENT_PRACTICES, message };
+  }
   const ready = evaluated >= MIN_EVALUATED_PRACTICES;
   return { ready, count: evaluated, min: MIN_EVALUATED_PRACTICES, message: ready ? null : `Pas encore assez de pratiques évaluées : ${evaluated} sur ${MIN_EVALUATED_PRACTICES}` };
 }

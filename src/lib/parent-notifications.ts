@@ -4,7 +4,7 @@
  *  annoncée qu'une fois par adresse (table `parent_notices`). Règles pures, testées (parent-notifications.test.ts) ;
  *  lecture de la base et envoi : parent-notifications-repo.ts. */
 
-import { MIN_EVALUATED_PRACTICES, periodRange, type BulletinPeriod } from "@/lib/bulletin-report";
+import { periodRange, type BulletinPeriod } from "@/lib/bulletin-report";
 import { championLabel, type ChampionKind } from "@/lib/player-points";
 
 export type NewsKind = "bulletin" | "video" | "champion";
@@ -56,7 +56,8 @@ export function bulletinNews(regs: { registrationId: string; firstName: string; 
     for (const period of ["mi-saison", "fin-saison"] as BulletinPeriod[]) {
       const range = periodRange(r.seasonId, period, today);
       if (range.provisional || !recent(range.to, today)) continue;
-      if ((r.evaluated?.[period] ?? 0) < MIN_EVALUATED_PRACTICES) continue;
+      // Bulletin retenu puis confirmé un par un par JP (15 déc. 2026) : au moins une pratique évaluée suffit à l'avis.
+      if ((r.evaluated?.[period] ?? 0) < 1) continue;
       out.push({
         key: `bulletin:${r.registrationId}:${period}`,
         kind: "bulletin",

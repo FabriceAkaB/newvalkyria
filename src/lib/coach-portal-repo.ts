@@ -637,7 +637,7 @@ export async function getBulletinData(registrationId: string, audience: "equipe"
   return {
     player,
     attendanceCounts,
-    readiness: { ...bulletinReadiness(evaluated), label: range.label },
+    readiness: { ...bulletinReadiness(evaluated, attendanceCounts.present + attendanceCounts.late + attendanceCounts.left_early), label: range.label },
     totalActivities: attendance.length,
     criteriaAverages,
     trends,

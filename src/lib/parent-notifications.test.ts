@@ -16,8 +16,8 @@ describe("avis aux parents", () => {
     const regs = [
       { registrationId: "r1", firstName: "Justine", seasonId: "automne-hiver-2026", hasActivity: true, evaluated: { "mi-saison": 4, "fin-saison": 9 } },
       { registrationId: "r2", firstName: "Léa", seasonId: "automne-hiver-2026", hasActivity: false, evaluated: { "mi-saison": 6, "fin-saison": 6 } },
-      // Moins de 4 pratiques évaluées : le bulletin n'est pas remis, donc pas annoncé (JP, 26 nov. 2026).
-      { registrationId: "r3", firstName: "Maya", seasonId: "automne-hiver-2026", hasActivity: true, evaluated: { "mi-saison": 3 } }
+      // Aucune pratique évaluée : pas de bulletin, donc pas annoncé (le reste passe par la confirmation de JP, 15 déc. 2026).
+      { registrationId: "r3", firstName: "Maya", seasonId: "automne-hiver-2026", hasActivity: true, evaluated: { "mi-saison": 0 } }
     ];
     expect(bulletinNews(regs, "2026-12-14")).toEqual([]);
     const at = bulletinNews(regs, "2026-12-15");
