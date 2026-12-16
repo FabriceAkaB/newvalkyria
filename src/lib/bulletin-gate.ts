@@ -48,6 +48,13 @@ export const GATE_PROJECTS = ["Camp de jour d'été", "Valkyria Été", "Tournoi
  *  par semaine : lundi Rosemère, mardi Saint-Jérôme ou dimanche matin Rosemère), le parrainage d'été (`docs/strategie/offre-parrainage-ete-2027.md`) et le portrait de la
  *  famille. Aucune question pour se faire mousser. La demande de rencontre n'est plus ici : elle est en haut et en bas
  *  du bulletin (`BulletinMeetingCard`). */
+/** Les plages de l'été 2027 proposées dans le sondage (JP, 16 déc. 2026). */
+export const ETE_PLAGES = {
+  lundi: "Le lundi à Rosemère, de 18 h à 20 h 55",
+  mardi: "Le mardi à Saint-Jérôme, de 18 h à 20 h 55",
+  dimanche: "Le dimanche matin à Rosemère, de 9 h à 12 h (comme l'été passé)"
+} as const;
+
 export const GATE_QUESTIONS: SurveyQuestion[] = [
   { id: GATE_IDS.recommend, type: "note10", role: "recommandation", required: true, label: "Sur 10, recommanderiez-vous New Valkyria à une autre famille ?", help: "0 = pas du tout, 10 = sans hésiter" },
   { id: "sat_terrain", type: "echelle5", required: true, label: "Votre satisfaction sur le terrain : la qualité de l'entraînement (exercices, technique, encadrement des éducateurs)." },
@@ -61,7 +68,7 @@ export const GATE_QUESTIONS: SurveyQuestion[] = [
     type: "choix_multiple",
     label: "Cet été, nous offrirons une pratique par semaine. Laquelle conviendrait à votre fille ?",
     help: "Plusieurs choix possibles.",
-    options: ["Le lundi à Rosemère", "Le mardi à Saint-Jérôme", "Le dimanche matin à Rosemère (comme l'été passé)", "Aucune de ces options"]
+    options: [ETE_PLAGES.lundi, ETE_PLAGES.mardi, ETE_PLAGES.dimanche, "Aucune de ces options"]
   },
   // Portrait de la famille (JP, 10 déc. 2026) : demandé ici, aux familles membres, jamais dans les formulaires d'inscription.
   { id: "famille_enfants", type: "choix", label: "Combien d'enfants avez-vous ?", options: ["1", "2", "3", "4", "5 et plus"] },

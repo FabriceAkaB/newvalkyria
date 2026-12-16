@@ -99,7 +99,7 @@ export function ShopPickupChoice({
             {delivery ? (
               <div style={{ display: "grid", gap: 8 }}>
                 <input style={input} placeholder="Numéro et rue (ex. 12, rue des Érables)" autoComplete="street-address" value={addr.address} onChange={(e) => setAddr({ ...addr, address: e.target.value })} />
-                <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 8 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "3fr 2fr", gap: 8 }}>
                   <input style={input} placeholder="Ville" autoComplete="address-level2" value={addr.city} onChange={(e) => setAddr({ ...addr, city: e.target.value })} />
                   <input style={input} placeholder="Code postal" autoComplete="postal-code" value={addr.postalCode} onChange={(e) => setAddr({ ...addr, postalCode: e.target.value })} />
                 </div>
