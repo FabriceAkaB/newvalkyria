@@ -11,7 +11,7 @@ import { BulletinTabs } from "@/components/bulletin-tabs";
 
 import { lateBulletinMessage, LEVELS, levelOf, parseFamilyComment, shownWellbeing } from "@/lib/bulletin-report";
 import type { BulletinReportData } from "@/lib/bulletin-repo";
-import { AGE_DOMAIN_TITLE, ageBandFor, ageStanding, birthYearOf, FFF_SOURCE, STANDING_TEXT, type AgeBand } from "@/lib/fff-age-reference";
+import { AGE_DOMAIN_TITLE, ageBandFor, ageStanding, FFF_SOURCE, playerBirthYear, STANDING_TEXT, type AgeBand } from "@/lib/fff-age-reference";
 
 /** Le bulletin de progression d'une joueuse (mi-saison ou fin de saison), au style New Valkyria : bande violette,
  *  titres Oswald, évaluation globale dans un écusson, barres qui se remplissent jusqu'à la note (échelle corail →
@@ -142,7 +142,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
   const { player, summary: s, range } = data;
   const level = levelOf(s.global);
   const name = player.firstName || "votre fille";
-  const band = ageBandFor(birthYearOf(player.dob));
+  const band = ageBandFor(playerBirthYear(player.dob, player.category));
   const on10 = (v: number) => 1 + ((v - 1) / 9) * 4; // une note sur 10 ramenée sur l'échelle 1 à 5
   const comments = data.familyComments.map((c) => parseFamilyComment(c.text));
   const plan = comments.find((p) => p.work.length || p.keep.length) ?? null;

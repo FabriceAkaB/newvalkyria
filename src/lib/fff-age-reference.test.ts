@@ -21,3 +21,12 @@ describe("référence FFF par âge (JP, 16 déc. 2026)", () => {
     for (const b of AGE_BANDS) for (const k of ["jeu", "technique", "mental", "physique"] as const) expect(b.skills[k].length).toBeGreaterThan(0);
   });
 });
+
+describe("année de naissance de secours", () => {
+  it("prend la catégorie quand la date manque ou est impossible", async () => {
+    const { playerBirthYear } = await import("@/lib/fff-age-reference");
+    expect(playerBirthYear("2026-08-26", "2015")).toBe(2015);
+    expect(playerBirthYear(null, "2014-2013")).toBe(2014);
+    expect(playerBirthYear("2016-03-01", "2016-2017")).toBe(2016);
+  });
+});

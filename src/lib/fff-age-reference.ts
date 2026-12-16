@@ -179,6 +179,8 @@ export const AGE_BANDS: AgeBand[] = [
 export function ageBandFor(birthYear: number | null | undefined, seasonEndYear = 2027): AgeBand | null {
   if (!birthYear || !Number.isFinite(birthYear)) return null;
   const u = seasonEndYear - birthYear;
+  // Date de naissance mal saisie (ex. 2026) : pas de comparaison plutôt qu'une fausse.
+  if (u < 6 || u > 17) return null;
   if (u <= 9) return AGE_BANDS[0];
   if (u <= 11) return AGE_BANDS[1];
   return AGE_BANDS[2];
@@ -218,3 +220,12 @@ export const AGE_DOMAIN_TITLE: Record<AgeDomain, string> = {
   physique: "Son corps",
   mental: "Sa tête et son cœur"
 };
+
+/** L'année de naissance à utiliser : celle de la date de naissance si elle est plausible, sinon celle de sa catégorie
+ *  (« 2015 », « 2014-2013 » : la plus récente). Certaines fiches n'ont pas de date ou une date mal saisie. */
+export function playerBirthYear(dob: string | null | undefined, category: string | null | undefined, seasonEndYear = 2027): number | null {
+  const y = birthYearOf(dob);
+  if (y && seasonEndYear - y >= 6 && seasonEndYear - y <= 17) return y;
+  const years = (String(category ?? "").match(/\d{4}/g) ?? []).map(Number);
+  return years.length ? Math.max(...years) : null;
+}
