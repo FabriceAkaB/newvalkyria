@@ -250,7 +250,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
       {data.matches?.length ? (
         <section className="nvb-sec">
           <h3 className="nvb-h">En match</h3>
-          <p className="nvb-small">Temps de jeu noté pendant le match et évaluation des éducateurs sur le banc.</p>
+          <p className="nvb-small">Temps de jeu noté pendant le match et le rapport de nos éducatrices.</p>
           <ul className="nvb-obj">
             {data.matches.map((m) => (
               <li key={m.activityId}>
@@ -262,17 +262,21 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
                   {m.positions.length ? ` · ${m.positions.join(", ")}` : ""}
                   {m.scoreOn10 !== null ? ` · note ${num(m.scoreOn10)}/10` : ""}
                 </span>
-                {m.coaches
-                  .filter((c) => c.strengths || c.toImprove || c.comment)
-                  .map((c, i) => (
-                    <p key={i} className="nvb-small" style={{ margin: "4px 0 0" }}>
-                      {/* Parents : le rapport du match sans le nom de l'éducateur (JP, 15 déc. 2026). */}
-                      {data.audience === "parent" ? "" : `${c.coach} : `}
-                      {c.strengths ? `Points forts : ${c.strengths}` : ""}
-                      {c.toImprove ? `${c.strengths ? " · " : ""}À travailler : ${c.toImprove}` : ""}
-                      {c.comment ? ` · note interne « ${c.comment} »` : ""}
-                    </p>
-                  ))}
+                {(() => {
+                  /* Un seul rapport par match, celui de l'équipe : les rapports des éducateurs fusionnés, jamais un nom, pour tout le monde (JP, 15 déc. 2026). */
+                  const join = (k: "strengths" | "toImprove" | "comment") => m.coaches.map((c) => c[k]?.trim()).filter(Boolean).join(" ");
+                  const strengths = join("strengths");
+                  const toImprove = join("toImprove");
+                  const internal = join("comment");
+                  if (!strengths && !toImprove && !internal) return null;
+                  return (
+                    <>
+                      {strengths ? <p className="nvb-small" style={{ margin: "4px 0 0" }}>Points forts : {strengths}</p> : null}
+                      {toImprove ? <p className="nvb-small" style={{ margin: "4px 0 0" }}>À travailler : {toImprove}</p> : null}
+                      {internal && data.audience !== "parent" ? <p className="nvb-small" style={{ margin: "4px 0 0" }}>Note interne : « {internal} »</p> : null}
+                    </>
+                  );
+                })()}
               </li>
             ))}
           </ul>
