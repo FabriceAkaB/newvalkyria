@@ -3,6 +3,7 @@ import { logCommunication } from "@/lib/communications-repo";
 import { env } from "@/lib/env";
 import { getResendClient, isEmailConfigured } from "@/lib/resend";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import { exactEmail } from "@/lib/parent-password";
 import { hasFinalAnswer } from "@/lib/tournaments-core";
 
 /** Courriels programmés : préparés d'avance (ex. « préviens les parents demain 8 h »), envoyés par le cron horaire
@@ -172,6 +173,16 @@ export async function sendDueEmails(now = new Date()): Promise<{ sent: number; f
       const { data: tr } = await db().from("tournament_responses").select("response, lodging").eq("id", responseId).maybeSingle();
       const row = tr as { response: string | null; lodging: string | null } | null;
       if (!row || hasFinalAnswer(row.response, row.lodging)) {
+        await db().from("scheduled_emails").update({ status: "annule" }).eq("id", e.id).eq("status", "en_attente");
+        continue;
+      }
+    }
+    // Rappel du bulletin (« bulletin-rappel:<courriel>:<n> », JP 16 déc. 2026) : annulé si le parent a déjà répondu
+    // au questionnaire qui ouvre le bulletin.
+    if (String(e.ref ?? "").startsWith("bulletin-rappel:")) {
+      const email = String(e.ref).split(":")[1] ?? "";
+      const { data: done } = await db().from("survey_invites").select("id, survey:surveys!inner(kind)").eq("survey.kind", "bulletin").ilike("parent_email", exactEmail(email)).not("responded_at", "is", null).limit(1);
+      if (done?.length) {
         await db().from("scheduled_emails").update({ status: "annule" }).eq("id", e.id).eq("status", "en_attente");
         continue;
       }
