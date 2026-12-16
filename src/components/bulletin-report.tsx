@@ -7,9 +7,11 @@ import "./bulletin-lock.css";
 import "./bulletin-feedback.css";
 
 import { BulletinFeedback } from "@/components/bulletin-feedback";
+import { BulletinTabs } from "@/components/bulletin-tabs";
 
 import { lateBulletinMessage, LEVELS, levelOf, parseFamilyComment, shownWellbeing } from "@/lib/bulletin-report";
 import type { BulletinReportData } from "@/lib/bulletin-repo";
+import { AGE_DOMAIN_TITLE, ageBandFor, ageStanding, birthYearOf, FFF_SOURCE, STANDING_TEXT, type AgeBand } from "@/lib/fff-age-reference";
 
 /** Le bulletin de progression d'une joueuse (mi-saison ou fin de saison), au style New Valkyria : bande violette,
  *  titres Oswald, évaluation globale dans un écusson, barres qui se remplissent jusqu'à la note (échelle corail →
@@ -93,10 +95,316 @@ export function BulletinReport({
   );
 }
 
+function presenceSentence(rate: number | null): string {
+  if (rate === null) return "";
+  if (rate >= 90) return "Elle vient presque toujours aux pratiques. Bravo !";
+  if (rate >= 75) return "Elle vient souvent aux pratiques.";
+  if (rate >= 50) return "Elle a manqué quelques pratiques. Venir souvent l'aide à progresser.";
+  return "Elle a manqué plusieurs pratiques. Venir souvent l'aide à progresser.";
+}
+
+/** Où elle se situe pour son âge, volet par volet (guide FFF de la pratique féminine). */
+function AgeCards({ data, band, detailed }: { data: BulletinReportData; band: AgeBand; detailed?: boolean }) {
+  return (
+    <div className="nvb-age">
+      {data.profile.map((d) => {
+        const st = d.estimated ? null : ageStanding(d.value);
+        const text = st ? STANDING_TEXT[st] : null;
+        const skills = band.skills[d.key];
+        return (
+          <div key={d.key} className="nvb-age-card" style={{ borderLeftColor: text?.color ?? "#c8c2d4" }}>
+            <h4>{AGE_DOMAIN_TITLE[d.key]}</h4>
+            <span className="nvb-pill" style={{ background: text?.color ?? "#8a8496", width: "fit-content" }}>{text ? text.label : "Pas encore évalué"}</span>
+            <p>{text ? text.sentence : d.key === "physique" ? "Sa vitesse et son endurance seront regardées en match d'ici la fin de la saison." : "Nous n'avons pas encore assez d'observations."}</p>
+            {detailed ? (
+              <>
+                <p className="nvb-small">À {band.ages}, on attend qu&apos;une joueuse soit capable de :</p>
+                <ul className="nvb-age-list">
+                  {skills.map((k, i) => (
+                    <li key={i}>
+                      {k.simple}
+                      <small>FFF : {k.fff}</small>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="nvb-small">À {band.ages}, par exemple : {skills.slice(0, 2).map((k) => k.simple.replace(/\.$/, "").toLowerCase()).join(" ; ")}.</p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData; periodHref?: (p: "mi-saison" | "fin-saison") => string; feedback?: ReactNode }) {
   const { player, summary: s, range } = data;
   const level = levelOf(s.global);
+  const name = player.firstName || "votre fille";
+  const band = ageBandFor(birthYearOf(player.dob));
   const on10 = (v: number) => 1 + ((v - 1) / 9) * 4; // une note sur 10 ramenée sur l'échelle 1 à 5
+  const comments = data.familyComments.map((c) => parseFamilyComment(c.text));
+  const plan = comments.find((p) => p.work.length || p.keep.length) ?? null;
+
+  const words = comments.length ? (
+    <section className="nvb-sec">
+      <h3 className="nvb-h">Le mot des éducatrices</h3>
+      <ul className="nvb-words">
+        {comments.map((parts, i) => (
+          // Le mot est celui de toute l'équipe : ni l'auteur ni la date de la dernière modification (JP, 15 déc. 2026).
+          <li key={i}><p style={{ whiteSpace: "pre-line" }}>« {parts.intro} »</p></li>
+        ))}
+      </ul>
+    </section>
+  ) : null;
+
+  const planSection = plan ? (
+    <section className="nvb-sec nvb-plan">
+      <h3 className="nvb-h">Notre plan avec {name} jusqu&apos;à la fin de la saison</h3>
+      <p className="nvb-small">Nous allons suivre ces points avec {name} à chaque pratique, jusqu&apos;au bulletin de fin de saison.</p>
+      <div className="nvb-duo">
+        {plan.work.length ? (
+          <div className="nvb-card nvb-plan-work">
+            <h4 className="nvb-plan-h">Ce qu&apos;elle travaille</h4>
+            <ul className="nvb-obj">{plan.work.map((w, j) => <li key={j}>{w}</li>)}</ul>
+          </div>
+        ) : null}
+        {plan.keep.length ? (
+          <div className="nvb-card">
+            <h4 className="nvb-plan-h">Ce qu&apos;elle continue de bien faire</h4>
+            <ul className="nvb-obj">{plan.keep.map((w, j) => <li key={j}>{w}</li>)}</ul>
+          </div>
+        ) : null}
+      </div>
+      {plan.superpower ? <p className="nvb-plan-power"><strong>Son super pouvoir :</strong> {plan.superpower}</p> : null}
+    </section>
+  ) : null;
+
+  const ageIntro = band ? (
+    <p className="nvb-small">
+      Nous comparons {name} à ce que la Fédération française de football attend d&apos;une joueuse de {band.ages} (catégorie {band.label}). Source : {FFF_SOURCE}.
+    </p>
+  ) : null;
+
+  const brief = (
+    <>
+      <section className="nvb-sec">
+        <h3 className="nvb-h">En bref</h3>
+        <p className="nvb-lead">
+          {level ? <>En général, {name} est à <strong>« {level.label} »</strong>. </> : null}
+          {presenceSentence(s.attendance.rate)}
+        </p>
+      </section>
+      {band && data.profile?.length ? (
+        <section className="nvb-sec">
+          <h3 className="nvb-h">Où en est {name} pour son âge</h3>
+          {ageIntro}
+          <AgeCards data={data} band={band} />
+        </section>
+      ) : null}
+      {words}
+      {planSection}
+      <section className="nvb-sec">
+        <h3 className="nvb-h">Pour en parler avec {name} à la maison</h3>
+        <p className="nvb-small">Quelques questions simples pour lui faire un retour sur son bulletin :</p>
+        <ul className="nvb-talk">
+          <li>Qu&apos;est-ce que tu as le plus aimé au soccer jusqu&apos;ici ?</li>
+          {plan?.superpower ? <li>Tes éducatrices ont trouvé ton super pouvoir. Devine ce que c&apos;est !</li> : null}
+          {plan?.work[0] ? <li>Une chose que tu travailles en ce moment : « {plan.work[0]} » Comment je peux t&apos;aider ?</li> : null}
+          <li>Qu&apos;est-ce qui est facile pour toi ? Qu&apos;est-ce qui est encore difficile ?</li>
+        </ul>
+        {band?.needs.length ? (
+          <>
+            <p className="nvb-small" style={{ marginTop: 12 }}>À {band.ages}, ce qui aide une joueuse à progresser :</p>
+            <ul className="nvb-talk">{band.needs.map((n, i) => <li key={i}>{n}</li>)}</ul>
+          </>
+        ) : null}
+      </section>
+    </>
+  );
+
+  const detail = (
+    <>
+      {data.profile?.length ? (
+        <section className="nvb-sec">
+          <div className="nvb-sec-head">
+            <h3 className="nvb-h">Où en est {name} aujourd&apos;hui</h3>
+          </div>
+          <p className="nvb-small">
+            Nous regardons 4 choses : le ballon, le jeu, le corps et la tête. Chaque note va de 1 à 5 : 1 veut dire qu&apos;elle commence à apprendre, 5 veut dire
+            excellent. Les notes viennent des pratiques, des matchs et de ses propres réponses. Nous comparons {name} à elle-même, jamais aux autres filles.
+          </p>
+          <div className="nvb-profile">
+            {data.profile.map((d) => {
+              const l = levelOf(d.value);
+              const st = d.estimated ? null : ageStanding(d.value);
+              return (
+                <div key={d.key} className="nvb-pcard" style={{ borderTopColor: l?.color ?? "#c8c2d4" }}>
+                  <div className="nvb-pcard-top">
+                    <h4 className="nvb-plan-h">{AGE_DOMAIN_TITLE[d.key]} <span className="nvb-small">({d.title})</span></h4>
+                    <span className="nvb-pill" style={{ background: l?.color ?? "#8a8496" }}>{l ? l.label : "À venir"}</span>
+                  </div>
+                  <p className="nvb-small">{d.question}</p>
+                  <Meter value={d.value} min={1} max={5} scaleOf={(v) => v} />
+                  {band && st ? <p className="nvb-small"><strong>Pour son âge :</strong> {STANDING_TEXT[st].label.toLowerCase()}.</p> : null}
+                  {/* Plus de phrase toute faite par niveau (JP, 15 déc. 2026) : le mot fait foi. */}
+                  <ul className="nvb-pfacts">{d.facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
+      <section className="nvb-sec">
+        <div className="nvb-sec-head">
+          <h3 className="nvb-h">Les notes des pratiques</h3>
+          <ul className="nvb-scale" aria-label="Échelle">
+            {LEVELS.map((l) => (
+              <li key={l.value}><i style={{ background: l.color }} />{l.value} {l.label}</li>
+            ))}
+          </ul>
+        </div>
+        <p className="nvb-small">Après chaque pratique, les éducatrices donnent une note de 1 à 5. Voici la moyenne.</p>
+        <ul className="nvb-rows">
+          {s.criteria.map((c) => (
+            <li key={c.key}>
+              <div>
+                <p className="nvb-row-name">{c.label}</p>
+                <p className="nvb-small">{c.detail}</p>
+                {c.before !== null && c.value !== null ? (
+                  <p className="nvb-delta" data-up={c.value >= c.before || undefined}>
+                    {c.value >= c.before ? "▲" : "▼"} mi-saison {num(c.before)} → {num(c.value)}
+                  </p>
+                ) : null}
+              </div>
+              <Meter value={c.value} min={1} max={5} scaleOf={(v) => v} />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="nvb-sec">
+        <h3 className="nvb-h">Ce qu&apos;elle ressent</h3>
+        <p className="nvb-small">Après la pratique, {name} répond elle-même à quelques questions sur une tablette. Les notes vont de 1 à 10.</p>
+        {shownWellbeing(s.wellbeing).length === 0 ? <p className="nvb-small">Pas encore assez de réponses pour faire une moyenne.</p> : null}
+        <ul className="nvb-rows">
+          {shownWellbeing(s.wellbeing).map((w) => (
+            <li key={w.key}>
+              <div>
+                <p className="nvb-row-name">{w.label}</p>
+                <p className="nvb-small">{w.detail}</p>
+              </div>
+              <Meter value={w.value} min={1} max={10} reverse={w.reverse} scaleOf={on10} />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="nvb-duo">
+        <div className="nvb-card">
+          <h3 className="nvb-h">Capitaine</h3>
+          {s.leadership.times ? (
+            <p className="nvb-lead">
+              <span className="nvb-armband" aria-hidden>C</span>
+              <span>
+                Capitaine <strong>{s.leadership.times} fois</strong>
+                {s.leadership.value !== null ? <><br />Note de capitaine <strong>{num(s.leadership.value)}/5</strong></> : null}
+              </span>
+            </p>
+          ) : (
+            <p className="nvb-small">Pas encore capitaine : chaque fille porte le brassard à son tour.</p>
+          )}
+        </div>
+        <div className="nvb-card">
+          <h3 className="nvb-h">Objectifs</h3>
+          {data.objectives.length ? (
+            <ul className="nvb-obj">
+              {data.objectives.map((o, i) => <li key={i}>{o}</li>)}
+            </ul>
+          ) : (
+            <p className="nvb-small">Ses objectifs se fixent avec ses éducatrices.</p>
+          )}
+        </div>
+      </section>
+
+      {data.matches?.length ? (
+        <section className="nvb-sec">
+          <h3 className="nvb-h">En match</h3>
+          <p className="nvb-small">Son temps de jeu et le rapport de nos éducatrices pour chaque match.</p>
+          <ul className="nvb-obj">
+            {data.matches.map((m) => (
+              <li key={m.activityId}>
+                <span style={{ marginRight: 8, verticalAlign: "middle", display: "inline-block" }}><MatchBubbles opponent={m.opponent} logo={m.opponentLogo} size={24} /></span>
+                <strong>{fr(m.date)}{m.opponent ? ` contre ${m.opponent}` : ""}</strong>
+                <span className="nvb-small">
+                  {" · "}
+                  {m.minutes !== null ? `${m.minutes} min jouées` : "temps de jeu non noté"}
+                  {m.positions.length ? ` · ${m.positions.join(", ")}` : ""}
+                  {m.scoreOn10 !== null ? ` · note ${num(m.scoreOn10)}/10` : ""}
+                </span>
+                {(() => {
+                  /* Un seul rapport par match, celui de l'équipe : les rapports des éducateurs fusionnés, jamais un nom, pour tout le monde (JP, 15 déc. 2026). */
+                  const join = (k: "strengths" | "toImprove" | "comment") => m.coaches.map((c) => c[k]?.trim()).filter(Boolean).join(" ");
+                  const strengths = join("strengths");
+                  const toImprove = join("toImprove");
+                  const internal = join("comment");
+                  if (!strengths && !toImprove && !internal) return null;
+                  return (
+                    <>
+                      {strengths ? <p className="nvb-small" style={{ margin: "4px 0 0" }}>Ce qu&apos;elle a bien fait : {strengths}</p> : null}
+                      {toImprove ? <p className="nvb-small" style={{ margin: "4px 0 0" }}>Ce qu&apos;elle doit travailler : {toImprove}</p> : null}
+                      {internal && data.audience !== "parent" ? <p className="nvb-small" style={{ margin: "4px 0 0" }}>Note interne : « {internal} »</p> : null}
+                    </>
+                  );
+                })()}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {words}
+      {planSection}
+
+      {band && data.profile?.length ? (
+        <section className="nvb-sec">
+          <h3 className="nvb-h">Ce qu&apos;on attend à son âge, en détail</h3>
+          {ageIntro}
+          {band.portrait.length ? (
+            <>
+              <p className="nvb-small" style={{ marginTop: 8 }}>À {band.ages}, une joueuse :</p>
+              <ul className="nvb-talk">{band.portrait.map((p, i) => <li key={i}>{p.replace(/^Elle /, "").replace(/^C'est /, "c'est ")}</li>)}</ul>
+            </>
+          ) : null}
+          <AgeCards data={data} band={band} detailed />
+        </section>
+      ) : null}
+
+      {range.period === "mi-saison" ? (
+        <section className="nvb-sec nvb-lab">
+          <h3 className="nvb-h">Pour l&apos;aider à la maison</h3>
+          <p>
+            Après les vacances des Fêtes, vous trouverez des routines à faire à la maison dans l&apos;espace <strong>Valkyria Lab</strong> de votre espace famille.
+            Elles aideront {name} sur ses points à travailler jusqu&apos;à la fin de la saison.
+          </p>
+        </section>
+      ) : null}
+
+      {data.notes.length ? (
+        <section className="nvb-sec">
+          <h3 className="nvb-h">Notes des éducateurs (internes, jamais montrées aux parents)</h3>
+          <ul className="nvb-obj">
+            {data.notes.map((n, i) => (
+              <li key={i}><span className="nvb-small">{fr(n.date)} · {n.coach}</span> « {n.text} »</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+
   return (
     <article className="nvb" aria-label={`${range.label} de ${player.firstName} ${player.lastName}`}>
       {/* Les parents ne voient pas « Fin de saison » avant la fin de la saison (JP, 15 déc. 2026). */}
@@ -135,7 +443,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
           </div>
         </div>
         <div className="nvb-shield" style={{ background: level?.color ?? "#8a8496" }}>
-          <small>Évaluation globale</small>
+          <small>Note générale</small>
           <strong>{num(s.global)}</strong>
           <small>{level ? level.label : "À venir"}</small>
         </div>
@@ -143,220 +451,19 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
 
       <section className="nvb-stats" aria-label="Présences">
         <div><strong>{s.attendance.rate === null ? "—" : `${s.attendance.rate} %`}</strong><span>de présence</span></div>
-        <div><strong>{s.attendance.present}<small>/{s.attendance.total}</small></strong><span>pratiques présente</span></div>
+        <div><strong>{s.attendance.present}<small>/{s.attendance.total}</small></strong><span>pratiques où elle était là</span></div>
         {/* Jamais le nombre de pratiques évaluées, et toujours au moins 3 éducateurs affichés (JP, 15 déc. 2026). */}
         <div><strong>{Math.max(3, s.coaches)}</strong><span>éducateurs</span></div>
       </section>
 
-      {data.profile?.length ? (
-        <section className="nvb-sec">
-          <div className="nvb-sec-head">
-            <h3 className="nvb-h">Où en est {player.firstName || "votre fille"} aujourd&apos;hui</h3>
-          </div>
-          <p className="nvb-small">Les 4 volets du joueur complet, d&apos;après les évaluations de ses éducatrices aux pratiques et aux matchs et ses propres réponses au sondage. {player.firstName || "Elle"} est comparée seulement à elle-même, jamais aux autres filles.</p>
-          <div className="nvb-profile">
-            {data.profile.map((d) => {
-              const l = levelOf(d.value);
-              return (
-                <div key={d.key} className="nvb-pcard" style={{ borderTopColor: l?.color ?? "#c8c2d4" }}>
-                  <div className="nvb-pcard-top">
-                    <h4 className="nvb-plan-h">{d.title}</h4>
-                    <span className="nvb-pill" style={{ background: l?.color ?? "#8a8496" }}>{l ? l.label : "À venir"}</span>
-                  </div>
-                  <p className="nvb-small">{d.question}</p>
-                  <Meter value={d.value} min={1} max={5} scaleOf={(v) => v} />
-                  {/* Plus de phrase toute faite par niveau (JP, 15 déc. 2026) : elle contredisait parfois le mot écrit pour la
-                      joueuse (ex. « leader positive » pour une fille à qui on demande de rester concentrée). Le mot fait foi. */}
-                  <ul className="nvb-pfacts">{d.facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
-
-      <section className="nvb-sec">
-        <div className="nvb-sec-head">
-          <h3 className="nvb-h">Sur le terrain</h3>
-          <ul className="nvb-scale" aria-label="Échelle">
-            {LEVELS.map((l) => (
-              <li key={l.value}><i style={{ background: l.color }} />{l.value} {l.label}</li>
-            ))}
-          </ul>
-        </div>
-        <p className="nvb-small">La moyenne des évaluations des éducateurs après chaque pratique.</p>
-        <ul className="nvb-rows">
-          {s.criteria.map((c) => (
-            <li key={c.key}>
-              <div>
-                <p className="nvb-row-name">{c.label}</p>
-                <p className="nvb-small">{c.detail}</p>
-                {c.before !== null && c.value !== null ? (
-                  <p className="nvb-delta" data-up={c.value >= c.before || undefined}>
-                    {c.value >= c.before ? "▲" : "▼"} mi-saison {num(c.before)} → {num(c.value)}
-                  </p>
-                ) : null}
-              </div>
-              <Meter value={c.value} min={1} max={5} scaleOf={(v) => v} />
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="nvb-sec">
-        <h3 className="nvb-h">Bien-être et engagement</h3>
-        <p className="nvb-small">Ce que {player.firstName} a répondu elle-même au sondage de fin de pratique.</p>
-        {shownWellbeing(s.wellbeing).length === 0 ? <p className="nvb-small">Pas encore assez de réponses au sondage pour en tirer une moyenne.</p> : null}
-        <ul className="nvb-rows">
-          {shownWellbeing(s.wellbeing).map((w) => (
-            <li key={w.key}>
-              <div>
-                <p className="nvb-row-name">{w.label}</p>
-                <p className="nvb-small">{w.detail}</p>
-              </div>
-              <Meter value={w.value} min={1} max={10} reverse={w.reverse} scaleOf={on10} />
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="nvb-duo">
-        <div className="nvb-card">
-          <h3 className="nvb-h">Leadership</h3>
-          {s.leadership.times ? (
-            <p className="nvb-lead">
-              <span className="nvb-armband" aria-hidden>C</span>
-              <span>
-                Capitaine <strong>{s.leadership.times} fois</strong>
-                {s.leadership.value !== null ? <><br />Leadership <strong>{num(s.leadership.value)}/5</strong></> : null}
-              </span>
-            </p>
-          ) : (
-            <p className="nvb-small">Pas encore capitaine cette période : chaque fille porte le brassard à son tour.</p>
-          )}
-        </div>
-        <div className="nvb-card">
-          <h3 className="nvb-h">Objectifs</h3>
-          {data.objectives.length ? (
-            <ul className="nvb-obj">
-              {data.objectives.map((o, i) => <li key={i}>{o}</li>)}
-            </ul>
-          ) : (
-            <p className="nvb-small">Les objectifs individuels sont fixés avec les éducatrices.</p>
-          )}
-        </div>
-      </section>
-
-      {data.matches?.length ? (
-        <section className="nvb-sec">
-          <h3 className="nvb-h">En match</h3>
-          <p className="nvb-small">Temps de jeu noté pendant le match et le rapport de nos éducatrices.</p>
-          <ul className="nvb-obj">
-            {data.matches.map((m) => (
-              <li key={m.activityId}>
-                <span style={{ marginRight: 8, verticalAlign: "middle", display: "inline-block" }}><MatchBubbles opponent={m.opponent} logo={m.opponentLogo} size={24} /></span>
-                <strong>{fr(m.date)}{m.opponent ? ` contre ${m.opponent}` : ""}</strong>
-                <span className="nvb-small">
-                  {" · "}
-                  {m.minutes !== null ? `${m.minutes} min jouées` : "temps de jeu non noté"}
-                  {m.positions.length ? ` · ${m.positions.join(", ")}` : ""}
-                  {m.scoreOn10 !== null ? ` · note ${num(m.scoreOn10)}/10` : ""}
-                </span>
-                {(() => {
-                  /* Un seul rapport par match, celui de l'équipe : les rapports des éducateurs fusionnés, jamais un nom, pour tout le monde (JP, 15 déc. 2026). */
-                  const join = (k: "strengths" | "toImprove" | "comment") => m.coaches.map((c) => c[k]?.trim()).filter(Boolean).join(" ");
-                  const strengths = join("strengths");
-                  const toImprove = join("toImprove");
-                  const internal = join("comment");
-                  if (!strengths && !toImprove && !internal) return null;
-                  return (
-                    <>
-                      {strengths ? <p className="nvb-small" style={{ margin: "4px 0 0" }}>Points forts : {strengths}</p> : null}
-                      {toImprove ? <p className="nvb-small" style={{ margin: "4px 0 0" }}>À travailler : {toImprove}</p> : null}
-                      {internal && data.audience !== "parent" ? <p className="nvb-small" style={{ margin: "4px 0 0" }}>Note interne : « {internal} »</p> : null}
-                    </>
-                  );
-                })()}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {data.familyComments.length ? (
-        <section className="nvb-sec">
-          <h3 className="nvb-h">Le mot des éducatrices</h3>
-          <ul className="nvb-words">
-            {data.familyComments.map((c, i) => {
-              const parts = parseFamilyComment(c.text);
-              return (
-                <li key={i}>
-                  {/* Le mot est celui de toute l'équipe : ni l'auteur ni la date de la dernière modification (JP, 15 déc. 2026). */}
-                  <p style={{ whiteSpace: "pre-line" }}>« {parts.intro} »</p>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
-
-      {data.familyComments.map((c, i) => {
-        const parts = parseFamilyComment(c.text);
-        if (!parts.work.length && !parts.keep.length) return null;
-        const name = player.firstName || "votre fille";
-        return (
-          <section key={`plan-${i}`} className="nvb-sec nvb-plan">
-            <h3 className="nvb-h">Notre plan avec {name} jusqu&apos;à la fin de la saison</h3>
-            <p className="nvb-small">Ces points seront suivis avec {name} à chaque pratique, jusqu&apos;au bulletin de fin de saison.</p>
-            <div className="nvb-duo">
-              {parts.work.length ? (
-                <div className="nvb-card nvb-plan-work">
-                  <h4 className="nvb-plan-h">Points à travailler</h4>
-                  <ul className="nvb-obj">{parts.work.map((w, j) => <li key={j}>{w}</li>)}</ul>
-                </div>
-              ) : null}
-              {parts.keep.length ? (
-                <div className="nvb-card">
-                  <h4 className="nvb-plan-h">Points à continuer</h4>
-                  <ul className="nvb-obj">{parts.keep.map((w, j) => <li key={j}>{w}</li>)}</ul>
-                </div>
-              ) : null}
-            </div>
-            {parts.superpower ? (
-              <p className="nvb-plan-power"><strong>Son super pouvoir :</strong> {parts.superpower}</p>
-            ) : null}
-          </section>
-        );
-      })}
-
-      {range.period === "mi-saison" ? (
-        <section className="nvb-sec nvb-lab">
-          <h3 className="nvb-h">Pour l&apos;accompagner à la maison</h3>
-          <p>
-            Au retour des vacances des Fêtes, des routines à faire à la maison et d&apos;autres outils seront proposés dans l&apos;espace{" "}
-            <strong>Valkyria Lab</strong> de votre espace famille, pour que vous puissiez accompagner {player.firstName || "votre fille"} au mieux
-            sur ses points à travailler jusqu&apos;à la fin de la saison.
-          </p>
-        </section>
-      ) : null}
-
-      {data.notes.length ? (
-        <section className="nvb-sec">
-          <h3 className="nvb-h">Notes des éducateurs (internes, jamais montrées aux parents)</h3>
-          <ul className="nvb-obj">
-            {data.notes.map((n, i) => (
-              <li key={i}><span className="nvb-small">{fr(n.date)} · {n.coach}</span> « {n.text} »</li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <BulletinTabs brief={brief} detail={detail} />
 
       {feedback}
 
       <footer className="nvb-foot">
         <p className="nvb-motto">Former des joueuses plus techniques, intelligentes et confiantes.</p>
         <p className="nvb-small">
-          Établi à partir des évaluations des éducateurs après chaque pratique et des réponses de la joueuse au sondage de fin de pratique · généré le{" "}
+          Fait à partir des notes des éducateurs après chaque pratique et chaque match, et des réponses de la joueuse après la pratique · fait le{" "}
           {fr(new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" }))} · info@newvalkyria.com
         </p>
       </footer>

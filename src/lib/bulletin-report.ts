@@ -86,17 +86,17 @@ export function levelOf(value: number | null): (typeof LEVELS)[number] | null {
 }
 
 export const CRITERIA = [
-  { key: "Ball mastery", label: "Ball mastery", detail: "Maîtrise du ballon des 2 pieds, tête levée" },
-  { key: "Prestation", label: "Prestation", detail: "Ce qu'elle réalise en jeu : passes, duels, décisions" },
-  { key: "Attitude", label: "Attitude", detail: "Écoute, effort, respect et esprit d'équipe" }
+  { key: "Ball mastery", label: "Ball mastery", detail: "Bien contrôler le ballon avec ses deux pieds, en gardant la tête levée." },
+  { key: "Prestation", label: "Dans le jeu", detail: "Ce qu'elle fait pendant le jeu : ses passes, ses duels et ses choix." },
+  { key: "Attitude", label: "Attitude", detail: "Elle écoute, elle fait des efforts, elle respecte les autres et aide son équipe." }
 ] as const;
 
 export const WELLBEING = [
-  { key: "practice_rating", label: "Plaisir général", detail: "Le plaisir qu'elle dit avoir eu aux pratiques", reverse: false },
-  { key: "learning", label: "Apprentissage", detail: "A-t-elle appris quelque chose de nouveau ?", reverse: false },
-  { key: "understanding", label: "Compréhension", detail: "A-t-elle compris ce qu'on devait faire ?", reverse: false },
-  { key: "confidence", label: "Confiance avec le ballon", detail: "Comment elle se sent avec le ballon", reverse: false },
-  { key: "fatigue", label: "Fatigue", detail: "Sa fatigue à la fin des pratiques (plus bas = plus en forme)", reverse: true }
+  { key: "practice_rating", label: "Son plaisir", detail: "Combien elle a aimé les pratiques.", reverse: false },
+  { key: "learning", label: "Ce qu'elle apprend", detail: "Si elle a l'impression d'apprendre des choses nouvelles.", reverse: false },
+  { key: "understanding", label: "Ce qu'elle comprend", detail: "Si elle a compris ce qu'on devait faire.", reverse: false },
+  { key: "confidence", label: "Sa confiance avec le ballon", detail: "Si elle se sent bien avec le ballon.", reverse: false },
+  { key: "fatigue", label: "Sa fatigue", detail: "Comment elle se sent à la fin. Plus la note est basse, plus elle est en forme.", reverse: true }
 ] as const;
 type WellKey = (typeof WELLBEING)[number]["key"];
 
@@ -307,6 +307,8 @@ export interface ProfileDomain {
   value: number | null;
   meaning: string | null;
   facts: string[];
+  /** Note donnée d'office (physique sans fiche de match) : pas de comparaison à son âge. */
+  estimated?: boolean;
 }
 export interface MatchCriteriaRow {
   date: string;
@@ -317,7 +319,7 @@ const DOMAINS: { key: ProfileKey; title: string; question: string; practice: str
   {
     key: "technique",
     title: "Technique",
-    question: "Le ballon dans ses pieds : contrôle, passes, dribble, des deux pieds",
+    question: "Le ballon dans ses pieds : l'arrêter, faire des passes et dribbler, avec ses deux pieds.",
     practice: "Ball mastery",
     match: { controle: "contrôle", passe: "passes", dribble: "dribble" },
     levels: [
@@ -331,7 +333,7 @@ const DOMAINS: { key: ProfileKey; title: string; question: string; practice: str
   {
     key: "jeu",
     title: "Compréhension du jeu",
-    question: "Savoir où se placer, quoi faire du ballon et appliquer ce qu'on travaille",
+    question: "Savoir où aller, quoi faire avec le ballon, et faire ce qu'on pratique.",
     practice: "Prestation",
     match: { decision: "décisions", poste: "rôle au poste", demarquage: "démarquage", placement: "placement", transition: "repli et pressing", lecture: "lecture du jeu" },
     levels: [
@@ -345,7 +347,7 @@ const DOMAINS: { key: ProfileKey; title: string; question: string; practice: str
   {
     key: "physique",
     title: "Physique",
-    question: "Vitesse, endurance et engagement dans les duels",
+    question: "Courir vite, courir longtemps, et aller chercher le ballon contre une adversaire.",
     practice: null,
     match: { vitesse: "vitesse", endurance: "endurance", duels: "duels" },
     levels: [
@@ -359,7 +361,7 @@ const DOMAINS: { key: ProfileKey; title: string; question: string; practice: str
   {
     key: "mental",
     title: "Mental et attitude",
-    question: "Écoute, effort, confiance, réaction après une erreur et esprit d'équipe",
+    question: "Écouter, faire des efforts, croire en elle, se relever après une erreur et aider son équipe.",
     practice: "Attitude",
     match: { communication: "communication", attitude: "attitude" },
     levels: [
@@ -385,6 +387,7 @@ export function profileDomains(input: {
   const plural = (n: number, w: string) => (input.hideCounts ? "" : ` (${n} ${w}${n > 1 ? "s" : ""})`);
   return DOMAINS.map((d) => {
     const facts: string[] = [];
+    let estimated = false;
     let sum = 0;
     let weight = 0;
     if (d.practice) {
@@ -392,7 +395,7 @@ export function profileDomains(input: {
       if (c && c.value !== null && c.count) {
         sum += c.value * c.count;
         weight += c.count;
-        facts.push(`${c.label} en pratique : ${n1(c.value)} sur 5${plural(c.count, "évaluation")}`);
+        facts.push(`Note des éducatrices en pratique : ${n1(c.value)} sur 5${plural(c.count, "évaluation")}`);
       }
     }
     const keys = Object.keys(d.match);
@@ -413,7 +416,8 @@ export function profileDomains(input: {
     if (d.key === "physique" && !weight) {
       sum += 4;
       weight += 1;
-      facts.push("Vitesse, endurance et duels seront notés en match d'ici la fin de la saison.");
+      facts.push("Sa vitesse et son endurance seront notées en match d'ici la fin de la saison.");
+      estimated = true;
     }
     // Plus de « A reconnu le thème X fois sur Y au sondage » (JP, 15 déc. 2026) : le détail du sondage ne regarde pas les parents.
     if (d.key === "mental") {
@@ -427,7 +431,7 @@ export function profileDomains(input: {
     const lvl = levelOf(value);
     const meaning = lvl ? d.levels[lvl.value - 1] : null;
     if (value === null) facts.push(d.key === "physique" ? "Pas encore évalué en match : ce volet sera observé d'ici la fin de la saison." : "Pas encore assez d'observations.");
-    return { key: d.key, title: d.title, question: d.question, value, meaning, facts };
+    return { key: d.key, title: d.title, question: d.question, value, meaning, facts, estimated };
   });
 }
 
