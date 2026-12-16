@@ -18,6 +18,8 @@ export function BulletinGateSurvey({ period, names, label, intro, questions }: {
   const [a, setA] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [meeting, setMeeting] = useState<boolean | null>(null);
+  const [meetingNote, setMeetingNote] = useState("");
   const set = (id: string, v: unknown) => setA((cur) => ({ ...cur, [id]: v }));
 
   const submit = async (e: React.FormEvent) => {
@@ -27,7 +29,7 @@ export function BulletinGateSurvey({ period, names, label, intro, questions }: {
     const res = await fetch("/api/compte/bulletin-sondage", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "repondre", period, answers: a })
+      body: JSON.stringify({ action: "repondre", period, answers: a, meeting: meeting === true, meetingNote })
     }).catch(() => null);
     const json = await res?.json().catch(() => null);
     if (!res?.ok) {
@@ -66,6 +68,37 @@ export function BulletinGateSurvey({ period, names, label, intro, questions }: {
             </fieldset>
           </li>
         ))}
+        <li className="nvg-q">
+          <fieldset>
+            <legend className="nvg-label">
+              <span className="nvg-num">{questions.length + 1}</span>
+              <span>Aimeriez-vous une rencontre avec l&apos;équipe pour parler de {names} ?</span>
+            </legend>
+            <p className="nvg-help">Au retour des vacances des Fêtes, nous vous appellerons pour fixer un rendez-vous.</p>
+            <div className="nvg-chips" role="radiogroup" aria-label="Demande de rencontre">
+              {[
+                { v: true, l: "Oui, je veux une rencontre" },
+                { v: false, l: "Non merci" }
+              ].map((o) => (
+                <button key={o.l} type="button" role="radio" aria-checked={meeting === o.v} data-on={meeting === o.v || undefined} onClick={() => setMeeting(meeting === o.v ? null : o.v)}>
+                  {o.l}
+                </button>
+              ))}
+            </div>
+            {meeting ? (
+              <textarea
+                className="nvg-text"
+                rows={2}
+                maxLength={1000}
+                value={meetingNote}
+                onChange={(e) => setMeetingNote(e.target.value)}
+                placeholder="De quoi aimeriez-vous parler ? (facultatif)"
+                aria-label="Sujet de la rencontre"
+                style={{ marginTop: 8 }}
+              />
+            ) : null}
+          </fieldset>
+        </li>
       </ol>
 
       {error ? (

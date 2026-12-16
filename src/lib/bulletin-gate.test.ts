@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GATE_IDS, GATE_QUESTIONS, gateKey, hasEarlyAccess, needsGate, reviewDraft, showGoogleButton } from "@/lib/bulletin-gate";
+import { GATE_IDS, GATE_QUESTIONS, gateKey, hasEarlyAccess, meetingDue, meetingTask, needsGate, reviewDraft, showGoogleButton } from "@/lib/bulletin-gate";
 
 describe("sondage avant le bulletin", () => {
   it("bloque le bulletin remis tant que le parent n'a pas répondu", () => {
@@ -56,5 +56,16 @@ describe("aperçu avant la date de remise", () => {
     expect(hasEarlyAccess("parent@exemple.com", ["test@newvalkyria.com"])).toBe(false);
     expect(hasEarlyAccess("x@y.com", null)).toBe(false);
     expect(hasEarlyAccess(null, ["x@y.com"])).toBe(false);
+  });
+});
+
+describe("demande de rencontre après le sondage", () => {
+  it("tâche au retour des Fêtes, une par parent et par bulletin", () => {
+    expect(meetingDue("2026-12-16")).toBe("2027-01-05");
+    expect(meetingDue("2027-04-20")).toBe("2027-04-22");
+    const t = meetingTask({ period: "mi-saison", girls: ["Héloïse Fournier"], parentName: "Marie", email: "Marie@X.ca ", note: "Sa confiance", today: "2026-12-16" });
+    expect(t.ref).toBe("rencontre:mi-saison:marie@x.ca");
+    expect(t.title).toContain("Héloïse Fournier");
+    expect(t.details).toContain("« Sa confiance »");
   });
 });

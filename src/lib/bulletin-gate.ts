@@ -73,3 +73,28 @@ export function hasEarlyAccess(email: string | null | undefined, list: unknown):
   if (!e || !Array.isArray(list)) return false;
   return list.some((x) => typeof x === "string" && x.trim().toLowerCase() === e);
 }
+
+/** Demande de rencontre à la fin du sondage avant le bulletin (JP, 15 déc. 2026 : « au retour on callera un rendez-vous
+ *  avec les parents pour en discuter ») : une tâche de JP par parent et par bulletin, à faire au retour des Fêtes. */
+export const meetingRef = (period: string, email: string) => `rencontre:${period}:${email.trim().toLowerCase()}`;
+export function meetingDue(today: string): string {
+  const back = "2027-01-05";
+  if (today < back) return back;
+  const d = new Date(`${today}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 2);
+  return d.toISOString().slice(0, 10);
+}
+export function meetingTask(input: { period: string; girls: string[]; parentName: string | null; email: string; note: string | null; today: string }) {
+  const girls = input.girls.length ? input.girls.join(" et ") : "sa fille";
+  const label = input.period === "fin-saison" ? "bulletin de fin de saison" : "bulletin de mi-saison";
+  return {
+    ref: meetingRef(input.period, input.email),
+    title: `Rencontre demandée par la famille de ${girls} (${label})`,
+    details: [
+      `Parent : ${input.parentName || "—"} · ${input.email}`,
+      input.note ? `Ce dont le parent veut parler : « ${input.note} »` : "Le parent n'a pas précisé le sujet.",
+      "À faire : appeler la famille pour fixer un rendez-vous et en discuter."
+    ].join("\n"),
+    due: meetingDue(input.today)
+  };
+}

@@ -6,6 +6,7 @@ import { listFeedback } from "@/lib/bulletin-feedback-repo";
 import { activeSeasonId, getGateSurvey, getGoogleReviewUrl, listGateStats, syncGoogleLinkTask } from "@/lib/bulletin-gate-repo";
 import { currentPeriod } from "@/lib/bulletin-report";
 import Link from "next/link";
+import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 export const metadata = { title: "Avis sur les bulletins — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -23,6 +24,15 @@ export default async function BulletinFeedbackPage() {
   const s = summarizeFeedback(rows);
   const gate = gates[0] ?? null;
   const comments = rows.filter((r) => r.missing);
+  // Demandes de rencontre faites à la fin du sondage (JP, 15 déc. 2026) : une tâche de JP par parent et par bulletin.
+  const { data: meetingRows } = await (getSupabaseAdminClient() as any)
+    .from("team_tasks")
+    .select("id, title, details, due, status, created_at")
+    .like("ref", "rencontre:%")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  const meetings = (meetingRows ?? []) as { id: string; title: string; details: string | null; due: string | null; status: string; created_at: string }[];
+  const meetingsOpen = meetings.filter((m) => m.status === "a_faire").length;
   return (
     <>
       <AdminTopbar />
@@ -61,6 +71,28 @@ export default async function BulletinFeedbackPage() {
               )}
             </section>
           ))}
+
+          <section id="rencontres" className="mda-card" style={{ display: "grid", gap: 10 }}>
+            <h2 className="mda-h2" style={{ margin: 0 }}>
+              Demandes de rencontre{meetings.length ? ` · ${meetingsOpen} à appeler` : ""}
+            </h2>
+            <p className="mda-muted" style={{ margin: 0 }}>
+              À la fin du sondage, le parent peut demander une rencontre pour parler de sa fille. Chaque demande est une tâche de JP (Ma journée), due au retour des Fêtes : appeler la famille pour fixer le rendez-vous.
+            </p>
+            {meetings.length ? (
+              <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 8 }}>
+                {meetings.map((m) => (
+                  <li key={m.id} style={{ borderTop: "1px solid var(--adm-border)", paddingTop: 8 }}>
+                    <strong>{m.title}</strong>
+                    <span className="mda-muted"> · {m.status === "fait" ? "Rendez-vous fait" : `à appeler d'ici le ${m.due ? dayLabel(m.due) : "—"}`}</span>
+                    {m.details ? <p className="mda-muted" style={{ margin: "4px 0 0", whiteSpace: "pre-line" }}>{m.details}</p> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mda-muted" style={{ margin: 0 }}>Aucune demande pour l&apos;instant.</p>
+            )}
+          </section>
 
           <h2 className="mda-h2" style={{ margin: "8px 0 0" }}>
             Sous le bulletin : « Ce bulletin vous est-il utile ? »{s.usefulRate !== null ? ` · ${s.usefulRate} % de oui` : ""}
