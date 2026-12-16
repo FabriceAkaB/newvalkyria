@@ -38,8 +38,10 @@ describe("bulletin de progression", () => {
   });
 
   it("niveau et couleur d'une note", () => {
-    expect(levelOf(3.8)?.label).toBe("Bien");
-    expect(levelOf(1.2)?.label).toBe("À travailler");
+    expect(levelOf(3.8)?.label).toBe("En progrès");
+    expect(levelOf(4.5)?.label).toBe("Solide");
+    expect(levelOf(4.9)?.label).toBe("Une force");
+    expect(levelOf(1.2)?.label).toBe("Les bases à bâtir");
     expect(levelOf(null)).toBeNull();
   });
 });
@@ -82,5 +84,27 @@ describe("au moins 4 pratiques évaluées (JP, 26 nov. 2026)", () => {
     expect(isReleased(after, "parent", true)).toBe(true);
     expect(isReleased(after, "parent", false)).toBe(false);
     expect(isReleased(after, "equipe", false)).toBe(true);
+  });
+});
+
+describe("progression entre le bulletin 1 et le 2 (JP, 16 déc. 2026)", () => {
+  it("pose l'avant du portrait de départ sur les volets et les critères", async () => {
+    const { withStartingPortrait, parseStartingPortraits } = await import("@/lib/bulletin-report");
+    type P = import("@/lib/bulletin-report").ProfileDomain;
+    const start = parseStartingPortraits(JSON.stringify({ girls: { r1: { global: 4.2, volets: { technique: 3.8, physique: 4 }, criteres: { "Ball mastery": 3.8 } } } })).r1;
+    const out = withStartingPortrait(
+      {
+        profile: [
+          { key: "technique", title: "Technique", question: "", value: 4.4, meaning: null, facts: [] },
+          { key: "physique", title: "Physique", question: "", value: 4, meaning: null, facts: [], estimated: true }
+        ] as P[],
+        criteria: [{ key: "Ball mastery", label: "Ball mastery", detail: "", value: 4.4, count: 3, before: null }]
+      },
+      start
+    );
+    expect(out.profile[0].before).toBe(3.8);
+    expect(out.profile[1].before).toBeUndefined();
+    expect(out.criteria[0].before).toBe(3.8);
+    expect(parseStartingPortraits("pas du json")).toEqual({});
   });
 });

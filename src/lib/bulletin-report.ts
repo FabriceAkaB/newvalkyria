@@ -72,17 +72,21 @@ export function currentPeriod(seasonId: string | null | undefined, today: string
 
 /** L'échelle de l'évaluation rapide (1 à 5), avec ses couleurs. */
 /** Échelle aux couleurs New Valkyria : du corail (à travailler) jusqu'au violet de l'académie (excellent). */
+/** Échelle du bulletin (JP, 16 déc. 2026 : « ne pas mettre Excellent partout, ça fausse le tout ») : les notes de l'académie
+ *  sont presque toutes entre 4 et 5, donc des seuils plus serrés et des mots de progression plutôt qu'« Excellent ».
+ *  `value` (1 à 5) sert d'index aux textes de chaque volet. */
 export const LEVELS = [
-  { value: 1, label: "À travailler", color: "#d9534f" },
-  { value: 2, label: "Fragile", color: "#e8893a" },
-  { value: 3, label: "Correct", color: "#c9a227" },
-  { value: 4, label: "Bien", color: "#8a5cd0" },
-  { value: 5, label: "Excellent", color: "#4b1f78" }
+  { value: 1, min: 0, label: "Les bases à bâtir", color: "#d9534f" },
+  { value: 2, min: 3, label: "À travailler", color: "#e8893a" },
+  { value: 3, min: 3.7, label: "En progrès", color: "#c9a227" },
+  { value: 4, min: 4.3, label: "Solide", color: "#8a5cd0" },
+  { value: 5, min: 4.8, label: "Une force", color: "#4b1f78" }
 ] as const;
 
 export function levelOf(value: number | null): (typeof LEVELS)[number] | null {
   if (value === null) return null;
-  return LEVELS[Math.min(4, Math.max(0, Math.round(value) - 1))];
+  for (let i = LEVELS.length - 1; i >= 0; i--) if (value >= LEVELS[i].min) return LEVELS[i];
+  return LEVELS[0];
 }
 
 export const CRITERIA = [
@@ -309,6 +313,40 @@ export interface ProfileDomain {
   facts: string[];
   /** Note donnée d'office (physique sans fiche de match) : pas de comparaison à son âge. */
   estimated?: boolean;
+  /** Fin de saison : la valeur du portrait de départ (bulletin de mi-saison), pour montrer la progression. */
+  before?: number | null;
+}
+
+/** Portrait de départ gardé au bulletin de mi-saison (JP, 16 déc. 2026 : « on veut offrir une progression, il faudra voir
+ *  une différence entre le bulletin 1 et le 2 ») : app_settings « bulletin_portraits_depart ». */
+export const STARTING_PORTRAITS_KEY = "bulletin_portraits_depart";
+export interface StartingPortrait {
+  global: number | null;
+  volets: Partial<Record<ProfileKey, number | null>>;
+  criteres: Record<string, number | null>;
+}
+export function parseStartingPortraits(raw: unknown): Record<string, StartingPortrait> {
+  try {
+    const v = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return (v && typeof v === "object" && (v as any).girls && typeof (v as any).girls === "object" ? (v as any).girls : {}) as Record<string, StartingPortrait>;
+  } catch {
+    return {};
+  }
+}
+/** Pose l'« avant » du portrait de départ sur les volets et les critères du bulletin de fin de saison. */
+export function withStartingPortrait<T extends { profile: ProfileDomain[]; criteria: BulletinSummary["criteria"] }>(cur: T, start: StartingPortrait | null | undefined): T {
+  if (!start) return cur;
+  return {
+    ...cur,
+    profile: cur.profile.map((d) => {
+      const b = start.volets?.[d.key];
+      return typeof b === "number" && !d.estimated ? { ...d, before: b } : d;
+    }),
+    criteria: cur.criteria.map((c) => {
+      const b = start.criteres?.[c.key];
+      return typeof b === "number" ? { ...c, before: b } : c;
+    })
+  };
 }
 export interface MatchCriteriaRow {
   date: string;

@@ -7,7 +7,6 @@ import "./bulletin-lock.css";
 import "./bulletin-feedback.css";
 
 import { BulletinFeedback } from "@/components/bulletin-feedback";
-import { BulletinTabs } from "@/components/bulletin-tabs";
 
 import { lateBulletinMessage, LEVELS, levelOf, parseFamilyComment, shownWellbeing } from "@/lib/bulletin-report";
 import type { BulletinReportData } from "@/lib/bulletin-repo";
@@ -103,27 +102,6 @@ function presenceSentence(rate: number | null): string {
   return "Elle a manqué plusieurs pratiques. Venir souvent l'aide à progresser.";
 }
 
-/** Son portrait de départ, volet par volet (JP, 16 déc. 2026) : jamais « en avance » ou « en retard » pour son âge ;
- *  on la suivra à partir de là jusqu'à la fin de la saison. Un petit point par volet tiré du guide de la FFF, sans plus. */
-function PortraitCards({ data, band }: { data: BulletinReportData; band: AgeBand | null }) {
-  return (
-    <div className="nvb-age">
-      {data.profile.filter((d) => !d.estimated).map((d) => {
-        const l = d.estimated ? null : levelOf(d.value);
-        const focus = band?.skills[d.key]?.[0]?.simple;
-        return (
-          <div key={d.key} className="nvb-age-card" style={{ borderLeftColor: l?.color ?? "#c8c2d4" }}>
-            <h4>{d.title}</h4>
-            <span className="nvb-pill" style={{ background: l?.color ?? "#8a8496", width: "fit-content" }}>{l ? l.label : "À venir"}</span>
-            <p>{d.estimated ? "Sa vitesse et son endurance seront regardées en match d'ici la fin de la saison." : d.question}</p>
-            {focus ? <p className="nvb-small">À son âge, on travaille par exemple : {focus.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())}.</p> : null}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData; periodHref?: (p: "mi-saison" | "fin-saison") => string; feedback?: ReactNode }) {
   const { player, summary: s, range } = data;
   const level = levelOf(s.global);
@@ -167,58 +145,35 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
     </section>
   ) : null;
 
-  const portraitIntro = (
-    <p className="nvb-small">
-      Ce portrait montre où en est {name} aujourd&apos;hui, sur une échelle de 1 à 5. C&apos;est son point de départ : nous allons suivre chaque point
-      avec elle jusqu&apos;à la fin de la saison, pour voir ses progrès.
-    </p>
-  );
-
-  const brief = (
-    <>
-      <section className="nvb-sec">
-        <h3 className="nvb-h">En bref</h3>
-        {plan?.superpower ? (
-          <p className="nvb-plan-power" style={{ marginTop: 6, fontSize: "1.05rem" }}><strong>Son super pouvoir :</strong> {plan.superpower}</p>
-        ) : null}
-        <p className="nvb-lead">
-          {level ? <>En général, {name} est à <strong>« {level.label} »</strong>. </> : null}
-          {presenceSentence(s.attendance.rate)}
-        </p>
-      </section>
-      {planSection(false)}
-      {data.profile?.length ? (
-        <section className="nvb-sec">
-          <h3 className="nvb-h">Le portrait de départ de {name}</h3>
-          {portraitIntro}
-          <PortraitCards data={data} band={band} />
-        </section>
-      ) : null}
-      {words}
-      <section className="nvb-sec">
-        <h3 className="nvb-h">Pour en parler avec {name} à la maison</h3>
-        <p className="nvb-small">Quelques questions simples pour lui faire un retour sur son bulletin :</p>
-        <ul className="nvb-talk">
-          <li>Qu&apos;est-ce que tu as le plus aimé au soccer jusqu&apos;ici ?</li>
-          {plan?.superpower ? <li>Tes éducatrices ont trouvé ton super pouvoir. Devine ce que c&apos;est !</li> : null}
-          {plan?.work.length ? <li>Qu&apos;est-ce que tes éducatrices t&apos;ont demandé de travailler ? Comment je peux t&apos;aider ?</li> : null}
-          <li>Qu&apos;est-ce qui est facile pour toi ? Qu&apos;est-ce qui est encore difficile ?</li>
-        </ul>
-      </section>
-    </>
+  const talk = (
+    <section className="nvb-sec">
+      <h3 className="nvb-h">Pour en parler avec {name} à la maison</h3>
+      <p className="nvb-small">Quelques questions simples pour lui faire un retour sur son bulletin :</p>
+      <ul className="nvb-talk">
+        <li>Qu&apos;est-ce que tu as le plus aimé au soccer jusqu&apos;ici ?</li>
+        {plan?.superpower ? <li>Tes éducatrices ont trouvé ton super pouvoir. Devine ce que c&apos;est !</li> : null}
+        {plan?.work.length ? <li>Qu&apos;est-ce que tes éducatrices t&apos;ont demandé de travailler ? Comment je peux t&apos;aider ?</li> : null}
+        <li>Qu&apos;est-ce qui est facile pour toi ? Qu&apos;est-ce qui est encore difficile ?</li>
+      </ul>
+    </section>
   );
 
   const detail = (
     <>
+      {plan?.superpower ? (
+        <section className="nvb-sec">
+          <p className="nvb-plan-power" style={{ fontSize: "1.05rem" }}><strong>Son super pouvoir :</strong> {plan.superpower}</p>
+        </section>
+      ) : null}
       {data.profile?.length ? (
         <section className="nvb-sec">
           <div className="nvb-sec-head">
-            <h3 className="nvb-h">Où en est {name} aujourd&apos;hui</h3>
+            <h3 className="nvb-h">{range.period === "fin-saison" ? `Les progrès de ${name} depuis décembre` : `Le portrait de départ de ${name}`}</h3>
           </div>
           <p className="nvb-small">
-            Nous regardons 4 choses : la technique, la compréhension du jeu, le physique, et le mental et l'attitude. Chaque note va de 1 à 5 : 1 veut dire qu&apos;elle commence à apprendre, 5 veut dire
-            excellent. Les notes viennent des pratiques, des matchs et de ses propres réponses. Nous comparons {name} à elle-même, jamais aux autres filles.
-            {s.global !== null ? <> Sa note générale : <strong>{num(s.global)} sur 5</strong>.</> : null}
+            Nous regardons 4 choses : la technique, la compréhension du jeu, le physique, et le mental et l&apos;attitude. Chaque note va de 1 à 5 : 1 veut dire qu&apos;elle commence à apprendre, 5 veut dire
+            excellent. Les notes viennent des pratiques, des matchs et de ses propres réponses. {range.period === "fin-saison" ? "Pour chaque point, vous voyez où elle était au bulletin de mi-saison et où elle est aujourd'hui." : "C'est son point de départ : nous allons suivre chaque point avec elle jusqu'à la fin de la saison, pour voir ses progrès."} Nous comparons {name} à elle-même, jamais aux autres filles.
+            {s.global !== null ? <> Sa note générale : <strong>{num(s.global)} sur 5</strong>{typeof data.startGlobal === "number" ? ` (${num(data.startGlobal)} au bulletin de mi-saison)` : ""}.</> : null}
           </p>
           <div className="nvb-profile">
             {data.profile.map((d) => {
@@ -231,8 +186,16 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
                   </div>
                   <p className="nvb-small">{d.question}</p>
                   <Meter value={d.value} min={1} max={5} scaleOf={(v) => v} />
+                  {typeof d.before === "number" && d.value !== null ? (
+                    <p className="nvb-delta" data-up={d.value >= d.before || undefined}>
+                      {d.value > d.before ? "▲" : d.value < d.before ? "▼" : "="} Mi-saison : {levelOf(d.before)?.label} ({num(d.before)}) → aujourd&apos;hui : {l?.label} ({num(d.value)})
+                    </p>
+                  ) : null}
                   {/* Plus de phrase toute faite par niveau (JP, 15 déc. 2026) : le mot fait foi. */}
                   <ul className="nvb-pfacts">{d.facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
+                  {band?.skills[d.key]?.[0] ? (
+                    <p className="nvb-small">À son âge, on travaille par exemple : {band.skills[d.key][0].simple.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())}.</p>
+                  ) : null}
                 </div>
               );
             })}
@@ -245,7 +208,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
           <h3 className="nvb-h">Les notes des pratiques</h3>
           <ul className="nvb-scale" aria-label="Échelle">
             {LEVELS.map((l) => (
-              <li key={l.value}><i style={{ background: l.color }} />{l.value} {l.label}</li>
+              <li key={l.value}><i style={{ background: l.color }} />{l.label}{l.min ? ` (${l.min.toLocaleString("fr-CA")} et plus)` : ""}</li>
             ))}
           </ul>
         </div>
@@ -352,7 +315,8 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
       ) : null}
 
       {words}
-      {planSection(true)}
+      {planSection(false)}
+      {talk}
 
       {range.period === "mi-saison" ? (
         <section className="nvb-sec nvb-lab">
@@ -434,7 +398,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
         {/* Ni le nombre de pratiques évaluées ni le nombre d'éducateurs : rien qui n'aide le parent (JP, 16 déc. 2026). */}
       </section>
 
-      <BulletinTabs brief={brief} detail={detail} />
+      <div className="nvb-view">{detail}</div>
 
       {feedback}
 

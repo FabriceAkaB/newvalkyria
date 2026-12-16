@@ -1,5 +1,5 @@
 import { getBulletinPresence } from "@/lib/bulletin-presence-read";
-import { applyAdjustments, hasNoBulletin, NO_BULLETIN_READINESS, BULLETIN_ADJUSTMENTS_KEY, bulletinKey, isInterTeamMatch, bulletinReadiness, checkFamilyComment, isLateJoiner, parseAdjustments, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
+import { applyAdjustments, parseStartingPortraits, STARTING_PORTRAITS_KEY, withStartingPortrait, hasNoBulletin, NO_BULLETIN_READINESS, BULLETIN_ADJUSTMENTS_KEY, bulletinKey, isInterTeamMatch, bulletinReadiness, checkFamilyComment, isLateJoiner, parseAdjustments, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
 import { getPlayerAttendanceHistory, getPlayerEvaluations, getPlayerObjectives } from "@/lib/coach-portal-repo";
 import type { BulletinMatch } from "@/lib/match-game";
 import { getPlayerMatches } from "@/lib/match-game-repo";
@@ -34,6 +34,8 @@ export interface BulletinReportData {
   audience: "equipe" | "parent";
   /** Où en est-elle : technique, compréhension du jeu, physique, mental (JP, 15 déc. 2026). */
   profile: ProfileDomain[];
+  /** Fin de saison : note générale du bulletin de mi-saison. */
+  startGlobal?: number | null;
 }
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
@@ -105,6 +107,18 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
   const readiness = hasNoBulletin(reg.program_id) ? { ...NO_BULLETIN_READINESS } : bulletinReadiness(summary.evaluated, summary.attendance.present, late, added);
   // Bulletin retenu par JP : fermé aux familles même après sa date (les comptes de test le voient quand même).
   const held = opts.audience === "parent" && (await isBulletinHeld(registrationId, period).catch(() => false));
+  // Fin de saison : la progression depuis le portrait de départ du bulletin de mi-saison (JP, 16 déc. 2026).
+  let startGlobal: number | null = null;
+  if (period === "fin-saison") {
+    const { data: sp } = await db().from("app_settings").select("value").eq("club_id", "new-valkyria").eq("key", STARTING_PORTRAITS_KEY).maybeSingle();
+    const start = parseStartingPortraits(sp?.value)[registrationId] ?? null;
+    if (start) {
+      const merged = withStartingPortrait({ profile, criteria: summary.criteria }, start);
+      profile.splice(0, profile.length, ...merged.profile);
+      summary.criteria = merged.criteria;
+      startGlobal = typeof start.global === "number" ? start.global : null;
+    }
+  }
   const report: BulletinReportData = {
     registrationId,
     player: {
@@ -128,6 +142,7 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
     readiness,
     matches,
     profile,
+    startGlobal,
     audience: opts.audience,
     notes:
       opts.audience === "parent"
