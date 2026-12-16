@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { GATE_INTRO, GATE_QUESTIONS, gateKey, gateTitle, hasEarlyAccess, isGoogleReviewUrl } from "@/lib/bulletin-gate";
 import { BULLETIN_PRESENCE_KEY, parseBulletinPresences } from "@/lib/bulletin-presence";
-import { ADDED_BULLETINS_KEY, bulletinKey, bulletinReadiness, CONFIRMED_BULLETINS_KEY, isLateJoiner, type QueueGirl, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins, HELD_BULLETINS_KEY, periodRange, seasonDates, type BulletinPeriod } from "@/lib/bulletin-report";
+import { ADDED_BULLETINS_KEY, bulletinKey, hasNoBulletin, bulletinReadiness, CONFIRMED_BULLETINS_KEY, isLateJoiner, type QueueGirl, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins, HELD_BULLETINS_KEY, periodRange, seasonDates, type BulletinPeriod } from "@/lib/bulletin-report";
 import { CLUB_ID } from "@/lib/club";
 import { REVIEW_CAMPAIGN } from "@/lib/google-review";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -247,7 +247,7 @@ export async function getBulletinQueue(period: BulletinPeriod): Promise<QueueGir
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const range = periodRange(seasonId, period, today);
   const [{ data: regs }, presenceRaw, confirmed, added] = await Promise.all([
-    db().from("registrations").select("id, player_first_name, player_last_name, created_at").eq("season_id", seasonId).eq("status", "paid"),
+    db().from("registrations").select("id, player_first_name, player_last_name, created_at, program_id").eq("season_id", seasonId).eq("status", "paid"),
     readSetting(BULLETIN_PRESENCE_KEY),
     getConfirmedBulletins(),
     getAddedBulletins()
@@ -273,6 +273,7 @@ export async function getBulletinQueue(period: BulletinPeriod): Promise<QueueGir
   }
   return ((regs ?? []) as any[])
     .filter((r) => {
+      if (hasNoBulletin(r.program_id)) return false;
       const late = period === "mi-saison" && isLateJoiner(r.created_at ? String(r.created_at).slice(0, 10) : null, range.to);
       const present = presences[`${r.id}:${period}`]?.present;
       return bulletinReadiness(evaluated.get(r.id)?.size ?? 0, present, late, added.has(bulletinKey(r.id, period))).ready;

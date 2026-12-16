@@ -221,7 +221,12 @@ export function lateBulletinMessage(firstName: string): string {
  *  bulletins confirmés). Une fille ajoutée a son bulletin, même sans assez de pratiques évaluées ni de présences. */
 export const ADDED_BULLETINS_KEY = "bulletins_ajoutes";
 
-export function bulletinReadiness(evaluated: number, present?: number, late = false, added = false): { ready: boolean; count: number; min: number; message: string | null; late?: boolean } {
+/** Programmes sans bulletin (JP, 16 déc. 2026 : « pour les 2013-2012, il n'y a pas de bulletin ») : PV = Privilège Valkyria. */
+export const NO_BULLETIN_PROGRAMS = ["PV"];
+export const hasNoBulletin = (programId: string | null | undefined) => NO_BULLETIN_PROGRAMS.includes(String(programId ?? ""));
+export const NO_BULLETIN_READINESS = { ready: false, count: 0, min: MIN_PRESENT_PRACTICES, message: "Pas de bulletin pour ce programme", none: true } as const;
+
+export function bulletinReadiness(evaluated: number, present?: number, late = false, added = false): { ready: boolean; count: number; min: number; message: string | null; late?: boolean; none?: boolean } {
   if (added) return { ready: true, count: present ?? evaluated, min: MIN_PRESENT_PRACTICES, message: null };
   if (late) return { ready: false, count: present ?? evaluated, min: MIN_PRESENT_PRACTICES, message: `Arrivée récente : pas de bulletin cette fois, le sien sera disponible ${LATE_BULLETIN_WHEN}`, late: true };
   if (typeof present === "number") {
