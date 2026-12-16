@@ -148,7 +148,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
   const talk = (
     <section className="nvb-sec">
       <h3 className="nvb-h">Pour en parler avec {name} à la maison</h3>
-      <p className="nvb-small">Quelques questions simples pour lui faire un retour sur son bulletin :</p>
+      <p className="nvb-small">Quelques questions pour ouvrir la discussion avec elle :</p>
       <ul className="nvb-talk">
         <li>Qu&apos;est-ce que tu as le plus aimé au soccer jusqu&apos;ici ?</li>
         {plan?.superpower ? <li>Tes éducatrices ont trouvé ton super pouvoir. Devine ce que c&apos;est !</li> : null}
@@ -171,8 +171,8 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
             <h3 className="nvb-h">{range.period === "fin-saison" ? `Les progrès de ${name} depuis décembre` : `Le portrait de départ de ${name}`}</h3>
           </div>
           <p className="nvb-small">
-            Nous regardons 4 choses : la technique, la compréhension du jeu, le physique, et le mental et l&apos;attitude. Chaque note va de 1 à 5 : 1 veut dire qu&apos;elle commence à apprendre, 5 veut dire
-            excellent. Les notes viennent des pratiques, des matchs et de ses propres réponses. {range.period === "fin-saison" ? "Pour chaque point, vous voyez où elle était au bulletin de mi-saison et où elle est aujourd'hui." : "C'est son point de départ : nous allons suivre chaque point avec elle jusqu'à la fin de la saison, pour voir ses progrès."} Nous comparons {name} à elle-même, jamais aux autres filles.
+            Quatre volets : la technique, la compréhension du jeu, le physique, et le mental et l&apos;attitude, notés de 1 à 5 à partir des évaluations
+            des éducateurs en pratique et en match, et des réponses de la joueuse après chaque pratique. {range.period === "fin-saison" ? "Pour chaque point, vous voyez où elle était au bulletin de mi-saison et où elle est aujourd'hui." : "C'est son point de départ : nous allons suivre chaque point avec elle jusqu'à la fin de la saison, pour voir ses progrès."} Nous comparons {name} à elle-même, jamais aux autres filles.
             {s.global !== null ? <> Sa note générale : <strong>{num(s.global)} sur 5</strong>{typeof data.startGlobal === "number" ? ` (${num(data.startGlobal)} au bulletin de mi-saison)` : ""}.</> : null}
           </p>
           <div className="nvb-profile">
@@ -213,7 +213,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
             ))}
           </ul>
         </div>
-        <p className="nvb-small">Après chaque pratique, les éducatrices donnent une note de 1 à 5. Voici la moyenne.</p>
+        <p className="nvb-small">Moyenne des évaluations des éducateurs après chaque pratique, sur 5.</p>
         <ul className="nvb-rows">
           {s.criteria.map((c) => (
             <li key={c.key}>
@@ -234,7 +234,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
 
       <section className="nvb-sec">
         <h3 className="nvb-h">Ce qu&apos;elle ressent</h3>
-        <p className="nvb-small">Après la pratique, {name} répond elle-même à quelques questions sur une tablette. Les notes vont de 1 à 10.</p>
+        <p className="nvb-small">Après chaque pratique, {name} répond elle-même à un court sondage sur tablette (notes sur 10).</p>
         {shownWellbeing(s.wellbeing).length === 0 ? <p className="nvb-small">Pas encore assez de réponses pour faire une moyenne.</p> : null}
         <ul className="nvb-rows">
           {shownWellbeing(s.wellbeing).map((w) => (

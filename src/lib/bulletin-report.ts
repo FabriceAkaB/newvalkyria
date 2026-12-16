@@ -90,17 +90,17 @@ export function levelOf(value: number | null): (typeof LEVELS)[number] | null {
 }
 
 export const CRITERIA = [
-  { key: "Ball mastery", label: "Ball mastery", detail: "Bien contrôler le ballon avec ses deux pieds, en gardant la tête levée." },
-  { key: "Prestation", label: "Dans le jeu", detail: "Ce qu'elle fait pendant le jeu : ses passes, ses duels et ses choix." },
-  { key: "Attitude", label: "Attitude", detail: "Elle écoute, elle fait des efforts, elle respecte les autres et aide son équipe." }
+  { key: "Ball mastery", label: "Ball mastery", detail: "Sa maîtrise du ballon des deux pieds, tête levée." },
+  { key: "Prestation", label: "Dans le jeu", detail: "Ce qu'elle réalise en situation de jeu : passes, duels et prises de décision." },
+  { key: "Attitude", label: "Attitude", detail: "Écoute, effort, respect des autres et esprit d'équipe." }
 ] as const;
 
 export const WELLBEING = [
-  { key: "practice_rating", label: "Son plaisir", detail: "Combien elle a aimé les pratiques.", reverse: false },
-  { key: "learning", label: "Ce qu'elle apprend", detail: "Si elle a l'impression d'apprendre des choses nouvelles.", reverse: false },
-  { key: "understanding", label: "Ce qu'elle comprend", detail: "Si elle a compris ce qu'on devait faire.", reverse: false },
-  { key: "confidence", label: "Sa confiance avec le ballon", detail: "Si elle se sent bien avec le ballon.", reverse: false },
-  { key: "fatigue", label: "Sa fatigue", detail: "Comment elle se sent à la fin. Plus la note est basse, plus elle est en forme.", reverse: true }
+  { key: "practice_rating", label: "Son plaisir", detail: "Le plaisir qu'elle dit avoir eu aux pratiques.", reverse: false },
+  { key: "learning", label: "Ce qu'elle apprend", detail: "Son sentiment d'apprendre de nouvelles choses.", reverse: false },
+  { key: "understanding", label: "Ce qu'elle comprend", detail: "Sa compréhension des consignes et des exercices.", reverse: false },
+  { key: "confidence", label: "Sa confiance avec le ballon", detail: "Son aisance avec le ballon, selon elle.", reverse: false },
+  { key: "fatigue", label: "Sa fatigue", detail: "Sa fatigue en fin de pratique (une note basse signifie qu'elle termine en forme).", reverse: true }
 ] as const;
 type WellKey = (typeof WELLBEING)[number]["key"];
 
@@ -357,7 +357,7 @@ const DOMAINS: { key: ProfileKey; title: string; question: string; practice: str
   {
     key: "technique",
     title: "Technique",
-    question: "Le ballon dans ses pieds : l'arrêter, faire des passes et dribbler, avec ses deux pieds.",
+    question: "Contrôle, passe et dribble, des deux pieds.",
     practice: "Ball mastery",
     match: { controle: "contrôle", passe: "passes", dribble: "dribble" },
     levels: [
@@ -371,7 +371,7 @@ const DOMAINS: { key: ProfileKey; title: string; question: string; practice: str
   {
     key: "jeu",
     title: "Compréhension du jeu",
-    question: "Savoir où aller, quoi faire avec le ballon, et faire ce qu'on pratique.",
+    question: "Se placer au bon endroit, faire les bons choix avec le ballon et appliquer ce qu'on travaille.",
     practice: "Prestation",
     match: { decision: "décisions", poste: "rôle au poste", demarquage: "démarquage", placement: "placement", transition: "repli et pressing", lecture: "lecture du jeu" },
     levels: [
@@ -385,7 +385,7 @@ const DOMAINS: { key: ProfileKey; title: string; question: string; practice: str
   {
     key: "physique",
     title: "Physique",
-    question: "Courir vite, courir longtemps, et aller chercher le ballon contre une adversaire.",
+    question: "Vitesse, endurance et engagement dans les duels.",
     practice: null,
     match: { vitesse: "vitesse", endurance: "endurance", duels: "duels" },
     levels: [
@@ -399,7 +399,7 @@ const DOMAINS: { key: ProfileKey; title: string; question: string; practice: str
   {
     key: "mental",
     title: "Mental et attitude",
-    question: "Écouter, faire des efforts, croire en elle, se relever après une erreur et aider son équipe.",
+    question: "Écoute, effort, confiance en soi, réaction après une erreur et esprit d'équipe.",
     practice: "Attitude",
     match: { communication: "communication", attitude: "attitude" },
     levels: [
