@@ -373,17 +373,11 @@ export function profileDomains(input: {
       }
       if (parts.length) facts.push(`En match (${plural(rated.length, "fiche")}) : ${parts.join(" · ")} sur 5`);
     }
-    // Physique sans fiche de match : déduit de la fatigue qu'elle dit avoir à la fin des pratiques (sondage de la borne,
-    // 1 = en pleine forme, 10 = épuisée), ramenée sur 5 : fatigue 1 = 5, fatigue 10 = 1 (JP, 15 déc. 2026).
+    // Physique sans fiche de match : 4 sur 5 (Bien) d'office, sans parler de fatigue, pas représentative des matchs (JP, 15 déc. 2026).
     if (d.key === "physique" && !weight) {
-      const fat = summary.wellbeing.find((w) => w.key === "fatigue");
-      if (fat && fat.value !== null && fat.count) {
-        const v = 1 + ((10 - fat.value) / 9) * 4;
-        sum += v * fat.count;
-        weight += fat.count;
-        facts.push(`Déduit de sa fatigue à la fin des pratiques : ${n1(fat.value)} sur 10, plus bas = plus en forme (${plural(fat.count, "réponse")})`);
-        facts.push("Vitesse, endurance et duels seront aussi notés en match d'ici la fin de la saison.");
-      }
+      sum += 4;
+      weight += 1;
+      facts.push("Vitesse, endurance et duels seront notés en match d'ici la fin de la saison.");
     }
     if (d.key === "jeu" && input.theme && input.theme.asked > 0) {
       facts.push(`A reconnu le thème de la semaine ${input.theme.correct} fois sur ${input.theme.asked} au sondage de fin de pratique`);
