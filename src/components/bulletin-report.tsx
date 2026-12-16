@@ -11,7 +11,7 @@ import { BulletinTabs } from "@/components/bulletin-tabs";
 
 import { lateBulletinMessage, LEVELS, levelOf, parseFamilyComment, shownWellbeing } from "@/lib/bulletin-report";
 import type { BulletinReportData } from "@/lib/bulletin-repo";
-import { AGE_DOMAIN_TITLE, ageBandFor, ageStanding, FFF_SOURCE, playerBirthYear, STANDING_TEXT, type AgeBand } from "@/lib/fff-age-reference";
+import { AGE_DOMAIN_TITLE, ageBandFor, playerBirthYear, type AgeBand } from "@/lib/fff-age-reference";
 
 /** Le bulletin de progression d'une joueuse (mi-saison ou fin de saison), au style New Valkyria : bande violette,
  *  titres Oswald, évaluation globale dans un écusson, barres qui se remplissent jusqu'à la note (échelle corail →
@@ -103,34 +103,20 @@ function presenceSentence(rate: number | null): string {
   return "Elle a manqué plusieurs pratiques. Venir souvent l'aide à progresser.";
 }
 
-/** Où elle se situe pour son âge, volet par volet (guide FFF de la pratique féminine). */
-function AgeCards({ data, band, detailed }: { data: BulletinReportData; band: AgeBand; detailed?: boolean }) {
+/** Son portrait de départ, volet par volet (JP, 16 déc. 2026) : jamais « en avance » ou « en retard » pour son âge ;
+ *  on la suivra à partir de là jusqu'à la fin de la saison. Un petit point par volet tiré du guide de la FFF, sans plus. */
+function PortraitCards({ data, band }: { data: BulletinReportData; band: AgeBand | null }) {
   return (
     <div className="nvb-age">
       {data.profile.map((d) => {
-        const st = d.estimated ? null : ageStanding(d.value);
-        const text = st ? STANDING_TEXT[st] : null;
-        const skills = band.skills[d.key];
+        const l = d.estimated ? null : levelOf(d.value);
+        const focus = band?.skills[d.key]?.[0]?.simple;
         return (
-          <div key={d.key} className="nvb-age-card" style={{ borderLeftColor: text?.color ?? "#c8c2d4" }}>
+          <div key={d.key} className="nvb-age-card" style={{ borderLeftColor: l?.color ?? "#c8c2d4" }}>
             <h4>{AGE_DOMAIN_TITLE[d.key]}</h4>
-            <span className="nvb-pill" style={{ background: text?.color ?? "#8a8496", width: "fit-content" }}>{text ? text.label : "Pas encore évalué"}</span>
-            <p>{text ? text.sentence : d.key === "physique" ? "Sa vitesse et son endurance seront regardées en match d'ici la fin de la saison." : "Nous n'avons pas encore assez d'observations."}</p>
-            {detailed ? (
-              <>
-                <p className="nvb-small">À {band.ages}, on attend qu&apos;une joueuse soit capable de :</p>
-                <ul className="nvb-age-list">
-                  {skills.map((k, i) => (
-                    <li key={i}>
-                      {k.simple}
-                      <small>FFF : {k.fff}</small>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="nvb-small">À {band.ages}, par exemple : {skills.slice(0, 2).map((k) => k.simple.replace(/\.$/, "").toLowerCase()).join(" ; ")}.</p>
-            )}
+            <span className="nvb-pill" style={{ background: l?.color ?? "#8a8496", width: "fit-content" }}>{l ? l.label : "À venir"}</span>
+            <p>{d.estimated ? "Sa vitesse et son endurance seront regardées en match d'ici la fin de la saison." : d.question}</p>
+            {focus ? <p className="nvb-small">À son âge, on travaille par exemple : {focus.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())}.</p> : null}
           </div>
         );
       })}
@@ -181,11 +167,12 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
     </section>
   ) : null;
 
-  const ageIntro = band ? (
+  const portraitIntro = (
     <p className="nvb-small">
-      Nous comparons {name} à ce que la Fédération française de football attend d&apos;une joueuse de {band.ages} (catégorie {band.label}). Source : {FFF_SOURCE}.
+      Ce portrait montre où en est {name} aujourd&apos;hui, sur une échelle de 1 à 5. C&apos;est son point de départ : nous allons suivre chaque point
+      avec elle jusqu&apos;à la fin de la saison, pour voir ses progrès.
     </p>
-  ) : null;
+  );
 
   const brief = (
     <>
@@ -196,11 +183,11 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
           {presenceSentence(s.attendance.rate)}
         </p>
       </section>
-      {band && data.profile?.length ? (
+      {data.profile?.length ? (
         <section className="nvb-sec">
-          <h3 className="nvb-h">Où en est {name} pour son âge</h3>
-          {ageIntro}
-          <AgeCards data={data} band={band} />
+          <h3 className="nvb-h">Le portrait de départ de {name}</h3>
+          {portraitIntro}
+          <PortraitCards data={data} band={band} />
         </section>
       ) : null}
       {words}
@@ -214,12 +201,6 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
           {plan?.work[0] ? <li>Une chose que tu travailles en ce moment : « {plan.work[0]} » Comment je peux t&apos;aider ?</li> : null}
           <li>Qu&apos;est-ce qui est facile pour toi ? Qu&apos;est-ce qui est encore difficile ?</li>
         </ul>
-        {band?.needs.length ? (
-          <>
-            <p className="nvb-small" style={{ marginTop: 12 }}>À {band.ages}, ce qui aide une joueuse à progresser :</p>
-            <ul className="nvb-talk">{band.needs.map((n, i) => <li key={i}>{n}</li>)}</ul>
-          </>
-        ) : null}
       </section>
     </>
   );
@@ -238,7 +219,6 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
           <div className="nvb-profile">
             {data.profile.map((d) => {
               const l = levelOf(d.value);
-              const st = d.estimated ? null : ageStanding(d.value);
               return (
                 <div key={d.key} className="nvb-pcard" style={{ borderTopColor: l?.color ?? "#c8c2d4" }}>
                   <div className="nvb-pcard-top">
@@ -247,7 +227,6 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
                   </div>
                   <p className="nvb-small">{d.question}</p>
                   <Meter value={d.value} min={1} max={5} scaleOf={(v) => v} />
-                  {band && st ? <p className="nvb-small"><strong>Pour son âge :</strong> {STANDING_TEXT[st].label.toLowerCase()}.</p> : null}
                   {/* Plus de phrase toute faite par niveau (JP, 15 déc. 2026) : le mot fait foi. */}
                   <ul className="nvb-pfacts">{d.facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
                 </div>
@@ -367,20 +346,6 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
 
       {words}
       {planSection}
-
-      {band && data.profile?.length ? (
-        <section className="nvb-sec">
-          <h3 className="nvb-h">Ce qu&apos;on attend à son âge, en détail</h3>
-          {ageIntro}
-          {band.portrait.length ? (
-            <>
-              <p className="nvb-small" style={{ marginTop: 8 }}>À {band.ages}, une joueuse :</p>
-              <ul className="nvb-talk">{band.portrait.map((p, i) => <li key={i}>{p.replace(/^Elle /, "").replace(/^C'est /, "c'est ")}</li>)}</ul>
-            </>
-          ) : null}
-          <AgeCards data={data} band={band} detailed />
-        </section>
-      ) : null}
 
       {range.period === "mi-saison" ? (
         <section className="nvb-sec nvb-lab">
