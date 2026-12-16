@@ -7,8 +7,8 @@ import { FamilyInviteCard } from "@/components/family-invite-card";
 import { FamilyPassport } from "@/components/family-passport";
 import { FamilyProgressVideos } from "@/components/family-progress-videos";
 import { Container } from "@/components/container";
-import { needsGate, reviewDraft, showGoogleButton } from "@/lib/bulletin-gate";
-import { areBulletinsOpen, getEarlyAccess, getGoogleReviewUrl, getParentGate, hasMeetingRequest } from "@/lib/bulletin-gate-repo";
+import { needsGate, reviewDraft, shareChoice, showGoogleButton } from "@/lib/bulletin-gate";
+import { areBulletinsOpen, getEarlyAccess, getGoogleReviewUrl, getParentGate, getPendingGatePeriod, hasMeetingRequest } from "@/lib/bulletin-gate-repo";
 import { LATE_BULLETIN_WHEN } from "@/lib/bulletin-report";
 import { getReviewSettings } from "@/lib/family-reviews-repo";
 import { getBulletinReport } from "@/lib/bulletin-repo";
@@ -52,14 +52,16 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
   // l'ouverture des bulletins ; ensuite, la famille lit que son bulletin sera disponible en février.
   const lateGirls = shown.filter((b) => !b.data!.released && b.data!.readiness?.late).map((b) => b.data!);
   const lateOpen = !released && lateGirls.length ? await areBulletinsOpen().catch(() => false) : false;
-  const gatePeriod = released?.range.period ?? (lateOpen ? lateGirls[0].range.period : null);
+  // Tout le monde (sauf le 2013-2012) répond avant d'ouvrir son espace, même sans bulletin à lire cette fois (JP, 16 déc. 2026).
+  const pendingPeriod = !released && !lateOpen ? await getPendingGatePeriod(userId).catch(() => null) : null;
+  const gatePeriod = released?.range.period ?? (lateOpen ? lateGirls[0].range.period : null) ?? pendingPeriod;
   const gate = gatePeriod ? await getParentGate(userId, gatePeriod).catch(() => null) : null;
   const locked = !!gate && needsGate({ released: true, surveyStatus: gate.survey.status, respondedAt: gate.invite.responded_at });
   const googleUrl = gate?.response && !locked ? await getGoogleReviewUrl().catch(() => null) : null;
   // Facebook aussi (JP, 15 déc. 2026) : même carte, le parent recommande la page Facebook lui-même.
   const facebookUrl = gate?.response && !locked ? (await getReviewSettings().catch(() => null))?.facebookUrl ?? null : null;
   const askGoogle =
-    !!gate?.response && !gate.response.google_clicked_at && (showGoogleButton(gate.response.recommend_score, googleUrl) || showGoogleButton(gate.response.recommend_score, facebookUrl));
+    !!gate?.response && !gate.response.google_clicked_at && ["reseaux", null].includes(shareChoice(gate.response.answers as Record<string, unknown>)) && (showGoogleButton(gate.response.recommend_score, googleUrl) || showGoogleButton(gate.response.recommend_score, facebookUrl));
   const names = (released ? shown.filter((b) => b.data!.released).map((b) => b.data!) : lateGirls).map((d) => d.player.firstName).filter(Boolean);
   const namesText = names.length > 1 ? `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}` : names[0] || "votre fille";
   // « Invite une amie à l'essai » (P3.1.08) : après le bulletin remis (jamais avant le sondage), sinon après la vidéo de progrès.
@@ -97,11 +99,13 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
             <BulletinGateSurvey
               period={gatePeriod}
               names={namesText}
-              label={(released ?? lateGirls[0]).range.label}
+              label={(released ?? lateGirls[0])?.range.label ?? (gatePeriod === "fin-saison" ? "Bulletin de fin de saison" : "Bulletin de mi-saison")}
               intro={gate.survey.intro}
               questions={gate.survey.questions}
               {...(released
                 ? {}
+                : !lateGirls.length
+                ? { title: "Votre avis avant d'ouvrir votre espace famille", sub: "3 minutes pour nous dire franchement comment ça se passe. Ensuite, tout votre espace s'ouvre : horaire, matchs, progression." }
                 : {
                     title: `Votre avis sur les débuts de ${namesText}`,
                     sub: `${names.length > 1 ? "Leur bulletin sera disponible" : "Son bulletin sera disponible"} ${LATE_BULLETIN_WHEN}. En attendant, votre avis nous aide beaucoup : 3 minutes.`

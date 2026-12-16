@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { Container } from "@/components/container";
+import { ParentQuotes } from "@/components/parent-quotes";
 import { SeoFaq, SeoPromises, SeoTrialCta } from "@/components/seo-city-parts";
 import { breadcrumbJsonLd, faqJsonLd } from "@/lib/organization-jsonld";
 import { SEO_CITIES } from "@/lib/seo-cities";
@@ -15,6 +16,8 @@ export const metadata: Metadata = {
     "École de soccer 100 % filles de 8 à 14 ans à Sainte-Thérèse, Blainville, Prévost et Terrebonne : petits groupes, ballon au pied, progression suivie. Essai gratuit.",
   alternates: { canonical: "/soccer-filles" }
 };
+
+export const revalidate = 3600;
 
 export default function SoccerFillesPage() {
   return (
@@ -64,6 +67,7 @@ export default function SoccerFillesPage() {
         </Container>
       </section>
 
+      <ParentQuotes />
       <SeoTrialCta />
       <SeoFaq items={faqItems} />
       <section className="nv-section-band-dark">

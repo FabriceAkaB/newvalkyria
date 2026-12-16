@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { AdminThemeToggle } from "@/components/admin-theme-toggle";
 import { FamilyAppNav } from "@/components/family-app-nav";
 import { adminFont } from "@/lib/admin-font";
 import { getAdminTheme } from "@/lib/admin-theme";
+import { gateAllowsPath } from "@/lib/bulletin-gate";
 import { getParentUserId } from "@/lib/parent-auth";
 
 /** L'espace famille, une application à part du site (JP, 17 nov. 2026) : sa propre barre, ses onglets, installable
@@ -18,7 +21,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#fafaf9" };
 
 export default async function FamilyLayout({ children }: { children: React.ReactNode }) {
-  const [signedIn, theme] = await Promise.all([getParentUserId().then(Boolean), getAdminTheme()]);
+  const [userId, theme, path] = await Promise.all([getParentUserId(), getAdminTheme(), headers().then((h) => h.get("x-nv-path"))]);
+  const signedIn = Boolean(userId);
+  // Sondage du bulletin pas répondu = tout l'espace fermé, renvoi au sondage (JP, 16 déc. 2026).
+  if (userId && path && !gateAllowsPath(path)) {
+    const { getPendingGatePeriod } = await import("@/lib/bulletin-gate-repo");
+    if (await getPendingGatePeriod(userId).catch(() => null)) redirect("/compte/progression");
+  }
   // Même style que l'admin (JP, 19 nov. 2026) : jetons --adm-*, Inter, mode Jour / Nuit retenu dans le même cookie.
   return (
     <div className={`fam-app admin-shell ${adminFont.variable}`} data-theme={theme} data-signed-in={signedIn || undefined}>

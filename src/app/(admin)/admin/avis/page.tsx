@@ -46,11 +46,20 @@ export default async function ReviewsPage() {
                       <span style={{ fontSize: "0.82rem", color: "var(--adm-text-3)" }}>{fr(r.updatedAt)}</span>
                     </div>
                     {r.body ? <p style={{ margin: 0, color: "var(--adm-text)", whiteSpace: "pre-line" }}>{r.body}</p> : null}
+                    {r.siteQuote ? (
+                      <p style={{ margin: 0, color: "var(--adm-text)", whiteSpace: "pre-line" }}>
+                        <span style={{ fontSize: "0.82rem", color: "var(--adm-text-2)" }}>Avis du sondage du bulletin{r.siteName ? `, signé « ${r.siteName} »` : ""} : </span>
+                        {r.siteQuote}
+                      </p>
+                    ) : null}
+                    <p style={{ margin: 0, fontSize: "0.82rem", color: r.siteConsentAt ? "var(--adm-good)" : "var(--adm-text-2)" }}>
+                      {r.siteConsentAt ? `Le parent autorise son avis sur le site (prénom seulement) depuis le ${fr(r.siteConsentAt)}.${r.showOnSite ? " Affiché sur le site." : " À relire, puis cocher « Afficher sur le site »."}` : "Pas d'autorisation pour le site : avis lu par l'équipe seulement."}
+                    </p>
                     <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--adm-text-2)" }}>
                       Google : {r.googleClickedAt ? `ouvert le ${fr(r.googleClickedAt)}` : "pas encore"} · Facebook : {r.facebookClickedAt ? `ouvert le ${fr(r.facebookClickedAt)}` : "pas encore"} · Vidéo : {VIDEO_STATUS_LABEL[r.videoStatus] ?? r.videoStatus}
                       {r.creditedAt && r.creditCents ? ` · crédit de ${(r.creditCents / 100).toLocaleString("fr-CA", { style: "currency", currency: "CAD" })} versé` : ""}
                     </p>
-                    <ReviewActions id={r.id} videoStatus={r.videoStatus} hasVideo={r.hasVideo} showOnSite={r.showOnSite} canValidate={role === "admin"} />
+                    <ReviewActions id={r.id} videoStatus={r.videoStatus} hasVideo={r.hasVideo} showOnSite={r.showOnSite} siteAllowed={!!r.siteConsentAt} canValidate={role === "admin"} />
                   </li>
                 ))}
               </ul>

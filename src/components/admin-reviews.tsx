@@ -9,7 +9,7 @@ const post = async (body: Record<string, unknown>) => {
 };
 
 /** Voir, valider (crédit versé) ou refuser un témoignage vidéo ; afficher un avis écrit sur le site. */
-export function ReviewActions({ id, videoStatus, hasVideo, showOnSite, canValidate }: { id: string; videoStatus: string; hasVideo: boolean; showOnSite: boolean; canValidate: boolean }) {
+export function ReviewActions({ id, videoStatus, hasVideo, showOnSite, siteAllowed = false, canValidate }: { id: string; videoStatus: string; hasVideo: boolean; showOnSite: boolean; siteAllowed?: boolean; canValidate: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
@@ -36,7 +36,7 @@ export function ReviewActions({ id, videoStatus, hasVideo, showOnSite, canValida
         <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => act({ action: "refuser" })}>À refaire</button>
       )}
       <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: "0.85rem", color: "var(--adm-text-2)" }}>
-        <input type="checkbox" checked={showOnSite} disabled={busy} onChange={(e) => act({ action: "site", show: e.target.checked })} /> Afficher sur le site
+        <input type="checkbox" checked={showOnSite} disabled={busy || (!siteAllowed && !showOnSite)} title={siteAllowed ? undefined : "Le parent n'a pas autorisé son avis sur le site"} onChange={(e) => act({ action: "site", show: e.target.checked })} /> Afficher sur le site
       </label>
       {msg && <span style={{ color: "var(--adm-bad)", fontSize: "0.85rem" }}>{msg}</span>}
       {url && (

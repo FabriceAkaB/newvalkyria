@@ -8,6 +8,7 @@ const pages = [
   "",
   "/inscription/essai",
   "/soccer-filles",
+  "/avis-des-parents",
   ...SEO_CITIES.map((c) => `/soccer-filles/${c.slug}`),
   "/blogue",
   ...BLOG_POSTS.map((p) => `/blogue/${p.slug}`),

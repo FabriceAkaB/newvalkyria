@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GATE_IDS, GATE_QUESTIONS, gateKey, hasEarlyAccess, meetingDue, meetingTask, needsGate, referralTask, reviewDraft, showGoogleButton } from "@/lib/bulletin-gate";
+import { GATE_IDS, GATE_QUESTIONS, gateKey, hasEarlyAccess, meetingDue, meetingTask, needsGate, referralTask, reviewDraft, showGoogleButton, gateAllowsPath, shareChoice, SHARE_OPTIONS, firstNameOnly } from "@/lib/bulletin-gate";
 
 describe("sondage avant le bulletin", () => {
   it("bloque le bulletin remis tant que le parent n'a pas répondu", () => {
@@ -76,13 +76,29 @@ describe("sondage du bulletin, version du 16 déc. 2026", () => {
     const ids = GATE_QUESTIONS.map((q) => q.id);
     for (const id of ["sat_terrain", "sat_organisation", "sat_admin", "retour", "recommandation"]) expect(GATE_QUESTIONS.find((q) => q.id === id)?.required).toBe(true);
     for (const id of ["changement", "ameliorer", "ete_plage", "parrainage_ete", "famille_enfants", "famille_soccer", "phrase"]) expect(ids).toContain(id);
-    expect(GATE_QUESTIONS.length).toBe(12);
+    expect(GATE_QUESTIONS.length).toBe(13);
+    expect(GATE_QUESTIONS.find((q) => q.id === "phrase")?.required).toBe(true);
+    expect(GATE_QUESTIONS.find((q) => q.id === "avis_partage")?.required).toBe(true);
     expect(ids.some((id) => /rencontre/.test(id))).toBe(false);
+  });
+  it("lit le choix du parent pour son avis", () => {
+    expect(shareChoice({ avis_partage: SHARE_OPTIONS.equipe })).toBe("equipe");
+    expect(shareChoice({ avis_partage: SHARE_OPTIONS.reseaux })).toBe("reseaux");
+    expect(shareChoice({})).toBeNull();
+    expect(firstNameOnly("mylène Labelle")).toBe("Mylène");
+    expect(firstNameOnly("")).toBeNull();
   });
   it("un oui au parrainage d'été donne une tâche par parent", () => {
     const t = referralTask({ girls: ["Léa Roy"], parentName: "Anne", email: "Anne@X.ca ", today: "2026-12-16" });
     expect(t.ref).toBe("parrainage-ete:anne@x.ca");
     expect(t.due).toBe("2027-01-05");
     expect(t.details).toMatch(/150 \$/);
+  });
+});
+
+describe("espace famille fermé tant que le sondage n'est pas répondu", () => {
+  it("laisse seulement le sondage, l'aide et le compte", () => {
+    for (const p of ["/compte", "/compte/progression", "/compte/progression?bulletin=mi-saison", "/compte/aide", "/compte/reglages", "/compte/mot-de-passe-oublie"]) expect(gateAllowsPath(p)).toBe(true);
+    for (const p of ["/compte/matchs", "/compte/espace", "/compte/horaire", "/compte/points", "/compte/lab", "/compte/factures", "/compte/bulletin/mi-saison", "/compte/tournois"]) expect(gateAllowsPath(p)).toBe(false);
   });
 });

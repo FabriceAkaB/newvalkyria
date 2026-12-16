@@ -288,3 +288,25 @@ export async function hasMeetingRequest(period: BulletinPeriod, email: string | 
   const { data } = await db().from("team_tasks").select("id").eq("club_id", CLUB_ID).eq("ref", meetingRef(period, email)).limit(1);
   return !!data?.length;
 }
+
+
+/** Le sondage du bulletin que ce parent doit encore remplir avant d'ouvrir le reste de son espace (JP, 16 déc. 2026),
+ *  ou null. Bulletins ouverts, au moins une fille qui a un bulletin (pas le 2013-2012, pas un essai), le dernier sondage
+ *  de bulletin de la saison encore ouvert et sans réponse de ce courriel. */
+export async function getPendingGatePeriod(userId: string): Promise<BulletinPeriod | null> {
+  if (!(await areBulletinsOpen().catch(() => false))) return null;
+  const { getFamilyRegistrations, getParentAccount } = await import("@/lib/parent-repo");
+  const [account, family, seasonId] = await Promise.all([getParentAccount(userId).catch(() => null), getFamilyRegistrations(userId).catch(() => []), activeSeasonId()]);
+  const email = account?.email?.trim().toLowerCase();
+  if (!email || !family.length) return null;
+  const { data: regs } = await db().from("registrations").select("program_id").in("id", family.map((f) => f.registrationId));
+  if (!((regs ?? []) as { program_id: string | null }[]).some((r) => !hasNoBulletin(r.program_id))) return null;
+  for (const period of ["fin-saison", "mi-saison"] as BulletinPeriod[]) {
+    const survey = await getGateSurvey(seasonId, period);
+    if (!survey) continue;
+    if (survey.status === "ferme") return null;
+    const { data } = await db().from("survey_invites").select("responded_at").eq("survey_id", survey.id).ilike("parent_email", exactEmail(email)).limit(1).maybeSingle();
+    return data?.responded_at ? null : period;
+  }
+  return null;
+}

@@ -29,6 +29,9 @@ export interface FamilyReview {
   googleClickedAt: string | null;
   facebookClickedAt: string | null;
   showOnSite: boolean;
+  siteQuote: string | null;
+  siteName: string | null;
+  siteConsentAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -49,6 +52,9 @@ const map = (r: any): FamilyReview => ({
   googleClickedAt: r.google_clicked_at,
   facebookClickedAt: r.facebook_clicked_at,
   showOnSite: !!r.show_on_site,
+  siteQuote: r.site_quote ?? null,
+  siteName: r.site_name ?? null,
+  siteConsentAt: r.site_consent_at ?? null,
   createdAt: r.created_at,
   updatedAt: r.updated_at
 });
@@ -92,6 +98,39 @@ export async function saveReview(userId: string, body: unknown): Promise<FamilyR
   const { data, error } = await db().from("family_reviews").update({ stars: check.stars, body: check.text, updated_at: new Date().toISOString() }).eq("id", row.id).select("*").single();
   if (error) throw new Error(error.message);
   return map(data);
+}
+
+/** L'avis en quelques mots du sondage du bulletin (JP, 16 déc. 2026). « Seulement l'équipe » = gardé dans la réponse du
+ *  sondage, rien ici (et une autorisation donnée avant est retirée). « Site » ou « site + réseaux » = la phrase et le prénom
+ *  du parent rangés ici avec la date de l'autorisation ; elle ne paraît sur le site qu'une fois relue par JP (« Afficher sur le site »). */
+export async function saveSurveyQuote(userId: string, input: { text: string; share: "equipe" | "site" | "reseaux"; firstName: string | null; stars: number | null }): Promise<{ consented: boolean }> {
+  const text = input.text.trim().slice(0, 1000);
+  if (input.share === "equipe") {
+    const row = await getMyReview(userId);
+    if (row?.siteConsentAt) await db().from("family_reviews").update({ site_consent_at: null, show_on_site: false, updated_at: new Date().toISOString() }).eq("id", row.id);
+    return { consented: false };
+  }
+  if (!text) return { consented: false };
+  const row = await ensureRow(userId);
+  const patch: Record<string, unknown> = { site_quote: text, site_name: input.firstName, site_consent_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+  if (!row.stars && input.stars) patch.stars = input.stars;
+  await db().from("family_reviews").update(patch).eq("id", row.id);
+  return { consented: true };
+}
+
+/** Les avis affichés sur le site public : autorisés par le parent ET relus par JP. Prénom du parent seulement. */
+export async function getSiteQuotes(limit = 12): Promise<{ id: string; name: string; quote: string }[]> {
+  const { data } = await db()
+    .from("family_reviews")
+    .select("id, site_quote, site_name, body, site_consent_at, show_on_site, updated_at")
+    .eq("club_id", CLUB_ID)
+    .eq("show_on_site", true)
+    .not("site_consent_at", "is", null)
+    .order("updated_at", { ascending: false })
+    .limit(limit);
+  return ((data ?? []) as any[])
+    .map((r) => ({ id: r.id as string, name: (r.site_name as string) || "Un parent", quote: ((r.site_quote || r.body || "") as string).trim() }))
+    .filter((r) => r.quote);
 }
 
 /** Le parent a cliqué pour publier sur Google ou Facebook (on ne voit pas la publication elle-même). */
@@ -164,6 +203,15 @@ export async function refuseTestimonial(id: string): Promise<void> {
 }
 
 export async function setShowOnSite(id: string, show: boolean): Promise<void> {
+  // Jamais sur le site sans l'autorisation du parent (question « Qui peut lire votre avis ? »).
+  if (show) {
+    const { data } = await db().from("family_reviews").select("site_consent_at, parent_email").eq("id", id).maybeSingle();
+    if (!data?.site_consent_at) throw new Error("Ce parent n'a pas autorisé son avis sur le site.");
+    if (data.parent_email) {
+      const { syncRefTask } = await import("@/lib/team-tasks-repo");
+      await syncRefTask(`avis-site:${String(data.parent_email).toLowerCase()}`, { title: "Avis relu", done: true, doneNote: "Affiché sur le site" }).catch(() => undefined);
+    }
+  }
   await db().from("family_reviews").update({ show_on_site: show, updated_at: new Date().toISOString() }).eq("id", id);
 }
 

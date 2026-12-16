@@ -16,11 +16,33 @@ import type { BulletinPeriod } from "@/lib/bulletin-report";
 import type { SurveyQuestion } from "@/lib/surveys-repo";
 
 /** Les repères des questions dont le site se sert (garder ces id si JP réécrit le texte). */
-export const GATE_IDS = { recommend: "recommandation", loves: "changement", sentence: "phrase", sentenceOk: "phrase_accord", referral: "parrainage_ete" } as const;
+export const GATE_IDS = { recommend: "recommandation", loves: "changement", sentence: "phrase", sentenceOk: "phrase_accord", referral: "parrainage_ete", share: "avis_partage" } as const;
+
+/** Qui peut lire l'avis du parent (JP, 16 déc. 2026 : l'avis en quelques mots est obligatoire, le parent choisit librement
+ *  où il peut paraître). */
+export const SHARE_OPTIONS = {
+  equipe: "Seulement l'équipe New Valkyria",
+  site: "Aussi sur le site de New Valkyria, avec mon prénom seulement",
+  reseaux: "Sur le site, et je le publierai moi-même sur Facebook ou Google"
+} as const;
+export type ShareChoice = keyof typeof SHARE_OPTIONS;
+
+/** Le choix du parent ; null pour une réponse d'avant la question (on garde alors l'ancien bouton d'avis). */
+export function shareChoice(answers: Record<string, unknown> | null | undefined): ShareChoice | null {
+  const v = answers?.[GATE_IDS.share];
+  const hit = (Object.keys(SHARE_OPTIONS) as ShareChoice[]).find((k) => SHARE_OPTIONS[k] === v);
+  return hit ?? null;
+}
+
+/** Le prénom seul (« Mylène Labelle » → « Mylène ») : jamais le nom de famille ni celui de l'enfant sur le site. */
+export function firstNameOnly(fullName: string | null | undefined): string | null {
+  const f = (fullName ?? "").trim().split(/\s+/)[0] ?? "";
+  return f ? f.charAt(0).toUpperCase() + f.slice(1) : null;
+}
 
 export const GATE_PROJECTS = ["Camp de jour d'été", "Valkyria Été", "Tournois", "Valkyria Lab", "Voyage 2028"];
 
-/** Le sondage avant le bulletin (JP, 16 déc. 2026, 12 questions comme l'ancien : « pas autant de questions ») : la
+/** Le sondage avant le bulletin (JP, 16 déc. 2026, 12 questions comme l'ancien : « pas autant de questions », + qui peut lire l'avis) : la
  *  satisfaction (terrain, organisation des ateliers, administratif), les vraies douleurs des familles dans leurs mots
  *  (pour le marketing et les pubs, à la manière d'Alex Hormozi : avant / après, ce qui déçoit), l'été 2027 (une pratique
  *  par semaine : lundi Rosemère, mardi Saint-Jérôme ou dimanche matin Rosemère), le parrainage d'été (`docs/strategie/offre-parrainage-ete-2027.md`) et le portrait de la
@@ -51,7 +73,15 @@ export const GATE_QUESTIONS: SurveyQuestion[] = [
       "Cet été, invitez une amie : si elle s'inscrit, elle a 25 % de rabais sur sa saison, et vous aussi sur la vôtre. Une 2e amie s'inscrit ? Elle a aussi 25 %, et vous recevez 25 % sur votre prochaine inscription. Quelqu'un vous vient-il en tête ?",
     help: "Une amie, un frère, une sœur, une connaissance, à n'importe lequel de nos programmes. Maximum 2 personnes. Si oui, nous vous enverrons votre lien de parrainage."
   },
-  { id: GATE_IDS.sentence, type: "texte", label: "En une phrase, que diriez-vous à un parent qui hésite ?", help: "Votre phrase devient votre avis Facebook ou Google en un clic : elle est copiée et la page s'ouvre, c'est vous qui publiez. Nous ne la citerons jamais ailleurs sans vous le demander." }
+  { id: GATE_IDS.sentence, type: "texte", required: true, label: "En quelques mots, votre avis sur New Valkyria.", help: "Comme vous le diriez à un parent qui hésite. À la question suivante, vous choisissez qui peut le lire." },
+  {
+    id: GATE_IDS.share,
+    type: "choix",
+    required: true,
+    label: "Qui peut lire votre avis ?",
+    help: "Vous êtes libre : l'équipe le lit dans tous les cas. Sur le site, nous le relisons d'abord et n'affichons que votre prénom, jamais celui de votre enfant.",
+    options: [SHARE_OPTIONS.equipe, SHARE_OPTIONS.site, SHARE_OPTIONS.reseaux]
+  }
 ];
 
 export const gateTitle = (period: BulletinPeriod, seasonLabel: string) =>
@@ -67,6 +97,15 @@ export const gateKey = (seasonId: string, period: BulletinPeriod) => `${seasonId
  *  et que ce parent n'a pas répondu. Un sondage fermé ou introuvable n'empêche jamais de voir le bulletin. */
 export function needsGate(input: { released: boolean; surveyStatus: string | null; respondedAt: string | null }): boolean {
   return input.released && !!input.surveyStatus && input.surveyStatus !== "ferme" && !input.respondedAt;
+}
+
+/** Tant que le sondage n'est pas répondu, tout l'espace famille est fermé (JP, 16 déc. 2026 : « personne ne voit les
+ *  matchs ni le reste de son espace ») : seules la page du sondage (Progression), l'aide, le compte et la connexion restent. */
+export const GATE_OPEN_PATHS = ["/compte", "/compte/progression", "/compte/aide", "/compte/reglages", "/compte/mot-de-passe", "/compte/mot-de-passe-oublie"];
+export function gateAllowsPath(path: string | null | undefined): boolean {
+  const p = (path ?? "").split("?")[0].replace(/\/+$/, "") || "/";
+  if (!p.startsWith("/compte")) return true;
+  return GATE_OPEN_PATHS.some((o) => p === o || (o !== "/compte" && p.startsWith(`${o}/`)));
 }
 
 export const isGoogleReviewUrl = (url: string | null | undefined): url is string => !!url && /^https:\/\/\S+$/.test(url.trim());

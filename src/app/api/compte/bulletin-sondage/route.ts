@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { GATE_IDS, meetingTask, referralTask, showGoogleButton } from "@/lib/bulletin-gate";
+import { firstNameOnly, GATE_IDS, meetingTask, referralTask, shareChoice, showGoogleButton } from "@/lib/bulletin-gate";
 import { getGoogleReviewUrl, getParentGate, markGateGoogleClick, syncGoogleLinkTask } from "@/lib/bulletin-gate-repo";
 import { jsonError } from "@/lib/http";
 import { getParentUserId } from "@/lib/parent-auth";
@@ -32,10 +32,28 @@ export async function POST(request: Request) {
     }
     const rq = gate.survey.questions.find((q) => q.role === "recommandation");
     const score = rq && typeof answers[rq.id] !== "undefined" ? Number(answers[rq.id]) : null;
+    // L'avis en quelques mots (JP, 16 déc. 2026) : le parent choisit qui le lit. Site = relu par JP avant d'être affiché.
+    const share = shareChoice(answers);
+    if (share) {
+      const { saveSurveyQuote } = await import("@/lib/family-reviews-repo");
+      const { getParentAccount } = await import("@/lib/parent-repo");
+      const account = await getParentAccount(userId).catch(() => null);
+      const text = typeof answers[GATE_IDS.sentence] === "string" ? (answers[GATE_IDS.sentence] as string) : "";
+      const stars = score !== null && Number.isFinite(score) ? Math.min(5, Math.max(1, Math.round(score / 2))) : null;
+      const saved = await saveSurveyQuote(userId, { text, share, firstName: firstNameOnly(account?.fullName), stars }).catch(() => ({ consented: false }));
+      if (saved.consented) {
+        await syncRefTask(`avis-site:${gate.email.toLowerCase()}`, {
+          title: `Relire l'avis de ${account?.fullName || gate.email} avant de l'afficher sur le site`,
+          details: `Le parent autorise son avis sur le site (prénom seulement). Le relire dans Voix des familles › Avis (aucun nom d'enfant, rien de privé), puis cocher « Afficher sur le site » (/admin/avis).\n\n« ${text.trim().slice(0, 600)} »`,
+          due: new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" }),
+          assignee: "JP"
+        }).catch(() => undefined);
+      }
+    }
     const url = await getGoogleReviewUrl();
     // 9 ou 10 sans lien Google : JP reçoit la tâche d'ajouter le lien (le bouton reste caché d'ici là).
     if (score !== null && score >= 9 && !url) await syncGoogleLinkTask().catch(() => undefined);
-    return NextResponse.json({ ok: true, showGoogle: showGoogleButton(score, url) });
+    return NextResponse.json({ ok: true, showGoogle: share === "reseaux" || share === null ? showGoogleButton(score, url) : false });
   }
 
   // Demande de rencontre (JP, 16 déc. 2026) : rubrique en haut et en bas du bulletin ; une tâche de JP « appeler la famille ».
