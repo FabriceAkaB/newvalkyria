@@ -37,7 +37,10 @@ async function orderByToken(token: string): Promise<ShopOrderWithItems | null> {
 export async function getPickupOptions(): Promise<PickupOption[]> {
   const now = nowLocal();
   const { from, to } = pickupWindow(now.date);
-  return pickupOptions(await listPractices({ from, to }), now);
+  // Jamais une pratique annulée (JP, 16 déc. 2026 : pratique annulée le jour même, les colis vont à domicile).
+  const { data: cancelled } = await db().from("coach_activities").select("id").gte("activity_date", from).lte("activity_date", to).eq("mcs_cancelled", true);
+  const off = new Set(((cancelled ?? []) as { id: string }[]).map((c) => c.id));
+  return pickupOptions(await listPractices({ from, to }), now).filter((o) => !o.activityId || !off.has(o.activityId));
 }
 
 export interface PickupPage {
@@ -60,12 +63,48 @@ export async function getPickupPage(token: string): Promise<PickupPage | null> {
 }
 
 /** Le parent choisit (ou change) sa séance et dit si c'est un cadeau ; JP voit la séance dans sa tâche. */
+export const DELIVERY_KEY = "livraison";
+
 export async function savePickupChoice(
   token: string,
-  input: { key: unknown; isGift: unknown }
+  input: { key: unknown; isGift: unknown; address?: unknown; city?: unknown; postalCode?: unknown; phone?: unknown }
 ): Promise<{ ok: true; when: string; notify: () => Promise<void> } | { ok: false; error: string }> {
   const order = await orderByToken(token);
   if (!order) return { ok: false, error: "Commande introuvable." };
+  // Livraison à domicile (JP, 16 déc. 2026) : le parent donne son adresse, l'équipe va lui porter le colis.
+  if (input.key === DELIVERY_KEY) {
+    if (order.status !== "paid" || order.distribution_status === "remis") return { ok: false, error: "Cette commande ne peut plus être livrée." };
+    const txt = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+    const address = txt(input.address, 200);
+    const city = txt(input.city, 80);
+    const postal = txt(input.postalCode, 10).toUpperCase();
+    const phone = txt(input.phone, 30);
+    if (address.length < 5 || city.length < 2) return { ok: false, error: "Indiquez votre adresse complète (numéro, rue et ville)." };
+    const now = new Date().toISOString();
+    const { error } = await db()
+      .from("shop_orders")
+      .update({
+        shipping_address: address,
+        shipping_city: city,
+        shipping_postal_code: postal || null,
+        ...(phone ? { customer_phone: phone } : {}),
+        delivery_requested_at: now,
+        pickup_activity_id: null,
+        pickup_date: null,
+        pickup_start: null,
+        pickup_location: null,
+        pickup_group: null,
+        is_gift: input.isGift === true,
+        pickup_chosen_at: now,
+        updated_at: now
+      })
+      .eq("id", order.id);
+    if (error) return { ok: false, error: "L'adresse n'a pas pu être enregistrée. Réessayez." };
+    const where = [address, city, postal].filter(Boolean).join(", ");
+    await db().from("shop_order_events").insert({ order_id: order.id, event: "livraison_demandee", detail: where, performed_by: "Parent" }).then(() => null, () => null);
+    await syncOrderTask(order.id).catch((e) => console.error("Tâche de commande", e));
+    return { ok: true, when: `Livraison à domicile : ${where}`, notify: async () => undefined };
+  }
   const options = await getPickupOptions();
   const check = checkPickupChoice({ status: order.status, distribution_status: order.distribution_status, in_stock: Boolean(order.in_stock) }, options, input.key);
   if (!check.ok) return check;

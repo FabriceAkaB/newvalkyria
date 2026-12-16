@@ -24,8 +24,13 @@ export default async function RemisePage({ params, searchParams }: { params: Pro
   }
   const { order } = page;
   const delivered = order.distribution_status === "remis";
+  const deliveryWhere = (order as { delivery_requested_at?: string | null }).delivery_requested_at && !order.pickup_date
+    ? [order.shipping_address, order.shipping_city, order.shipping_postal_code].filter(Boolean).join(", ")
+    : null;
   const chosenWhen = order.pickup_date
     ? [pickupWhen(String(order.pickup_date).slice(0, 10), order.pickup_start ?? null), order.pickup_group, order.pickup_location].filter(Boolean).join(" · ")
+    : deliveryWhere
+    ? `Livraison à domicile : ${deliveryWhere}`
     : null;
 
   return (
@@ -38,13 +43,13 @@ export default async function RemisePage({ params, searchParams }: { params: Pro
       <div style={card}>
         <p style={{ margin: 0, fontSize: ".8rem", letterSpacing: ".14em", textTransform: "uppercase", color: "#5b2a86", fontWeight: 700 }}>Votre commande</p>
         <h1 style={{ fontSize: "1.6rem", fontWeight: 800, margin: 0, color: "#1d1730", lineHeight: 1.25 }}>
-          {delivered ? "Votre commande vous a été remise" : order.in_stock ? "Votre article sera prêt à la séance de votre choix" : "Votre commande est en préparation"}
+          {delivered ? "Votre commande vous a été remise" : order.in_stock ? "Votre article est prêt : livré chez vous ou remis à une séance" : "Votre commande est en préparation"}
         </h1>
         <p style={{ margin: 0, color: "#3d3650" }}>{page.items}</p>
         {delivered ? (
           <p style={{ margin: 0, color: "#5d566b" }}>Merci et bon match !</p>
         ) : order.in_stock ? (
-          <ShopPickupChoice token={token} options={page.options} initialKey={page.chosenKey} initialGift={Boolean(order.is_gift)} initialWhen={chosenWhen} />
+          <ShopPickupChoice token={token} options={page.options} initialKey={deliveryWhere ? "livraison" : page.chosenKey} initialGift={Boolean(order.is_gift)} initialWhen={chosenWhen} allowDelivery />
         ) : (
           <p style={{ margin: 0, color: "#5d566b" }}>Notre équipe prépare votre commande et vous contactera pour la remise.</p>
         )}

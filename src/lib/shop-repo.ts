@@ -785,7 +785,7 @@ export async function updateDistributionStatus(orderId: string, status: Distribu
 /** Chaque commande payée est une tâche de JP (« Mes tâches », Ma journée) jusqu'à ce qu'elle soit remise : le titre
  *  suit l'étape (à commander, en production, reçue…), et la tâche se coche toute seule à la remise. */
 export async function syncOrderTask(orderId: string): Promise<void> {
-  const { data: o } = await db().from("shop_orders").select("id, status, distribution_status, customer_name, created_at, pickup_date, pickup_start, pickup_location, pickup_group, is_gift, items:shop_order_items(product_name, variant_label, quantity, delivered_quantity)").eq("id", orderId).maybeSingle();
+  const { data: o } = await db().from("shop_orders").select("id, status, distribution_status, customer_name, customer_phone, created_at, pickup_date, pickup_start, pickup_location, pickup_group, is_gift, delivery_requested_at, shipping_address, shipping_city, shipping_postal_code, items:shop_order_items(product_name, variant_label, quantity, delivered_quantity)").eq("id", orderId).maybeSingle();
   if (!o || o.status !== "paid") return;
   const { syncRefTask } = await import("@/lib/team-tasks-repo");
   const ref = `shop_order:${o.id}`;
@@ -794,14 +794,24 @@ export async function syncOrderTask(orderId: string): Promise<void> {
   const step = DISTRIBUTION_STATUS_LABELS[o.distribution_status as DistributionStatus] ?? o.distribution_status;
   // Séance choisie par le parent (JP, 25 nov. 2026) : la tâche tombe ce jour-là et dit si c'est un cadeau.
   const pickup = pickupSummary({ ...o, is_gift: Boolean(o.is_gift) });
-  const due = o.pickup_date ? String(o.pickup_date).slice(0, 10) : new Date(Date.parse(o.created_at) + 2 * 86_400_000).toISOString().slice(0, 10);
+  // Livraison à domicile demandée par le parent (JP, 16 déc. 2026) : la tâche dit l'adresse, à faire dans les 2 jours.
+  const deliverTo = o.delivery_requested_at && !o.pickup_date ? [o.shipping_address, o.shipping_city, o.shipping_postal_code].filter(Boolean).join(", ") : null;
+  const due = o.pickup_date
+    ? String(o.pickup_date).slice(0, 10)
+    : deliverTo
+    ? new Date(Date.parse(o.delivery_requested_at) + 2 * 86_400_000).toISOString().slice(0, 10)
+    : new Date(Date.parse(o.created_at) + 2 * 86_400_000).toISOString().slice(0, 10);
   await syncRefTask(ref, {
     title: `Commande boutique : ${items} pour ${String(o.customer_name ?? "").trim() || "un client"} (${String(step).toLowerCase()})${
-      o.pickup_date ? `, à remettre ${pickupWhen(String(o.pickup_date).slice(0, 10), o.pickup_start)}${o.pickup_group ? ` (${o.pickup_group})` : ""}${o.is_gift ? ", cadeau : remise discrète" : ""}` : ""
+      deliverTo ? `, à livrer : ${deliverTo}${o.is_gift ? ", cadeau : remise discrète" : ""}` : o.pickup_date ? `, à remettre ${pickupWhen(String(o.pickup_date).slice(0, 10), o.pickup_start)}${o.pickup_group ? ` (${o.pickup_group})` : ""}${o.is_gift ? ", cadeau : remise discrète" : ""}` : ""
     }`,
-    details: [pickup ? `Remise : ${pickup}.${o.is_gift ? ` ${GIFT_NOTE}.` : ""}` : null, `https://www.newvalkyria.com/admin/uniformes/commande/${o.id}`].filter(Boolean).join("\n"),
+    details: [
+      deliverTo ? `Livraison à domicile : ${deliverTo}${o.customer_phone ? ` · tél. ${o.customer_phone}` : ""}.${o.is_gift ? ` ${GIFT_NOTE}.` : ""}` : pickup ? `Remise : ${pickup}.${o.is_gift ? ` ${GIFT_NOTE}.` : ""}` : null,
+      `https://www.newvalkyria.com/admin/uniformes/commande/${o.id}`
+    ].filter(Boolean).join("\n"),
     due
   });
+  if (deliverTo) await db().from("team_tasks").update({ due }).eq("ref", ref).in("status", ["a_faire", "en_cours"]).neq("due", due);
   // Une tâche déjà créée au paiement prend la date de la séance choisie ensuite.
   if (o.pickup_date) await db().from("team_tasks").update({ due }).eq("ref", ref).in("status", ["a_faire", "en_cours"]).neq("due", due);
 }
