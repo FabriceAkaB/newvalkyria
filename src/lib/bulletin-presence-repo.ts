@@ -1,5 +1,5 @@
 import { currentPeriod, periodRange, type BulletinPeriod } from "@/lib/bulletin-report";
-import { BULLETIN_PRESENCE_KEY, parseBulletinPresences, presenceFromMcs, type BulletinPresence, type McsPresenceCell } from "@/lib/bulletin-presence";
+import { BULLETIN_PRESENCE_KEY, presenceFromMcs, type BulletinPresence, type McsPresenceCell } from "@/lib/bulletin-presence";
 import { CLUB_ID } from "@/lib/club";
 import { isCancelledTitle, isGameTitle, sameMemberName } from "@/lib/mcs-rules";
 import { loadTeamTargets, openRobotSession } from "@/lib/mcs-robot-runner";
@@ -76,8 +76,3 @@ export async function refreshBulletinPresences(periodArg?: BulletinPeriod): Prom
   return { girls, teams: teams.length, failed, unmatched: [...unmatched] };
 }
 
-/** La présence MCS gardée pour un bulletin, si elle a été lue. */
-export async function getBulletinPresence(registrationId: string, period: BulletinPeriod): Promise<BulletinPresence | null> {
-  const { data } = await db().from("app_settings").select("value").eq("club_id", CLUB_ID).eq("key", BULLETIN_PRESENCE_KEY).maybeSingle();
-  return parseBulletinPresences(data?.value)[`${registrationId}:${period}`] ?? null;
-}

@@ -7,7 +7,7 @@ import { addSeen, practiceReadItems, practiceReadStatus, readLabel, type ReadIte
 import { briefingLines, type SheetAnswers } from "@/lib/player-sheet";
 import { getSheetsForRegistrations } from "@/lib/player-sheet-repo";
 import { alignAttendance, NO_ANSWER } from "@/lib/player-attendance";
-import { getBulletinPresence } from "@/lib/bulletin-presence-repo";
+import { getBulletinPresence } from "@/lib/bulletin-presence-read";
 import { bulletinReadiness, currentPeriod, evaluatedPractices, periodRange } from "@/lib/bulletin-report";
 import type { SurveyAnswer } from "@/lib/practice-survey";
 import { SEASON_DB_ID } from "@/lib/season-2027-db-map";

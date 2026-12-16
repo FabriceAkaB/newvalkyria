@@ -1,4 +1,4 @@
-import { getBulletinPresence } from "@/lib/bulletin-presence-repo";
+import { getBulletinPresence } from "@/lib/bulletin-presence-read";
 import { applyAdjustments, BULLETIN_ADJUSTMENTS_KEY, bulletinReadiness, checkFamilyComment, parseAdjustments, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
 import { getPlayerAttendanceHistory, getPlayerEvaluations, getPlayerObjectives } from "@/lib/coach-portal-repo";
 import type { BulletinMatch } from "@/lib/match-game";
