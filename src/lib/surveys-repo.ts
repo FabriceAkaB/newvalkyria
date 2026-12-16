@@ -609,3 +609,53 @@ export async function getCoachSatisfaction(): Promise<Map<string, import("@/lib/
     sessions
   );
 }
+
+/* ── Avis des parents dans tous les sondages (JP, 16 déc. 2026 : un seul endroit pour lire ce que les familles disent) ── */
+
+/** Les questions dont la réponse est « l'avis » du parent, dans l'ordre de préférence. */
+const VOICE_KEYS = ["phrase", "experience", "mieux", "moment", "mot"] as const;
+
+export interface ParentVoice {
+  responseId: string;
+  surveyId: string;
+  surveyTitle: string;
+  at: string;
+  parentName: string | null;
+  playerNames: string | null;
+  score: number | null;
+  text: string;
+  /** Ce qu'il voudrait améliorer, quand il l'a dit. */
+  improve: string | null;
+}
+
+export async function listParentVoices(limit = 300): Promise<ParentVoice[]> {
+  const { data: surveys } = await db().from("surveys").select("id, title").eq("club_id", CLUB_ID);
+  const titles = new Map(((surveys ?? []) as { id: string; title: string }[]).map((s) => [s.id, s.title]));
+  if (!titles.size) return [];
+  const { data } = await db()
+    .from("survey_responses")
+    .select("id, survey_id, answers, recommend_score, created_at, invite:survey_invites(parent_name, player_names)")
+    .in("survey_id", [...titles.keys()])
+    .order("created_at", { ascending: false })
+    .limit(limit * 3);
+  const out: ParentVoice[] = [];
+  for (const r of (data ?? []) as any[]) {
+    const a = (r.answers ?? {}) as Record<string, unknown>;
+    const key = VOICE_KEYS.find((k) => typeof a[k] === "string" && String(a[k]).trim().length > 1);
+    if (!key) continue;
+    const improve = ["ameliorer", "moins", "irritant"].map((k) => (typeof a[k] === "string" ? String(a[k]).trim() : "")).find((v) => v.length > 3) ?? null;
+    out.push({
+      responseId: r.id,
+      surveyId: r.survey_id,
+      surveyTitle: titles.get(r.survey_id) ?? "Sondage",
+      at: r.created_at,
+      parentName: r.invite?.parent_name ?? null,
+      playerNames: r.invite?.player_names ?? null,
+      score: r.recommend_score ?? null,
+      text: String(a[key]).trim(),
+      improve
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
+}

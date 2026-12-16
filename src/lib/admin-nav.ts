@@ -227,7 +227,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/sondages", label: "Sondages" },
           { href: "/admin/sondages/intentions", label: "Intentions des familles" },
           { href: "/admin/idees", label: "Boîte à idées" },
-          { href: "/admin/avis", label: "Avis et témoignages" },
+          { href: "/admin/avis", label: "Avis des parents" },
           { href: "/admin/sondages/bulletins", label: "Avis sur les bulletins" },
           { href: "/admin/sondages/programmes", label: "Satisfaction par programme" }
         ]

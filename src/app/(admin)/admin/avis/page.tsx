@@ -4,6 +4,7 @@ import { Pill } from "@/components/mandalart/ui";
 import { requireAdmin } from "@/lib/admin-auth";
 import { VIDEO_STATUS_LABEL } from "@/lib/family-reviews";
 import { getReviewSettings, listReviews } from "@/lib/family-reviews-repo";
+import { listParentVoices } from "@/lib/surveys-repo";
 
 export const metadata = { title: "Avis et témoignages — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -13,9 +14,14 @@ const stars = (n: number | null) => (n ? "★".repeat(n) + "☆".repeat(5 - n) :
 
 /** « Qu'est-ce que les familles disent de nous ? » Les avis écrits dans l'espace famille (et s'ils ont cliqué pour
  *  les publier sur Google et Facebook), les témoignages vidéo à valider (crédit sur la prochaine saison). */
-export default async function ReviewsPage() {
+export default async function ReviewsPage({ searchParams }: { searchParams: Promise<{ sondage?: string }> }) {
   const role = await requireAdmin({ roles: ["admin", "gerante"] });
-  const [reviews, settings] = await Promise.all([listReviews(), getReviewSettings()]);
+  const { sondage } = await searchParams;
+  const [reviews, settings, allVoices] = await Promise.all([listReviews(), getReviewSettings(), listParentVoices()]);
+  const sources = [...new Map(allVoices.map((v) => [v.surveyId, v.surveyTitle])).entries()];
+  const voices = sondage ? allVoices.filter((v) => v.surveyId === sondage) : allVoices;
+  const scored = voices.filter((v) => v.score != null);
+  const voiceAvg = scored.length ? scored.reduce((t, v) => t + (v.score ?? 0), 0) / scored.length : null;
   const toValidate = reviews.filter((r) => r.videoStatus === "a-valider");
   const written = reviews.filter((r) => r.body);
   const avg = written.length ? written.reduce((s, r) => s + (r.stars ?? 0), 0) / written.length : null;
@@ -27,14 +33,49 @@ export default async function ReviewsPage() {
         <div className="admin-section mda">
           <header>
             <p className="mda-eyebrow">Voix des familles · avis et témoignages</p>
-            <h1 className="mda-h1">{toValidate.length ? `${toValidate.length} témoignage${toValidate.length > 1 ? "s" : ""} vidéo à valider` : `${written.length} avis${avg ? ` · ${avg.toLocaleString("fr-CA", { maximumFractionDigits: 1 })} sur 5` : ""}`}</h1>
+            <h1 className="mda-h1">{toValidate.length ? `${toValidate.length} témoignage${toValidate.length > 1 ? "s" : ""} vidéo à valider` : `${written.length + allVoices.length} avis de parents${avg ? ` · ${avg.toLocaleString("fr-CA", { maximumFractionDigits: 1 })} sur 5 dans l'espace famille` : ""}`}</h1>
             <p className="mda-lead">
-              Les parents écrivent leur avis dans leur espace (onglet « Votre avis »), puis le publient sur Google et Facebook en deux clics : le texte est copié et la page d&apos;avis s&apos;ouvre. Le site ne peut pas publier à leur place (Google et Facebook l&apos;interdisent), et aucun crédit n&apos;est lié à un avis Google ou Facebook (fiche suspendue sinon). Le crédit récompense seulement le témoignage vidéo, validé ici.
+              Tout ce que les parents nous ont dit, au même endroit : leurs avis écrits dans l&apos;espace famille, puis leurs mots dans chaque sondage (sondage du bulletin, sondages de fin de saison, Google Forms de l&apos;été 2026). Le site ne publie jamais un avis à la place d&apos;un parent, et aucun crédit n&apos;est lié à un avis Google ou Facebook. Le crédit récompense seulement le témoignage vidéo, validé ici.
             </p>
           </header>
 
+          <section className="mda-card-flush" id="sondages">
+            <div className="mda-card-head">
+              <h2 className="mda-h2">Ce que les parents disent dans les sondages</h2>
+              <Pill>{voices.length}{voiceAvg != null ? ` · recommandation ${voiceAvg.toLocaleString("fr-CA", { maximumFractionDigits: 1 })} sur 10` : ""}</Pill>
+            </div>
+            {sources.length > 1 ? (
+              <p style={{ margin: 0, padding: "10px 16px", display: "flex", gap: 8, flexWrap: "wrap", fontSize: "0.85rem" }}>
+                <a href="/admin/avis#sondages" style={{ fontWeight: sondage ? 400 : 700, color: "var(--adm-accent)" }}>Tous</a>
+                {sources.map(([id, title]) => (
+                  <a key={id} href={`/admin/avis?sondage=${id}#sondages`} style={{ fontWeight: sondage === id ? 700 : 400, color: "var(--adm-accent)" }}>{title}</a>
+                ))}
+              </p>
+            ) : null}
+            {voices.length ? (
+              <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+                {voices.map((v) => (
+                  <li key={v.responseId} style={{ display: "grid", gap: 4, padding: "12px 16px", borderTop: "1px solid var(--adm-line)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", fontSize: "0.82rem", color: "var(--adm-text-3)" }}>
+                      <span>
+                        <strong style={{ color: "var(--adm-text)" }}>{v.parentName ?? "Parent (anonyme)"}</strong>
+                        {v.playerNames ? ` · ${v.playerNames}` : ""}
+                        {v.score != null ? ` · ${v.score} sur 10` : ""}
+                      </span>
+                      <span>{fr(v.at)} · <a href={`/admin/sondages/${v.surveyId}`} style={{ color: "var(--adm-text-2)" }}>{v.surveyTitle}</a></span>
+                    </div>
+                    <p style={{ margin: 0, color: "var(--adm-text)", whiteSpace: "pre-line" }}>{v.text}</p>
+                    {v.improve ? <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--adm-text-2)", whiteSpace: "pre-line" }}>À améliorer : {v.improve}</p> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p style={{ margin: 0, padding: "14px 16px", color: "var(--adm-text-2)" }}>Aucune réponse écrite dans les sondages pour l&apos;instant.</p>
+            )}
+          </section>
+
           <section className="mda-card-flush">
-            <div className="mda-card-head"><h2 className="mda-h2">Avis et témoignages</h2><Pill>{reviews.length}</Pill></div>
+            <div className="mda-card-head"><h2 className="mda-h2">Avis écrits dans l&apos;espace famille</h2><Pill>{reviews.length}</Pill></div>
             {reviews.length ? (
               <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
                 {reviews.map((r) => (
