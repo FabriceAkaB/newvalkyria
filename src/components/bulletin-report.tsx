@@ -11,7 +11,7 @@ import { BulletinTabs } from "@/components/bulletin-tabs";
 
 import { lateBulletinMessage, LEVELS, levelOf, parseFamilyComment, shownWellbeing } from "@/lib/bulletin-report";
 import type { BulletinReportData } from "@/lib/bulletin-repo";
-import { AGE_DOMAIN_TITLE, ageBandFor, playerBirthYear, type AgeBand } from "@/lib/fff-age-reference";
+import { ageBandFor, playerBirthYear, type AgeBand } from "@/lib/fff-age-reference";
 
 /** Le bulletin de progression d'une joueuse (mi-saison ou fin de saison), au style New Valkyria : bande violette,
  *  titres Oswald, évaluation globale dans un écusson, barres qui se remplissent jusqu'à la note (échelle corail →
@@ -113,7 +113,7 @@ function PortraitCards({ data, band }: { data: BulletinReportData; band: AgeBand
         const focus = band?.skills[d.key]?.[0]?.simple;
         return (
           <div key={d.key} className="nvb-age-card" style={{ borderLeftColor: l?.color ?? "#c8c2d4" }}>
-            <h4>{AGE_DOMAIN_TITLE[d.key]}</h4>
+            <h4>{d.title}</h4>
             <span className="nvb-pill" style={{ background: l?.color ?? "#8a8496", width: "fit-content" }}>{l ? l.label : "À venir"}</span>
             <p>{d.estimated ? "Sa vitesse et son endurance seront regardées en match d'ici la fin de la saison." : d.question}</p>
             {focus ? <p className="nvb-small">À son âge, on travaille par exemple : {focus.replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())}.</p> : null}
@@ -213,7 +213,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
             <h3 className="nvb-h">Où en est {name} aujourd&apos;hui</h3>
           </div>
           <p className="nvb-small">
-            Nous regardons 4 choses : le ballon, le jeu, le corps et la tête. Chaque note va de 1 à 5 : 1 veut dire qu&apos;elle commence à apprendre, 5 veut dire
+            Nous regardons 4 choses : la technique, la compréhension du jeu, le physique, et le mental et l'attitude. Chaque note va de 1 à 5 : 1 veut dire qu&apos;elle commence à apprendre, 5 veut dire
             excellent. Les notes viennent des pratiques, des matchs et de ses propres réponses. Nous comparons {name} à elle-même, jamais aux autres filles.
           </p>
           <div className="nvb-profile">
@@ -222,7 +222,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
               return (
                 <div key={d.key} className="nvb-pcard" style={{ borderTopColor: l?.color ?? "#c8c2d4" }}>
                   <div className="nvb-pcard-top">
-                    <h4 className="nvb-plan-h">{AGE_DOMAIN_TITLE[d.key]} <span className="nvb-small">({d.title})</span></h4>
+                    <h4 className="nvb-plan-h">{d.title}</h4>
                     <span className="nvb-pill" style={{ background: l?.color ?? "#8a8496" }}>{l ? l.label : "À venir"}</span>
                   </div>
                   <p className="nvb-small">{d.question}</p>
