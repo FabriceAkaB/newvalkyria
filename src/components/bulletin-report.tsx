@@ -163,7 +163,8 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
                   </div>
                   <p className="nvb-small">{d.question}</p>
                   <Meter value={d.value} min={1} max={5} scaleOf={(v) => v} />
-                  {d.meaning ? <p className="nvb-pmeaning">{d.meaning}</p> : null}
+                  {/* Plus de phrase toute faite par niveau (JP, 15 déc. 2026) : elle contredisait parfois le mot écrit pour la
+                      joueuse (ex. « leader positive » pour une fille à qui on demande de rester concentrée). Le mot fait foi. */}
                   <ul className="nvb-pfacts">{d.facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
                 </div>
               );
