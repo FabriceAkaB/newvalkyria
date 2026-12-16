@@ -45,7 +45,7 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
   ]);
   // Famille dont toutes les filles sont au 2013-2012 : aucune carte « Pas encore de bulletin ».
   const noBulletinOnly = bulletins.length > 0 && bulletins.every((b) => b.none);
-  // Bulletin remis : d'abord le sondage de 4 minutes (P4.8.18), une fois par parent ; à 9 ou 10, le bouton d'avis Google (P3.8.19).
+  // Bulletin remis : d'abord le sondage de 3 minutes (P4.8.18), une fois par parent ; à 9 ou 10, le bouton d'avis Google (P3.8.19).
   const shown = bulletins.filter((b) => b.data);
   const released = shown.find((b) => b.data!.released)?.data ?? null;
   // Arrivées tardives (JP, 15 déc. 2026) : pas de bulletin cette fois, mais le sondage de satisfaction quand même, dès
@@ -104,7 +104,7 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
                 ? {}
                 : {
                     title: `Votre avis sur les débuts de ${namesText}`,
-                    sub: `${names.length > 1 ? "Leur bulletin sera disponible" : "Son bulletin sera disponible"} ${LATE_BULLETIN_WHEN}. En attendant, votre avis nous aide beaucoup : 4 minutes.`
+                    sub: `${names.length > 1 ? "Leur bulletin sera disponible" : "Son bulletin sera disponible"} ${LATE_BULLETIN_WHEN}. En attendant, votre avis nous aide beaucoup : 3 minutes.`
                   })}
             />
           ) : (

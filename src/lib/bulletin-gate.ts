@@ -20,9 +20,9 @@ export const GATE_IDS = { recommend: "recommandation", loves: "changement", sent
 
 export const GATE_PROJECTS = ["Camp de jour d'été", "Valkyria Été", "Tournois", "Valkyria Lab", "Voyage 2028"];
 
-/** Le sondage avant le bulletin (JP, 16 déc. 2026) : la satisfaction (terrain, organisation des ateliers, administratif),
- *  les vraies douleurs des familles dans leurs mots (pour le marketing et les pubs, à la manière d'Alex Hormozi : le
- *  problème de départ, ce qui a fait hésiter, ce qui a changé, le résultat rêvé, ce qui déçoit), l'été 2027 (une pratique
+/** Le sondage avant le bulletin (JP, 16 déc. 2026, 12 questions comme l'ancien : « pas autant de questions ») : la
+ *  satisfaction (terrain, organisation des ateliers, administratif), les vraies douleurs des familles dans leurs mots
+ *  (pour le marketing et les pubs, à la manière d'Alex Hormozi : avant / après, ce qui déçoit), l'été 2027 (une pratique
  *  par semaine : lundi Rosemère, mardi Saint-Jérôme ou dimanche matin Rosemère), le parrainage d'été (`docs/strategie/offre-parrainage-ete-2027.md`) et le portrait de la
  *  famille. Aucune question pour se faire mousser. La demande de rencontre n'est plus ici : elle est en haut et en bas
  *  du bulletin (`BulletinMeetingCard`). */
@@ -31,20 +31,9 @@ export const GATE_QUESTIONS: SurveyQuestion[] = [
   { id: "sat_terrain", type: "echelle5", required: true, label: "Votre satisfaction sur le terrain : la qualité de l'entraînement (exercices, technique, encadrement des éducateurs)." },
   { id: "sat_organisation", type: "echelle5", required: true, label: "Votre satisfaction sur l'organisation des ateliers : horaires, début et fin à l'heure, déroulement, communication avant les pratiques." },
   { id: "sat_admin", type: "echelle5", required: true, label: "Votre satisfaction sur l'administratif : inscription, paiements, courriels, rapidité de nos réponses." },
-  { id: "decu", type: "texte", label: "Soyez franc : qu'est-ce qui vous a déçu ou agacé jusqu'ici, même un petit détail ?", help: "C'est la réponse qui nous aide le plus à nous améliorer." },
-  { id: "sans_nous", type: "choix", label: "Si votre fille ne pouvait plus venir à New Valkyria, comment vous sentiriez-vous ?", options: ["Très déçu", "Un peu déçu", "Pas vraiment déçu"] },
-  { id: "probleme", type: "texte", label: "Avant de l'inscrire chez nous, qu'est-ce qui n'allait pas ou vous inquiétait pour elle (au soccer ou ailleurs) ?", help: "Avec vos mots, comme vous l'expliqueriez à une amie." },
-  {
-    id: "hesitation",
-    type: "choix_multiple",
-    label: "Qu'est-ce qui vous a fait hésiter avant de l'inscrire ?",
-    options: ["Le prix", "La distance ou le trajet", "L'horaire", "Pas sûr que ce soit son niveau", "Elle ne connaissait personne", "On ne connaissait pas l'académie", "Rien, c'était une évidence"]
-  },
-  { id: GATE_IDS.loves, type: "texte", label: "Qu'est-ce qui a changé chez votre fille depuis qu'elle est avec nous, sur le terrain ou en dehors ?", help: "Si rien n'a encore changé, dites-le-nous aussi." },
-  { id: "reve", type: "texte", label: "Dans un an, qu'aimeriez-vous voir chez votre fille ?" },
-  { id: "ameliorer", type: "texte", label: "À notre place, quelle est la première chose que vous changeriez ?" },
+  { id: GATE_IDS.loves, type: "texte", label: "Avant de l'inscrire chez nous, qu'est-ce qui n'allait pas ou vous inquiétait pour elle ? Et qu'est-ce qui a changé depuis ?", help: "Avec vos mots, comme vous l'expliqueriez à une amie. Si rien n'a encore changé, dites-le-nous aussi." },
+  { id: "ameliorer", type: "texte", label: "Soyez franc : qu'est-ce qui vous a déçu, ou que changeriez-vous en premier à notre place ?", help: "C'est la réponse qui nous aide le plus à nous améliorer." },
   { id: "retour", type: "choix", required: true, label: "Comptez-vous la réinscrire à la prochaine saison ?", help: "Votre réponse nous aide à garder sa place et à préparer les groupes.", options: ["Oui", "Peut-être", "Non"] },
-  { id: "retour_pourquoi", type: "texte", label: "Pourquoi ? (facultatif)" },
   {
     id: "ete_plage",
     type: "choix_multiple",
@@ -52,15 +41,8 @@ export const GATE_QUESTIONS: SurveyQuestion[] = [
     help: "Plusieurs choix possibles.",
     options: ["Le lundi à Rosemère", "Le mardi à Saint-Jérôme", "Le dimanche matin à Rosemère (comme l'été passé)", "Aucune de ces options"]
   },
-  {
-    id: "ete_frein",
-    type: "choix_multiple",
-    label: "Qu'est-ce qui pourrait l'empêcher de venir cet été ?",
-    options: ["Les vacances ou le chalet", "Un camp de jour ailleurs", "Elle joue dans un club l'été", "Le prix", "Le trajet", "Rien, elle sera là"]
-  },
-  { id: "projets", type: "choix_multiple", label: "Quels autres projets l'intéressent ?", options: GATE_PROJECTS },
   // Portrait de la famille (JP, 10 déc. 2026) : demandé ici, aux familles membres, jamais dans les formulaires d'inscription.
-  { id: "famille_enfants", type: "choix", label: "Combien d'enfants avez-vous ?", help: "Pour préparer des activités pour toute la famille.", options: ["1", "2", "3", "4", "5 et plus"] },
+  { id: "famille_enfants", type: "choix", label: "Combien d'enfants avez-vous ?", options: ["1", "2", "3", "4", "5 et plus"] },
   { id: "famille_soccer", type: "choix", label: "Combien jouent au soccer (chez nous ou ailleurs) ?", options: ["1", "2", "3", "4", "5 et plus"] },
   {
     id: GATE_IDS.referral,
@@ -69,15 +51,14 @@ export const GATE_QUESTIONS: SurveyQuestion[] = [
       "Cet été, invitez une amie : si elle s'inscrit, elle a 25 % de rabais sur sa saison, et vous aussi sur la vôtre. Une 2e amie s'inscrit ? Elle a aussi 25 %, et vous recevez 25 % sur votre prochaine inscription. Quelqu'un vous vient-il en tête ?",
     help: "Une amie, un frère, une sœur, une connaissance, à n'importe lequel de nos programmes. Maximum 2 personnes. Si oui, nous vous enverrons votre lien de parrainage."
   },
-  { id: GATE_IDS.sentence, type: "texte", label: "En une phrase, que diriez-vous à un parent qui hésite ?", help: "Votre phrase devient votre avis Facebook ou Google en un clic : elle est copiée et la page s'ouvre, c'est vous qui publiez." },
-  { id: GATE_IDS.sentenceOk, type: "oui_non", label: "Pouvons-nous citer cette phrase (avec votre prénom seulement) ?" }
+  { id: GATE_IDS.sentence, type: "texte", label: "En une phrase, que diriez-vous à un parent qui hésite ?", help: "Votre phrase devient votre avis Facebook ou Google en un clic : elle est copiée et la page s'ouvre, c'est vous qui publiez. Nous ne la citerons jamais ailleurs sans vous le demander." }
 ];
 
 export const gateTitle = (period: BulletinPeriod, seasonLabel: string) =>
   `Avant le bulletin ${period === "mi-saison" ? "de mi-saison" : "de fin de saison"} (${seasonLabel})`;
 
 export const GATE_INTRO =
-  "Avant d'ouvrir le bulletin de votre fille, 4 minutes pour nous dire franchement comment ça se passe, le bon comme le moins bon. Chaque réponse est lue par l'équipe et sert à améliorer la suite.";
+  "Avant d'ouvrir le bulletin de votre fille, 3 minutes pour nous dire franchement comment ça se passe, le bon comme le moins bon. Chaque réponse est lue par l'équipe et sert à améliorer la suite.";
 
 /** La clé du sondage d'une saison et d'un bulletin (app_settings « sondage_bulletin »). */
 export const gateKey = (seasonId: string, period: BulletinPeriod) => `${seasonId}:${period}`;

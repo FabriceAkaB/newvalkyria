@@ -75,7 +75,8 @@ describe("sondage du bulletin, version du 16 déc. 2026", () => {
   it("satisfaction obligatoire, été, parrainage, sans rencontre dans le sondage", () => {
     const ids = GATE_QUESTIONS.map((q) => q.id);
     for (const id of ["sat_terrain", "sat_organisation", "sat_admin", "retour", "recommandation"]) expect(GATE_QUESTIONS.find((q) => q.id === id)?.required).toBe(true);
-    for (const id of ["probleme", "hesitation", "reve", "decu", "ete_plage", "ete_frein", "parrainage_ete", "famille_enfants", "famille_soccer"]) expect(ids).toContain(id);
+    for (const id of ["changement", "ameliorer", "ete_plage", "parrainage_ete", "famille_enfants", "famille_soccer", "phrase"]) expect(ids).toContain(id);
+    expect(GATE_QUESTIONS.length).toBe(12);
     expect(ids.some((id) => /rencontre/.test(id))).toBe(false);
   });
   it("un oui au parrainage d'été donne une tâche par parent", () => {

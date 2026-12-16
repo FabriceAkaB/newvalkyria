@@ -9,7 +9,7 @@ import type { SurveyQuestion } from "@/lib/surveys-repo";
 import "./bulletin-gate.css";
 
 /** Espace famille, Progression (P4.8.18) : le bulletin remis reste fermé tant que le parent n'a pas répondu au
- *  sondage (4 minutes). À l'envoi, la page se recharge et le bulletin s'ouvre. Jetons --adm-*, une colonne au téléphone. */
+ *  sondage (3 minutes). À l'envoi, la page se recharge et le bulletin s'ouvre. Jetons --adm-*, une colonne au téléphone. */
 
 const SCALE5 = ["Pas du tout", "Peu", "Moyen", "Bien", "Excellent"];
 
@@ -63,7 +63,7 @@ export function BulletinGateSurvey({
         </span>
         <div>
           <h2 className="nvg-title">{title ?? `Le ${label.charAt(0).toLowerCase() + label.slice(1)} de ${names} est prêt`}</h2>
-          <p className="nvg-sub">{sub ?? (intro || "Répondez d'abord à ce court sondage (4 minutes) : le bulletin s'ouvre juste après.")}</p>
+          <p className="nvg-sub">{sub ?? (intro || "Répondez d'abord à ce court sondage (3 minutes) : le bulletin s'ouvre juste après.")}</p>
         </div>
       </header>
 

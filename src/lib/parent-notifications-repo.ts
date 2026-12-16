@@ -149,7 +149,7 @@ async function collectNews(today: string): Promise<NewsItem[]> {
         const first0 = firstSent(n.key);
         if (!first0) continue;
         const r1 = firstSent(`${n.key}:rappel1`);
-        const text = `son bulletin vous attend : un sondage de 4 minutes l'ouvre`;
+        const text = `son bulletin vous attend : un sondage de 3 minutes l'ouvre`;
         if (!r1 && daysSince(first0) >= 2) items.push({ ...n, key: `${n.key}:rappel1`, text });
         else if (r1 && r1 < today && daysSince(first0) >= 4) items.push({ ...n, key: `${n.key}:rappel2`, text });
       }
