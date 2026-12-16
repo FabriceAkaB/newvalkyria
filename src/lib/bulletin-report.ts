@@ -339,14 +339,16 @@ const DOMAINS: { key: ProfileKey; title: string; question: string; practice: str
 ];
 
 const n1 = (v: number) => String(Math.round(v * 10) / 10).replace(".", ",");
-const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
 
 export function profileDomains(input: {
   summary: BulletinSummary;
   matches: MatchCriteriaRow[];
   theme?: { asked: number; correct: number };
+  /** Parents : jamais le nombre de réponses ou d'évaluations (JP, 15 déc. 2026 : « ça ne le regarde pas »). */
+  hideCounts?: boolean;
 }): ProfileDomain[] {
   const { summary } = input;
+  const plural = (n: number, w: string) => (input.hideCounts ? "" : ` (${n} ${w}${n > 1 ? "s" : ""})`);
   return DOMAINS.map((d) => {
     const facts: string[] = [];
     let sum = 0;
@@ -356,7 +358,7 @@ export function profileDomains(input: {
       if (c && c.value !== null && c.count) {
         sum += c.value * c.count;
         weight += c.count;
-        facts.push(`${c.label} en pratique : ${n1(c.value)} sur 5 (${plural(c.count, "évaluation")})`);
+        facts.push(`${c.label} en pratique : ${n1(c.value)} sur 5${plural(c.count, "évaluation")}`);
       }
     }
     const keys = Object.keys(d.match);
@@ -371,7 +373,7 @@ export function profileDomains(input: {
         weight += vals.length;
         parts.push(`${d.match[k]} ${n1(a)}`);
       }
-      if (parts.length) facts.push(`En match (${plural(rated.length, "fiche")}) : ${parts.join(" · ")} sur 5`);
+      if (parts.length) facts.push(`En match${plural(rated.length, "fiche")} : ${parts.join(" · ")} sur 5`);
     }
     // Physique sans fiche de match : 4 sur 5 (Bien) d'office, sans parler de fatigue, pas représentative des matchs (JP, 15 déc. 2026).
     if (d.key === "physique" && !weight) {
@@ -384,9 +386,9 @@ export function profileDomains(input: {
     }
     if (d.key === "mental") {
       const fun = summary.wellbeing.find((w) => w.key === "practice_rating");
-      if (fun && fun.value !== null) facts.push(`Plaisir qu'elle dit avoir aux pratiques : ${n1(fun.value)} sur 10 (${plural(fun.count, "réponse")})`);
+      if (fun && fun.value !== null) facts.push(`Plaisir qu'elle dit avoir aux pratiques : ${n1(fun.value)} sur 10${plural(fun.count, "réponse")}`);
       const conf = summary.wellbeing.find((w) => w.key === "confidence");
-      if (conf && conf.value !== null) facts.push(`Confiance avec le ballon : ${n1(conf.value)} sur 10 (${plural(conf.count, "réponse")})`);
+      if (conf && conf.value !== null) facts.push(`Confiance avec le ballon : ${n1(conf.value)} sur 10${plural(conf.count, "réponse")}`);
       if (summary.leadership.times) facts.push(`Capitaine ${summary.leadership.times} fois${summary.leadership.value !== null ? `, leadership ${n1(summary.leadership.value)} sur 5` : ""}`);
     }
     const value = weight ? Math.round((sum / weight) * 10) / 10 : null;
@@ -395,4 +397,29 @@ export function profileDomains(input: {
     if (value === null) facts.push(d.key === "physique" ? "Pas encore évalué en match : ce volet sera observé d'ici la fin de la saison." : "Pas encore assez d'observations.");
     return { key: d.key, title: d.title, question: d.question, value, meaning, facts };
   });
+}
+
+/** Notes ajustées par JP dans un bulletin (JP, 15 déc. 2026 : « Mégane n'est pas encore à l'aise des deux pieds, descends
+ *  la technique à 3,6 ») : app_settings « bulletin_ajustements », { "<inscription>:<période>": { "Ball mastery": 3.6 } }.
+ *  La moyenne du critère est remplacée, l'évaluation globale et les 4 volets suivent ; les évaluations restent intactes. */
+export const BULLETIN_ADJUSTMENTS_KEY = "bulletin_ajustements";
+export function parseAdjustments(value: unknown): Record<string, Record<string, number>> {
+  let v = value;
+  if (typeof v === "string") {
+    try { v = JSON.parse(v); } catch { return {}; }
+  }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+  const out: Record<string, Record<string, number>> = {};
+  for (const [k, crit] of Object.entries(v as Record<string, unknown>)) {
+    if (!crit || typeof crit !== "object") continue;
+    const ok: Record<string, number> = {};
+    for (const [c, n] of Object.entries(crit as Record<string, unknown>)) if (typeof n === "number" && n >= 1 && n <= 5) ok[c] = n;
+    if (Object.keys(ok).length) out[k] = ok;
+  }
+  return out;
+}
+export function applyAdjustments(summary: BulletinSummary, adj: Record<string, number> | undefined): BulletinSummary {
+  if (!adj || !Object.keys(adj).length) return summary;
+  const criteria = summary.criteria.map((c) => (typeof adj[c.key] === "number" ? { ...c, value: adj[c.key] } : c));
+  return { ...summary, criteria, global: avg(criteria.map((c) => c.value).filter((v): v is number => v !== null)) };
 }

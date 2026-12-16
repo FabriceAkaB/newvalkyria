@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bulletinKey, bulletinReadiness, familyPeriod, profileDomains, summarize, parseFamilyComment, shownWellbeing, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins } from "@/lib/bulletin-report";
+import { applyAdjustments, bulletinKey, bulletinReadiness, parseAdjustments, familyPeriod, profileDomains, summarize, parseFamilyComment, shownWellbeing, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins } from "@/lib/bulletin-report";
 
 describe("bulletins retenus par JP et confirmés un par un", () => {
   it("lit la liste des périodes retenues, rien d'autre", () => {
@@ -51,5 +51,22 @@ describe("bulletins retenus par JP et confirmés un par un", () => {
     expect(p[1].facts.at(-1)).toContain("3 fois sur 4");
     const withMatch = profileDomains({ summary, matches: [{ date: "2026-10-05", criteria: { vitesse: 2, endurance: 4, duels: 3 } }] });
     expect(withMatch[2].value).toBe(3);
+  });
+  it("note ajustée par JP : le critère, la globale et les volets suivent ; parents sans nombres", () => {
+    const summary = summarize({
+      evaluations: [1, 2, 3, 4].map((i) => ({ date: `2026-10-0${i}`, coachId: "c", ratings: { "Ball mastery": 4.3, Prestation: 5, Attitude: 5 } })),
+      attendance: [],
+      captaincies: [],
+      from: "2026-09-01",
+      to: "2026-12-15"
+    });
+    const adj = parseAdjustments(JSON.stringify({ "r:mi-saison": { "Ball mastery": 3.6, Faux: 9 } }));
+    expect(adj).toEqual({ "r:mi-saison": { "Ball mastery": 3.6 } });
+    const s2 = applyAdjustments(summary, adj["r:mi-saison"]);
+    expect(s2.criteria[0].value).toBe(3.6);
+    expect(s2.global).toBe(4.5);
+    const p = profileDomains({ summary: s2, matches: [], hideCounts: true });
+    expect(p[0].value).toBe(3.6);
+    expect(p[0].facts[0]).toBe("Ball mastery en pratique : 3,6 sur 5");
   });
 });

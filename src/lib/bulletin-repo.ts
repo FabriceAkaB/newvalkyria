@@ -1,4 +1,4 @@
-import { bulletinReadiness, checkFamilyComment, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
+import { applyAdjustments, BULLETIN_ADJUSTMENTS_KEY, bulletinReadiness, checkFamilyComment, parseAdjustments, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
 import { getPlayerAttendanceHistory, getPlayerEvaluations, getPlayerObjectives } from "@/lib/coach-portal-repo";
 import type { BulletinMatch } from "@/lib/match-game";
 import { getPlayerMatches } from "@/lib/match-game-repo";
@@ -62,7 +62,7 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
   const range = periodRange(reg.season_id, period, today());
   const dates = seasonDates(reg.season_id);
   const day = (v: unknown) => String(v ?? "").slice(0, 10);
-  const summary = summarize({
+  const rawSummary = summarize({
     evaluations: evaluations.map((e: any) => ({ date: day(e.activity?.activity_date), activityId: e.activity_id ?? null, coachId: e.coach_id ?? null, ratings: e.ratings ?? {} })),
     attendance: attendance.map((a: any) => ({ date: day(a.activity?.activity_date), status: a.status, practice_rating: a.practice_rating, fatigue: a.fatigue, learning: a.learning, understanding: a.understanding, confidence: a.confidence })),
     captaincies: ((caps ?? []) as any[]).map((c) => ({ date: day(c.activity?.activity_date), leadership: c.leadership })),
@@ -70,6 +70,8 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
     to: range.to,
     mid: period === "fin-saison" ? dates.mid : null
   });
+  const { data: adjRow } = await db().from("app_settings").select("value").eq("club_id", "new-valkyria").eq("key", BULLETIN_ADJUSTMENTS_KEY).maybeSingle();
+  const summary = applyAdjustments(rawSummary, parseAdjustments(adjRow?.value)[`${registrationId}:${period}`]);
   const inRange = (d: string) => d >= range.from && d <= range.to;
   const matches = (await getPlayerMatches(registrationId, range.from, range.to).catch(() => [])).map((m) =>
     opts.audience === "parent" ? { ...m, coaches: m.coaches.map((c) => ({ ...c, comment: null })) } : m
@@ -84,7 +86,8 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
     matches: ((matchEvals ?? []) as any[])
       .map((m) => ({ date: day(m.activity?.activity_date), criteria: (m.criteria ?? {}) as Record<string, number> }))
       .filter((m) => inRange(m.date)),
-    theme: { asked: themeIn.length, correct: themeIn.filter((r) => r.theme_correct === true).length }
+    theme: { asked: themeIn.length, correct: themeIn.filter((r) => r.theme_correct === true).length },
+    hideCounts: opts.audience === "parent"
   });
   const readiness = bulletinReadiness(summary.evaluated, summary.attendance.present);
   // Bulletin retenu par JP : fermé aux familles même après sa date (les comptes de test le voient quand même).
