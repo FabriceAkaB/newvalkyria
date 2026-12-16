@@ -239,7 +239,7 @@ export function BulletinMeetingCard({ period, names, requested }: { period: "mi-
       <h2 className="nvg-title">Parler de {names} avec l&apos;équipe</h2>
       {done ? (
         <p className="nvg-sub">
-          <Check size={16} strokeWidth={2.25} aria-hidden /> Demande reçue. Nous vous recontacterons pour vous donner une date : au retour des Fêtes, ou pendant une
+          <Check size={16} strokeWidth={2.25} aria-hidden style={{ display: "inline", verticalAlign: "-3px", marginRight: 4 }} /> Demande reçue. Nous vous recontacterons pour vous donner une date : au retour des Fêtes, ou pendant une
           pratique où nous vous rencontrerons.
         </p>
       ) : (

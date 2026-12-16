@@ -20,8 +20,6 @@ export const GATE_IDS = { recommend: "recommandation", loves: "changement", sent
 
 export const GATE_PROJECTS = ["Camp de jour d'été", "Valkyria Été", "Tournois", "Valkyria Lab", "Voyage 2028"];
 
-const SAT_HELP = "1 = très insatisfait, 5 = très satisfait";
-
 /** Le sondage avant le bulletin (JP, 16 déc. 2026) : la satisfaction (terrain, organisation des ateliers, administratif),
  *  les vraies douleurs des familles dans leurs mots (pour le marketing et les pubs, à la manière d'Alex Hormozi : le
  *  problème de départ, ce qui a fait hésiter, ce qui a changé, le résultat rêvé, ce qui déçoit), l'été 2027 (une pratique
@@ -30,9 +28,9 @@ const SAT_HELP = "1 = très insatisfait, 5 = très satisfait";
  *  du bulletin (`BulletinMeetingCard`). */
 export const GATE_QUESTIONS: SurveyQuestion[] = [
   { id: GATE_IDS.recommend, type: "note10", role: "recommandation", required: true, label: "Sur 10, recommanderiez-vous New Valkyria à une autre famille ?", help: "0 = pas du tout, 10 = sans hésiter" },
-  { id: "sat_terrain", type: "echelle5", required: true, label: "Votre satisfaction sur le terrain : la qualité de l'entraînement (exercices, technique, encadrement des éducateurs).", help: SAT_HELP },
-  { id: "sat_organisation", type: "echelle5", required: true, label: "Votre satisfaction sur l'organisation des ateliers : horaires, début et fin à l'heure, déroulement, communication avant les pratiques.", help: SAT_HELP },
-  { id: "sat_admin", type: "echelle5", required: true, label: "Votre satisfaction sur l'administratif : inscription, paiements, courriels, rapidité de nos réponses.", help: SAT_HELP },
+  { id: "sat_terrain", type: "echelle5", required: true, label: "Votre satisfaction sur le terrain : la qualité de l'entraînement (exercices, technique, encadrement des éducateurs)." },
+  { id: "sat_organisation", type: "echelle5", required: true, label: "Votre satisfaction sur l'organisation des ateliers : horaires, début et fin à l'heure, déroulement, communication avant les pratiques." },
+  { id: "sat_admin", type: "echelle5", required: true, label: "Votre satisfaction sur l'administratif : inscription, paiements, courriels, rapidité de nos réponses." },
   { id: "decu", type: "texte", label: "Soyez franc : qu'est-ce qui vous a déçu ou agacé jusqu'ici, même un petit détail ?", help: "C'est la réponse qui nous aide le plus à nous améliorer." },
   { id: "sans_nous", type: "choix", label: "Si votre fille ne pouvait plus venir à New Valkyria, comment vous sentiriez-vous ?", options: ["Très déçu", "Un peu déçu", "Pas vraiment déçu"] },
   { id: "probleme", type: "texte", label: "Avant de l'inscrire chez nous, qu'est-ce qui n'allait pas ou vous inquiétait pour elle (au soccer ou ailleurs) ?", help: "Avec vos mots, comme vous l'expliqueriez à une amie." },
