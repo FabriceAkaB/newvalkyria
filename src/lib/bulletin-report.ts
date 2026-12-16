@@ -194,7 +194,28 @@ export function evaluatedPractices(evaluations: EvalRow[], from: string, to: str
  *  eux ». Avec les présences connues, un bulletin se produit dès 6 pratiques présentes et au moins une pratique évaluée. */
 export const MIN_PRESENT_PRACTICES = 6;
 
-export function bulletinReadiness(evaluated: number, present?: number): { ready: boolean; count: number; min: number; message: string | null } {
+/** Arrivée tardive (JP, 15 déc. 2026) : une joueuse qui a commencé à l'Académie moins de 1 mois et 2 semaines avant la fin
+ *  de la période n'a pas de bulletin maintenant ; le sien sera disponible en février. Sa famille remplit quand même le
+ *  sondage de satisfaction, puis lit quand son bulletin sera prêt. */
+export const LATE_JOIN_DAYS = 45;
+export const LATE_BULLETIN_WHEN = "en février";
+
+/** A-t-elle commencé moins de 45 jours avant la fin de la période ? `start` = sa première pratique (AAAA-MM-JJ). */
+export function isLateJoiner(start: string | null, periodTo: string): boolean {
+  if (!start) return false;
+  const end = Date.parse(`${periodTo}T12:00:00Z`);
+  const begin = Date.parse(`${start.slice(0, 10)}T12:00:00Z`);
+  return Number.isFinite(end) && Number.isFinite(begin) && end - begin < LATE_JOIN_DAYS * 86400000;
+}
+
+/** Le message à la famille d'une joueuse arrivée tard : quand son bulletin sera prêt, et pourquoi. */
+export function lateBulletinMessage(firstName: string): string {
+  const name = firstName.trim() || "votre fille";
+  return `Le bulletin de ${name} sera disponible ${LATE_BULLETIN_WHEN}. ${name} nous a rejoints il y a peu, et nous voulons assez de pratiques pour bien décrire sa progression. Merci pour votre patience.`;
+}
+
+export function bulletinReadiness(evaluated: number, present?: number, late = false): { ready: boolean; count: number; min: number; message: string | null; late?: boolean } {
+  if (late) return { ready: false, count: present ?? evaluated, min: MIN_PRESENT_PRACTICES, message: `Arrivée récente : pas de bulletin cette fois, le sien sera disponible ${LATE_BULLETIN_WHEN}`, late: true };
   if (typeof present === "number") {
     const ready = present >= MIN_PRESENT_PRACTICES && evaluated >= 1;
     const message = ready

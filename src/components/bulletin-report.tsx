@@ -8,7 +8,7 @@ import "./bulletin-feedback.css";
 
 import { BulletinFeedback } from "@/components/bulletin-feedback";
 
-import { LEVELS, levelOf, parseFamilyComment, shownWellbeing } from "@/lib/bulletin-report";
+import { lateBulletinMessage, LEVELS, levelOf, parseFamilyComment, shownWellbeing } from "@/lib/bulletin-report";
 import type { BulletinReportData } from "@/lib/bulletin-repo";
 
 /** Le bulletin de progression d'une joueuse (mi-saison ou fin de saison), au style New Valkyria : bande violette,
@@ -63,7 +63,9 @@ export function BulletinReport({
           <Lock size={22} strokeWidth={1.75} aria-hidden />
           <strong>Bientôt disponible</strong>
           <p>
-            {data.range.provisional
+            {data.readiness?.late
+              ? lateBulletinMessage(data.player.firstName)
+              : data.range.provisional
               ? `${data.range.label} de ${data.player.firstName} sera remis le ${fr(data.range.to)}. Les éducatrices le remplissent après chaque pratique.`
               : `${data.range.label} de ${data.player.firstName} sera remis dès que ses éducatrices auront terminé ses évaluations.`}
           </p>

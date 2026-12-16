@@ -50,6 +50,13 @@ export async function getReleasedBulletins(now = Date.now()): Promise<Set<string
   return Number.isFinite(at) && now < at ? new Set<string>() : confirmed;
 }
 
+/** L'heure d'ouverture des bulletins est-elle passée (`bulletins_ouverture`) ? Sans réglage : ouverts. */
+export async function areBulletinsOpen(now = Date.now()): Promise<boolean> {
+  const opening = await readSetting(BULLETIN_OPENING_KEY);
+  const at = opening ? Date.parse(opening.replace(/^"|"$/g, "")) : NaN;
+  return !Number.isFinite(at) || now >= at;
+}
+
 /** Ce bulletin est-il encore retenu pour sa famille ? */
 export async function isBulletinHeld(registrationId: string, period: BulletinPeriod): Promise<boolean> {
   const [held, confirmed] = await Promise.all([getHeldBulletins(), getReleasedBulletins()]);

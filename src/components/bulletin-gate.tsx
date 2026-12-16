@@ -13,7 +13,24 @@ import "./bulletin-gate.css";
 
 const SCALE5 = ["Pas du tout", "Peu", "Moyen", "Bien", "Excellent"];
 
-export function BulletinGateSurvey({ period, names, label, intro, questions }: { period: "mi-saison" | "fin-saison"; names: string; label: string; intro: string | null; questions: SurveyQuestion[] }) {
+export function BulletinGateSurvey({
+  period,
+  names,
+  label,
+  intro,
+  questions,
+  title,
+  sub
+}: {
+  period: "mi-saison" | "fin-saison";
+  names: string;
+  label: string;
+  intro: string | null;
+  questions: SurveyQuestion[];
+  /** Arrivée tardive (JP, 15 déc. 2026) : pas de bulletin cette fois, le sondage quand même, avec son propre titre. */
+  title?: string;
+  sub?: string;
+}) {
   const router = useRouter();
   const [a, setA] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
@@ -47,8 +64,8 @@ export function BulletinGateSurvey({ period, names, label, intro, questions }: {
           <Lock size={20} strokeWidth={1.75} />
         </span>
         <div>
-          <h2 className="nvg-title">Le {label.charAt(0).toLowerCase() + label.slice(1)} de {names} est prêt</h2>
-          <p className="nvg-sub">{intro || "Répondez d'abord à ce court sondage (2 minutes) : le bulletin s'ouvre juste après."}</p>
+          <h2 className="nvg-title">{title ?? `Le ${label.charAt(0).toLowerCase() + label.slice(1)} de ${names} est prêt`}</h2>
+          <p className="nvg-sub">{sub ?? (intro || "Répondez d'abord à ce court sondage (2 minutes) : le bulletin s'ouvre juste après.")}</p>
         </div>
       </header>
 

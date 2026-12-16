@@ -1,5 +1,5 @@
 import { getBulletinPresence } from "@/lib/bulletin-presence-read";
-import { applyAdjustments, BULLETIN_ADJUSTMENTS_KEY, bulletinReadiness, checkFamilyComment, parseAdjustments, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
+import { applyAdjustments, BULLETIN_ADJUSTMENTS_KEY, bulletinReadiness, checkFamilyComment, isLateJoiner, parseAdjustments, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
 import { getPlayerAttendanceHistory, getPlayerEvaluations, getPlayerObjectives } from "@/lib/coach-portal-repo";
 import type { BulletinMatch } from "@/lib/match-game";
 import { getPlayerMatches } from "@/lib/match-game-repo";
@@ -26,7 +26,7 @@ export interface BulletinReportData {
   /** Remis à la famille (sinon montré flou avec « Bientôt disponible »). */
   released: boolean;
   /** Au moins 4 pratiques évaluées sur la période (sinon le bulletin n'est pas produit ni remis). */
-  readiness: { ready: boolean; count: number; min: number; message: string | null };
+  readiness: { ready: boolean; count: number; min: number; message: string | null; late?: boolean };
   /** Les matchs de la période (JP, 29 nov. 2026) : temps de jeu, postes, note et mots des éducateurs pendant le match.
    *  Pour les parents, le commentaire interne des éducateurs est retiré. */
   matches: BulletinMatch[];
@@ -41,7 +41,7 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/
 export async function getBulletinReport(registrationId: string, opts: { period?: BulletinPeriod | null; audience: "equipe" | "parent"; /** Compte de test : voit le bulletin avant sa date de remise (bulletin-gate.ts). */ earlyAccess?: boolean }): Promise<BulletinReportData | null> {
   const { data: reg } = await db()
     .from("registrations")
-    .select("id, season_id, player_first_name, player_last_name, player_dob, category_id, advanced_group, player_id, time_slot_template_id")
+    .select("id, season_id, player_first_name, player_last_name, player_dob, category_id, advanced_group, player_id, time_slot_template_id, created_at")
     .eq("id", registrationId)
     .maybeSingle();
   if (!reg) return null;
@@ -94,7 +94,10 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
     // Jamais le nombre de réponses ou d'évaluations dans le bulletin, pour personne (JP, 15 déc. 2026).
     hideCounts: true
   });
-  const readiness = bulletinReadiness(summary.evaluated, summary.attendance.present);
+  // Son arrivée = le jour de son inscription (arrivée tardive, JP 15 déc. 2026). Les présences du site ne commencent
+  // que le 2 nov. 2026 : elles ne disent pas quand une fille a commencé.
+  const late = period === "mi-saison" && isLateJoiner(reg.created_at ? day(reg.created_at) : null, range.to);
+  const readiness = bulletinReadiness(summary.evaluated, summary.attendance.present, late);
   // Bulletin retenu par JP : fermé aux familles même après sa date (les comptes de test le voient quand même).
   const held = opts.audience === "parent" && (await isBulletinHeld(registrationId, period).catch(() => false));
   const report: BulletinReportData = {
@@ -142,7 +145,8 @@ export function hideUnreleased(d: BulletinReportData): BulletinReportData {
     matches: [],
     profile: [],
     notes: [],
-    readiness: bulletinReadiness(0)
+    // L'arrivée tardive reste connue : la famille lit quand son bulletin sera prêt.
+    readiness: d.readiness?.late ? d.readiness : bulletinReadiness(0)
   };
 }
 

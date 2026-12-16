@@ -8,7 +8,8 @@ import { FamilyPassport } from "@/components/family-passport";
 import { FamilyProgressVideos } from "@/components/family-progress-videos";
 import { Container } from "@/components/container";
 import { needsGate, reviewDraft, showGoogleButton } from "@/lib/bulletin-gate";
-import { getEarlyAccess, getGoogleReviewUrl, getParentGate } from "@/lib/bulletin-gate-repo";
+import { areBulletinsOpen, getEarlyAccess, getGoogleReviewUrl, getParentGate } from "@/lib/bulletin-gate-repo";
+import { LATE_BULLETIN_WHEN } from "@/lib/bulletin-report";
 import { getReviewSettings } from "@/lib/family-reviews-repo";
 import { getBulletinReport } from "@/lib/bulletin-repo";
 import { getFamilyParcours, type FamilyParcours } from "@/lib/family-passport-repo";
@@ -41,14 +42,20 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
   // Bulletin remis : d'abord le sondage de 2 minutes (P4.8.18), une fois par parent ; à 9 ou 10, le bouton d'avis Google (P3.8.19).
   const shown = bulletins.filter((b) => b.data);
   const released = shown.find((b) => b.data!.released)?.data ?? null;
-  const gate = released ? await getParentGate(userId, released.range.period).catch(() => null) : null;
+  // Arrivées tardives (JP, 15 déc. 2026) : pas de bulletin cette fois, mais le sondage de satisfaction quand même, dès
+  // l'ouverture des bulletins ; ensuite, la famille lit que son bulletin sera disponible en février.
+  const lateGirls = shown.filter((b) => !b.data!.released && b.data!.readiness?.late).map((b) => b.data!);
+  const lateOpen = !released && lateGirls.length ? await areBulletinsOpen().catch(() => false) : false;
+  const gatePeriod = released?.range.period ?? (lateOpen ? lateGirls[0].range.period : null);
+  const gate = gatePeriod ? await getParentGate(userId, gatePeriod).catch(() => null) : null;
   const locked = !!gate && needsGate({ released: true, surveyStatus: gate.survey.status, respondedAt: gate.invite.responded_at });
   const googleUrl = gate?.response && !locked ? await getGoogleReviewUrl().catch(() => null) : null;
   // Facebook aussi (JP, 15 déc. 2026) : même carte, le parent recommande la page Facebook lui-même.
   const facebookUrl = gate?.response && !locked ? (await getReviewSettings().catch(() => null))?.facebookUrl ?? null : null;
   const askGoogle =
     !!gate?.response && !gate.response.google_clicked_at && (showGoogleButton(gate.response.recommend_score, googleUrl) || showGoogleButton(gate.response.recommend_score, facebookUrl));
-  const names = shown.filter((b) => b.data!.released).map((b) => b.data!.player.firstName).filter(Boolean);
+  const names = (released ? shown.filter((b) => b.data!.released).map((b) => b.data!) : lateGirls).map((d) => d.player.firstName).filter(Boolean);
+  const namesText = names.length > 1 ? `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}` : names[0] || "votre fille";
   // « Invite une amie à l'essai » (P3.1.08) : après le bulletin remis (jamais avant le sondage), sinon après la vidéo de progrès.
   const withVideo = family.find((f) => (progress.get(f.registrationId)?.videos?.length ?? 0) > 0);
   const inviteMoment = released && !locked ? "bulletin" : withVideo ? "video" : null;
@@ -76,18 +83,24 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
               </div>
             );
           })}
-          {locked && gate && released ? (
+          {locked && gate && gatePeriod ? (
             <BulletinGateSurvey
-              period={released.range.period}
-              names={names.length > 1 ? `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}` : names[0] || "votre fille"}
-              label={released.range.label}
+              period={gatePeriod}
+              names={namesText}
+              label={(released ?? lateGirls[0]).range.label}
               intro={gate.survey.intro}
               questions={gate.survey.questions}
+              {...(released
+                ? {}
+                : {
+                    title: `Votre avis sur les débuts de ${namesText}`,
+                    sub: `${names.length > 1 ? "Leur bulletin sera disponible" : "Son bulletin sera disponible"} ${LATE_BULLETIN_WHEN}. En attendant, votre avis nous aide beaucoup : 2 minutes.`
+                  })}
             />
           ) : (
             <>
               {askGoogle && gate?.response ? (
-                <BulletinGoogleReview period={released!.range.period} url={googleUrl} facebookUrl={facebookUrl} draft={reviewDraft(gate.response.answers)} clicked={false} />
+                <BulletinGoogleReview period={gatePeriod!} url={googleUrl} facebookUrl={facebookUrl} draft={reviewDraft(gate.response.answers)} clicked={false} />
               ) : null}
               {shown.map((b) => (
                 <BulletinReport key={b.key} data={b.data!} periodHref={(p) => `/compte/progression?bulletin=${p}`} />
