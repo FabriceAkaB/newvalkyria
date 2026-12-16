@@ -177,7 +177,8 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
           </p>
           <div className="nvb-profile">
             {data.profile.map((d) => {
-              const l = levelOf(d.value);
+              // Note donnée d'office (physique sans match) : « À venir », jamais un niveau (JP, 16 déc. 2026).
+              const l = d.estimated ? null : levelOf(d.value);
               return (
                 <div key={d.key} className="nvb-pcard" style={{ borderTopColor: l?.color ?? "#c8c2d4" }}>
                   <div className="nvb-pcard-top">
@@ -185,7 +186,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
                     <span className="nvb-pill" style={{ background: l?.color ?? "#8a8496" }}>{l ? l.label : "À venir"}</span>
                   </div>
                   <p className="nvb-small">{d.question}</p>
-                  <Meter value={d.value} min={1} max={5} scaleOf={(v) => v} />
+                  {d.estimated ? null : <Meter value={d.value} min={1} max={5} scaleOf={(v) => v} />}
                   {typeof d.before === "number" && d.value !== null ? (
                     <p className="nvb-delta" data-up={d.value >= d.before || undefined}>
                       {d.value > d.before ? "▲" : d.value < d.before ? "▼" : "="} Mi-saison : {levelOf(d.before)?.label} ({num(d.before)}) → aujourd&apos;hui : {l?.label} ({num(d.value)})
