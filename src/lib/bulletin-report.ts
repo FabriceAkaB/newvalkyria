@@ -216,7 +216,13 @@ export function lateBulletinMessage(firstName: string): string {
   return `Le bulletin de ${name} sera disponible ${LATE_BULLETIN_WHEN}. ${name} nous a rejoints il y a peu, et nous voulons assez de pratiques pour bien décrire sa progression. Merci pour votre patience.`;
 }
 
-export function bulletinReadiness(evaluated: number, present?: number, late = false): { ready: boolean; count: number; min: number; message: string | null; late?: boolean } {
+/** Bulletins ajoutés à la main par JP (JP, 15 déc. 2026 : « mets-les moi aussi dans bulletin, je vais les évaluer ») :
+ *  réglage `app_settings` « bulletins_ajoutes », liste JSON de clés `<inscription>:<période>` (même format que les
+ *  bulletins confirmés). Une fille ajoutée a son bulletin, même sans assez de pratiques évaluées ni de présences. */
+export const ADDED_BULLETINS_KEY = "bulletins_ajoutes";
+
+export function bulletinReadiness(evaluated: number, present?: number, late = false, added = false): { ready: boolean; count: number; min: number; message: string | null; late?: boolean } {
+  if (added) return { ready: true, count: present ?? evaluated, min: MIN_PRESENT_PRACTICES, message: null };
   if (late) return { ready: false, count: present ?? evaluated, min: MIN_PRESENT_PRACTICES, message: `Arrivée récente : pas de bulletin cette fois, le sien sera disponible ${LATE_BULLETIN_WHEN}`, late: true };
   if (typeof present === "number") {
     const ready = present >= MIN_PRESENT_PRACTICES && evaluated >= 1;

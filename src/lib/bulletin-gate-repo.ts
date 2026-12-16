@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { GATE_INTRO, GATE_QUESTIONS, gateKey, gateTitle, hasEarlyAccess, isGoogleReviewUrl } from "@/lib/bulletin-gate";
 import { BULLETIN_PRESENCE_KEY, parseBulletinPresences } from "@/lib/bulletin-presence";
-import { bulletinKey, bulletinReadiness, CONFIRMED_BULLETINS_KEY, isLateJoiner, type QueueGirl, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins, HELD_BULLETINS_KEY, periodRange, seasonDates, type BulletinPeriod } from "@/lib/bulletin-report";
+import { ADDED_BULLETINS_KEY, bulletinKey, bulletinReadiness, CONFIRMED_BULLETINS_KEY, isLateJoiner, type QueueGirl, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins, HELD_BULLETINS_KEY, periodRange, seasonDates, type BulletinPeriod } from "@/lib/bulletin-report";
 import { CLUB_ID } from "@/lib/club";
 import { REVIEW_CAMPAIGN } from "@/lib/google-review";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -40,6 +40,11 @@ export async function getHeldBulletins(): Promise<BulletinPeriod[]> {
 /** Les bulletins déjà confirmés un par un par JP (« registrationId:période »). */
 export async function getConfirmedBulletins(): Promise<Set<string>> {
   return parseConfirmedBulletins(await readSetting(CONFIRMED_BULLETINS_KEY));
+}
+
+/** Filles ajoutées à la main à la file des bulletins (`bulletins_ajoutes`). */
+export async function getAddedBulletins(): Promise<Set<string>> {
+  return parseConfirmedBulletins(await readSetting(ADDED_BULLETINS_KEY));
 }
 
 /** Heure d'ouverture des bulletins confirmés (réglage « bulletins_ouverture », date ISO ; JP, 15 déc. 2026 : rien n'est
@@ -241,10 +246,11 @@ export async function getBulletinQueue(period: BulletinPeriod): Promise<QueueGir
   const seasonId = await activeSeasonId();
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const range = periodRange(seasonId, period, today);
-  const [{ data: regs }, presenceRaw, confirmed] = await Promise.all([
+  const [{ data: regs }, presenceRaw, confirmed, added] = await Promise.all([
     db().from("registrations").select("id, player_first_name, player_last_name, created_at").eq("season_id", seasonId).eq("status", "paid"),
     readSetting(BULLETIN_PRESENCE_KEY),
-    getConfirmedBulletins()
+    getConfirmedBulletins(),
+    getAddedBulletins()
   ]);
   const presences = parseBulletinPresences(presenceRaw);
   const ids = ((regs ?? []) as any[]).map((r) => r.id as string);
@@ -269,7 +275,7 @@ export async function getBulletinQueue(period: BulletinPeriod): Promise<QueueGir
     .filter((r) => {
       const late = period === "mi-saison" && isLateJoiner(r.created_at ? String(r.created_at).slice(0, 10) : null, range.to);
       const present = presences[`${r.id}:${period}`]?.present;
-      return bulletinReadiness(evaluated.get(r.id)?.size ?? 0, present, late).ready;
+      return bulletinReadiness(evaluated.get(r.id)?.size ?? 0, present, late, added.has(bulletinKey(r.id, period))).ready;
     })
     .map((r) => ({ id: r.id as string, name: `${String(r.player_first_name ?? "").trim()} ${String(r.player_last_name ?? "").trim()}`.trim(), confirmed: confirmed.has(bulletinKey(r.id, period)) }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));

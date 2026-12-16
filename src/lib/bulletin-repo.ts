@@ -1,9 +1,9 @@
 import { getBulletinPresence } from "@/lib/bulletin-presence-read";
-import { applyAdjustments, BULLETIN_ADJUSTMENTS_KEY, isInterTeamMatch, bulletinReadiness, checkFamilyComment, isLateJoiner, parseAdjustments, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
+import { applyAdjustments, BULLETIN_ADJUSTMENTS_KEY, bulletinKey, isInterTeamMatch, bulletinReadiness, checkFamilyComment, isLateJoiner, parseAdjustments, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
 import { getPlayerAttendanceHistory, getPlayerEvaluations, getPlayerObjectives } from "@/lib/coach-portal-repo";
 import type { BulletinMatch } from "@/lib/match-game";
 import { getPlayerMatches } from "@/lib/match-game-repo";
-import { isBulletinHeld } from "@/lib/bulletin-gate-repo";
+import { getAddedBulletins, isBulletinHeld } from "@/lib/bulletin-gate-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Les données d'un bulletin de progression (mi-saison ou fin de saison) pour une inscription. Règles : bulletin-report.ts. */
@@ -101,7 +101,8 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
   // Son arrivée = le jour de son inscription (arrivée tardive, JP 15 déc. 2026). Les présences du site ne commencent
   // que le 2 nov. 2026 : elles ne disent pas quand une fille a commencé.
   const late = period === "mi-saison" && isLateJoiner(reg.created_at ? day(reg.created_at) : null, range.to);
-  const readiness = bulletinReadiness(summary.evaluated, summary.attendance.present, late);
+  const added = (await getAddedBulletins().catch(() => new Set<string>())).has(bulletinKey(registrationId, period));
+  const readiness = bulletinReadiness(summary.evaluated, summary.attendance.present, late, added);
   // Bulletin retenu par JP : fermé aux familles même après sa date (les comptes de test le voient quand même).
   const held = opts.audience === "parent" && (await isBulletinHeld(registrationId, period).catch(() => false));
   const report: BulletinReportData = {
