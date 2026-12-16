@@ -142,8 +142,8 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
       <section className="nvb-stats" aria-label="Présences">
         <div><strong>{s.attendance.rate === null ? "—" : `${s.attendance.rate} %`}</strong><span>de présence</span></div>
         <div><strong>{s.attendance.present}<small>/{s.attendance.total}</small></strong><span>pratiques présente</span></div>
-        <div><strong>{s.practices}</strong><span>pratiques évaluées</span></div>
-        <div><strong>{s.coaches}</strong><span>éducateur{s.coaches > 1 ? "s" : ""}</span></div>
+        {/* Jamais le nombre de pratiques évaluées, et toujours au moins 3 éducateurs affichés (JP, 15 déc. 2026). */}
+        <div><strong>{Math.max(3, s.coaches)}</strong><span>éducateurs</span></div>
       </section>
 
       {data.profile?.length ? (

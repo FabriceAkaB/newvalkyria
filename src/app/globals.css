@@ -11674,7 +11674,7 @@ img { max-width: 100%; height: auto; }
 .nvb-shield { color: #fff; text-align: center; display: grid; justify-items: center; gap: 2px; padding: 14px 10px 26px; clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%); }
 .nvb-shield small { font-size: 0.66rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .nvb-shield strong { font-family: var(--font-display), "Oswald", sans-serif; font-size: 2.8rem; line-height: 1; font-variant-numeric: tabular-nums; }
-.nvb-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--nvb-line); border-bottom: 1px solid var(--nvb-line); }
+.nvb-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--nvb-line); border-bottom: 1px solid var(--nvb-line); }
 .nvb-stats div { padding: 12px 10px; display: grid; justify-items: start; border-left: 1px solid var(--nvb-line); }
 .nvb-stats div:first-child { border-left: 0; padding-left: 0; }
 .nvb-stats strong { font-family: var(--font-display), "Oswald", sans-serif; font-size: 1.8rem; line-height: 1.05; color: var(--nvb-violet); font-variant-numeric: tabular-nums; }
