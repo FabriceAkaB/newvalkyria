@@ -1,4 +1,4 @@
-import { evaluatedPractices, periodRange, type BulletinPeriod } from "@/lib/bulletin-report";
+import { evaluatedPractices, hasNoBulletin, periodRange, type BulletinPeriod } from "@/lib/bulletin-report";
 import { gateSurveyId, getHeldBulletins, getReleasedBulletins } from "@/lib/bulletin-gate-repo";
 import { CLUB_ID } from "@/lib/club";
 import { env } from "@/lib/env";
@@ -104,12 +104,14 @@ async function collectNews(today: string): Promise<NewsItem[]> {
   if (season && due) {
     const { data: regs, error } = await db()
       .from("registrations")
-      .select("id, player_first_name, season_id")
+      .select("id, player_first_name, season_id, program_id")
       .eq("season_id", season.id)
       .eq("status", "paid")
       .eq("is_trial", false);
     if (error) throw new Error(error.message);
-    const ids = ((regs ?? []) as any[]).map((r) => r.id);
+    // Aucun bulletin pour le programme 2013-2012 (JP, 16 déc. 2026 : « pas de bulletin tout court ») : aucun avis non plus.
+    const regs2 = ((regs ?? []) as any[]).filter((r) => !hasNoBulletin(r.program_id));
+    const ids = regs2.map((r) => r.id);
     const active = new Set(
       (await inChunks(ids, async (part) => ((await db().from("activity_player_attendance").select("registration_id").in("registration_id", part)).data ?? []) as any[])).map((a) => a.registration_id)
     );
@@ -124,7 +126,7 @@ async function collectNews(today: string): Promise<NewsItem[]> {
       return { "mi-saison": of("mi-saison"), "fin-saison": of("fin-saison") };
     };
     const [held, confirmed] = await Promise.all([getHeldBulletins().catch(() => [] as BulletinPeriod[]), getReleasedBulletins().catch(() => new Set<string>())]);
-    const news = bulletinNews(((regs ?? []) as any[]).map((r) => ({ registrationId: r.id, firstName: first(r.player_first_name), seasonId: r.season_id ?? null, hasActivity: active.has(r.id), evaluated: evaluated(r) })), today).filter((n) => !held.some((p) => n.key.endsWith(`:${p}`) && !confirmed.has(n.key.replace(/^bulletin:/, ""))));
+    const news = bulletinNews(regs2.map((r) => ({ registrationId: r.id, firstName: first(r.player_first_name), seasonId: r.season_id ?? null, hasActivity: active.has(r.id), evaluated: evaluated(r) })), today).filter((n) => !held.some((p) => n.key.endsWith(`:${p}`) && !confirmed.has(n.key.replace(/^bulletin:/, ""))));
     items.push(...news);
     // Deux rappels au plus (JP, 15 déc. 2026) : 2 jours puis 4 jours après l'avis, tant que la famille n'a pas répondu
     // au sondage qui ouvre le bulletin. Jamais le bulletin lui-même dans le courriel.
@@ -147,7 +149,7 @@ async function collectNews(today: string): Promise<NewsItem[]> {
         const first0 = firstSent(n.key);
         if (!first0) continue;
         const r1 = firstSent(`${n.key}:rappel1`);
-        const text = `son bulletin vous attend : un sondage de 2 minutes l'ouvre`;
+        const text = `son bulletin vous attend : un sondage de 4 minutes l'ouvre`;
         if (!r1 && daysSince(first0) >= 2) items.push({ ...n, key: `${n.key}:rappel1`, text });
         else if (r1 && r1 < today && daysSince(first0) >= 4) items.push({ ...n, key: `${n.key}:rappel2`, text });
       }

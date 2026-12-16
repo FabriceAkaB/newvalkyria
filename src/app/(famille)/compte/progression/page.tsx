@@ -32,13 +32,19 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
   const earlyAccess = await getEarlyAccess(account?.email).catch(() => false);
   const regIds = new Map(family.map((f) => [`${f.firstName} ${f.lastName}`.toLowerCase(), f.registrationId]));
   const [bulletins, progress, photos, parcours] = await Promise.all([
-    Promise.all([...regIds.entries()].map(async ([k, id]) => ({ key: k, data: await getBulletinReport(id, { period, audience: "parent", earlyAccess }).catch(() => null) }))),
+    // Programme 2013-2012 : pas de bulletin tout court (JP, 16 déc. 2026), rien ne s'affiche pour cette fille.
+    Promise.all([...regIds.entries()].map(async ([k, id]) => {
+      const d = await getBulletinReport(id, { period, audience: "parent", earlyAccess }).catch(() => null);
+      return { key: k, data: d?.readiness?.none ? null : d, none: !!d?.readiness?.none };
+    })),
     // Seulement les inscriptions de cette famille : les vidéos des autres filles ne sont jamais lues ici (Loi 25).
     getFamilyProgressVideos(family.map((f) => f.registrationId)).catch(() => new Map()),
     getGirlPhotos(family.map((f) => f.registrationId)).catch(() => new Map<string, string>()),
     // Passeport et parcours : seulement les filles de cette famille, chacune comparée à elle-même (P1.5.03).
     getFamilyParcours(family.map((f) => f.registrationId)).catch(() => new Map<string, FamilyParcours>())
   ]);
+  // Famille dont toutes les filles sont au 2013-2012 : aucune carte « Pas encore de bulletin ».
+  const noBulletinOnly = bulletins.length > 0 && bulletins.every((b) => b.none);
   // Bulletin remis : d'abord le sondage de 4 minutes (P4.8.18), une fois par parent ; à 9 ou 10, le bouton d'avis Google (P3.8.19).
   const shown = bulletins.filter((b) => b.data);
   const released = shown.find((b) => b.data!.released)?.data ?? null;
@@ -114,7 +120,7 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
               {invite}
             </>
           )}
-          {!bulletins.some((b) => b.data) ? (
+          {!bulletins.some((b) => b.data) && !noBulletinOnly ? (
             <div className="parent-card">
               <h2>Pas encore de bulletin</h2>
               <p className="parent-muted" style={{ margin: 0 }}>
