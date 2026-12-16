@@ -186,7 +186,11 @@ export function BulletinGoogleReview({ period, url, facebookUrl = null, draft, c
         </span>
         <div>
           <h2 className="nvg-title">Merci ! Votre avis aiderait d&apos;autres familles</h2>
-          <p className="nvg-sub">Un seul texte, deux clics : publiez-le sur Facebook puis sur Google. En 40 secondes, votre avis aide un parent qui cherche une académie pour sa fille à nous trouver.</p>
+          <p className="nvg-sub">
+            {url && facebookUrl
+              ? "Un seul texte, deux clics : publiez-le sur Facebook puis sur Google. En 40 secondes, votre avis aide un parent qui cherche une académie pour sa fille à nous trouver."
+              : "Vous nous recommandez sans hésiter. En 20 secondes, votre avis aide un parent qui cherche une académie pour sa fille à nous trouver."}
+          </p>
         </div>
       </header>
       <label className="nvg-label nvg-label--plain" htmlFor="nvg-review-text">
