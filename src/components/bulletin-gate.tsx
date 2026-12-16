@@ -93,7 +93,7 @@ export function BulletinGateSurvey({
       <button type="submit" className="nvg-submit" disabled={busy}>
         {busy ? "Envoi…" : "Envoyer et voir le bulletin"}
       </button>
-      <p className="nvg-foot">Vos réponses sont lues par l&apos;équipe de l&apos;académie seulement.</p>
+      <p className="nvg-foot">Vos réponses sont lues par l&apos;équipe de l&apos;académie seulement. Seul votre avis peut paraître ailleurs, et seulement si vous le choisissez.</p>
     </form>
   );
 }
