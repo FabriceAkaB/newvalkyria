@@ -186,13 +186,18 @@ export function BulletinGoogleReview({ period, url, facebookUrl = null, draft, c
         </span>
         <div>
           <h2 className="nvg-title">Merci ! Votre avis aiderait d&apos;autres familles</h2>
-          <p className="nvg-sub">Vous nous recommandez sans hésiter. En 20 secondes, votre avis aide un parent qui cherche une académie pour sa fille à nous trouver.</p>
+          <p className="nvg-sub">Un seul texte, deux clics : publiez-le sur Facebook puis sur Google. En 40 secondes, votre avis aide un parent qui cherche une académie pour sa fille à nous trouver.</p>
         </div>
       </header>
       <label className="nvg-label nvg-label--plain" htmlFor="nvg-review-text">
         Votre texte (vous pouvez le modifier)
       </label>
       <textarea id="nvg-review-text" className="nvg-text" rows={3} maxLength={3000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ce que votre fille vit à l'académie, ce que vous aimez…" />
+      {done && url && facebookUrl ? (
+        <p className="nvg-help" style={{ margin: 0 }}>
+          {network === "Facebook" ? "Étape 2 : le même texte sur Google, en un clic." : "Étape 2 : le même texte sur Facebook, en un clic."}
+        </p>
+      ) : null}
       {url ? (
         <button type="button" className="nvg-submit" onClick={() => open(url, "Google")}>
           <Copy size={16} strokeWidth={2} aria-hidden /> Laisser cet avis sur Google <ExternalLink size={15} strokeWidth={2} aria-hidden />
