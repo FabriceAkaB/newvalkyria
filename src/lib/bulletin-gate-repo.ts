@@ -41,9 +41,18 @@ export async function getConfirmedBulletins(): Promise<Set<string>> {
   return parseConfirmedBulletins(await readSetting(CONFIRMED_BULLETINS_KEY));
 }
 
+/** Heure d'ouverture des bulletins confirmés (réglage « bulletins_ouverture », date ISO ; JP, 15 déc. 2026 : rien n'est
+ *  remis avant 22 h, même un bulletin confirmé). Avant cette heure, aucun bulletin confirmé n'est remis. */
+export const BULLETIN_OPENING_KEY = "bulletins_ouverture";
+export async function getReleasedBulletins(now = Date.now()): Promise<Set<string>> {
+  const [opening, confirmed] = await Promise.all([readSetting(BULLETIN_OPENING_KEY), getConfirmedBulletins()]);
+  const at = opening ? Date.parse(opening.replace(/^"|"$/g, "")) : NaN;
+  return Number.isFinite(at) && now < at ? new Set<string>() : confirmed;
+}
+
 /** Ce bulletin est-il encore retenu pour sa famille ? */
 export async function isBulletinHeld(registrationId: string, period: BulletinPeriod): Promise<boolean> {
-  const [held, confirmed] = await Promise.all([getHeldBulletins(), getConfirmedBulletins()]);
+  const [held, confirmed] = await Promise.all([getHeldBulletins(), getReleasedBulletins()]);
   return isHeldForFamily(held, confirmed, registrationId, period);
 }
 

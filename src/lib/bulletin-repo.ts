@@ -91,7 +91,8 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
       .map((m) => ({ date: day(m.activity?.activity_date), criteria: (m.criteria ?? {}) as Record<string, number> }))
       .filter((m) => inRange(m.date)),
     theme: { asked: themeIn.length, correct: themeIn.filter((r) => r.theme_correct === true).length },
-    hideCounts: opts.audience === "parent"
+    // Jamais le nombre de réponses ou d'évaluations dans le bulletin, pour personne (JP, 15 déc. 2026).
+    hideCounts: true
   });
   const readiness = bulletinReadiness(summary.evaluated, summary.attendance.present);
   // Bulletin retenu par JP : fermé aux familles même après sa date (les comptes de test le voient quand même).

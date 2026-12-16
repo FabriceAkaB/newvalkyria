@@ -209,7 +209,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
             <li key={w.key}>
               <div>
                 <p className="nvb-row-name">{w.label}</p>
-                <p className="nvb-small">{w.detail}{w.count && data.audience !== "parent" ? ` · ${w.count} réponse${w.count > 1 ? "s" : ""}` : ""}</p>
+                <p className="nvb-small">{w.detail}</p>
               </div>
               <Meter value={w.value} min={1} max={10} reverse={w.reverse} scaleOf={on10} />
             </li>

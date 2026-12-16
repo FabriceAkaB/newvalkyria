@@ -1,5 +1,5 @@
 import { evaluatedPractices, periodRange, type BulletinPeriod } from "@/lib/bulletin-report";
-import { getConfirmedBulletins, getHeldBulletins } from "@/lib/bulletin-gate-repo";
+import { gateSurveyId, getHeldBulletins, getReleasedBulletins } from "@/lib/bulletin-gate-repo";
 import { CLUB_ID } from "@/lib/club";
 import { env } from "@/lib/env";
 import {
@@ -123,8 +123,35 @@ async function collectNews(today: string): Promise<NewsItem[]> {
       };
       return { "mi-saison": of("mi-saison"), "fin-saison": of("fin-saison") };
     };
-    const [held, confirmed] = await Promise.all([getHeldBulletins().catch(() => [] as BulletinPeriod[]), getConfirmedBulletins().catch(() => new Set<string>())]);
-    items.push(...bulletinNews(((regs ?? []) as any[]).map((r) => ({ registrationId: r.id, firstName: first(r.player_first_name), seasonId: r.season_id ?? null, hasActivity: active.has(r.id), evaluated: evaluated(r) })), today).filter((n) => !held.some((p) => n.key.endsWith(`:${p}`) && !confirmed.has(n.key.replace(/^bulletin:/, "")))));
+    const [held, confirmed] = await Promise.all([getHeldBulletins().catch(() => [] as BulletinPeriod[]), getReleasedBulletins().catch(() => new Set<string>())]);
+    const news = bulletinNews(((regs ?? []) as any[]).map((r) => ({ registrationId: r.id, firstName: first(r.player_first_name), seasonId: r.season_id ?? null, hasActivity: active.has(r.id), evaluated: evaluated(r) })), today).filter((n) => !held.some((p) => n.key.endsWith(`:${p}`) && !confirmed.has(n.key.replace(/^bulletin:/, ""))));
+    items.push(...news);
+    // Deux rappels au plus (JP, 15 déc. 2026) : 2 jours puis 4 jours après l'avis, tant que la famille n'a pas répondu
+    // au sondage qui ouvre le bulletin. Jamais le bulletin lui-même dans le courriel.
+    const keys = news.map((n) => n.key);
+    if (keys.length) {
+      const sent = await inChunks([...keys, ...keys.map((k) => `${k}:rappel1`)], async (part) => ((await db().from("parent_notices").select("item_key, sent_on").eq("club_id", CLUB_ID).in("item_key", part)).data ?? []) as any[]);
+      const firstSent = (k: string) => sent.filter((x) => x.item_key === k).map((x) => String(x.sent_on).slice(0, 10)).sort()[0] ?? null;
+      const regEmail = new Map(((regs ?? []) as any[]).map((r) => [r.id, ""]));
+      const regRows = await inChunks(news.map((n) => n.registrationId), async (part) => ((await db().from("registrations").select("id, parent_email").in("id", part)).data ?? []) as any[]);
+      for (const r of regRows) regEmail.set(r.id, String(r.parent_email ?? "").trim().toLowerCase());
+      const answered = new Set<string>();
+      for (const period of ["mi-saison", "fin-saison"] as BulletinPeriod[]) {
+        const { data: inv } = await db().from("survey_invites").select("parent_email, responded_at").eq("survey_id", gateSurveyId(season.id, period)).not("responded_at", "is", null);
+        for (const i of (inv ?? []) as any[]) answered.add(`${String(i.parent_email ?? "").trim().toLowerCase()}:${period}`);
+      }
+      const daysSince = (d: string) => Math.round((Date.parse(today) - Date.parse(d)) / 86_400_000);
+      for (const n of news) {
+        const period = n.key.split(":").pop() as BulletinPeriod;
+        if (answered.has(`${regEmail.get(n.registrationId)}:${period}`)) continue;
+        const first0 = firstSent(n.key);
+        if (!first0) continue;
+        const r1 = firstSent(`${n.key}:rappel1`);
+        const text = `son bulletin vous attend : un sondage de 2 minutes l'ouvre`;
+        if (!r1 && daysSince(first0) >= 2) items.push({ ...n, key: `${n.key}:rappel1`, text });
+        else if (r1 && r1 < today && daysSince(first0) >= 4) items.push({ ...n, key: `${n.key}:rappel2`, text });
+      }
+    }
   }
   return items.filter((i) => i.firstName);
 }
