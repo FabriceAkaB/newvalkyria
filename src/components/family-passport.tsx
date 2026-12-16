@@ -19,10 +19,12 @@ const GROUPS: { state: GestureState; title: string; Icon: typeof CircleCheck; to
 
 const h3: React.CSSProperties = { margin: "0 0 8px", fontSize: "0.9rem", fontWeight: 600, color: "var(--adm-text)" };
 
-function gestureDetail(g: PassportGesture): string {
+/** Les notes sur 10 des gestes restent à l'équipe (JP, 16 déc. 2026) : la famille voit dans quel groupe est chaque geste
+ *  (réussi, en progrès, à travailler), jamais la note d'une pratique, qui passerait pour le bulletin. */
+function gestureDetail(g: PassportGesture, staffView: boolean): string {
   const parts: string[] = [];
   if (g.last === null) parts.push("Difficile à la dernière pratique");
-  if (g.sinceFirst !== null && g.sinceFirst !== 0) parts.push(`${g.sinceFirst > 0 ? "+" : "−"}${Math.abs(g.sinceFirst)} depuis sa première note`);
+  if (staffView && g.sinceFirst !== null && g.sinceFirst !== 0) parts.push(`${g.sinceFirst > 0 ? "+" : "−"}${Math.abs(g.sinceFirst)} depuis sa première note`);
   if (g.level) parts.push(`Geste du niveau ${levelLabel(g.level)}`);
   return parts.join(" · ");
 }
@@ -87,7 +89,7 @@ export function FamilyPassport({ registrationId, firstName, photoUrl = null, dat
                   <h3 style={h3}>{title}</h3>
                   <ul className="fam-list">
                     {list.map((g) => {
-                      const detail = gestureDetail(g);
+                      const detail = gestureDetail(g, staffView);
                       return (
                         <li key={g.name}>
                           <Icon aria-hidden style={{ color: tone }} />
@@ -95,7 +97,7 @@ export function FamilyPassport({ registrationId, firstName, photoUrl = null, dat
                             {g.name}
                             {detail ? <small>{detail}</small> : null}
                           </span>
-                          {g.last !== null ? <strong style={{ flex: "0 0 auto" }}>{g.last}/10</strong> : null}
+                          {staffView && g.last !== null ? <strong style={{ flex: "0 0 auto" }}>{g.last}/10</strong> : null}
                         </li>
                       );
                     })}
