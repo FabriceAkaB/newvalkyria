@@ -30,6 +30,41 @@ export function periodRange(seasonId: string | null | undefined, period: Bulleti
   return { period, label: period === "mi-saison" ? "Bulletin de mi-saison" : "Bulletin de fin de saison", from: s.start, to, provisional: today < to };
 }
 
+/** Le bulletin d'une famille (JP, 15 déc. 2026 : « les parents ne doivent pas être en mesure de cliquer sur fin de saison ») :
+ *  celui de mi-saison jusqu'à la fin de la saison, celui de fin de saison seulement une fois la saison finie. */
+export function familyPeriod(seasonId: string | null | undefined, today: string): BulletinPeriod {
+  return today >= seasonDates(seasonId).end ? "fin-saison" : "mi-saison";
+}
+
+/** Le mot pour la famille découpé en rubriques (format du 15 déc. 2026 : paragraphe, « À travailler » 2 points,
+ *  « À continuer » 3 points, « Son super pouvoir »). Sans rubrique reconnue, `work` et `keep` sont vides : le texte reste entier. */
+export function parseFamilyComment(text: string): { intro: string; work: string[]; keep: string[]; superpower: string | null } {
+  const lines = String(text ?? "").split("\n");
+  const intro: string[] = [];
+  const work: string[] = [];
+  const keep: string[] = [];
+  let superpower: string | null = null;
+  let zone: "intro" | "work" | "keep" | "after" = "intro";
+  const clean = (l: string) => l.replace(/\*\*/g, "").trim();
+  for (const raw of lines) {
+    const l = clean(raw);
+    const bare = l.replace(/\s*:$/, "").toLowerCase();
+    if (/^pour la 2e partie de la saison/i.test(l)) continue;
+    if (bare === "à travailler" || bare === "a travailler") { zone = "work"; continue; }
+    if (bare === "à continuer" || bare === "a continuer") { zone = "keep"; continue; }
+    const sp = l.match(/^son super pouvoir\s*:\s*(.*)$/i);
+    if (sp) { superpower = sp[1].trim(); zone = "after"; continue; }
+    const bullet = l.match(/^[•\-–*]\s*(.+)$/);
+    if (zone === "work" && bullet) { work.push(bullet[1].trim()); continue; }
+    if (zone === "keep" && bullet) { keep.push(bullet[1].trim()); continue; }
+    if (zone === "after" && l && superpower !== null) { superpower = `${superpower} ${l}`.trim(); continue; }
+    if (zone === "intro" || !l) intro.push(raw);
+    else intro.push(raw);
+  }
+  if (!work.length && !keep.length) return { intro: String(text ?? ""), work: [], keep: [], superpower: null };
+  return { intro: intro.join("\n").replace(/\n{3,}/g, "\n\n").trim(), work, keep, superpower };
+}
+
 /** Le bulletin à montrer d'abord : celui de mi-saison jusqu'à la mi-saison, ensuite celui de fin de saison. */
 export function currentPeriod(seasonId: string | null | undefined, today: string): BulletinPeriod {
   return today <= seasonDates(seasonId).mid ? "mi-saison" : "fin-saison";

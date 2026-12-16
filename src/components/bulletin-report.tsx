@@ -8,7 +8,7 @@ import "./bulletin-feedback.css";
 
 import { BulletinFeedback } from "@/components/bulletin-feedback";
 
-import { LEVELS, levelOf, shownWellbeing } from "@/lib/bulletin-report";
+import { LEVELS, levelOf, parseFamilyComment, shownWellbeing } from "@/lib/bulletin-report";
 import type { BulletinReportData } from "@/lib/bulletin-repo";
 
 /** Le bulletin de progression d'une joueuse (mi-saison ou fin de saison), au style New Valkyria : bande violette,
@@ -50,7 +50,7 @@ export function BulletinReport({
     // Pas encore remis à la famille : le bulletin flou, avec la date de remise (JP, 17 nov. 2026).
     return (
       <div className="nvb-lock">
-        {periodHref ? (
+        {periodHref && !(data.audience === "parent" && data.range.period === "mi-saison") ? (
           <nav className="nvb-switch no-print" aria-label="Bulletins de la saison">
             <Link href={periodHref("mi-saison")} data-on={data.range.period === "mi-saison" || undefined}>Mi-saison</Link>
             <Link href={periodHref("fin-saison")} data-on={data.range.period === "fin-saison" || undefined}>Fin de saison</Link>
@@ -97,7 +97,8 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
   const on10 = (v: number) => 1 + ((v - 1) / 9) * 4; // une note sur 10 ramenée sur l'échelle 1 à 5
   return (
     <article className="nvb" aria-label={`${range.label} de ${player.firstName} ${player.lastName}`}>
-      {periodHref ? (
+      {/* Les parents ne voient pas « Fin de saison » avant la fin de la saison (JP, 15 déc. 2026). */}
+      {periodHref && !(data.audience === "parent" && range.period === "mi-saison") ? (
         <nav className="nvb-switch no-print" aria-label="Bulletins de la saison">
           <Link href={periodHref("mi-saison")} data-on={range.period === "mi-saison" || undefined}>Mi-saison</Link>
           <Link href={periodHref("fin-saison")} data-on={range.period === "fin-saison" || undefined}>Fin de saison</Link>
@@ -251,15 +252,47 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
         <section className="nvb-sec">
           <h3 className="nvb-h">Le mot des éducatrices</h3>
           <ul className="nvb-words">
-            {data.familyComments.map((c, i) => (
-              <li key={i}>
-                <p style={{ whiteSpace: "pre-line" }}>« {c.text} »</p>
-                <span className="nvb-small">{c.author} · {fr(c.date)}</span>
-              </li>
-            ))}
+            {data.familyComments.map((c, i) => {
+              const parts = parseFamilyComment(c.text);
+              return (
+                <li key={i}>
+                  <p style={{ whiteSpace: "pre-line" }}>« {parts.intro} »</p>
+                  <span className="nvb-small">{c.author} · {fr(c.date)}</span>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}
+
+      {data.familyComments.map((c, i) => {
+        const parts = parseFamilyComment(c.text);
+        if (!parts.work.length && !parts.keep.length) return null;
+        const name = player.firstName || "votre fille";
+        return (
+          <section key={`plan-${i}`} className="nvb-sec nvb-plan">
+            <h3 className="nvb-h">Notre plan avec {name} jusqu&apos;à la fin de la saison</h3>
+            <p className="nvb-small">Ces points seront suivis avec {name} à chaque pratique, jusqu&apos;au bulletin de fin de saison.</p>
+            <div className="nvb-duo">
+              {parts.work.length ? (
+                <div className="nvb-card nvb-plan-work">
+                  <h4 className="nvb-plan-h">Points à travailler</h4>
+                  <ul className="nvb-obj">{parts.work.map((w, j) => <li key={j}>{w}</li>)}</ul>
+                </div>
+              ) : null}
+              {parts.keep.length ? (
+                <div className="nvb-card">
+                  <h4 className="nvb-plan-h">Points à continuer</h4>
+                  <ul className="nvb-obj">{parts.keep.map((w, j) => <li key={j}>{w}</li>)}</ul>
+                </div>
+              ) : null}
+            </div>
+            {parts.superpower ? (
+              <p className="nvb-plan-power"><strong>Son super pouvoir :</strong> {parts.superpower}</p>
+            ) : null}
+          </section>
+        );
+      })}
 
       {data.notes.length ? (
         <section className="nvb-sec">

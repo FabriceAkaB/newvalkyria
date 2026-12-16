@@ -11,3 +11,8 @@
 /* Pas encore 4 pratiques évaluées (JP, 26 nov. 2026) : bandeau pour l'équipe au-dessus du bulletin. */
 .nvb-ready { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid #e8893a; background: rgba(232, 137, 58, 0.1); color: #1d1730; font-size: 0.92rem; line-height: 1.45; }
 .nvb-ready strong { display: block; color: #9a4f12; }
+
+/* Plan jusqu'à la fin de la saison (JP, 15 déc. 2026) : points à travailler et à continuer, bien en vue. */
+.nvb-plan-h { margin: 0; font-size: 0.95rem; font-weight: 700; }
+.nvb-plan-work { border-left: 3px solid #d97706; }
+.nvb-plan-power { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: rgba(138, 92, 208, 0.12); font-size: 0.95rem; line-height: 1.5; }

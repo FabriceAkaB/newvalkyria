@@ -1,4 +1,4 @@
-import { bulletinReadiness, checkFamilyComment, currentPeriod, isReleased, periodRange, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange } from "@/lib/bulletin-report";
+import { bulletinReadiness, checkFamilyComment, currentPeriod, familyPeriod, isReleased, periodRange, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange } from "@/lib/bulletin-report";
 import { getPlayerAttendanceHistory, getPlayerEvaluations, getPlayerObjectives } from "@/lib/coach-portal-repo";
 import type { BulletinMatch } from "@/lib/match-game";
 import { getPlayerMatches } from "@/lib/match-game-repo";
@@ -55,7 +55,8 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
     .select("coach_id, author, body, updated_at, period")
     .eq("registration_id", registrationId)
     .order("updated_at");
-  const period = opts.period ?? currentPeriod(reg.season_id, today());
+  // Famille : jamais le bulletin de fin de saison avant la fin de la saison, même par l'adresse (JP, 15 déc. 2026).
+  const period = opts.audience === "parent" ? familyPeriod(reg.season_id, today()) === "fin-saison" ? opts.period ?? "fin-saison" : "mi-saison" : opts.period ?? currentPeriod(reg.season_id, today());
   const range = periodRange(reg.season_id, period, today());
   const dates = seasonDates(reg.season_id);
   const day = (v: unknown) => String(v ?? "").slice(0, 10);
