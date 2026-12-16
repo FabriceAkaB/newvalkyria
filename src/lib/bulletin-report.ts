@@ -104,8 +104,10 @@ type WellKey = (typeof WELLBEING)[number]["key"];
  *  (apprentissage, compréhension et confiance n'ont été posées que du 9 au 19 nov. 2026) ; rien n'est effacé.
  *  Seule une question sans aucune réponse ne s'affiche pas (JP, 15 déc. 2026). */
 export const WELLBEING_MIN_ANSWERS = 1;
-export function shownWellbeing<T extends { count: number }>(rows: T[]): T[] {
-  return rows.filter((w) => w.count >= WELLBEING_MIN_ANSWERS);
+/** « Apprentissage » sous 5 sur 10 ne s'affiche pas (JP, 15 déc. 2026 : « tout ce qui est en bas de 5, tu enlèves le critère »). */
+export const LEARNING_MIN_SHOWN = 5;
+export function shownWellbeing<T extends { count: number; key?: string; value?: number | null }>(rows: T[]): T[] {
+  return rows.filter((w) => w.count >= WELLBEING_MIN_ANSWERS && !(w.key === "learning" && w.value != null && w.value < LEARNING_MIN_SHOWN));
 }
 
 export interface EvalRow {

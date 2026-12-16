@@ -25,6 +25,8 @@ describe("bulletins retenus par JP et confirmés un par un", () => {
   });
   it("bien-être : toute question avec au moins une réponse s'affiche, rien n'est effacé", () => {
     expect(shownWellbeing([{ key: "a", count: 5 }, { key: "b", count: 1 }, { key: "c", count: 0 }]).map((w) => w.key)).toEqual(["a", "b"]);
+    expect(shownWellbeing([{ key: "learning", count: 3, value: 4.5 }, { key: "fun", count: 3, value: 2 }]).map((w) => w.key)).toEqual(["fun"]);
+    expect(shownWellbeing([{ key: "learning", count: 3, value: 5 }]).map((w) => w.key)).toEqual(["learning"]);
   });
   it("famille : fin de saison seulement une fois la saison finie", () => {
     expect(familyPeriod("automne-hiver-2026", "2026-12-16")).toBe("mi-saison");
