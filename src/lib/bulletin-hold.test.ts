@@ -48,7 +48,7 @@ describe("bulletins retenus par JP et confirmés un par un", () => {
     expect(p[0].value).toBe(4);
     expect(p[2].value).toBe(4); // physique : 4 d'office sans fiche de match
     expect(p[2].facts.join(" ")).not.toMatch(/fatigue/i);
-    expect(p[1].facts.at(-1)).toContain("3 fois sur 4");
+    expect(p[1].facts.join(" ")).not.toContain("fois sur");
     const withMatch = profileDomains({ summary, matches: [{ date: "2026-10-05", criteria: { vitesse: 2, endurance: 4, duels: 3 } }] });
     expect(withMatch[2].value).toBe(3);
   });
