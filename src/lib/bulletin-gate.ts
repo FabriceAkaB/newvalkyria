@@ -34,7 +34,7 @@ export const GATE_QUESTIONS: SurveyQuestion[] = [
   { id: "famille_enfants", type: "choix", label: "Combien d'enfants avez-vous ?", help: "Pour préparer des activités pour toute la famille.", options: ["1", "2", "3", "4", "5 et plus"] },
   { id: "famille_soccer", type: "choix", label: "Combien jouent au soccer (chez nous ou ailleurs) ?", options: ["1", "2", "3", "4", "5 et plus"] },
   { id: "famille_amie", type: "texte", label: "Connaissez-vous une famille qui aimerait essayer ? Son prénom et comment la joindre (avec son accord).", help: "Nous l'appellerons pour lui offrir un essai." },
-  { id: GATE_IDS.sentence, type: "texte", label: "En une phrase, que diriez-vous à un parent qui hésite ?" },
+  { id: GATE_IDS.sentence, type: "texte", label: "En une phrase, que diriez-vous à un parent qui hésite ?", help: "À 9 ou 10, votre phrase devient votre avis Facebook ou Google en un clic : elle est copiée et la page s'ouvre, c'est vous qui publiez." },
   { id: GATE_IDS.sentenceOk, type: "oui_non", label: "Pouvons-nous citer cette phrase (avec votre prénom seulement) ?" }
 ];
 

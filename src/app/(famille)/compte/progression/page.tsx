@@ -9,6 +9,7 @@ import { FamilyProgressVideos } from "@/components/family-progress-videos";
 import { Container } from "@/components/container";
 import { needsGate, reviewDraft, showGoogleButton } from "@/lib/bulletin-gate";
 import { getEarlyAccess, getGoogleReviewUrl, getParentGate } from "@/lib/bulletin-gate-repo";
+import { getReviewSettings } from "@/lib/family-reviews-repo";
 import { getBulletinReport } from "@/lib/bulletin-repo";
 import { getFamilyParcours, type FamilyParcours } from "@/lib/family-passport-repo";
 import { requireParentUserId } from "@/lib/parent-auth";
@@ -43,7 +44,10 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
   const gate = released ? await getParentGate(userId, released.range.period).catch(() => null) : null;
   const locked = !!gate && needsGate({ released: true, surveyStatus: gate.survey.status, respondedAt: gate.invite.responded_at });
   const googleUrl = gate?.response && !locked ? await getGoogleReviewUrl().catch(() => null) : null;
-  const askGoogle = !!gate?.response && !gate.response.google_clicked_at && showGoogleButton(gate.response.recommend_score, googleUrl);
+  // Facebook aussi (JP, 15 déc. 2026) : même carte, le parent recommande la page Facebook lui-même.
+  const facebookUrl = gate?.response && !locked ? (await getReviewSettings().catch(() => null))?.facebookUrl ?? null : null;
+  const askGoogle =
+    !!gate?.response && !gate.response.google_clicked_at && (showGoogleButton(gate.response.recommend_score, googleUrl) || showGoogleButton(gate.response.recommend_score, facebookUrl));
   const names = shown.filter((b) => b.data!.released).map((b) => b.data!.player.firstName).filter(Boolean);
   // « Invite une amie à l'essai » (P3.1.08) : après le bulletin remis (jamais avant le sondage), sinon après la vidéo de progrès.
   const withVideo = family.find((f) => (progress.get(f.registrationId)?.videos?.length ?? 0) > 0);
@@ -82,8 +86,8 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
             />
           ) : (
             <>
-              {askGoogle && gate?.response && googleUrl ? (
-                <BulletinGoogleReview period={released!.range.period} url={googleUrl} draft={reviewDraft(gate.response.answers)} clicked={false} />
+              {askGoogle && gate?.response ? (
+                <BulletinGoogleReview period={released!.range.period} url={googleUrl} facebookUrl={facebookUrl} draft={reviewDraft(gate.response.answers)} clicked={false} />
               ) : null}
               {shown.map((b) => (
                 <BulletinReport key={b.key} data={b.data!} periodHref={(p) => `/compte/progression?bulletin=${p}`} />

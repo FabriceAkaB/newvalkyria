@@ -160,18 +160,20 @@ function Answer({ q, value, onChange }: { q: SurveyQuestion; value: unknown; onC
 
 /** Au-dessus du bulletin ouvert, pour un parent qui a donné 9 ou 10 (P3.8.19) : son texte est copié et la fenêtre d'avis de
  *  la fiche Google s'ouvre ; c'est lui qui choisit ses étoiles et clique « Publier » (règle de Google). Jamais de cadeau. */
-export function BulletinGoogleReview({ period, url, draft, clicked }: { period: "mi-saison" | "fin-saison"; url: string; draft: string; clicked: boolean }) {
+export function BulletinGoogleReview({ period, url, facebookUrl = null, draft, clicked }: { period: "mi-saison" | "fin-saison"; url: string | null; facebookUrl?: string | null; draft: string; clicked: boolean }) {
   const [text, setText] = useState(draft);
   const [done, setDone] = useState(clicked);
   const [copied, setCopied] = useState(false);
   const [hidden, setHidden] = useState(false);
   if (hidden) return null;
 
-  const open = () => {
-    // Copie lancée pendant que la page a encore le focus, puis la fenêtre Google (même clic : pas bloquée).
+  const [network, setNetwork] = useState<"Google" | "Facebook">(url ? "Google" : "Facebook");
+  const open = (target: string, name: "Google" | "Facebook") => {
+    // Copie lancée pendant que la page a encore le focus, puis la fenêtre d'avis (même clic : pas bloquée).
     const t = text.trim();
     if (t && navigator.clipboard) navigator.clipboard.writeText(t).then(() => setCopied(true), () => setCopied(false));
-    window.open(url, "_blank", "noopener");
+    window.open(target, "_blank", "noopener");
+    setNetwork(name);
     setDone(true);
     void fetch("/api/compte/bulletin-sondage", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "google", period }) }).catch(() => null);
   };
@@ -183,7 +185,7 @@ export function BulletinGoogleReview({ period, url, draft, clicked }: { period: 
           <Star size={20} strokeWidth={1.75} />
         </span>
         <div>
-          <h2 className="nvg-title">Merci ! Un avis Google aiderait d&apos;autres familles</h2>
+          <h2 className="nvg-title">Merci ! Votre avis aiderait d&apos;autres familles</h2>
           <p className="nvg-sub">Vous nous recommandez sans hésiter. En 20 secondes, votre avis aide un parent qui cherche une académie pour sa fille à nous trouver.</p>
         </div>
       </header>
@@ -191,15 +193,25 @@ export function BulletinGoogleReview({ period, url, draft, clicked }: { period: 
         Votre texte (vous pouvez le modifier)
       </label>
       <textarea id="nvg-review-text" className="nvg-text" rows={3} maxLength={3000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ce que votre fille vit à l'académie, ce que vous aimez…" />
-      <button type="button" className="nvg-submit" onClick={open}>
-        <Copy size={16} strokeWidth={2} aria-hidden /> Laisser cet avis sur Google <ExternalLink size={15} strokeWidth={2} aria-hidden />
-      </button>
+      {url ? (
+        <button type="button" className="nvg-submit" onClick={() => open(url, "Google")}>
+          <Copy size={16} strokeWidth={2} aria-hidden /> Laisser cet avis sur Google <ExternalLink size={15} strokeWidth={2} aria-hidden />
+        </button>
+      ) : null}
+      {facebookUrl ? (
+        <button type="button" className="nvg-submit" onClick={() => open(facebookUrl, "Facebook")}>
+          <Copy size={16} strokeWidth={2} aria-hidden /> Recommander l&apos;académie sur Facebook <ExternalLink size={15} strokeWidth={2} aria-hidden />
+        </button>
+      ) : null}
       {done ? (
         <p className="nvg-ok" role="status">
-          <Check size={16} strokeWidth={2.25} aria-hidden /> {copied ? "Texte copié. " : ""}Dans la fenêtre Google : choisissez vos étoiles, collez le texte (appui long, puis « Coller ») et touchez « Publier ».
+          <Check size={16} strokeWidth={2.25} aria-hidden /> {copied ? "Texte copié. " : ""}
+          {network === "Google"
+            ? "Dans la fenêtre Google : choisissez vos étoiles, collez le texte (appui long, puis « Coller ») et touchez « Publier »."
+            : "Sur Facebook : touchez « Oui » à « Recommandez-vous New Valkyria ? », collez le texte (appui long, puis « Coller ») et touchez « Publier »."}
         </p>
       ) : (
-        <p className="nvg-foot">Google demande que ce soit vous qui publiez : le bouton copie votre texte et ouvre la page d&apos;avis de l&apos;académie.</p>
+        <p className="nvg-foot">Google et Facebook demandent que ce soit vous qui publiez : le bouton copie votre texte et ouvre la page d&apos;avis de l&apos;académie.</p>
       )}
       <button type="button" className="nvg-later" onClick={() => setHidden(true)}>
         {done ? "Fermer" : "Plus tard"}
