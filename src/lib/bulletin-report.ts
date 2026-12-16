@@ -373,6 +373,16 @@ export function profileDomains(input: {
       }
       if (parts.length) facts.push(`En match (${plural(rated.length, "fiche")}) : ${parts.join(" · ")} sur 5`);
     }
+    // Physique sans fiche de match : déduit de son effort et de son engagement aux pratiques (critère Attitude), JP 15 déc. 2026.
+    if (d.key === "physique" && !weight) {
+      const att = summary.criteria.find((x) => x.key === "Attitude");
+      if (att && att.value !== null && att.count) {
+        sum += att.value * att.count;
+        weight += att.count;
+        facts.push(`Déduit de son effort et de son engagement aux pratiques : ${n1(att.value)} sur 5 (${plural(att.count, "évaluation")})`);
+        facts.push("Vitesse, endurance et duels seront aussi notés en match d'ici la fin de la saison.");
+      }
+    }
     if (d.key === "jeu" && input.theme && input.theme.asked > 0) {
       facts.push(`A reconnu le thème de la semaine ${input.theme.correct} fois sur ${input.theme.asked} au sondage de fin de pratique`);
     }
