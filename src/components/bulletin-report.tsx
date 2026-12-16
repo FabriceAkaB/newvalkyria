@@ -108,7 +108,7 @@ function presenceSentence(rate: number | null): string {
 function PortraitCards({ data, band }: { data: BulletinReportData; band: AgeBand | null }) {
   return (
     <div className="nvb-age">
-      {data.profile.map((d) => {
+      {data.profile.filter((d) => !d.estimated).map((d) => {
         const l = d.estimated ? null : levelOf(d.value);
         const focus = band?.skills[d.key]?.[0]?.simple;
         return (
@@ -145,7 +145,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
     </section>
   ) : null;
 
-  const planSection = plan ? (
+  const planSection = (withPower: boolean) => plan ? (
     <section className="nvb-sec nvb-plan">
       <h3 className="nvb-h">Notre plan avec {name} jusqu&apos;à la fin de la saison</h3>
       <p className="nvb-small">Nous allons suivre ces points avec {name} à chaque pratique, jusqu&apos;au bulletin de fin de saison.</p>
@@ -163,7 +163,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
           </div>
         ) : null}
       </div>
-      {plan.superpower ? <p className="nvb-plan-power"><strong>Son super pouvoir :</strong> {plan.superpower}</p> : null}
+      {withPower && plan.superpower ? <p className="nvb-plan-power"><strong>Son super pouvoir :</strong> {plan.superpower}</p> : null}
     </section>
   ) : null;
 
@@ -178,11 +178,15 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
     <>
       <section className="nvb-sec">
         <h3 className="nvb-h">En bref</h3>
+        {plan?.superpower ? (
+          <p className="nvb-plan-power" style={{ marginTop: 6, fontSize: "1.05rem" }}><strong>Son super pouvoir :</strong> {plan.superpower}</p>
+        ) : null}
         <p className="nvb-lead">
           {level ? <>En général, {name} est à <strong>« {level.label} »</strong>. </> : null}
           {presenceSentence(s.attendance.rate)}
         </p>
       </section>
+      {planSection(false)}
       {data.profile?.length ? (
         <section className="nvb-sec">
           <h3 className="nvb-h">Le portrait de départ de {name}</h3>
@@ -191,14 +195,13 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
         </section>
       ) : null}
       {words}
-      {planSection}
       <section className="nvb-sec">
         <h3 className="nvb-h">Pour en parler avec {name} à la maison</h3>
         <p className="nvb-small">Quelques questions simples pour lui faire un retour sur son bulletin :</p>
         <ul className="nvb-talk">
           <li>Qu&apos;est-ce que tu as le plus aimé au soccer jusqu&apos;ici ?</li>
           {plan?.superpower ? <li>Tes éducatrices ont trouvé ton super pouvoir. Devine ce que c&apos;est !</li> : null}
-          {plan?.work[0] ? <li>Une chose que tu travailles en ce moment : « {plan.work[0]} » Comment je peux t&apos;aider ?</li> : null}
+          {plan?.work.length ? <li>Qu&apos;est-ce que tes éducatrices t&apos;ont demandé de travailler ? Comment je peux t&apos;aider ?</li> : null}
           <li>Qu&apos;est-ce qui est facile pour toi ? Qu&apos;est-ce qui est encore difficile ?</li>
         </ul>
       </section>
@@ -215,6 +218,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
           <p className="nvb-small">
             Nous regardons 4 choses : la technique, la compréhension du jeu, le physique, et le mental et l'attitude. Chaque note va de 1 à 5 : 1 veut dire qu&apos;elle commence à apprendre, 5 veut dire
             excellent. Les notes viennent des pratiques, des matchs et de ses propres réponses. Nous comparons {name} à elle-même, jamais aux autres filles.
+            {s.global !== null ? <> Sa note générale : <strong>{num(s.global)} sur 5</strong>.</> : null}
           </p>
           <div className="nvb-profile">
             {data.profile.map((d) => {
@@ -311,7 +315,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
       {data.matches?.length ? (
         <section className="nvb-sec">
           <h3 className="nvb-h">En match</h3>
-          <p className="nvb-small">Son temps de jeu et le rapport de nos éducatrices pour chaque match.</p>
+          <p className="nvb-small">{data.audience === "parent" ? "Ses matchs, son temps de jeu et ses postes. Ce que nos éducatrices ont vu en match est dans leur mot." : "Son temps de jeu et le rapport de nos éducatrices pour chaque match (les parents voient seulement les minutes et les postes)."}</p>
           <ul className="nvb-obj">
             {data.matches.map((m) => (
               <li key={m.activityId}>
@@ -321,7 +325,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
                   {" · "}
                   {m.minutes !== null ? `${m.minutes} min jouées` : "temps de jeu non noté"}
                   {m.positions.length ? ` · ${m.positions.join(", ")}` : ""}
-                  {m.scoreOn10 !== null ? ` · note ${num(m.scoreOn10)}/10` : ""}
+                  {m.scoreOn10 !== null && data.audience !== "parent" ? ` · note ${num(m.scoreOn10)}/10` : ""}
                 </span>
                 {(() => {
                   /* Un seul rapport par match, celui de l'équipe : les rapports des éducateurs fusionnés, jamais un nom, pour tout le monde (JP, 15 déc. 2026). */
@@ -329,12 +333,15 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
                   const strengths = join("strengths");
                   const toImprove = join("toImprove");
                   const internal = join("comment");
+                  // Les parents voient l'adversaire, les minutes et les postes seulement : les remarques des éducateurs sont reprises
+                  // dans le mot de JP, jamais montrées brutes (JP, 16 déc. 2026).
+                  if (data.audience === "parent") return null;
                   if (!strengths && !toImprove && !internal) return null;
                   return (
                     <>
                       {strengths ? <p className="nvb-small" style={{ margin: "4px 0 0" }}>Ce qu&apos;elle a bien fait : {strengths}</p> : null}
                       {toImprove ? <p className="nvb-small" style={{ margin: "4px 0 0" }}>Ce qu&apos;elle doit travailler : {toImprove}</p> : null}
-                      {internal && data.audience !== "parent" ? <p className="nvb-small" style={{ margin: "4px 0 0" }}>Note interne : « {internal} »</p> : null}
+                      {internal ? <p className="nvb-small" style={{ margin: "4px 0 0" }}>Note interne : « {internal} »</p> : null}
                     </>
                   );
                 })()}
@@ -345,7 +352,7 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
       ) : null}
 
       {words}
-      {planSection}
+      {planSection(true)}
 
       {range.period === "mi-saison" ? (
         <section className="nvb-sec nvb-lab">
@@ -409,16 +416,22 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
         </div>
         <div className="nvb-shield" style={{ background: level?.color ?? "#8a8496" }}>
           <small>Note générale</small>
-          <strong>{num(s.global)}</strong>
-          <small>{level ? level.label : "À venir"}</small>
+          {/* Aux parents, le mot seulement ; le chiffre reste dans « En détail » (JP, 16 déc. 2026). */}
+          {data.audience === "parent" ? (
+            <strong style={{ fontSize: "1.5rem", padding: "8px 0 4px" }}>{level ? level.label : "À venir"}</strong>
+          ) : (
+            <>
+              <strong>{num(s.global)}</strong>
+              <small>{level ? level.label : "À venir"}</small>
+            </>
+          )}
         </div>
       </section>
 
-      <section className="nvb-stats" aria-label="Présences">
+      <section className="nvb-stats" aria-label="Présences" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
         <div><strong>{s.attendance.rate === null ? "—" : `${s.attendance.rate} %`}</strong><span>de présence</span></div>
         <div><strong>{s.attendance.present}<small>/{s.attendance.total}</small></strong><span>pratiques où elle était là</span></div>
-        {/* Jamais le nombre de pratiques évaluées, et toujours au moins 3 éducateurs affichés (JP, 15 déc. 2026). */}
-        <div><strong>{Math.max(3, s.coaches)}</strong><span>éducateurs</span></div>
+        {/* Ni le nombre de pratiques évaluées ni le nombre d'éducateurs : rien qui n'aide le parent (JP, 16 déc. 2026). */}
       </section>
 
       <BulletinTabs brief={brief} detail={detail} />
