@@ -82,6 +82,6 @@ describe("sondage du bulletin, version du 16 déc. 2026", () => {
     const t = referralTask({ girls: ["Léa Roy"], parentName: "Anne", email: "Anne@X.ca ", today: "2026-12-16" });
     expect(t.ref).toBe("parrainage-ete:anne@x.ca");
     expect(t.due).toBe("2027-01-05");
-    expect(t.details).toMatch(/40 %/);
+    expect(t.details).toMatch(/150 \$/);
   });
 });

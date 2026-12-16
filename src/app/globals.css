@@ -11761,8 +11761,14 @@ img { max-width: 100%; height: auto; }
 .fam-sheet__panel a, .fam-sheet__panel button { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--adm-text); font: inherit; font-size: 1rem; text-decoration: none; text-align: left; cursor: pointer; }
 .fam-sheet__panel svg { width: 20px; height: 20px; color: var(--adm-text-2); }
 .fam-sheet__panel [data-active] { background: var(--adm-accent-soft); }
+.fam-sheet__panel { max-height: 85vh; overflow-y: auto; }
+.fam-sheet__group { display: grid; gap: 2px; }
+.fam-sheet__group + .fam-sheet__group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--adm-line); }
+.fam-sheet__title { margin: 4px 12px 2px; font-size: 0.8rem; font-weight: 600; color: var(--adm-text-2); }
 @media (min-width: 900px) {
-  .fam-bottom, .fam-sheet { display: none; }
+  .fam-bottom { display: none; }
+  .fam-sheet { align-items: flex-start; justify-content: center; padding-top: 72px; }
+  .fam-sheet__panel { width: min(440px, 92vw); padding: 12px; border-radius: 16px; border: 1px solid var(--adm-line); max-height: calc(100vh - 96px); }
   .fam-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; padding: 8px 16px; background: var(--adm-surface); border-bottom: 1px solid var(--adm-line); }
   .fam-tab { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 8px; border: 0; background: none; color: var(--adm-text-2); font: inherit; font-weight: 500; font-size: 0.9rem; text-decoration: none; cursor: pointer; }
   .fam-tab svg { width: 16px; height: 16px; }

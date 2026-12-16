@@ -23,7 +23,7 @@ export const GATE_PROJECTS = ["Camp de jour d'été", "Valkyria Été", "Tournoi
 /** Le sondage avant le bulletin (JP, 16 déc. 2026) : la satisfaction (terrain, organisation des ateliers, administratif),
  *  les vraies douleurs des familles dans leurs mots (pour le marketing et les pubs, à la manière d'Alex Hormozi : le
  *  problème de départ, ce qui a fait hésiter, ce qui a changé, le résultat rêvé, ce qui déçoit), l'été 2027 (une pratique
- *  par semaine : lundi Rosemère, mardi Saint-Jérôme ou dimanche matin Rosemère), le parrainage d'été et le portrait de la
+ *  par semaine : lundi Rosemère, mardi Saint-Jérôme ou dimanche matin Rosemère), le parrainage d'été (`docs/strategie/offre-parrainage-ete-2027.md`) et le portrait de la
  *  famille. Aucune question pour se faire mousser. La demande de rencontre n'est plus ici : elle est en haut et en bas
  *  du bulletin (`BulletinMeetingCard`). */
 export const GATE_QUESTIONS: SurveyQuestion[] = [
@@ -66,8 +66,8 @@ export const GATE_QUESTIONS: SurveyQuestion[] = [
     id: GATE_IDS.referral,
     type: "oui_non",
     label:
-      "Cet été, nous offrons 25 % de rabais sur la saison d'été à la famille qui nous recommande une personne qui s'inscrit, et 40 % pour deux personnes inscrites, à n'importe lequel de nos programmes. Quelqu'un vous vient-il en tête ?",
-    help: "Une amie, un frère, une sœur, une connaissance : tout le monde compte. Si oui, nous vous enverrons votre lien de parrainage."
+      "Cet été, invitez une amie : si elle s'inscrit, elle a 25 % de rabais sur sa saison, et vous aussi sur la vôtre. Une 2e amie s'inscrit ? Elle a aussi 25 %, et vous recevez 25 % sur votre prochaine inscription. Quelqu'un vous vient-il en tête ?",
+    help: "Une amie, un frère, une sœur, une connaissance, à n'importe lequel de nos programmes. Maximum 2 personnes. Si oui, nous vous enverrons votre lien de parrainage."
   },
   { id: GATE_IDS.sentence, type: "texte", label: "En une phrase, que diriez-vous à un parent qui hésite ?", help: "Votre phrase devient votre avis Facebook ou Google en un clic : elle est copiée et la page s'ouvre, c'est vous qui publiez." },
   { id: GATE_IDS.sentenceOk, type: "oui_non", label: "Pouvons-nous citer cette phrase (avec votre prénom seulement) ?" }
@@ -147,7 +147,7 @@ export function referralTask(input: { girls: string[]; parentName: string | null
     details: [
       `Parent : ${input.parentName || "—"} · ${input.email}`,
       "Au sondage du bulletin, ce parent a répondu « Oui » : il pense à quelqu'un (amie, frère, sœur, connaissance) pour l'été.",
-      "Offre : 25 % de rabais sur sa saison d'été pour une personne inscrite, 40 % pour deux, à n'importe lequel de nos programmes.",
+      "Offre (docs/strategie/offre-parrainage-ete-2027.md) : 1re personne inscrite = 25 % pour elle et 25 % sur la saison d'été de cette famille ; 2e personne = 25 % pour elle et 25 % sur la prochaine inscription de cette famille (crédit plafonné à 150 $). Maximum 2.",
       "À faire : lui envoyer son lien de parrainage et noter le contact dans Relances."
     ].join("\n"),
     due: meetingDue(input.today)

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CalendarClock, ChevronRight, CircleCheck, MessageSquareHeart, MessageSquareQuote } from "lucide-react";
+import { CalendarClock, ChevronRight, CircleCheck, Handshake, MessageSquareHeart, MessageSquareQuote } from "lucide-react";
 import Link from "next/link";
 
 import { Container } from "@/components/container";
@@ -82,6 +82,31 @@ export default async function EspaceParentPage({ searchParams }: { searchParams:
           </>
         ) : null}
 
+        {schedules.length ? (
+          <>
+            <h2 className="fam-h2">Prochaine pratique</h2>
+            <ul className="fam-list">
+              {schedules.map((s) => {
+                const n = s.next;
+                const hours = n ? fmtHours(n.start, n.end) : null;
+                return (
+                  <li key={s.registrationId}>
+                    <CalendarClock aria-hidden strokeWidth={1.75} />
+                    <span>
+                      <Link href="/compte/horaire" className="parent-link" style={{ whiteSpace: "normal" }}>
+                        {schedules.length > 1 ? `${s.firstName} : ` : ""}
+                        {n ? `${fmtDay(n.date, today)}${hours ? ` · ${hours}` : ""}` : "Aucune pratique dans les 14 prochains jours"}
+                      </Link>
+                      {n ? <small>{[n.group, n.place ?? n.address].filter(Boolean).join(" · ")}</small> : <small>Voir son horaire</small>}
+                    </span>
+                    <ChevronRight aria-hidden strokeWidth={1.75} />
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        ) : null}
+
         {family.length && pointsPaused ? (
           <FamilyMaintenanceNote section="points" />
         ) : family.length ? (
@@ -113,31 +138,6 @@ export default async function EspaceParentPage({ searchParams }: { searchParams:
           </div>
         )}
 
-        {schedules.length ? (
-          <>
-            <h2 className="fam-h2">Prochaine pratique</h2>
-            <ul className="fam-list">
-              {schedules.map((s) => {
-                const n = s.next;
-                const hours = n ? fmtHours(n.start, n.end) : null;
-                return (
-                  <li key={s.registrationId}>
-                    <CalendarClock aria-hidden strokeWidth={1.75} />
-                    <span>
-                      <Link href="/compte/horaire" className="parent-link" style={{ whiteSpace: "normal" }}>
-                        {schedules.length > 1 ? `${s.firstName} : ` : ""}
-                        {n ? `${fmtDay(n.date, today)}${hours ? ` · ${hours}` : ""}` : "Aucune pratique dans les 14 prochains jours"}
-                      </Link>
-                      {n ? <small>{[n.group, n.place ?? n.address].filter(Boolean).join(" · ")}</small> : <small>Voir son horaire</small>}
-                    </span>
-                    <ChevronRight aria-hidden strokeWidth={1.75} />
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        ) : null}
-
         <h2 className="fam-h2">Championnes du jour</h2>
         <ChampionFeed posts={feed} empty={family.length ? "Les championnes de ses pratiques apparaîtront ici dès que les éducatrices les publieront, après chaque pratique." : "Le fil des championnes s'ouvre dès l'inscription de votre fille."} />
         {champion && inviteUrl ? (
@@ -156,8 +156,16 @@ export default async function EspaceParentPage({ searchParams }: { searchParams:
             </ul>
           </>
         ) : null}
-        <h2 className="fam-h2">Votre voix compte</h2>
+        <h2 className="fam-h2">Parrainage et avis</h2>
         <ul className="fam-list">
+          <li>
+            <Handshake aria-hidden strokeWidth={1.75} />
+            <span>
+              <Link href="/compte/recommandations" className="parent-link">Parrainer une amie</Link>
+              <small>Cet été : 25 % pour votre amie et 25 % pour vous quand elle s&apos;inscrit</small>
+            </span>
+            <ChevronRight aria-hidden strokeWidth={1.75} />
+          </li>
           <li>
             <MessageSquareQuote aria-hidden strokeWidth={1.75} />
             <span>
