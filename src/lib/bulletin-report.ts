@@ -462,3 +462,8 @@ export function queueNav(list: QueueGirl[], currentId: string): { total: number;
   const prev = i > 0 ? list[i - 1] : i === 0 && total > 1 ? list[total - 1] : null;
   return { total, done, left: total - done, position: i >= 0 ? i + 1 : null, next, prev };
 }
+
+/** Match entre deux de nos équipes (adversaire « New Valkyria … ») : jamais dans le bulletin (JP, 15 déc. 2026). */
+export function isInterTeamMatch(opponent: string | null | undefined): boolean {
+  return /valkyria/i.test(String(opponent ?? ""));
+}

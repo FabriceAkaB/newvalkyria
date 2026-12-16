@@ -1,5 +1,5 @@
 import { getBulletinPresence } from "@/lib/bulletin-presence-read";
-import { applyAdjustments, BULLETIN_ADJUSTMENTS_KEY, bulletinReadiness, checkFamilyComment, isLateJoiner, parseAdjustments, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
+import { applyAdjustments, BULLETIN_ADJUSTMENTS_KEY, isInterTeamMatch, bulletinReadiness, checkFamilyComment, isLateJoiner, parseAdjustments, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
 import { getPlayerAttendanceHistory, getPlayerEvaluations, getPlayerObjectives } from "@/lib/coach-portal-repo";
 import type { BulletinMatch } from "@/lib/match-game";
 import { getPlayerMatches } from "@/lib/match-game-repo";
@@ -77,11 +77,15 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
   const mcsPresence = await getBulletinPresence(registrationId, period).catch(() => null);
   const summary = mcsPresence ? { ...adjusted, attendance: { present: mcsPresence.present, total: mcsPresence.total, rate: Math.round((mcsPresence.present / mcsPresence.total) * 100) } } : adjusted;
   const inRange = (d: string) => d >= range.from && d <= range.to;
-  const matches = (await getPlayerMatches(registrationId, range.from, range.to).catch(() => [])).map((m) =>
-    opts.audience === "parent" ? { ...m, coaches: m.coaches.map((c) => ({ ...c, comment: null })) } : m
-  );
+  // Un match entre nos équipes (« New Valkyria 2015 INT ») n'entre jamais dans le bulletin, ni sa fiche ni ses notes
+  // (JP, 15 déc. 2026 : « je ne veux pas que tu affiches le match contre les petites »).
+  const allMatches = await getPlayerMatches(registrationId, range.from, range.to).catch(() => []);
+  const interTeam = new Set(allMatches.filter((m) => isInterTeamMatch(m.opponent)).map((m) => m.activityId));
+  const matches = allMatches
+    .filter((m) => !interTeam.has(m.activityId))
+    .map((m) => (opts.audience === "parent" ? { ...m, coaches: m.coaches.map((c) => ({ ...c, comment: null })) } : m));
   const [{ data: matchEvals }, { data: themeRows }] = await Promise.all([
-    db().from("match_player_evaluations").select("criteria, activity:coach_activities(activity_date)").eq("registration_id", registrationId),
+    db().from("match_player_evaluations").select("activity_id, criteria, activity:coach_activities(activity_date)").eq("registration_id", registrationId),
     db().from("activity_player_attendance").select("theme_correct, activity:coach_activities(activity_date)").eq("registration_id", registrationId).not("theme_correct", "is", null)
   ]);
   const themeIn = ((themeRows ?? []) as any[]).filter((r) => inRange(day(r.activity?.activity_date)));
@@ -89,7 +93,7 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
     summary,
     matches: ((matchEvals ?? []) as any[])
       .map((m) => ({ date: day(m.activity?.activity_date), criteria: (m.criteria ?? {}) as Record<string, number> }))
-      .filter((m) => inRange(m.date)),
+      .filter((m, i) => inRange(m.date) && !interTeam.has((matchEvals as any[])[i].activity_id)),
     theme: { asked: themeIn.length, correct: themeIn.filter((r) => r.theme_correct === true).length },
     // Jamais le nombre de réponses ou d'évaluations dans le bulletin, pour personne (JP, 15 déc. 2026).
     hideCounts: true
