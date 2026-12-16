@@ -76,7 +76,7 @@ describe("bulletins retenus par JP et confirmés un par un", () => {
 });
 
 describe("arrivée tardive (JP, 15 déc. 2026)", () => {
-  it("moins de 45 jours avant la fin de la période = pas de bulletin, le sien en février", async () => {
+  it("moins de 45 jours avant la fin de la période = pas de bulletin, le sien à la fin de janvier", async () => {
     const { isLateJoiner, bulletinReadiness, lateBulletinMessage } = await import("@/lib/bulletin-report");
     expect(isLateJoiner("2026-11-10", "2026-12-15")).toBe(true);
     expect(isLateJoiner("2026-10-20", "2026-12-15")).toBe(false);
@@ -84,7 +84,7 @@ describe("arrivée tardive (JP, 15 déc. 2026)", () => {
     const r = bulletinReadiness(5, 12, true);
     expect(r.ready).toBe(false);
     expect(r.late).toBe(true);
-    expect(lateBulletinMessage("Maeva")).toContain("disponible en février");
+    expect(lateBulletinMessage("Maeva")).toContain("disponible à la fin de janvier");
   });
 });
 

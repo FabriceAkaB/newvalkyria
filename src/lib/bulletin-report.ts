@@ -201,10 +201,10 @@ export function evaluatedPractices(evaluations: EvalRow[], from: string, to: str
 export const MIN_PRESENT_PRACTICES = 6;
 
 /** Arrivée tardive (JP, 15 déc. 2026) : une joueuse qui a commencé à l'Académie moins de 1 mois et 2 semaines avant la fin
- *  de la période n'a pas de bulletin maintenant ; le sien sera disponible en février. Sa famille remplit quand même le
+ *  de la période n'a pas de bulletin maintenant ; le sien sera disponible à la fin de janvier (JP, 16 déc. 2026). Sa famille remplit quand même le
  *  sondage de satisfaction, puis lit quand son bulletin sera prêt. */
 export const LATE_JOIN_DAYS = 45;
-export const LATE_BULLETIN_WHEN = "en février";
+export const LATE_BULLETIN_WHEN = "à la fin de janvier";
 
 /** A-t-elle commencé moins de 45 jours avant la fin de la période ? `start` = sa première pratique (AAAA-MM-JJ). */
 export function isLateJoiner(start: string | null, periodTo: string): boolean {

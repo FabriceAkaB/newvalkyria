@@ -3,7 +3,8 @@ import { dayLabel } from "@/components/mandalart/ui";
 import { requireAdmin } from "@/lib/admin-auth";
 import { periodLabel, summarizeFeedback, usefulLabel, type Useful } from "@/lib/bulletin-feedback";
 import { listFeedback } from "@/lib/bulletin-feedback-repo";
-import { activeSeasonId, getGateSurvey, getGoogleReviewUrl, listGateStats, syncGoogleLinkTask } from "@/lib/bulletin-gate-repo";
+import { getBulletinViewStats } from "@/lib/bulletin-views-repo";
+import { activeSeasonId, getConfirmedBulletins, getGateSurvey, getGoogleReviewUrl, listGateStats, syncGoogleLinkTask } from "@/lib/bulletin-gate-repo";
 import { currentPeriod } from "@/lib/bulletin-report";
 import Link from "next/link";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -33,6 +34,18 @@ export default async function BulletinFeedbackPage() {
     .limit(200);
   const meetings = (meetingRows ?? []) as { id: string; title: string; details: string | null; due: string | null; status: string; created_at: string }[];
   const meetingsOpen = meetings.filter((m) => m.status === "a_faire").length;
+  // Bulletins consultés (JP, 16 déc. 2026) : combien de bulletins remis les familles ont ouverts.
+  // Le dernier bulletin remis : fin de saison dès qu'un bulletin de fin de saison est confirmé, sinon mi-saison.
+  const confirmedSet = await getConfirmedBulletins();
+  const viewPeriod = [...confirmedSet].some((k) => k.endsWith(":fin-saison")) ? "fin-saison" : "mi-saison";
+  const views = await getBulletinViewStats(viewPeriod);
+  const released = [...confirmedSet].filter((k) => k.endsWith(`:${viewPeriod}`)).map((k) => k.split(":")[0]);
+  const { data: viewRegs } = released.length
+    ? await (getSupabaseAdminClient() as any).from("registrations").select("id, player_first_name, player_last_name").in("id", released)
+    : { data: [] };
+  const viewRows = ((viewRegs ?? []) as any[])
+    .map((r) => ({ id: r.id as string, name: `${r.player_first_name ?? ""} ${r.player_last_name ?? ""}`.trim(), view: views.byRegistration.get(r.id) ?? null }))
+    .sort((a, b) => (a.view ? 0 : 1) - (b.view ? 0 : 1) || a.name.localeCompare(b.name, "fr"));
   return (
     <>
       <AdminTopbar />
@@ -42,9 +55,32 @@ export default async function BulletinFeedbackPage() {
             <p className="mda-eyebrow">Voix des familles · bulletins</p>
             <h1 className="mda-h1">{gate ? `${gate.responded} parent${gate.responded > 1 ? "s ont" : " a"} répondu au sondage avant le bulletin` : "Sondage avant le bulletin"}</h1>
             <p className="mda-lead">
-              Le bulletin remis ne s&apos;ouvre qu&apos;après un sondage de 2 minutes, une fois par parent. À 9 ou 10 sur 10, le parent voit « Laisser cet avis sur Google » : son texte est copié et la page d&apos;avis s&apos;ouvre ; c&apos;est lui qui publie, sans aucune récompense.
+              Le bulletin remis ne s&apos;ouvre qu&apos;après un questionnaire de 3 minutes, une fois par parent, et tout l&apos;espace famille reste fermé tant qu&apos;il n&apos;est pas rempli. Le parent choisit qui lit son avis : l&apos;équipe, le site, ou le site et Facebook (c&apos;est lui qui publie sur Facebook).
             </p>
           </header>
+
+          <section className="mda-card-flush" id="consultes">
+            <div className="mda-card-head">
+              <h2 className="mda-h2">Bulletins consultés : {views.girls} sur {released.length}</h2>
+              <span style={{ fontSize: "0.85rem", color: "var(--adm-text-2)" }}>{views.families} famille{views.families > 1 ? "s" : ""} · {views.opens} ouverture{views.opens > 1 ? "s" : ""}</span>
+            </div>
+            <p style={{ margin: 0, padding: "0 16px 10px", fontSize: "0.85rem", color: "var(--adm-text-2)" }}>
+              Un bulletin compte comme consulté quand le parent l&apos;a vu dans son espace, après le questionnaire. Les aperçus de l&apos;admin ne comptent pas.
+            </p>
+            <details>
+              <summary style={{ padding: "10px 16px", cursor: "pointer", fontSize: "0.88rem", color: "var(--adm-accent)" }}>Voir chaque bulletin remis</summary>
+              <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+                {viewRows.map((r) => (
+                  <li key={r.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 16px", borderTop: "1px solid var(--adm-line)", fontSize: "0.88rem" }}>
+                    <span style={{ color: "var(--adm-text)" }}>{r.name}</span>
+                    <span style={{ color: r.view ? "var(--adm-good)" : "var(--adm-text-3)" }}>
+                      {r.view ? `Ouvert le ${new Date(r.view.first).toLocaleDateString("fr-CA", { day: "numeric", month: "long", timeZone: "America/Toronto" })}${r.view.count > 1 ? ` · ${r.view.count} fois` : ""}` : "Pas encore ouvert"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </section>
 
           {gates.map((g) => (
             <section key={g.survey.id} className="mda-card" style={{ display: "grid", gap: 12 }}>

@@ -11,7 +11,8 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 
-export default async function ComptePage() {
+export default async function ComptePage({ searchParams }: { searchParams: Promise<{ creer?: string }> }) {
+  const { creer } = await searchParams;
   const userId = await getParentUserId();
   if (userId) redirect("/compte/espace");
 
@@ -25,7 +26,7 @@ export default async function ComptePage() {
             Ses pratiques, ses points, sa progression, ses matchs filmés et vos reçus, au même endroit.
           </p>
         </div>
-        <AccountAuthForm />
+        <AccountAuthForm initialMode={creer ? "signup" : "signin"} />
       </Container>
     </section>
   );

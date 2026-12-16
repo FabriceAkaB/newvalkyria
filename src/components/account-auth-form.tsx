@@ -6,9 +6,9 @@ import { useState } from "react";
 
 type Mode = "signin" | "signup";
 
-export function AccountAuthForm() {
+export function AccountAuthForm({ initialMode = "signin" }: { initialMode?: Mode } = {}) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("signin");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

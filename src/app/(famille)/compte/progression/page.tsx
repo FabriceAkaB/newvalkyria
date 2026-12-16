@@ -3,6 +3,8 @@ import Link from "next/link";
 
 import { BulletinGateSurvey, BulletinGoogleReview, BulletinMeetingCard } from "@/components/bulletin-gate";
 import { BulletinReport } from "@/components/bulletin-report";
+import { getSessionAdminRole } from "@/lib/admin-auth";
+import { recordBulletinViews } from "@/lib/bulletin-views-repo";
 import { FamilyInviteCard } from "@/components/family-invite-card";
 import { FamilyPassport } from "@/components/family-passport";
 import { FamilyProgressVideos } from "@/components/family-progress-videos";
@@ -49,7 +51,7 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
   const shown = bulletins.filter((b) => b.data);
   const released = shown.find((b) => b.data!.released)?.data ?? null;
   // Arrivées tardives (JP, 15 déc. 2026) : pas de bulletin cette fois, mais le sondage de satisfaction quand même, dès
-  // l'ouverture des bulletins ; ensuite, la famille lit que son bulletin sera disponible en février.
+  // l'ouverture des bulletins ; ensuite, la famille lit que son bulletin sera disponible à la fin de janvier.
   const lateGirls = shown.filter((b) => !b.data!.released && b.data!.readiness?.late).map((b) => b.data!);
   const lateOpen = !released && lateGirls.length ? await areBulletinsOpen().catch(() => false) : false;
   // Tout le monde (sauf le 2013-2012) répond avant d'ouvrir son espace, même sans bulletin à lire cette fois (JP, 16 déc. 2026).
@@ -57,6 +59,11 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
   const gatePeriod = released?.range.period ?? (lateOpen ? lateGirls[0].range.period : null) ?? pendingPeriod;
   const gate = gatePeriod ? await getParentGate(userId, gatePeriod).catch(() => null) : null;
   const locked = !!gate && needsGate({ released: true, surveyStatus: gate.survey.status, respondedAt: gate.invite.responded_at });
+  // Bulletin consulté (JP, 16 déc. 2026) : noté quand le parent le voit, jamais pendant un aperçu de l'admin.
+  if (released && !locked && !(await getSessionAdminRole().catch(() => null))) {
+    const openIds = shown.filter((b) => b.data!.released).map((b) => regIds.get(b.key)).filter((id): id is string => !!id);
+    await recordBulletinViews({ userId, email: account?.email ?? null, registrationIds: openIds, period: released.range.period }).catch(() => undefined);
+  }
   // Avis public sur Facebook seulement (JP, 16 déc. 2026 : « enlève Google, laisse Facebook »).
   const googleUrl: string | null = null;
   // Facebook aussi (JP, 15 déc. 2026) : même carte, le parent recommande la page Facebook lui-même.
