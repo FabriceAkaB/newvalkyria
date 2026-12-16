@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { meetingTask, showGoogleButton } from "@/lib/bulletin-gate";
+import { GATE_IDS, meetingTask, referralTask, showGoogleButton } from "@/lib/bulletin-gate";
 import { getGoogleReviewUrl, getParentGate, markGateGoogleClick, syncGoogleLinkTask } from "@/lib/bulletin-gate-repo";
 import { jsonError } from "@/lib/http";
 import { getParentUserId } from "@/lib/parent-auth";
@@ -22,13 +22,12 @@ export async function POST(request: Request) {
     const answers = body.answers && typeof body.answers === "object" && !Array.isArray(body.answers) ? (body.answers as Record<string, unknown>) : {};
     const result = await submitResponse(gate.invite.token, answers);
     if (!result.ok) return jsonError(result.error, 400);
-    // Demande de rencontre (JP, 15 déc. 2026) : une tâche de JP « appeler la famille », au retour des Fêtes.
-    if (body.meeting === true) {
+    // Parrainage d'été (JP, 16 déc. 2026) : « Oui, quelqu'un me vient en tête » = une tâche de JP (envoyer le lien).
+    if (answers[GATE_IDS.referral] === "Oui" || answers[GATE_IDS.referral] === true) {
       const { getFamilyRegistrations, getParentAccount } = await import("@/lib/parent-repo");
       const [family, account] = await Promise.all([getFamilyRegistrations(userId).catch(() => []), getParentAccount(userId).catch(() => null)]);
-      const note = typeof body.meetingNote === "string" ? body.meetingNote.trim().slice(0, 1000) || null : null;
       const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
-      const t = meetingTask({ period, girls: family.map((f) => `${f.firstName} ${f.lastName}`.trim()), parentName: account?.fullName || null, email: gate.email, note, today });
+      const t = referralTask({ girls: family.map((f) => `${f.firstName} ${f.lastName}`.trim()), parentName: account?.fullName || null, email: gate.email, today });
       await syncRefTask(t.ref, { title: t.title, details: t.details, due: t.due, assignee: "JP" }).catch(() => undefined);
     }
     const rq = gate.survey.questions.find((q) => q.role === "recommandation");
@@ -37,6 +36,17 @@ export async function POST(request: Request) {
     // 9 ou 10 sans lien Google : JP reçoit la tâche d'ajouter le lien (le bouton reste caché d'ici là).
     if (score !== null && score >= 9 && !url) await syncGoogleLinkTask().catch(() => undefined);
     return NextResponse.json({ ok: true, showGoogle: showGoogleButton(score, url) });
+  }
+
+  // Demande de rencontre (JP, 16 déc. 2026) : rubrique en haut et en bas du bulletin ; une tâche de JP « appeler la famille ».
+  if (body?.action === "rencontre") {
+    const { getFamilyRegistrations, getParentAccount } = await import("@/lib/parent-repo");
+    const [family, account] = await Promise.all([getFamilyRegistrations(userId).catch(() => []), getParentAccount(userId).catch(() => null)]);
+    const note = typeof body.note === "string" ? body.note.trim().slice(0, 1000) || null : null;
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+    const t = meetingTask({ period, girls: family.map((f) => `${f.firstName} ${f.lastName}`.trim()), parentName: account?.fullName || null, email: gate.email, note, today });
+    await syncRefTask(t.ref, { title: t.title, details: t.details, due: t.due, assignee: "JP" });
+    return NextResponse.json({ ok: true });
   }
 
   if (body?.action === "google") {

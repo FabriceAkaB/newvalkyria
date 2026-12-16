@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { BulletinGateSurvey, BulletinGoogleReview } from "@/components/bulletin-gate";
+import { BulletinGateSurvey, BulletinGoogleReview, BulletinMeetingCard } from "@/components/bulletin-gate";
 import { BulletinReport } from "@/components/bulletin-report";
 import { FamilyInviteCard } from "@/components/family-invite-card";
 import { FamilyPassport } from "@/components/family-passport";
 import { FamilyProgressVideos } from "@/components/family-progress-videos";
 import { Container } from "@/components/container";
 import { needsGate, reviewDraft, showGoogleButton } from "@/lib/bulletin-gate";
-import { areBulletinsOpen, getEarlyAccess, getGoogleReviewUrl, getParentGate } from "@/lib/bulletin-gate-repo";
+import { areBulletinsOpen, getEarlyAccess, getGoogleReviewUrl, getParentGate, hasMeetingRequest } from "@/lib/bulletin-gate-repo";
 import { LATE_BULLETIN_WHEN } from "@/lib/bulletin-report";
 import { getReviewSettings } from "@/lib/family-reviews-repo";
 import { getBulletinReport } from "@/lib/bulletin-repo";
@@ -39,7 +39,7 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
     // Passeport et parcours : seulement les filles de cette famille, chacune comparée à elle-même (P1.5.03).
     getFamilyParcours(family.map((f) => f.registrationId)).catch(() => new Map<string, FamilyParcours>())
   ]);
-  // Bulletin remis : d'abord le sondage de 2 minutes (P4.8.18), une fois par parent ; à 9 ou 10, le bouton d'avis Google (P3.8.19).
+  // Bulletin remis : d'abord le sondage de 4 minutes (P4.8.18), une fois par parent ; à 9 ou 10, le bouton d'avis Google (P3.8.19).
   const shown = bulletins.filter((b) => b.data);
   const released = shown.find((b) => b.data!.released)?.data ?? null;
   // Arrivées tardives (JP, 15 déc. 2026) : pas de bulletin cette fois, mais le sondage de satisfaction quand même, dès
@@ -61,6 +61,10 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
   const inviteMoment = released && !locked ? "bulletin" : withVideo ? "video" : null;
   const inviteName = inviteMoment === "bulletin" ? released!.player.firstName : withVideo?.firstName ?? "";
   const inviteUrl = inviteMoment ? await getTrialInviteUrl(email, account?.fullName) : null;
+  // Demande de rencontre (JP, 16 déc. 2026) : rubrique en haut et en bas du bulletin remis.
+  const meetingPeriod = released && !locked ? released.range.period : null;
+  const meetingAsked = meetingPeriod ? await hasMeetingRequest(meetingPeriod, gate?.email ?? account?.email).catch(() => false) : false;
+  const meeting = meetingPeriod ? <BulletinMeetingCard period={meetingPeriod} names={namesText} requested={meetingAsked} /> : null;
   const invite = inviteMoment && inviteUrl ? <FamilyInviteCard moment={inviteMoment} firstName={inviteName} url={inviteUrl} /> : null;
   return (
     <section className="insc-hero">
@@ -94,7 +98,7 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
                 ? {}
                 : {
                     title: `Votre avis sur les débuts de ${namesText}`,
-                    sub: `${names.length > 1 ? "Leur bulletin sera disponible" : "Son bulletin sera disponible"} ${LATE_BULLETIN_WHEN}. En attendant, votre avis nous aide beaucoup : 2 minutes.`
+                    sub: `${names.length > 1 ? "Leur bulletin sera disponible" : "Son bulletin sera disponible"} ${LATE_BULLETIN_WHEN}. En attendant, votre avis nous aide beaucoup : 4 minutes.`
                   })}
             />
           ) : (
@@ -102,9 +106,11 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
               {askGoogle && gate?.response ? (
                 <BulletinGoogleReview period={gatePeriod!} url={googleUrl} facebookUrl={facebookUrl} draft={reviewDraft(gate.response.answers)} clicked={false} />
               ) : null}
+              {meeting}
               {shown.map((b) => (
                 <BulletinReport key={b.key} data={b.data!} periodHref={(p) => `/compte/progression?bulletin=${p}`} />
               ))}
+              {meeting}
               {invite}
             </>
           )}

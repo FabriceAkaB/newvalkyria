@@ -1,7 +1,7 @@
 import { exactEmail } from "@/lib/parent-password";
 import { createHash, randomBytes } from "node:crypto";
 
-import { GATE_INTRO, GATE_QUESTIONS, gateKey, gateTitle, hasEarlyAccess, isGoogleReviewUrl } from "@/lib/bulletin-gate";
+import { GATE_INTRO, GATE_QUESTIONS, gateKey, gateTitle, hasEarlyAccess, isGoogleReviewUrl, meetingRef } from "@/lib/bulletin-gate";
 import { BULLETIN_PRESENCE_KEY, parseBulletinPresences } from "@/lib/bulletin-presence";
 import { ADDED_BULLETINS_KEY, bulletinKey, hasNoBulletin, bulletinReadiness, CONFIRMED_BULLETINS_KEY, isLateJoiner, type QueueGirl, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins, HELD_BULLETINS_KEY, periodRange, seasonDates, type BulletinPeriod } from "@/lib/bulletin-report";
 import { CLUB_ID } from "@/lib/club";
@@ -280,4 +280,11 @@ export async function getBulletinQueue(period: BulletinPeriod): Promise<QueueGir
     })
     .map((r) => ({ id: r.id as string, name: `${String(r.player_first_name ?? "").trim()} ${String(r.player_last_name ?? "").trim()}`.trim(), confirmed: confirmed.has(bulletinKey(r.id, period)) }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
+}
+
+/** Le parent a-t-il déjà demandé une rencontre pour ce bulletin ? (tâche `rencontre:<bulletin>:<courriel>`, ouverte ou faite) */
+export async function hasMeetingRequest(period: BulletinPeriod, email: string | null | undefined): Promise<boolean> {
+  if (!email) return false;
+  const { data } = await db().from("team_tasks").select("id").eq("club_id", CLUB_ID).eq("ref", meetingRef(period, email)).limit(1);
+  return !!data?.length;
 }

@@ -16,23 +16,61 @@ import type { BulletinPeriod } from "@/lib/bulletin-report";
 import type { SurveyQuestion } from "@/lib/surveys-repo";
 
 /** Les repères des questions dont le site se sert (garder ces id si JP réécrit le texte). */
-export const GATE_IDS = { recommend: "recommandation", loves: "aime", sentence: "phrase", sentenceOk: "phrase_accord" } as const;
+export const GATE_IDS = { recommend: "recommandation", loves: "changement", sentence: "phrase", sentenceOk: "phrase_accord", referral: "parrainage_ete" } as const;
 
 export const GATE_PROJECTS = ["Camp de jour d'été", "Valkyria Été", "Tournois", "Valkyria Lab", "Voyage 2028"];
 
-/** Les 8 questions proposées (section 7 du plan), à valider par JP avant le 8 décembre. */
+const SAT_HELP = "1 = très insatisfait, 5 = très satisfait";
+
+/** Le sondage avant le bulletin (JP, 16 déc. 2026) : la satisfaction (terrain, organisation des ateliers, administratif),
+ *  les vraies douleurs des familles dans leurs mots (pour le marketing et les pubs, à la manière d'Alex Hormozi : le
+ *  problème de départ, ce qui a fait hésiter, ce qui a changé, le résultat rêvé, ce qui déçoit), l'été 2027 (une pratique
+ *  par semaine : lundi Rosemère, mardi Saint-Jérôme ou dimanche matin Rosemère), le parrainage d'été et le portrait de la
+ *  famille. Aucune question pour se faire mousser. La demande de rencontre n'est plus ici : elle est en haut et en bas
+ *  du bulletin (`BulletinMeetingCard`). */
 export const GATE_QUESTIONS: SurveyQuestion[] = [
   { id: GATE_IDS.recommend, type: "note10", role: "recommandation", required: true, label: "Sur 10, recommanderiez-vous New Valkyria à une autre famille ?", help: "0 = pas du tout, 10 = sans hésiter" },
-  { id: GATE_IDS.loves, type: "texte", label: "Qu'est-ce que votre fille aime le plus à l'académie ?" },
-  { id: "progres", type: "texte", label: "Qu'est-ce qui l'a fait progresser le plus cette saison ?" },
-  { id: "ameliorer", type: "texte", label: "Qu'est-ce qu'on devrait améliorer en premier ?" },
+  { id: "sat_terrain", type: "echelle5", required: true, label: "Votre satisfaction sur le terrain : la qualité de l'entraînement (exercices, technique, encadrement des éducateurs).", help: SAT_HELP },
+  { id: "sat_organisation", type: "echelle5", required: true, label: "Votre satisfaction sur l'organisation des ateliers : horaires, début et fin à l'heure, déroulement, communication avant les pratiques.", help: SAT_HELP },
+  { id: "sat_admin", type: "echelle5", required: true, label: "Votre satisfaction sur l'administratif : inscription, paiements, courriels, rapidité de nos réponses.", help: SAT_HELP },
+  { id: "decu", type: "texte", label: "Soyez franc : qu'est-ce qui vous a déçu ou agacé jusqu'ici, même un petit détail ?", help: "C'est la réponse qui nous aide le plus à nous améliorer." },
+  { id: "sans_nous", type: "choix", label: "Si votre fille ne pouvait plus venir à New Valkyria, comment vous sentiriez-vous ?", options: ["Très déçu", "Un peu déçu", "Pas vraiment déçu"] },
+  { id: "probleme", type: "texte", label: "Avant de l'inscrire chez nous, qu'est-ce qui n'allait pas ou vous inquiétait pour elle (au soccer ou ailleurs) ?", help: "Avec vos mots, comme vous l'expliqueriez à une amie." },
+  {
+    id: "hesitation",
+    type: "choix_multiple",
+    label: "Qu'est-ce qui vous a fait hésiter avant de l'inscrire ?",
+    options: ["Le prix", "La distance ou le trajet", "L'horaire", "Pas sûr que ce soit son niveau", "Elle ne connaissait personne", "On ne connaissait pas l'académie", "Rien, c'était une évidence"]
+  },
+  { id: GATE_IDS.loves, type: "texte", label: "Qu'est-ce qui a changé chez votre fille depuis qu'elle est avec nous, sur le terrain ou en dehors ?", help: "Si rien n'a encore changé, dites-le-nous aussi." },
+  { id: "reve", type: "texte", label: "Dans un an, qu'aimeriez-vous voir chez votre fille ?" },
+  { id: "ameliorer", type: "texte", label: "À notre place, quelle est la première chose que vous changeriez ?" },
   { id: "retour", type: "choix", required: true, label: "Comptez-vous la réinscrire à la prochaine saison ?", help: "Votre réponse nous aide à garder sa place et à préparer les groupes.", options: ["Oui", "Peut-être", "Non"] },
   { id: "retour_pourquoi", type: "texte", label: "Pourquoi ? (facultatif)" },
-  { id: "projets", type: "choix_multiple", label: "Quels projets l'intéressent ?", options: GATE_PROJECTS },
+  {
+    id: "ete_plage",
+    type: "choix_multiple",
+    label: "Cet été, nous offrirons une pratique par semaine. Laquelle conviendrait à votre fille ?",
+    help: "Plusieurs choix possibles.",
+    options: ["Le lundi à Rosemère", "Le mardi à Saint-Jérôme", "Le dimanche matin à Rosemère (comme l'été passé)", "Aucune de ces options"]
+  },
+  {
+    id: "ete_frein",
+    type: "choix_multiple",
+    label: "Qu'est-ce qui pourrait l'empêcher de venir cet été ?",
+    options: ["Les vacances ou le chalet", "Un camp de jour ailleurs", "Elle joue dans un club l'été", "Le prix", "Le trajet", "Rien, elle sera là"]
+  },
+  { id: "projets", type: "choix_multiple", label: "Quels autres projets l'intéressent ?", options: GATE_PROJECTS },
   // Portrait de la famille (JP, 10 déc. 2026) : demandé ici, aux familles membres, jamais dans les formulaires d'inscription.
   { id: "famille_enfants", type: "choix", label: "Combien d'enfants avez-vous ?", help: "Pour préparer des activités pour toute la famille.", options: ["1", "2", "3", "4", "5 et plus"] },
   { id: "famille_soccer", type: "choix", label: "Combien jouent au soccer (chez nous ou ailleurs) ?", options: ["1", "2", "3", "4", "5 et plus"] },
-  { id: "famille_amie", type: "texte", label: "Connaissez-vous une famille qui aimerait essayer ? Son prénom et comment la joindre (avec son accord).", help: "Nous l'appellerons pour lui offrir un essai." },
+  {
+    id: GATE_IDS.referral,
+    type: "oui_non",
+    label:
+      "Cet été, nous offrons 25 % de rabais sur la saison d'été à la famille qui nous recommande une personne qui s'inscrit, et 40 % pour deux personnes inscrites, à n'importe lequel de nos programmes. Quelqu'un vous vient-il en tête ?",
+    help: "Une amie, un frère, une sœur, une connaissance : tout le monde compte. Si oui, nous vous enverrons votre lien de parrainage."
+  },
   { id: GATE_IDS.sentence, type: "texte", label: "En une phrase, que diriez-vous à un parent qui hésite ?", help: "Votre phrase devient votre avis Facebook ou Google en un clic : elle est copiée et la page s'ouvre, c'est vous qui publiez." },
   { id: GATE_IDS.sentenceOk, type: "oui_non", label: "Pouvons-nous citer cette phrase (avec votre prénom seulement) ?" }
 ];
@@ -41,7 +79,7 @@ export const gateTitle = (period: BulletinPeriod, seasonLabel: string) =>
   `Avant le bulletin ${period === "mi-saison" ? "de mi-saison" : "de fin de saison"} (${seasonLabel})`;
 
 export const GATE_INTRO =
-  "Avant d'ouvrir le bulletin de votre fille, 2 minutes pour nous dire comment ça se passe. Chaque réponse est lue par l'équipe et sert à préparer la suite de la saison.";
+  "Avant d'ouvrir le bulletin de votre fille, 4 minutes pour nous dire franchement comment ça se passe, le bon comme le moins bon. Chaque réponse est lue par l'équipe et sert à améliorer la suite.";
 
 /** La clé du sondage d'une saison et d'un bulletin (app_settings « sondage_bulletin »). */
 export const gateKey = (seasonId: string, period: BulletinPeriod) => `${seasonId}:${period}`;
@@ -61,10 +99,11 @@ export function showGoogleButton(_score: number | null | undefined, url: string 
   return isGoogleReviewUrl(url);
 }
 
-/** Le texte copié pour Google : la phrase pour un parent qui hésite, sinon ce que sa fille aime le plus. */
+/** Le texte copié pour Google : la phrase pour un parent qui hésite, sinon ce qui a changé chez sa fille (ou, dans les
+ *  premières réponses, ce qu'elle aime le plus). */
 export function reviewDraft(answers: Record<string, unknown> | null | undefined): string {
   const pick = (id: string) => (typeof answers?.[id] === "string" ? String(answers[id]).trim().replace(/\s+/g, " ") : "");
-  return (pick(GATE_IDS.sentence) || pick(GATE_IDS.loves)).slice(0, 3000);
+  return (pick(GATE_IDS.sentence) || pick(GATE_IDS.loves) || pick("aime")).slice(0, 3000);
 }
 
 /** Comptes qui voient les bulletins avant leur date de remise (tests, démonstration) : app_settings
@@ -75,7 +114,7 @@ export function hasEarlyAccess(email: string | null | undefined, list: unknown):
   return list.some((x) => typeof x === "string" && x.trim().toLowerCase() === e);
 }
 
-/** Demande de rencontre à la fin du sondage avant le bulletin (JP, 15 déc. 2026 : « au retour on callera un rendez-vous
+/** Demande de rencontre, en haut et en bas du bulletin (JP, 16 déc. 2026 ; d'abord à la fin du sondage, 15 déc.) (JP, 15 déc. 2026 : « au retour on callera un rendez-vous
  *  avec les parents pour en discuter ») : une tâche de JP par parent et par bulletin, à faire au retour des Fêtes. */
 export const meetingRef = (period: string, email: string) => `rencontre:${period}:${email.trim().toLowerCase()}`;
 export function meetingDue(today: string): string {
@@ -94,7 +133,24 @@ export function meetingTask(input: { period: string; girls: string[]; parentName
     details: [
       `Parent : ${input.parentName || "—"} · ${input.email}`,
       input.note ? `Ce dont le parent veut parler : « ${input.note} »` : "Le parent n'a pas précisé le sujet.",
-      "À faire : appeler la famille pour fixer un rendez-vous et en discuter."
+      "À faire : appeler la famille pour lui donner une date (au retour des Fêtes, ou pendant une pratique où on la rencontre)."
+    ].join("\n"),
+    due: meetingDue(input.today)
+  };
+}
+
+/** Parrainage d'été (JP, 16 déc. 2026) : un « Oui » au sondage = une tâche de JP pour envoyer le lien de parrainage. */
+export const referralRef = (email: string) => `parrainage-ete:${email.trim().toLowerCase()}`;
+export function referralTask(input: { girls: string[]; parentName: string | null; email: string; today: string }) {
+  const girls = input.girls.length ? input.girls.join(" et ") : "sa fille";
+  return {
+    ref: referralRef(input.email),
+    title: `Parrainage d'été : la famille de ${girls} a quelqu'un en tête`,
+    details: [
+      `Parent : ${input.parentName || "—"} · ${input.email}`,
+      "Au sondage du bulletin, ce parent a répondu « Oui » : il pense à quelqu'un (amie, frère, sœur, connaissance) pour l'été.",
+      "Offre : 25 % de rabais sur sa saison d'été pour une personne inscrite, 40 % pour deux, à n'importe lequel de nos programmes.",
+      "À faire : lui envoyer son lien de parrainage et noter le contact dans Relances."
     ].join("\n"),
     due: meetingDue(input.today)
   };

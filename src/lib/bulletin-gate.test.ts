@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GATE_IDS, GATE_QUESTIONS, gateKey, hasEarlyAccess, meetingDue, meetingTask, needsGate, reviewDraft, showGoogleButton } from "@/lib/bulletin-gate";
+import { GATE_IDS, GATE_QUESTIONS, gateKey, hasEarlyAccess, meetingDue, meetingTask, needsGate, referralTask, reviewDraft, showGoogleButton } from "@/lib/bulletin-gate";
 
 describe("sondage avant le bulletin", () => {
   it("bloque le bulletin remis tant que le parent n'a pas répondu", () => {
@@ -46,6 +46,7 @@ describe("bouton d'avis Google", () => {
   it("copie la phrase pour un parent qui hésite, sinon ce que sa fille aime", () => {
     expect(reviewDraft({ phrase: "  Foncez,  elle adore. ", aime: "Les matchs" })).toBe("Foncez, elle adore.");
     expect(reviewDraft({ aime: "Les matchs" })).toBe("Les matchs");
+    expect(reviewDraft({ changement: "Elle a confiance", aime: "Les matchs" })).toBe("Elle a confiance");
     expect(reviewDraft(null)).toBe("");
   });
 });
@@ -67,5 +68,20 @@ describe("demande de rencontre après le sondage", () => {
     expect(t.ref).toBe("rencontre:mi-saison:marie@x.ca");
     expect(t.title).toContain("Héloïse Fournier");
     expect(t.details).toContain("« Sa confiance »");
+  });
+});
+
+describe("sondage du bulletin, version du 16 déc. 2026", () => {
+  it("satisfaction obligatoire, été, parrainage, sans rencontre dans le sondage", () => {
+    const ids = GATE_QUESTIONS.map((q) => q.id);
+    for (const id of ["sat_terrain", "sat_organisation", "sat_admin", "retour", "recommandation"]) expect(GATE_QUESTIONS.find((q) => q.id === id)?.required).toBe(true);
+    for (const id of ["probleme", "hesitation", "reve", "decu", "ete_plage", "ete_frein", "parrainage_ete", "famille_enfants", "famille_soccer"]) expect(ids).toContain(id);
+    expect(ids.some((id) => /rencontre/.test(id))).toBe(false);
+  });
+  it("un oui au parrainage d'été donne une tâche par parent", () => {
+    const t = referralTask({ girls: ["Léa Roy"], parentName: "Anne", email: "Anne@X.ca ", today: "2026-12-16" });
+    expect(t.ref).toBe("parrainage-ete:anne@x.ca");
+    expect(t.due).toBe("2027-01-05");
+    expect(t.details).toMatch(/40 %/);
   });
 });

@@ -9,7 +9,7 @@ import type { SurveyQuestion } from "@/lib/surveys-repo";
 import "./bulletin-gate.css";
 
 /** Espace famille, Progression (P4.8.18) : le bulletin remis reste fermé tant que le parent n'a pas répondu au
- *  sondage de 2 minutes. À l'envoi, la page se recharge et le bulletin s'ouvre. Jetons --adm-*, une colonne au téléphone. */
+ *  sondage (4 minutes). À l'envoi, la page se recharge et le bulletin s'ouvre. Jetons --adm-*, une colonne au téléphone. */
 
 const SCALE5 = ["Pas du tout", "Peu", "Moyen", "Bien", "Excellent"];
 
@@ -35,8 +35,6 @@ export function BulletinGateSurvey({
   const [a, setA] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [meeting, setMeeting] = useState<boolean | null>(null);
-  const [meetingNote, setMeetingNote] = useState("");
   const set = (id: string, v: unknown) => setA((cur) => ({ ...cur, [id]: v }));
 
   const submit = async (e: React.FormEvent) => {
@@ -46,7 +44,7 @@ export function BulletinGateSurvey({
     const res = await fetch("/api/compte/bulletin-sondage", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "repondre", period, answers: a, meeting: meeting === true, meetingNote })
+      body: JSON.stringify({ action: "repondre", period, answers: a })
     }).catch(() => null);
     const json = await res?.json().catch(() => null);
     if (!res?.ok) {
@@ -65,7 +63,7 @@ export function BulletinGateSurvey({
         </span>
         <div>
           <h2 className="nvg-title">{title ?? `Le ${label.charAt(0).toLowerCase() + label.slice(1)} de ${names} est prêt`}</h2>
-          <p className="nvg-sub">{sub ?? (intro || "Répondez d'abord à ce court sondage (2 minutes) : le bulletin s'ouvre juste après.")}</p>
+          <p className="nvg-sub">{sub ?? (intro || "Répondez d'abord à ce court sondage (4 minutes) : le bulletin s'ouvre juste après.")}</p>
         </div>
       </header>
 
@@ -85,37 +83,6 @@ export function BulletinGateSurvey({
             </fieldset>
           </li>
         ))}
-        <li className="nvg-q">
-          <fieldset>
-            <legend className="nvg-label">
-              <span className="nvg-num">{questions.length + 1}</span>
-              <span>Aimeriez-vous une rencontre avec l&apos;équipe pour parler de {names} ?</span>
-            </legend>
-            <p className="nvg-help">Au retour des vacances des Fêtes, nous vous appellerons pour fixer un rendez-vous.</p>
-            <div className="nvg-chips" role="radiogroup" aria-label="Demande de rencontre">
-              {[
-                { v: true, l: "Oui, je veux une rencontre" },
-                { v: false, l: "Non merci" }
-              ].map((o) => (
-                <button key={o.l} type="button" role="radio" aria-checked={meeting === o.v} data-on={meeting === o.v || undefined} onClick={() => setMeeting(meeting === o.v ? null : o.v)}>
-                  {o.l}
-                </button>
-              ))}
-            </div>
-            {meeting ? (
-              <textarea
-                className="nvg-text"
-                rows={2}
-                maxLength={1000}
-                value={meetingNote}
-                onChange={(e) => setMeetingNote(e.target.value)}
-                placeholder="De quoi aimeriez-vous parler ? (facultatif)"
-                aria-label="Sujet de la rencontre"
-                style={{ marginTop: 8 }}
-              />
-            ) : null}
-          </fieldset>
-        </li>
       </ol>
 
       {error ? (
@@ -182,9 +149,9 @@ export function BulletinGoogleReview({ period, url, facebookUrl = null, draft, c
   const [done, setDone] = useState(clicked);
   const [copied, setCopied] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [network, setNetwork] = useState<"Google" | "Facebook">(url ? "Google" : "Facebook");
   if (hidden) return null;
 
-  const [network, setNetwork] = useState<"Google" | "Facebook">(url ? "Google" : "Facebook");
   const open = (target: string, name: "Google" | "Facebook") => {
     // Copie lancée pendant que la page a encore le focus, puis la fenêtre d'avis (même clic : pas bloquée).
     const t = text.trim();
@@ -242,6 +209,57 @@ export function BulletinGoogleReview({ period, url, facebookUrl = null, draft, c
       <button type="button" className="nvg-later" onClick={() => setHidden(true)}>
         {done ? "Fermer" : "Plus tard"}
       </button>
+    </section>
+  );
+}
+
+/** Demande de rencontre (JP, 16 déc. 2026) : une rubrique en haut et en bas du bulletin. Le parent demande à parler de
+ *  sa fille ; l'équipe le rappelle pour lui donner une date (au retour des Fêtes, ou pendant une pratique). */
+export function BulletinMeetingCard({ period, names, requested }: { period: "mi-saison" | "fin-saison"; names: string; requested: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(requested);
+  const [error, setError] = useState<string | null>(null);
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    const res = await fetch("/api/compte/bulletin-sondage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "rencontre", period, note })
+    }).catch(() => null);
+    const json = await res?.json().catch(() => null);
+    setBusy(false);
+    if (!res?.ok) return setError(json?.error ?? "Pas envoyé : vérifiez votre connexion et réessayez.");
+    setDone(true);
+  };
+  return (
+    <section className="nvg nvg--meet" aria-label="Demander une rencontre">
+      <h2 className="nvg-title">Parler de {names} avec l&apos;équipe</h2>
+      {done ? (
+        <p className="nvg-sub">
+          <Check size={16} strokeWidth={2.25} aria-hidden /> Demande reçue. Nous vous recontacterons pour vous donner une date : au retour des Fêtes, ou pendant une
+          pratique où nous vous rencontrerons.
+        </p>
+      ) : (
+        <>
+          <p className="nvg-sub">Une question sur ce bulletin, ou envie d&apos;en discuter de vive voix ? Faites une demande : nous vous recontacterons pour vous donner une date, au retour des Fêtes ou pendant une pratique.</p>
+          {open ? (
+            <>
+              <textarea className="nvg-text" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="De quoi aimeriez-vous parler ? (facultatif)" aria-label="Sujet de la rencontre" />
+              {error ? <p className="nvg-error" role="alert">{error}</p> : null}
+              <button type="button" className="nvg-submit" disabled={busy} onClick={send}>
+                {busy ? "Envoi…" : "Envoyer ma demande"}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="nvg-submit" onClick={() => setOpen(true)}>
+              Demander une rencontre
+            </button>
+          )}
+        </>
+      )}
     </section>
   );
 }
