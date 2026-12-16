@@ -1,5 +1,5 @@
 import { getBulletinPresence } from "@/lib/bulletin-presence-read";
-import { applyAdjustments, BULLETIN_ADJUSTMENTS_KEY, bulletinKey, isInterTeamMatch, bulletinReadiness, checkFamilyComment, isLateJoiner, parseAdjustments, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
+import { applyAdjustments, BULLETIN_ADJUSTMENTS_KEY, beforeFamilyOpening, bulletinKey, isInterTeamMatch, bulletinReadiness, checkFamilyComment, isLateJoiner, parseAdjustments, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
 import { getPlayerAttendanceHistory, getPlayerEvaluations, getPlayerObjectives } from "@/lib/coach-portal-repo";
 import type { BulletinMatch } from "@/lib/match-game";
 import { getPlayerMatches } from "@/lib/match-game-repo";
@@ -124,7 +124,7 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
       .filter((c) => c.period === period)
       .map((c) => ({ coachId: c.coach_id ?? null, author: c.author, text: c.body, date: day(c.updated_at) })),
     // Compte de test : voit le bulletin avant sa date, mais jamais sans ses 4 pratiques évaluées.
-    released: (isReleased(range, opts.audience, readiness.ready) && !held) || (!!opts.earlyAccess && readiness.ready),
+    released: (isReleased(range, opts.audience, readiness.ready) && !held && !(opts.audience === "parent" && beforeFamilyOpening())) || (!!opts.earlyAccess && readiness.ready),
     readiness,
     matches,
     profile,

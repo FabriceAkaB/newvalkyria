@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { GATE_INTRO, GATE_QUESTIONS, gateKey, gateTitle, hasEarlyAccess, isGoogleReviewUrl } from "@/lib/bulletin-gate";
 import { BULLETIN_PRESENCE_KEY, parseBulletinPresences } from "@/lib/bulletin-presence";
-import { ADDED_BULLETINS_KEY, bulletinKey, bulletinReadiness, CONFIRMED_BULLETINS_KEY, isLateJoiner, type QueueGirl, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins, HELD_BULLETINS_KEY, periodRange, seasonDates, type BulletinPeriod } from "@/lib/bulletin-report";
+import { ADDED_BULLETINS_KEY, beforeFamilyOpening, bulletinKey, bulletinReadiness, CONFIRMED_BULLETINS_KEY, isLateJoiner, type QueueGirl, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins, HELD_BULLETINS_KEY, periodRange, seasonDates, type BulletinPeriod } from "@/lib/bulletin-report";
 import { CLUB_ID } from "@/lib/club";
 import { REVIEW_CAMPAIGN } from "@/lib/google-review";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -53,14 +53,14 @@ export const BULLETIN_OPENING_KEY = "bulletins_ouverture";
 export async function getReleasedBulletins(now = Date.now()): Promise<Set<string>> {
   const [opening, confirmed] = await Promise.all([readSetting(BULLETIN_OPENING_KEY), getConfirmedBulletins()]);
   const at = opening ? Date.parse(opening.replace(/^"|"$/g, "")) : NaN;
-  return Number.isFinite(at) && now < at ? new Set<string>() : confirmed;
+  return beforeFamilyOpening(now) || (Number.isFinite(at) && now < at) ? new Set<string>() : confirmed;
 }
 
 /** L'heure d'ouverture des bulletins est-elle passée (`bulletins_ouverture`) ? Sans réglage : ouverts. */
 export async function areBulletinsOpen(now = Date.now()): Promise<boolean> {
   const opening = await readSetting(BULLETIN_OPENING_KEY);
   const at = opening ? Date.parse(opening.replace(/^"|"$/g, "")) : NaN;
-  return !Number.isFinite(at) || now >= at;
+  return !beforeFamilyOpening(now) && (!Number.isFinite(at) || now >= at);
 }
 
 /** Ce bulletin est-il encore retenu pour sa famille ? */

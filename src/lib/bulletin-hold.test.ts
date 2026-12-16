@@ -104,3 +104,11 @@ describe("file des bulletins (JP, 15 déc. 2026)", () => {
     expect(queueNav(q, "a").prev?.id).toBe("d");
   });
 });
+
+describe("aucun bulletin aux familles avant le 16 déc. 2026 à midi (JP)", () => {
+  it("fermé à 11 h 59 à Montréal, ouvert à midi", async () => {
+    const { beforeFamilyOpening } = await import("@/lib/bulletin-report");
+    expect(beforeFamilyOpening(Date.parse("2026-12-16T11:59:00-05:00"))).toBe(true);
+    expect(beforeFamilyOpening(Date.parse("2026-12-16T12:00:00-05:00"))).toBe(false);
+  });
+});

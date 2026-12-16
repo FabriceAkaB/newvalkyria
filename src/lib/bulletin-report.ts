@@ -243,6 +243,14 @@ export function isReleased(range: PeriodRange, audience: "equipe" | "parent", re
   return audience === "equipe" || (!range.provisional && ready);
 }
 
+/** Aucun bulletin de mi-saison aux familles avant le mercredi 16 déc. 2026 à midi, heure de Montréal (JP, 16 déc. 2026 :
+ *  « je ne veux pas que les bulletins soient disponibles avant aujourd'hui midi »), même confirmé. L'équipe et les comptes
+ *  de test le voient toujours. */
+export const FAMILY_OPENING_FLOOR = "2026-12-16T17:00:00Z";
+export function beforeFamilyOpening(now = Date.now()): boolean {
+  return now < Date.parse(FAMILY_OPENING_FLOOR);
+}
+
 /** Bulletins retenus par JP (JP, 15 déc. 2026 : « bloque les bulletins, dis-moi quand tu les rends disponibles ») :
  *  réglage `app_settings` « bulletins_retenus », liste JSON des périodes gardées fermées aux familles même après leur date
  *  (ex. ["mi-saison"]). Retirer la période de la liste = le bulletin est remis (derrière le sondage, comme prévu). */
