@@ -263,8 +263,10 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
                   .filter((c) => c.strengths || c.toImprove || c.comment)
                   .map((c, i) => (
                     <p key={i} className="nvb-small" style={{ margin: "4px 0 0" }}>
-                      {c.coach} :{c.strengths ? ` points forts « ${c.strengths} »` : ""}
-                      {c.toImprove ? ` · à travailler « ${c.toImprove} »` : ""}
+                      {/* Parents : le rapport du match sans le nom de l'éducateur (JP, 15 déc. 2026). */}
+                      {data.audience === "parent" ? "" : `${c.coach} : `}
+                      {c.strengths ? `Points forts : ${c.strengths}` : ""}
+                      {c.toImprove ? `${c.strengths ? " · " : ""}À travailler : ${c.toImprove}` : ""}
                       {c.comment ? ` · note interne « ${c.comment} »` : ""}
                     </p>
                   ))}

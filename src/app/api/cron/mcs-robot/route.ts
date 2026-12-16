@@ -50,6 +50,8 @@ export async function GET(request: Request) {
   // Le 1er du mois à partir de 8 h (une seule fois) : la liste du mois à JP, ses tâches et celles qu'il a confiées.
   const month = hour >= 8 ? await sendJpMonthlyList().catch((e) => ({ sent: false, error: e instanceof Error ? e.message : "erreur" })) : null;
   const attendance = hour >= 22 || new URL(request.url).searchParams.has("presences") ? await syncMcsAttendance().catch((e) => ({ error: e instanceof Error ? e.message : "erreur" })) : null;
+  // Vidéo du match pas encore chez les parents 6 h après le match : tâche pour JP (JP, 15 déc. 2026).
+  const matchVideos = await import("@/lib/match-video-watch-repo").then((m) => m.syncMatchVideoTasks()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
   // 23 h : la présence du bulletin relue dans toutes les pratiques de la période dans MonClubSportif (JP, 15 déc. 2026).
   const bulletinPresences = hour === 23 ? await import("@/lib/bulletin-presence-repo").then((m) => m.refreshBulletinPresences()).then((r) => ({ girls: r.girls, failed: r.failed.length, skipped: r.skipped })).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" })) : null;
   // De 8 h à 21 h : les présences du jour indiquées dans MonClubSportif (absentes en X, joueuses ajoutées) entrent dans
@@ -83,5 +85,5 @@ export async function GET(request: Request) {
   const archive = await archiveVideos({ deadline: started + (maxDuration - 20) * 1000 })
     .then((r) => ({ done: r.done.length, progress: r.progress, errors: r.errors.map((e) => e.error) }))
     .catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
-  return NextResponse.json({ ok: true, onboarding, tournaments, trialEve, parentNews, weeklyMessage, emails, mcsPosts, matchInvites, surveyReminders, todayPresences, practiceInvites, progressVideos, contentMachine, exerciseRatings, reportNotices, bounces, synced, robot, members, reminders, tasks, month, attendance, bulletinPresences, veo, archive });
+  return NextResponse.json({ ok: true, onboarding, tournaments, trialEve, parentNews, weeklyMessage, emails, mcsPosts, matchInvites, surveyReminders, todayPresences, practiceInvites, progressVideos, contentMachine, exerciseRatings, reportNotices, bounces, synced, robot, members, reminders, tasks, month, attendance, bulletinPresences, matchVideos, veo, archive });
 }
