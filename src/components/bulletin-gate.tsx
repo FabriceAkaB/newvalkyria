@@ -163,7 +163,7 @@ export function BulletinGoogleReview({ period, url, facebookUrl = null, draft, c
   };
 
   return (
-    <section className="nvg nvg--review" aria-label="Laisser un avis Google">
+    <section className="nvg nvg--review" aria-label="Laisser un avis">
       <header className="nvg-head">
         <span className="nvg-lock nvg-lock--star" aria-hidden>
           <Star size={20} strokeWidth={1.75} />
@@ -204,7 +204,7 @@ export function BulletinGoogleReview({ period, url, facebookUrl = null, draft, c
             : "Sur Facebook : touchez « Oui » à « Recommandez-vous New Valkyria ? », collez le texte (appui long, puis « Coller ») et touchez « Publier »."}
         </p>
       ) : (
-        <p className="nvg-foot">Google et Facebook demandent que ce soit vous qui publiez : le bouton copie votre texte et ouvre la page d&apos;avis de l&apos;académie.</p>
+        <p className="nvg-foot">{url ? "Google et Facebook demandent" : "Facebook demande"} que ce soit vous qui publiez : le bouton copie votre texte et ouvre la page d&apos;avis de l&apos;académie.</p>
       )}
       <button type="button" className="nvg-later" onClick={() => setHidden(true)}>
         {done ? "Fermer" : "Plus tard"}

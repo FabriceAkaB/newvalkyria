@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { firstNameOnly, GATE_IDS, meetingTask, referralTask, shareChoice, showGoogleButton } from "@/lib/bulletin-gate";
-import { getGoogleReviewUrl, getParentGate, markGateGoogleClick, syncGoogleLinkTask } from "@/lib/bulletin-gate-repo";
+import { getParentGate, markGateGoogleClick } from "@/lib/bulletin-gate-repo";
 import { jsonError } from "@/lib/http";
 import { getParentUserId } from "@/lib/parent-auth";
 import { submitResponse } from "@/lib/surveys-repo";
@@ -50,9 +50,9 @@ export async function POST(request: Request) {
         }).catch(() => undefined);
       }
     }
-    const url = await getGoogleReviewUrl();
-    // 9 ou 10 sans lien Google : JP reçoit la tâche d'ajouter le lien (le bouton reste caché d'ici là).
-    if (score !== null && score >= 9 && !url) await syncGoogleLinkTask().catch(() => undefined);
+    // Avis public sur Facebook seulement (JP, 16 déc. 2026), et seulement si le parent l'a choisi.
+    const { getReviewSettings } = await import("@/lib/family-reviews-repo");
+    const url = (await getReviewSettings().catch(() => null))?.facebookUrl ?? null;
     return NextResponse.json({ ok: true, showGoogle: share === "reseaux" || share === null ? showGoogleButton(score, url) : false });
   }
 

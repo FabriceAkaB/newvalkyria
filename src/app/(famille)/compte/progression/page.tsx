@@ -8,7 +8,7 @@ import { FamilyPassport } from "@/components/family-passport";
 import { FamilyProgressVideos } from "@/components/family-progress-videos";
 import { Container } from "@/components/container";
 import { needsGate, reviewDraft, shareChoice, showGoogleButton } from "@/lib/bulletin-gate";
-import { areBulletinsOpen, getEarlyAccess, getGoogleReviewUrl, getParentGate, getPendingGatePeriod, hasMeetingRequest } from "@/lib/bulletin-gate-repo";
+import { areBulletinsOpen, getEarlyAccess, getParentGate, getPendingGatePeriod, hasMeetingRequest } from "@/lib/bulletin-gate-repo";
 import { LATE_BULLETIN_WHEN } from "@/lib/bulletin-report";
 import { getReviewSettings } from "@/lib/family-reviews-repo";
 import { getBulletinReport } from "@/lib/bulletin-repo";
@@ -57,7 +57,8 @@ export default async function ProgressionPage({ searchParams }: { searchParams: 
   const gatePeriod = released?.range.period ?? (lateOpen ? lateGirls[0].range.period : null) ?? pendingPeriod;
   const gate = gatePeriod ? await getParentGate(userId, gatePeriod).catch(() => null) : null;
   const locked = !!gate && needsGate({ released: true, surveyStatus: gate.survey.status, respondedAt: gate.invite.responded_at });
-  const googleUrl = gate?.response && !locked ? await getGoogleReviewUrl().catch(() => null) : null;
+  // Avis public sur Facebook seulement (JP, 16 déc. 2026 : « enlève Google, laisse Facebook »).
+  const googleUrl: string | null = null;
   // Facebook aussi (JP, 15 déc. 2026) : même carte, le parent recommande la page Facebook lui-même.
   const facebookUrl = gate?.response && !locked ? (await getReviewSettings().catch(() => null))?.facebookUrl ?? null : null;
   const askGoogle =

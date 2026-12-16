@@ -18,12 +18,12 @@ import type { SurveyQuestion } from "@/lib/surveys-repo";
 /** Les repères des questions dont le site se sert (garder ces id si JP réécrit le texte). */
 export const GATE_IDS = { recommend: "recommandation", loves: "changement", sentence: "phrase", sentenceOk: "phrase_accord", referral: "parrainage_ete", share: "avis_partage" } as const;
 
-/** Qui peut lire l'avis du parent (JP, 16 déc. 2026 : l'avis en quelques mots est obligatoire, le parent choisit librement
+/** Qui peut lire l'avis du parent (JP, 16 déc. 2026, Facebook seulement, pas Google : l'avis en quelques mots est obligatoire, le parent choisit librement
  *  où il peut paraître). */
 export const SHARE_OPTIONS = {
   equipe: "Seulement l'équipe New Valkyria",
   site: "Aussi sur le site de New Valkyria, avec mon prénom seulement",
-  reseaux: "Sur le site, et je le publierai moi-même sur Facebook ou Google"
+  reseaux: "Sur le site, et je le publierai moi-même sur Facebook"
 } as const;
 export type ShareChoice = keyof typeof SHARE_OPTIONS;
 
