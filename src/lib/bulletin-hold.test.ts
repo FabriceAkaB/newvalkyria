@@ -23,7 +23,7 @@ describe("bulletins retenus par JP et confirmés un par un", () => {
     expect(bulletinReadiness(0, 8).ready).toBe(false);
     expect(bulletinReadiness(4).ready).toBe(true);
   });
-  it("bien-être : une question avec moins de 3 réponses ne s'affiche pas", () => {
-    expect(shownWellbeing([{ key: "a", count: 5 }, { key: "b", count: 1 }, { key: "c", count: 3 }]).map((w) => w.key)).toEqual(["a", "c"]);
+  it("bien-être : toute question avec au moins une réponse s'affiche, rien n'est effacé", () => {
+    expect(shownWellbeing([{ key: "a", count: 5 }, { key: "b", count: 1 }, { key: "c", count: 0 }]).map((w) => w.key)).toEqual(["a", "b"]);
   });
 });

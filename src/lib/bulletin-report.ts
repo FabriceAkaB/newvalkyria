@@ -65,9 +65,10 @@ export const WELLBEING = [
 ] as const;
 type WellKey = (typeof WELLBEING)[number]["key"];
 
-/** Apprentissage, compréhension et confiance n'ont été posées sur la borne que du 9 au 19 nov. 2026 (le sondage est
- *  passé ensuite à 4 questions fixes) : une ligne avec moins de 3 réponses ne s'affiche pas dans le bulletin (JP, 15 déc. 2026). */
-export const WELLBEING_MIN_ANSWERS = 3;
+/** Le bulletin cumule toutes les réponses données à chaque question du sondage sur la période, même une seule
+ *  (apprentissage, compréhension et confiance n'ont été posées que du 9 au 19 nov. 2026) ; rien n'est effacé.
+ *  Seule une question sans aucune réponse ne s'affiche pas (JP, 15 déc. 2026). */
+export const WELLBEING_MIN_ANSWERS = 1;
 export function shownWellbeing<T extends { count: number }>(rows: T[]): T[] {
   return rows.filter((w) => w.count >= WELLBEING_MIN_ANSWERS);
 }
