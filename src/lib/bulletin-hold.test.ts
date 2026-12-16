@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bulletinKey, bulletinReadiness, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins } from "@/lib/bulletin-report";
+import { bulletinKey, bulletinReadiness, shownWellbeing, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins } from "@/lib/bulletin-report";
 
 describe("bulletins retenus par JP et confirmés un par un", () => {
   it("lit la liste des périodes retenues, rien d'autre", () => {
@@ -22,5 +22,8 @@ describe("bulletins retenus par JP et confirmés un par un", () => {
     expect(bulletinReadiness(4, 5)).toMatchObject({ ready: false, message: "Pas de bulletin cette fois : 5 pratiques sur 6 (arrivée récente)" });
     expect(bulletinReadiness(0, 8).ready).toBe(false);
     expect(bulletinReadiness(4).ready).toBe(true);
+  });
+  it("bien-être : une question avec moins de 3 réponses ne s'affiche pas", () => {
+    expect(shownWellbeing([{ key: "a", count: 5 }, { key: "b", count: 1 }, { key: "c", count: 3 }]).map((w) => w.key)).toEqual(["a", "c"]);
   });
 });

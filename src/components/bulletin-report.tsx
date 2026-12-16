@@ -8,7 +8,7 @@ import "./bulletin-feedback.css";
 
 import { BulletinFeedback } from "@/components/bulletin-feedback";
 
-import { LEVELS, levelOf } from "@/lib/bulletin-report";
+import { LEVELS, levelOf, shownWellbeing } from "@/lib/bulletin-report";
 import type { BulletinReportData } from "@/lib/bulletin-repo";
 
 /** Le bulletin de progression d'une joueuse (mi-saison ou fin de saison), au style New Valkyria : bande violette,
@@ -176,8 +176,9 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
       <section className="nvb-sec">
         <h3 className="nvb-h">Bien-être et engagement</h3>
         <p className="nvb-small">Ce que {player.firstName} a répondu elle-même au sondage de fin de pratique.</p>
+        {shownWellbeing(s.wellbeing).length === 0 ? <p className="nvb-small">Pas encore assez de réponses au sondage pour en tirer une moyenne.</p> : null}
         <ul className="nvb-rows">
-          {s.wellbeing.map((w) => (
+          {shownWellbeing(s.wellbeing).map((w) => (
             <li key={w.key}>
               <div>
                 <p className="nvb-row-name">{w.label}</p>
