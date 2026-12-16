@@ -1,3 +1,4 @@
+import { getBulletinPresence } from "@/lib/bulletin-presence-repo";
 import { applyAdjustments, BULLETIN_ADJUSTMENTS_KEY, bulletinReadiness, checkFamilyComment, parseAdjustments, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
 import { getPlayerAttendanceHistory, getPlayerEvaluations, getPlayerObjectives } from "@/lib/coach-portal-repo";
 import type { BulletinMatch } from "@/lib/match-game";
@@ -71,7 +72,10 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
     mid: period === "fin-saison" ? dates.mid : null
   });
   const { data: adjRow } = await db().from("app_settings").select("value").eq("club_id", "new-valkyria").eq("key", BULLETIN_ADJUSTMENTS_KEY).maybeSingle();
-  const summary = applyAdjustments(rawSummary, parseAdjustments(adjRow?.value)[`${registrationId}:${period}`]);
+  const adjusted = applyAdjustments(rawSummary, parseAdjustments(adjRow?.value)[`${registrationId}:${period}`]);
+  // Présence exacte : toutes les pratiques de la période dans MonClubSportif (JP, 15 déc. 2026), sinon celle du site.
+  const mcsPresence = await getBulletinPresence(registrationId, period).catch(() => null);
+  const summary = mcsPresence ? { ...adjusted, attendance: { present: mcsPresence.present, total: mcsPresence.total, rate: Math.round((mcsPresence.present / mcsPresence.total) * 100) } } : adjusted;
   const inRange = (d: string) => d >= range.from && d <= range.to;
   const matches = (await getPlayerMatches(registrationId, range.from, range.to).catch(() => [])).map((m) =>
     opts.audience === "parent" ? { ...m, coaches: m.coaches.map((c) => ({ ...c, comment: null })) } : m

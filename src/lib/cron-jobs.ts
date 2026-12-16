@@ -29,6 +29,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Courriels refusés rangés pour Aujourd'hui",
     "Robot MonClubSportif : équipes, invitations, calendrier, photos ; qui est dans quelle équipe (aux 3 heures)",
     "Présences du jour et du soir lues dans MonClubSportif",
+    "À 23 h : présence exacte de chaque fille pour son bulletin, relue dans toutes les pratiques de MonClubSportif depuis le début de la période",
     "Rappels des tâches confiées (la veille, puis aux 2 jours) et liste du mois le 1er",
     "Invitations à l'avancé (absences annoncées) et ajout des « oui » dans MonClubSportif",
     "Demandes de vidéos de progression du jour (tâche cochée toute seule)",

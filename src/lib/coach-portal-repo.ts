@@ -7,6 +7,7 @@ import { addSeen, practiceReadItems, practiceReadStatus, readLabel, type ReadIte
 import { briefingLines, type SheetAnswers } from "@/lib/player-sheet";
 import { getSheetsForRegistrations } from "@/lib/player-sheet-repo";
 import { alignAttendance, NO_ANSWER } from "@/lib/player-attendance";
+import { getBulletinPresence } from "@/lib/bulletin-presence-repo";
 import { bulletinReadiness, currentPeriod, evaluatedPractices, periodRange } from "@/lib/bulletin-report";
 import type { SurveyAnswer } from "@/lib/practice-survey";
 import { SEASON_DB_ID } from "@/lib/season-2027-db-map";
@@ -607,6 +608,7 @@ export async function getBulletinData(registrationId: string, audience: "equipe"
     range.to
   );
 
+  const mcsPresence = await getBulletinPresence(registrationId, currentPeriod(reg?.season_id ?? null, today)).catch(() => null);
   const attendanceCounts: Record<HistoryAttendanceStatus, number> = { present: 0, absent: 0, injured: 0, late: 0, left_early: 0, unknown: 0 };
   for (const a of attendance) attendanceCounts[a.status] += 1;
 
@@ -637,7 +639,7 @@ export async function getBulletinData(registrationId: string, audience: "equipe"
   return {
     player,
     attendanceCounts,
-    readiness: { ...bulletinReadiness(evaluated, attendanceCounts.present + attendanceCounts.late + attendanceCounts.left_early), label: range.label },
+    readiness: { ...bulletinReadiness(evaluated, mcsPresence?.present ?? attendanceCounts.present + attendanceCounts.late + attendanceCounts.left_early), label: range.label },
     totalActivities: attendance.length,
     criteriaAverages,
     trends,
