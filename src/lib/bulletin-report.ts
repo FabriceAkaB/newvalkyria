@@ -402,9 +402,7 @@ export function profileDomains(input: {
       weight += 1;
       facts.push("Vitesse, endurance et duels seront notés en match d'ici la fin de la saison.");
     }
-    if (d.key === "jeu" && input.theme && input.theme.asked > 0) {
-      facts.push(`A reconnu le thème de la semaine ${input.theme.correct} fois sur ${input.theme.asked} au sondage de fin de pratique`);
-    }
+    // Plus de « A reconnu le thème X fois sur Y au sondage » (JP, 15 déc. 2026) : le détail du sondage ne regarde pas les parents.
     if (d.key === "mental") {
       const fun = summary.wellbeing.find((w) => w.key === "practice_rating");
       if (fun && fun.value !== null) facts.push(`Plaisir qu'elle dit avoir aux pratiques : ${n1(fun.value)} sur 10${plural(fun.count, "réponse")}`);
@@ -443,4 +441,24 @@ export function applyAdjustments(summary: BulletinSummary, adj: Record<string, n
   if (!adj || !Object.keys(adj).length) return summary;
   const criteria = summary.criteria.map((c) => (typeof adj[c.key] === "number" ? { ...c, value: adj[c.key] } : c));
   return { ...summary, criteria, global: avg(criteria.map((c) => c.value).filter((v): v is number => v !== null)) };
+}
+
+/* ── File des bulletins à confirmer (JP, 15 déc. 2026 : « un bouton pour passer à la prochaine joueuse, avec une
+ *    courbe de progression, sans celles qui n'ont pas de bulletin à remettre ») ── */
+
+export interface QueueGirl {
+  id: string;
+  name: string;
+  confirmed: boolean;
+}
+
+/** Où en est JP : confirmés sur le total, la suivante pas encore confirmée (après celle-ci, en boucle) et la précédente. */
+export function queueNav(list: QueueGirl[], currentId: string): { total: number; done: number; left: number; position: number | null; next: QueueGirl | null; prev: QueueGirl | null } {
+  const total = list.length;
+  const done = list.filter((g) => g.confirmed).length;
+  const i = list.findIndex((g) => g.id === currentId);
+  const after = i >= 0 ? [...list.slice(i + 1), ...list.slice(0, i)] : list;
+  const next = after.find((g) => !g.confirmed && g.id !== currentId) ?? null;
+  const prev = i > 0 ? list[i - 1] : i === 0 && total > 1 ? list[total - 1] : null;
+  return { total, done, left: total - done, position: i >= 0 ? i + 1 : null, next, prev };
 }

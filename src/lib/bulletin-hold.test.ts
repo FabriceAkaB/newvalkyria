@@ -83,3 +83,20 @@ describe("arrivée tardive (JP, 15 déc. 2026)", () => {
     expect(lateBulletinMessage("Maeva")).toContain("disponible en février");
   });
 });
+
+describe("file des bulletins (JP, 15 déc. 2026)", () => {
+  it("compte les confirmés et donne la suivante pas encore confirmée", async () => {
+    const { queueNav } = await import("@/lib/bulletin-report");
+    const q = [
+      { id: "a", name: "Ana", confirmed: true },
+      { id: "b", name: "Béa", confirmed: false },
+      { id: "c", name: "Cleo", confirmed: true },
+      { id: "d", name: "Dana", confirmed: false }
+    ];
+    const n = queueNav(q, "b");
+    expect([n.done, n.total, n.left, n.position]).toEqual([2, 4, 2, 2]);
+    expect(n.next?.id).toBe("d");
+    expect(queueNav(q, "d").next?.id).toBe("b");
+    expect(queueNav(q, "a").prev?.id).toBe("d");
+  });
+});

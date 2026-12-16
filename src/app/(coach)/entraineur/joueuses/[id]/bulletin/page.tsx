@@ -5,8 +5,8 @@ import { BulletinReport } from "@/components/bulletin-report";
 import { CoachBulletinComment } from "@/components/coach-bulletin-comment";
 import { CoachBulletinConfirm } from "@/components/coach-bulletin-confirm";
 import { getAdminCoachId } from "@/lib/admin-my-practices";
-import { bulletinKey, type BulletinPeriod } from "@/lib/bulletin-report";
-import { getConfirmedBulletins, getHeldBulletins } from "@/lib/bulletin-gate-repo";
+import { bulletinKey, queueNav, type BulletinPeriod } from "@/lib/bulletin-report";
+import { getBulletinQueue, getConfirmedBulletins, getHeldBulletins } from "@/lib/bulletin-gate-repo";
 import { getBulletinReport } from "@/lib/bulletin-repo";
 import { CoachTopbar } from "@/components/coach-topbar";
 import { requireCoach } from "@/lib/coach-auth";
@@ -31,6 +31,8 @@ export default async function CoachBulletinPage({ params, searchParams }: { para
   const held: BulletinPeriod[] = isJp ? await getHeldBulletins().catch(() => []) : [];
   const confirmedSet = isJp ? await getConfirmedBulletins().catch(() => new Set<string>()) : new Set<string>();
   const showConfirm = isJp && held.includes(data.range.period) && !data.range.provisional;
+  // La file de JP : combien sont confirmés, et la suivante à relire (sans celles qui n'ont pas de bulletin à remettre).
+  const nav = showConfirm ? await getBulletinQueue(data.range.period).then((q) => queueNav(q, id)).catch(() => null) : null;
 
   return (
     <>
@@ -48,6 +50,7 @@ export default async function CoachBulletinPage({ params, searchParams }: { para
               firstName={data.player.firstName}
               confirmed={confirmedSet.has(bulletinKey(id, data.range.period))}
               ready={data.readiness.ready}
+              nav={nav}
             />
           ) : null}
           {/* Les assistants lisent le bulletin ; seuls les coachs qui remplissent les rapports écrivent le mot pour la famille. */}

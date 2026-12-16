@@ -2,7 +2,8 @@ import { exactEmail } from "@/lib/parent-password";
 import { createHash, randomBytes } from "node:crypto";
 
 import { GATE_INTRO, GATE_QUESTIONS, gateKey, gateTitle, hasEarlyAccess, isGoogleReviewUrl } from "@/lib/bulletin-gate";
-import { bulletinKey, CONFIRMED_BULLETINS_KEY, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins, HELD_BULLETINS_KEY, periodRange, seasonDates, type BulletinPeriod } from "@/lib/bulletin-report";
+import { BULLETIN_PRESENCE_KEY, parseBulletinPresences } from "@/lib/bulletin-presence";
+import { bulletinKey, bulletinReadiness, CONFIRMED_BULLETINS_KEY, isLateJoiner, type QueueGirl, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins, HELD_BULLETINS_KEY, periodRange, seasonDates, type BulletinPeriod } from "@/lib/bulletin-report";
 import { CLUB_ID } from "@/lib/club";
 import { REVIEW_CAMPAIGN } from "@/lib/google-review";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -231,4 +232,45 @@ export async function getParentGate(userId: string, period: BulletinPeriod): Pro
     playerNames: family.map((f) => `${f.firstName} ${f.lastName}`.trim())
   });
   return gate ? { ...gate, email: account.email } : null;
+}
+
+
+/** Les filles qui ont un bulletin à remettre pour cette période (pas les arrivées tardives ni celles sans assez de
+ *  pratiques), par ordre de prénom, avec celles que JP a déjà confirmées. Même règle que le bulletin (`bulletinReadiness`). */
+export async function getBulletinQueue(period: BulletinPeriod): Promise<QueueGirl[]> {
+  const seasonId = await activeSeasonId();
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const range = periodRange(seasonId, period, today);
+  const [{ data: regs }, presenceRaw, confirmed] = await Promise.all([
+    db().from("registrations").select("id, player_first_name, player_last_name, created_at").eq("season_id", seasonId).eq("status", "paid"),
+    readSetting(BULLETIN_PRESENCE_KEY),
+    getConfirmedBulletins()
+  ]);
+  const presences = parseBulletinPresences(presenceRaw);
+  const ids = ((regs ?? []) as any[]).map((r) => r.id as string);
+  const evaluated = new Map<string, Set<string>>();
+  for (let from = 0; ids.length; from += 1000) {
+    const { data, error } = await db()
+      .from("player_evaluations")
+      .select("registration_id, activity_id, ratings, activity:coach_activities!inner(activity_date)")
+      .in("registration_id", ids)
+      .gte("activity.activity_date", range.from)
+      .lte("activity.activity_date", range.to)
+      .range(from, from + 999);
+    if (error) throw new Error(error.message);
+    for (const e of (data ?? []) as any[]) {
+      if (!Object.values(e.ratings ?? {}).some((v) => Number(v) >= 1 && Number(v) <= 5)) continue;
+      if (!evaluated.has(e.registration_id)) evaluated.set(e.registration_id, new Set());
+      evaluated.get(e.registration_id)!.add(e.activity_id);
+    }
+    if ((data ?? []).length < 1000) break;
+  }
+  return ((regs ?? []) as any[])
+    .filter((r) => {
+      const late = period === "mi-saison" && isLateJoiner(r.created_at ? String(r.created_at).slice(0, 10) : null, range.to);
+      const present = presences[`${r.id}:${period}`]?.present;
+      return bulletinReadiness(evaluated.get(r.id)?.size ?? 0, present, late).ready;
+    })
+    .map((r) => ({ id: r.id as string, name: `${String(r.player_first_name ?? "").trim()} ${String(r.player_last_name ?? "").trim()}`.trim(), confirmed: confirmed.has(bulletinKey(r.id, period)) }))
+    .sort((a, b) => a.name.localeCompare(b.name, "fr", { sensitivity: "base" }));
 }
