@@ -373,13 +373,15 @@ export function profileDomains(input: {
       }
       if (parts.length) facts.push(`En match (${plural(rated.length, "fiche")}) : ${parts.join(" · ")} sur 5`);
     }
-    // Physique sans fiche de match : déduit de son effort et de son engagement aux pratiques (critère Attitude), JP 15 déc. 2026.
+    // Physique sans fiche de match : déduit de la fatigue qu'elle dit avoir à la fin des pratiques (sondage de la borne,
+    // 1 = en pleine forme, 10 = épuisée), ramenée sur 5 : fatigue 1 = 5, fatigue 10 = 1 (JP, 15 déc. 2026).
     if (d.key === "physique" && !weight) {
-      const att = summary.criteria.find((x) => x.key === "Attitude");
-      if (att && att.value !== null && att.count) {
-        sum += att.value * att.count;
-        weight += att.count;
-        facts.push(`Déduit de son effort et de son engagement aux pratiques : ${n1(att.value)} sur 5 (${plural(att.count, "évaluation")})`);
+      const fat = summary.wellbeing.find((w) => w.key === "fatigue");
+      if (fat && fat.value !== null && fat.count) {
+        const v = 1 + ((10 - fat.value) / 9) * 4;
+        sum += v * fat.count;
+        weight += fat.count;
+        facts.push(`Déduit de sa fatigue à la fin des pratiques : ${n1(fat.value)} sur 10, plus bas = plus en forme (${plural(fat.count, "réponse")})`);
         facts.push("Vitesse, endurance et duels seront aussi notés en match d'ici la fin de la saison.");
       }
     }

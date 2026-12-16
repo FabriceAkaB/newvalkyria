@@ -38,7 +38,7 @@ describe("bulletins retenus par JP et confirmés un par un", () => {
   it("où en est-elle : 4 volets, pratiques et matchs ensemble, physique à venir sans match", () => {
     const summary = summarize({
       evaluations: [1, 2, 3, 4].map((i) => ({ date: `2026-10-0${i}`, coachId: "c", ratings: { "Ball mastery": 4, Prestation: 3, Attitude: 5 } })),
-      attendance: [{ date: "2026-10-01", status: "present", practice_rating: 9 }],
+      attendance: [{ date: "2026-10-01", status: "present", practice_rating: 9, fatigue: 1 }],
       captaincies: [],
       from: "2026-09-01",
       to: "2026-12-15"
@@ -46,7 +46,7 @@ describe("bulletins retenus par JP et confirmés un par un", () => {
     const p = profileDomains({ summary, matches: [], theme: { asked: 4, correct: 3 } });
     expect(p.map((d) => d.key)).toEqual(["technique", "jeu", "physique", "mental"]);
     expect(p[0].value).toBe(4);
-    expect(p[2].value).toBe(5); // physique déduit de l'attitude sans fiche de match
+    expect(p[2].value).toBe(5); // physique déduit de la fatigue (1 sur 10 = en pleine forme) sans fiche de match
     expect(p[1].facts.at(-1)).toContain("3 fois sur 4");
     const withMatch = profileDomains({ summary, matches: [{ date: "2026-10-05", criteria: { vitesse: 2, endurance: 4, duels: 3 } }] });
     expect(withMatch[2].value).toBe(3);
