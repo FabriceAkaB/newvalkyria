@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bulletinNews, buildDigests, championNews, composeEmail, isEnabled, joinNames, noticeId, videoNews, type NewsItem } from "@/lib/parent-notifications";
+import { bulletinNews, buildDigests, championNews, composeEmail, isEnabled, joinNames, matchNews, noticeId, videoNews, type NewsItem } from "@/lib/parent-notifications";
 
 const SITE = "https://www.newvalkyria.com";
 const item = (over: Partial<NewsItem>): NewsItem => ({ key: "video:1", kind: "video", registrationId: "r1", firstName: "Justine", date: "2026-11-19", text: "une nouvelle vidéo", path: "/compte/progression", ...over });
@@ -80,3 +80,21 @@ describe("avis aux parents", () => {
     expect(joinNames(["A", "B", "C"])).toBe("A, B et C");
   });
 });
+
+describe("matchNews", () => {
+  const row = { videoId: "v1", playerKey: "dalie x", registrationId: "r1", firstName: "Dalie", matchDate: "2026-12-13", opponent: null, publishedAt: "2026-12-16T02:15:00Z" };
+  it("annonce un match récent mis en ligne", () => {
+    const [n] = matchNews([row], "2026-12-16");
+    expect(n.text).toBe("la vidéo de son match du 13 décembre est en ligne");
+    expect(n.path).toBe("/compte/matchs");
+    expect(n.key).toBe("match:v1:dalie x");
+  });
+  it("adversaire connu, « Adversaire » ignoré", () => {
+    expect(matchNews([{ ...row, opponent: "FC Boréal" }], "2026-12-16")[0].text).toContain("contre FC Boréal");
+    expect(matchNews([{ ...row, opponent: "Adversaire" }], "2026-12-16")[0].text).not.toContain("contre");
+  });
+  it("pas un vieux match de l'été mis en ligne tard", () => {
+    expect(matchNews([{ ...row, matchDate: "2026-07-12" }], "2026-12-16")).toEqual([]);
+  });
+});
+

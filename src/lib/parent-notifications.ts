@@ -7,7 +7,7 @@
 import { periodRange, type BulletinPeriod } from "@/lib/bulletin-report";
 import { championLabel, type ChampionKind } from "@/lib/player-points";
 
-export type NewsKind = "bulletin" | "video" | "champion";
+export type NewsKind = "bulletin" | "match" | "video" | "champion";
 
 /** Une nouvelle pour une fille. `key` est unique (sert à ne jamais l'annoncer deux fois à la même adresse). */
 export interface NewsItem {
@@ -36,7 +36,7 @@ export const NEWS_WINDOW_DAYS = 10;
 export const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso.slice(0, 10)}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 export const recent = (date: string, today: string, days = NEWS_WINDOW_DAYS) => date.slice(0, 10) <= today && date.slice(0, 10) >= addDays(today, -days);
 
-const PRIORITY: Record<NewsKind, number> = { bulletin: 0, video: 1, champion: 2 };
+const PRIORITY: Record<NewsKind, number> = { bulletin: 0, match: 1, video: 2, champion: 3 };
 
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 export const frenchDay = (iso: string) => {
@@ -86,6 +86,25 @@ export function videoNews(videos: { id: string; registrationId: string; firstNam
       date: v.createdAt.slice(0, 10),
       text: `une nouvelle vidéo de progression ${CHECKPOINT_WORDS[v.checkpoint] ?? ""}`.trim() + (v.title && v.title !== "Ball mastery" ? ` (${v.title})` : " (ball mastery)"),
       path: "/compte/progression"
+    }));
+}
+
+/** Vidéo d'un match (JP, 16 déc. 2026 : des parents attendaient la vidéo du match de leur fille sans savoir qu'elle
+ *  était en ligne). Annoncée une fois aux familles qui voient ce match (règle de family-access : équipe, invitée,
+ *  présente), dans les jours qui suivent sa mise en ligne. */
+export const MATCH_NEWS_DAYS = 21;
+export function matchNews(rows: { videoId: string; playerKey: string; registrationId: string; firstName: string; matchDate: string | null; opponent: string | null; publishedAt: string }[], today: string): NewsItem[] {
+  return rows
+    // Un vieux match mis en ligne tard (ex. un match de l'été) n'est pas annoncé : seulement les matchs des 45 derniers jours.
+    .filter((r) => recent(r.publishedAt, today, MATCH_NEWS_DAYS) && (!r.matchDate || recent(r.matchDate, today, 45)))
+    .map((r) => ({
+      key: `match:${r.videoId}:${r.playerKey}`,
+      kind: "match" as const,
+      registrationId: r.registrationId,
+      firstName: r.firstName,
+      date: r.publishedAt.slice(0, 10),
+      text: `la vidéo de son match${r.matchDate ? ` du ${frenchDay(r.matchDate)}` : ""}${r.opponent && !/^(adversaire|à déterminer)$/i.test(r.opponent.trim()) ? ` contre ${r.opponent.trim()}` : ""} est en ligne`,
+      path: "/compte/matchs"
     }));
 }
 
@@ -164,7 +183,7 @@ export function joinNames(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
 }
 
-const BUTTON: Record<NewsKind, string> = { bulletin: "Voir le bulletin", video: "Voir la vidéo", champion: "Voir ses points" };
+const BUTTON: Record<NewsKind, string> = { bulletin: "Voir le bulletin", match: "Voir le match", video: "Voir la vidéo", champion: "Voir ses points" };
 
 /** Sujet, bouton et corps (HTML et texte) d'un résumé. Pas de signature : elle est ajoutée à l'envoi. */
 export function composeEmail(items: NewsItem[], siteUrl: string): Omit<Digest, "email" | "items"> {
@@ -185,6 +204,7 @@ export function composeEmail(items: NewsItem[], siteUrl: string): Omit<Digest, "
     ${lines.map((l) => `<li style="margin:0 0 8px"><a href="${escapeHtml(l.href)}" style="color:#5b2a86">${escapeHtml(l.label)}</a></li>`).join("\n    ")}
   </ul>
   <p><a href="${escapeHtml(url)}" style="display:inline-block;background:#5b2a86;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:700">${button}</a></p>
+  ${items.some((i) => i.kind === "match" || i.kind === "video") ? `<p style="font-size:13px;color:#6b6280">Si vous n'avez pas encore répondu au court questionnaire du bulletin (3 minutes), il s'ouvrira d'abord : il donne ensuite accès à tout l'espace famille.</p>` : ""}
   <p style="font-size:13px;color:#6b6280">Pas encore de compte ? Créez-le en quelques secondes avec cette adresse courriel, depuis le bouton « Connexion » du site.</p>
   <p style="font-size:12px;color:#8a8299">Vous recevez au plus un courriel par jour, seulement quand il y a du nouveau pour votre fille.</p>
 </div>`;
@@ -197,6 +217,7 @@ export function composeEmail(items: NewsItem[], siteUrl: string): Omit<Digest, "
     "",
     `${button} : ${url}`,
     "",
+    ...(items.some((i) => i.kind === "match" || i.kind === "video") ? ["Si vous n'avez pas encore répondu au court questionnaire du bulletin (3 minutes), il s'ouvrira d'abord : il donne ensuite accès à tout l'espace famille.", ""] : []),
     "Pas encore de compte ? Créez-le en quelques secondes avec cette adresse courriel, depuis le bouton « Connexion » du site.",
     "Vous recevez au plus un courriel par jour, seulement quand il y a du nouveau pour votre fille."
   ].join("\n");

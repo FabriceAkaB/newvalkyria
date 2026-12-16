@@ -6,6 +6,8 @@ import {
   bulletinNews,
   buildDigests,
   championNews,
+  matchNews,
+  MATCH_NEWS_DAYS,
   isEnabled,
   NEWS_WINDOW_DAYS,
   addDays,
@@ -95,6 +97,9 @@ async function collectNews(today: string): Promise<NewsItem[]> {
     )
   ];
 
+  // Vidéos de match en ligne (JP, 16 déc. 2026) : seulement aux familles qui voient ce match (MonClubSportif fait foi).
+  items.push(...(await collectMatchNews(today).catch(() => [])));
+
   // Bulletins remis : seulement dans les jours qui suivent la date de remise (mi-saison, fin de saison).
   const { data: season } = await db().from("seasons").select("id").eq("is_active", true).maybeSingle();
   const due = (["mi-saison", "fin-saison"] as BulletinPeriod[]).some((p) => {
@@ -158,6 +163,33 @@ async function collectNews(today: string): Promise<NewsItem[]> {
   return items.filter((i) => i.firstName);
 }
 
+async function collectMatchNews(today: string): Promise<NewsItem[]> {
+  const since = `${addDays(today, -MATCH_NEWS_DAYS - 1)}T00:00:00Z`;
+  const { data, error } = await db()
+    .from("match_videos")
+    .select("id, kind, status, published, published_at, team_id, mcs_event_id, activity_id, participant_keys, match_date, opponent")
+    .eq("club_id", CLUB_ID)
+    .eq("kind", "match")
+    .eq("published", true)
+    .eq("status", "pret")
+    .gte("published_at", since);
+  if (error || !(data ?? []).length) return [];
+  const { loadAccessBase } = await import("@/lib/family-access-repo");
+  const { videoReason } = await import("@/lib/match-videos");
+  const base = await loadAccessBase();
+  const rows: Parameters<typeof matchNews>[0] = [];
+  for (const v of (data ?? []) as any[]) {
+    const video = { ...v, match_date: v.match_date ? String(v.match_date).slice(0, 10) : null, participant_keys: v.participant_keys ?? [] };
+    for (const p of base.players) {
+      const girl = base.girls.get(p.key);
+      if (!girl || p.trialOnly || !p.registrationIds.length) continue;
+      if (!videoReason(video, [girl], base)) continue;
+      rows.push({ videoId: v.id, playerKey: p.key, registrationId: p.registrationIds[0], firstName: p.firstName, matchDate: video.match_date, opponent: v.opponent ?? null, publishedAt: String(v.published_at) });
+    }
+  }
+  return matchNews(rows, today);
+}
+
 /* ── Les adresses des parents ──────────────────────────────────────── */
 
 /** Pour chaque inscription : le courriel de toutes les inscriptions payées de la même joueuse (l'autre parent a pu
@@ -206,7 +238,7 @@ export interface ParentNotificationsResult {
   /** Nouvelles trouvées (avant de retirer celles déjà annoncées). */
   news: number;
   /** Courriels résumés à envoyer (dryRun) ou envoyés. */
-  digests: { email: string; firstNames: string[]; subject: string; url: string; kinds: string[]; items: number }[];
+  digests: { email: string; firstNames: string[]; subject: string; url: string; kinds: string[]; items: number; keys: { key: string; kind: string; registrationId: string }[] }[];
   sent: number;
   errors: string[];
 }
@@ -236,7 +268,7 @@ export async function runParentNotifications(opts: { dryRun?: boolean; today?: s
     sentToday: new Set(todays.map((t) => normEmail(t.email))),
     siteUrl: env.publicSiteUrl
   });
-  result.digests = digests.map((d) => ({ email: d.email, firstNames: d.firstNames, subject: d.subject, url: d.url, kinds: [...new Set(d.items.map((i) => i.kind))], items: d.items.length }));
+  result.digests = digests.map((d) => ({ email: d.email, firstNames: d.firstNames, subject: d.subject, url: d.url, kinds: [...new Set(d.items.map((i) => i.kind))], items: d.items.length, keys: d.items.map((i) => ({ key: i.key, kind: i.kind, registrationId: i.registrationId })) }));
   if (dryRun || !digests.length) return result;
 
   const { getResendClient } = await import("@/lib/resend");
