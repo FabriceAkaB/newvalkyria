@@ -447,7 +447,8 @@ export function parseAdjustments(value: unknown): Record<string, Record<string, 
 }
 export function applyAdjustments(summary: BulletinSummary, adj: Record<string, number> | undefined): BulletinSummary {
   if (!adj || !Object.keys(adj).length) return summary;
-  const criteria = summary.criteria.map((c) => (typeof adj[c.key] === "number" ? { ...c, value: adj[c.key] } : c));
+  // Une note donnée par JP à une fille jamais évaluée compte aussi dans ses volets (technique, jeu, mental) : count ≥ 1.
+  const criteria = summary.criteria.map((c) => (typeof adj[c.key] === "number" ? { ...c, value: adj[c.key], count: c.count || 1 } : c));
   return { ...summary, criteria, global: avg(criteria.map((c) => c.value).filter((v): v is number => v !== null)) };
 }
 

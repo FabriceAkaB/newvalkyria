@@ -210,6 +210,8 @@ export interface RosterRegistration {
   advanced_group: boolean;
   status: string;
   time_slot_template_id: string | null;
+  /** Programme de la saison (TV, NV, PV…) : le programme 2013-2012 (PV) n'est pas évalué à chaque pratique. */
+  program_id?: string | null;
   players?: { photo_url: string | null; image_consent?: boolean | null } | null;
 }
 
@@ -268,10 +270,43 @@ export const toRosterPlayer = (r: RosterRegistration): RosterPlayer => ({
   imageConsent: r.players?.image_consent ?? null
 });
 
+/** Dès le 16 déc. 2026 (JP, 15 déc. : « toutes les filles de l'académie évaluées après chaque entraînement, sauf le
+ *  programme 2013-2012 ») : une fille que MonClubSportif met à cette pratique (`mcs_expected`) ou que les présences
+ *  disent présente y est aussi à évaluer, même inscrite à une autre plage. Avant cette date, rien ne change (paie et
+ *  rapports déjà faits). Le programme PV (2013-2012) n'est jamais ajouté. */
+export const ROSTER_PRESENT_FROM = "2026-12-16";
+const NOT_EVALUATED_PROGRAMS = ["PV"];
+export function withPresentGirls(activity: { activity_date: string }, roster: RosterPlayer[], regs: RosterRegistration[], ids: Iterable<string>): RosterPlayer[] {
+  if (String(activity.activity_date).slice(0, 10) < ROSTER_PRESENT_FROM) return roster;
+  const have = new Set(roster.map((p) => p.registrationId));
+  const want = new Set(ids);
+  const extra = regs
+    .filter((r) => want.has(r.id) && !have.has(r.id) && !r.is_trial && ["paid", "confirmed"].includes(r.status) && !NOT_EVALUATED_PROGRAMS.includes(String(r.program_id ?? "")))
+    .map(toRosterPlayer);
+  if (!extra.length) return roster;
+  return [...roster, ...extra].sort((a, b) => Number(a.isTrial) - Number(b.isTrial) || a.firstName.localeCompare(b.firstName, "fr"));
+}
+
+const HERE_STATUSES = ["present", "late", "left_early"];
+
+/** Filles que MonClubSportif met à ces pratiques ou que les présences disent présentes, par activité. */
+async function presentGirlsByActivity(ids: string[], attendance?: { activity_id: string; registration_id: string; status: string }[]): Promise<Map<string, Set<string>>> {
+  const out = new Map<string, Set<string>>();
+  if (!ids.length) return out;
+  const add = (a: string, r: string) => (out.get(a) ?? out.set(a, new Set()).get(a)!).add(r);
+  const [{ data: acts }, att] = await Promise.all([
+    db().from("coach_activities").select("id, mcs_expected").in("id", ids),
+    attendance ? Promise.resolve(attendance) : db().from("activity_player_attendance").select("activity_id, registration_id, status").in("activity_id", ids).then((r: any) => (r.data ?? []) as any[])
+  ]);
+  for (const a of (acts ?? []) as any[]) for (const r of (a.mcs_expected ?? []) as string[]) add(a.id, r);
+  for (const r of att) if (HERE_STATUSES.includes(r.status)) add(r.activity_id, r.registration_id);
+  return out;
+}
+
 /** Activité des comptes de démonstration : son effectif vient seulement de la saison « demo » (jamais de vraies joueuses). */
 const isDemoActivity = (a: { organization?: string | null }) => /^Démo/.test(String(a.organization ?? ""));
 
-const ROSTER_COLUMNS = "id, player_first_name, player_last_name, category_id, is_trial, trial_date, trial_activity_id, advanced_group, status, time_slot_template_id, players(photo_url, image_consent)";
+const ROSTER_COLUMNS = "id, player_first_name, player_last_name, category_id, is_trial, trial_date, trial_activity_id, advanced_group, status, time_slot_template_id, program_id, players(photo_url, image_consent)";
 
 export async function loadRosterSources(seasonId: string = SEASON_DB_ID): Promise<{ slots: RosterSlot[]; regs: RosterRegistration[] }> {
   const [{ data: templates, error: e1 }, { data: cats, error: e2 }, { data: regs, error: e3 }] = await Promise.all([
@@ -296,7 +331,10 @@ export async function getActivityRoster(activity: { id?: string | null; activity
     return regs.filter((r) => ["paid", "confirmed"].includes(r.status)).map(toRosterPlayer);
   }
   const { slots, regs } = await loadRosterSources(seasonId);
-  return rosterForActivity(activity, slots, regs);
+  const roster = rosterForActivity(activity, slots, regs);
+  if (!activity.id || String(activity.activity_date).slice(0, 10) < ROSTER_PRESENT_FROM) return roster;
+  const present = await presentGirlsByActivity([activity.id]).catch(() => new Map<string, Set<string>>());
+  return withPresentGirls(activity, roster, regs, present.get(activity.id) ?? []);
 }
 
 /** Ancienne signature (catégorie + date) : passe par la même règle que getActivityRoster. */
@@ -757,8 +795,9 @@ export async function getActivityReports(activities: ReportActivity[]): Promise<
   // « Exercices prévus : faits ? » (compte à partir du 26 nov. 2026).
   const planned = await getPlannedSummaries(ids).catch(() => new Map<string, { total: number; answered: number }>());
   const skipped = await skippedActivityIds(ids, true);
+  const present = await presentGirlsByActivity(ids.filter((id) => String(concerned.find((a) => a.id === id)?.activity_date).slice(0, 10) >= ROSTER_PRESENT_FROM), (att ?? []) as any[]).catch(() => new Map<string, Set<string>>());
   for (const a of concerned) {
-    const roster = rosterForActivity(a, slots, regs);
+    const roster = withPresentGirls(a, rosterForActivity(a, slots, regs), regs, present.get(a.id) ?? []);
     out.set(
       a.id,
       computeReport({

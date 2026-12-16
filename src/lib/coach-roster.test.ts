@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { rosterForActivity, type RosterRegistration, type RosterSlot } from "@/lib/coach-portal-repo";
+import { rosterForActivity, toRosterPlayer, withPresentGirls, type RosterRegistration, type RosterSlot } from "@/lib/coach-portal-repo";
 
 const slots: RosterSlot[] = [
   { id: "lun-18-2016", day: "Lundi", start_time: "18:00", cats: ["2016"] },
@@ -78,5 +78,18 @@ describe("essai donné pour une activité précise (JP, 8 déc. 2026)", () => {
   });
   it("sans identifiant d'activité, l'ancienne règle (jour et groupe) s'applique", () => {
     expect(ids(null, "Filles 2016")).toEqual(["lea", "jana"]);
+  });
+});
+
+describe("withPresentGirls (JP, 15 déc. 2026)", () => {
+  const reg = (id: string, extra: Partial<RosterRegistration> = {}): RosterRegistration => ({ id, player_first_name: id, player_last_name: "", category_id: "2015", is_trial: false, trial_date: null, advanced_group: false, status: "paid", time_slot_template_id: null, ...extra });
+  const regs = [reg("a"), reg("b"), reg("pv", { program_id: "PV" }), reg("essai", { is_trial: true })];
+  const base = [toRosterPlayer(regs[0])];
+  it("ajoute une fille présente d'une autre plage, dès le 16 déc. seulement", () => {
+    expect(withPresentGirls({ activity_date: "2026-12-17" }, base, regs, ["a", "b"]).map((p) => p.registrationId)).toEqual(["a", "b"]);
+    expect(withPresentGirls({ activity_date: "2026-12-10" }, base, regs, ["b"]).map((p) => p.registrationId)).toEqual(["a"]);
+  });
+  it("jamais le programme 2013-2012 (PV) ni un essai", () => {
+    expect(withPresentGirls({ activity_date: "2026-12-17" }, base, regs, ["pv", "essai"]).map((p) => p.registrationId)).toEqual(["a"]);
   });
 });
