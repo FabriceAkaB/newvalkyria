@@ -794,12 +794,12 @@ export async function syncOrderTask(orderId: string): Promise<void> {
   const step = DISTRIBUTION_STATUS_LABELS[o.distribution_status as DistributionStatus] ?? o.distribution_status;
   // Séance choisie par le parent (JP, 25 nov. 2026) : la tâche tombe ce jour-là et dit si c'est un cadeau.
   const pickup = pickupSummary({ ...o, is_gift: Boolean(o.is_gift) });
-  // Livraison à domicile demandée par le parent (JP, 16 déc. 2026) : la tâche dit l'adresse, à faire dans les 2 jours.
+  // Livraison à domicile demandée par le parent (JP, 16 déc. 2026) : la tâche dit l'adresse, livrée le lendemain.
   const deliverTo = o.delivery_requested_at && !o.pickup_date ? [o.shipping_address, o.shipping_city, o.shipping_postal_code].filter(Boolean).join(", ") : null;
   const due = o.pickup_date
     ? String(o.pickup_date).slice(0, 10)
     : deliverTo
-    ? new Date(Date.parse(o.delivery_requested_at) + 2 * 86_400_000).toISOString().slice(0, 10)
+    ? new Date(Date.parse(o.delivery_requested_at) + 86_400_000).toISOString().slice(0, 10)
     : new Date(Date.parse(o.created_at) + 2 * 86_400_000).toISOString().slice(0, 10);
   await syncRefTask(ref, {
     title: `Commande boutique : ${items} pour ${String(o.customer_name ?? "").trim() || "un client"} (${String(step).toLowerCase()})${
