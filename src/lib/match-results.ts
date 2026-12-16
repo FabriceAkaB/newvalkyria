@@ -179,12 +179,15 @@ async function loadAll(): Promise<Loaded> {
       organization
     });
   }
+  // Une plage reliée à l'activité du robot restée « pratique » (ex. 13 déc. 2026 contre Stanley 3v3) : la fiche du
+  // match garde cette activité, pour ses présences, ses convocations et ses rapports (JP, 15 déc. 2026).
+  const activityBySlot = new Map<string, string>(details.filter((d: any) => d.match_slot_id).map((d: any) => [d.match_slot_id as string, d.activity_id as string]));
   for (const s of sold) {
     if (pairedSlots.has(s.id)) continue;
     const sr = resultsBy.get(s.id) ?? null;
     cards.push({
       id: s.id,
-      activityId: null,
+      activityId: activityBySlot.get(s.id) ?? null,
       slotId: s.id,
       kind: "Match",
       date: s.date,
