@@ -38,6 +38,8 @@ function isActive(path: string, href: string) {
   return path === href || path.startsWith(`${href}/`) || (href === "/compte/progression" && path.startsWith("/compte/bulletin")) || (href === "/compte/points" && path.startsWith("/compte/championne"));
 }
 
+/** Les onglets ne se préchargent pas (JP, 16 déc. 2026 : chaque page de l'espace famille interroge la base ; précharger
+ *  10 onglets à chaque visite multipliait la charge et a ralenti Supabase quand 80 familles sont arrivées en même temps). */
 export function FamilyAppNav() {
   const path = usePathname() ?? "";
   const router = useRouter();
@@ -57,7 +59,7 @@ export function FamilyAppNav() {
     <>
       <nav aria-label="Espace famille" className="fam-tabs">
         {FAMILY_TABS.filter((t) => t.main).map((t) => (
-          <Link key={t.href} href={t.href} className="fam-tab" data-active={isActive(path, t.href) || undefined} aria-current={isActive(path, t.href) ? "page" : undefined}>
+          <Link key={t.href} href={t.href} prefetch={false} className="fam-tab" data-active={isActive(path, t.href) || undefined} aria-current={isActive(path, t.href) ? "page" : undefined}>
             <t.icon strokeWidth={1.75} aria-hidden />
             {t.label}
           </Link>
@@ -70,7 +72,7 @@ export function FamilyAppNav() {
 
       <nav aria-label="Espace famille" className="fam-bottom">
         {FAMILY_TABS.filter((t) => t.main).map((t) => (
-          <Link key={t.href} href={t.href} data-active={isActive(path, t.href) || undefined} aria-current={isActive(path, t.href) ? "page" : undefined}>
+          <Link key={t.href} href={t.href} prefetch={false} data-active={isActive(path, t.href) || undefined} aria-current={isActive(path, t.href) ? "page" : undefined}>
             <t.icon strokeWidth={1.75} aria-hidden />
             {t.label}
           </Link>
@@ -90,7 +92,7 @@ export function FamilyAppNav() {
                 <div key={g} className="fam-sheet__group">
                   <p className="fam-sheet__title">{g}</p>
                   {items.map((t) => (
-                    <Link key={t.href} href={t.href} data-active={isActive(path, t.href) || undefined}>
+                    <Link key={t.href} href={t.href} prefetch={false} data-active={isActive(path, t.href) || undefined}>
                       <t.icon strokeWidth={1.75} aria-hidden />
                       {t.label}
                     </Link>
