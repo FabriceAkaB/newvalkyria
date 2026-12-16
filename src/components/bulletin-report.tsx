@@ -284,8 +284,8 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
               const parts = parseFamilyComment(c.text);
               return (
                 <li key={i}>
+                  {/* Le mot est celui de toute l'équipe : ni l'auteur ni la date de la dernière modification (JP, 15 déc. 2026). */}
                   <p style={{ whiteSpace: "pre-line" }}>« {parts.intro} »</p>
-                  <span className="nvb-small">{c.author} · {fr(c.date)}</span>
                 </li>
               );
             })}
