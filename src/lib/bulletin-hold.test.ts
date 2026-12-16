@@ -71,7 +71,7 @@ describe("bulletins retenus par JP et confirmés un par un", () => {
     expect(s2.global).toBe(4.5);
     const p = profileDomains({ summary: s2, matches: [], hideCounts: true });
     expect(p[0].value).toBe(3.6);
-    expect(p[0].facts[0]).toBe("Ball mastery en pratique : 3,6 sur 5");
+    expect(p[0].facts[0]).toBe("Note des éducatrices en pratique : 3,6 sur 5");
   });
 });
 
