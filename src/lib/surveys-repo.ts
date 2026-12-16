@@ -507,13 +507,13 @@ export async function submitResponse(token: string, raw: Record<string, unknown>
     if (e) throw e;
   }
   await db().from("survey_invites").update({ responded_at: new Date().toISOString() }).eq("id", found.invite.id);
-  // 9 ou 10 sur 10 : bouton « Laisser un avis Google » tout de suite sur l'écran de remerciement (JP, 9 déc. 2026),
-  // et rappel par courriel 2 h plus tard ; éteint tant que le lien de la fiche n'est pas enregistré.
+  // Chaque famille, quelle que soit sa note (JP, 15 déc. 2026) : bouton « Laisser un avis Google » sur l'écran de
+  // remerciement et courriel 2 h plus tard avec Google et Facebook ; éteint tant qu'aucun lien n'est enregistré.
   const review = await import("@/lib/google-review");
   await review
     .maybeAskGoogleReview({ email: found.invite.parent_email, parentName: found.invite.parent_name, playerNames: found.invite.player_names, score })
     .catch(() => false);
-  const googleReviewUrl = score !== null && score >= review.REVIEW_MIN_SCORE ? await review.getGoogleReviewUrl().catch(() => null) : null;
+  const googleReviewUrl = await review.getGoogleReviewUrl().catch(() => null);
   return { ok: true, googleReviewUrl };
 }
 

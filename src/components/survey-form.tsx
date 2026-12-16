@@ -35,7 +35,7 @@ export function SurveyForm({ token, questions, initial }: { token: string; quest
         <p style={{ color: "#5d566b", lineHeight: 1.6 }}>Votre réponse est bien reçue. Chaque réponse est lue par l'équipe et sert à améliorer l'expérience de votre enfant.</p>
         {reviewUrl ? (
           <div style={{ marginTop: 16, paddingTop: 16, borderTop: "1px solid #ece6f3" }}>
-            <p style={{ color: "#1d1730", lineHeight: 1.6, margin: "0 0 12px" }}>Merci pour cette belle note ! Si vous avez 30 secondes, un avis Google aide énormément d'autres familles à découvrir New Valkyria.</p>
+            <p style={{ color: "#1d1730", lineHeight: 1.6, margin: "0 0 12px" }}>Votre avis public compte, bon comme moins bon : en 30 secondes, il aide d'autres familles à découvrir New Valkyria et nous aide à nous améliorer.</p>
             <a href={reviewUrl} target="_blank" rel="noopener noreferrer" style={{ display: "inline-block", background: "#5b2a86", color: "#fff", textDecoration: "none", padding: "13px 24px", borderRadius: 10, fontWeight: 700 }}>
               Laisser un avis Google
             </a>

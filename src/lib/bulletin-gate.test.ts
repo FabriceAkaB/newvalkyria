@@ -35,8 +35,8 @@ describe("bouton d'avis Google", () => {
   it("seulement à 9 ou 10 sur 10", () => {
     expect(showGoogleButton(9, url)).toBe(true);
     expect(showGoogleButton(10, url)).toBe(true);
-    expect(showGoogleButton(8, url)).toBe(false);
-    expect(showGoogleButton(null, url)).toBe(false);
+    expect(showGoogleButton(3, url)).toBe(true); // bons comme mauvais avis
+    expect(showGoogleButton(null, url)).toBe(true);
   });
   it("caché tant que le lien de la fiche n'est pas enregistré", () => {
     expect(showGoogleButton(10, null)).toBe(false);

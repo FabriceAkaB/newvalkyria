@@ -185,11 +185,11 @@ export function BulletinGoogleReview({ period, url, facebookUrl = null, draft, c
           <Star size={20} strokeWidth={1.75} />
         </span>
         <div>
-          <h2 className="nvg-title">Merci ! Votre avis aiderait d&apos;autres familles</h2>
+          <h2 className="nvg-title">Merci ! Votre avis public compte, bon comme moins bon</h2>
           <p className="nvg-sub">
             {url && facebookUrl
-              ? "Un seul texte, deux clics : publiez-le sur Facebook puis sur Google. En 40 secondes, votre avis aide un parent qui cherche une académie pour sa fille à nous trouver."
-              : "Vous nous recommandez sans hésiter. En 20 secondes, votre avis aide un parent qui cherche une académie pour sa fille à nous trouver."}
+              ? "Un seul texte, deux clics : publiez-le sur Facebook puis sur Google. En 40 secondes, votre avis aide d'autres parents à nous connaître et nous aide à nous améliorer."
+              : "En 20 secondes, votre avis aide d'autres parents à nous connaître et nous aide à nous améliorer. Dites-le comme vous le pensez."}
           </p>
         </div>
       </header>

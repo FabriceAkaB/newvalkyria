@@ -13,7 +13,6 @@
  *  Règles pures, testées (bulletin-gate.test.ts) ; base : bulletin-gate-repo.ts. */
 
 import type { BulletinPeriod } from "@/lib/bulletin-report";
-import { REVIEW_MIN_SCORE } from "@/lib/google-review";
 import type { SurveyQuestion } from "@/lib/surveys-repo";
 
 /** Les repères des questions dont le site se sert (garder ces id si JP réécrit le texte). */
@@ -34,7 +33,7 @@ export const GATE_QUESTIONS: SurveyQuestion[] = [
   { id: "famille_enfants", type: "choix", label: "Combien d'enfants avez-vous ?", help: "Pour préparer des activités pour toute la famille.", options: ["1", "2", "3", "4", "5 et plus"] },
   { id: "famille_soccer", type: "choix", label: "Combien jouent au soccer (chez nous ou ailleurs) ?", options: ["1", "2", "3", "4", "5 et plus"] },
   { id: "famille_amie", type: "texte", label: "Connaissez-vous une famille qui aimerait essayer ? Son prénom et comment la joindre (avec son accord).", help: "Nous l'appellerons pour lui offrir un essai." },
-  { id: GATE_IDS.sentence, type: "texte", label: "En une phrase, que diriez-vous à un parent qui hésite ?", help: "À 9 ou 10, votre phrase devient votre avis Facebook ou Google en un clic : elle est copiée et la page s'ouvre, c'est vous qui publiez." },
+  { id: GATE_IDS.sentence, type: "texte", label: "En une phrase, que diriez-vous à un parent qui hésite ?", help: "Votre phrase devient votre avis Facebook ou Google en un clic : elle est copiée et la page s'ouvre, c'est vous qui publiez." },
   { id: GATE_IDS.sentenceOk, type: "oui_non", label: "Pouvons-nous citer cette phrase (avec votre prénom seulement) ?" }
 ];
 
@@ -55,9 +54,11 @@ export function needsGate(input: { released: boolean; surveyStatus: string | nul
 
 export const isGoogleReviewUrl = (url: string | null | undefined): url is string => !!url && /^https:\/\/\S+$/.test(url.trim());
 
-/** Le bouton « Laisser cet avis sur Google » : à 9 ou 10 sur 10, et seulement quand le lien de la fiche est enregistré. */
-export function showGoogleButton(score: number | null | undefined, url: string | null | undefined): boolean {
-  return typeof score === "number" && score >= REVIEW_MIN_SCORE && isGoogleReviewUrl(url);
+/** Le bouton d'avis (Google ou Facebook) : à chaque parent qui a répondu, quelle que soit sa note (JP, 15 déc. 2026 :
+ *  « beaucoup d'avis, bons comme mauvais » ; Google interdit de ne le demander qu'aux familles contentes), seulement quand
+ *  le lien est enregistré. `_score` est gardé pour les appels existants. */
+export function showGoogleButton(_score: number | null | undefined, url: string | null | undefined): boolean {
+  return isGoogleReviewUrl(url);
 }
 
 /** Le texte copié pour Google : la phrase pour un parent qui hésite, sinon ce que sa fille aime le plus. */
