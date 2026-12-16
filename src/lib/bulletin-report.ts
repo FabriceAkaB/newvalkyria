@@ -261,3 +261,132 @@ export function checkFamilyComment(text: string, firstName: string): string | nu
   if (t.length > FAMILY_COMMENT_MAX) return `${FAMILY_COMMENT_MAX} caractères au plus : garde l'essentiel.`;
   return null;
 }
+
+/** « Où en est-elle ? » (JP, 15 déc. 2026 : « un parent qui lit notre bulletin doit clairement comprendre où sa fille se
+ *  situe d'un point de vue physique, technique, psychologique ») : 4 volets, chacun avec son niveau, une phrase concrète
+ *  et les faits sur lesquels on se base. Évaluations rapides des pratiques + fiches de match + sondage de la borne. */
+export type ProfileKey = "technique" | "jeu" | "physique" | "mental";
+export interface ProfileDomain {
+  key: ProfileKey;
+  title: string;
+  question: string;
+  value: number | null;
+  meaning: string | null;
+  facts: string[];
+}
+export interface MatchCriteriaRow {
+  date: string;
+  criteria: Record<string, number>;
+}
+
+const DOMAINS: { key: ProfileKey; title: string; question: string; practice: string | null; match: Record<string, string>; levels: [string, string, string, string, string] }[] = [
+  {
+    key: "technique",
+    title: "Technique",
+    question: "Le ballon dans ses pieds : contrôle, passes, dribble, des deux pieds",
+    practice: "Ball mastery",
+    match: { controle: "contrôle", passe: "passes", dribble: "dribble" },
+    levels: [
+      "Le ballon lui échappe encore souvent : on travaille le contrôle de base, des deux pieds, à chaque pratique.",
+      "Elle garde le ballon quand elle a le temps, mais le perd dès qu'il y a de la pression ou de la vitesse.",
+      "Elle contrôle et passe correctement. La prochaine marche : le faire tête levée et avec son pied le plus faible.",
+      "Elle est à l'aise avec le ballon des deux pieds et ose dribbler. On vise maintenant la vitesse d'exécution.",
+      "Le ballon est son ami : contrôle propre, dribble sous pression, des deux pieds. Elle sert d'exemple aux autres."
+    ]
+  },
+  {
+    key: "jeu",
+    title: "Compréhension du jeu",
+    question: "Savoir où se placer, quoi faire du ballon et appliquer ce qu'on travaille",
+    practice: "Prestation",
+    match: { decision: "décisions", poste: "rôle au poste", demarquage: "démarquage", placement: "placement", transition: "repli et pressing", lecture: "lecture du jeu" },
+    levels: [
+      "Elle suit encore le ballon sans savoir où se placer : on l'aide avec des repères simples à chaque exercice.",
+      "Elle comprend les consignes mais a de la difficulté à les appliquer en situation de jeu.",
+      "Elle applique les thèmes travaillés dans les exercices ; en jeu, ses choix arrivent encore parfois en retard.",
+      "Elle se place bien et fait souvent le bon choix (passer, conduire, tirer). On travaille la prise d'information avant de recevoir.",
+      "Elle lit le jeu avant les autres : elle anticipe, se démarque et fait jouer son équipe."
+    ]
+  },
+  {
+    key: "physique",
+    title: "Physique",
+    question: "Vitesse, endurance et engagement dans les duels",
+    practice: null,
+    match: { vitesse: "vitesse", endurance: "endurance", duels: "duels" },
+    levels: [
+      "Elle manque encore d'énergie dans l'effort : on la pousse à rester active jusqu'à la fin des exercices.",
+      "Elle a de bons moments, mais son intensité baisse vite et elle hésite dans les duels.",
+      "Elle tient l'effort et va au contact ; la vitesse et l'explosivité restent à développer.",
+      "Rapide et engagée, elle garde son intensité presque tout le match.",
+      "Un vrai moteur : vitesse, endurance et duels gagnés du début à la fin."
+    ]
+  },
+  {
+    key: "mental",
+    title: "Mental et attitude",
+    question: "Écoute, effort, confiance, réaction après une erreur et esprit d'équipe",
+    practice: "Attitude",
+    match: { communication: "communication", attitude: "attitude" },
+    levels: [
+      "Elle a du mal à rester concentrée ou à accepter l'erreur : on l'accompagne avec patience et des objectifs simples.",
+      "Bonne volonté, mais l'écoute et la concentration varient d'une pratique à l'autre.",
+      "Elle écoute, fait les efforts demandés et respecte ses coéquipières. On veut la voir prendre plus de place.",
+      "Attitude exemplaire : à l'écoute, elle se relève vite après une erreur et encourage les autres.",
+      "Une leader positive : elle donne l'exemple, parle sur le terrain et tire le groupe vers le haut."
+    ]
+  }
+];
+
+const n1 = (v: number) => String(Math.round(v * 10) / 10).replace(".", ",");
+const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
+
+export function profileDomains(input: {
+  summary: BulletinSummary;
+  matches: MatchCriteriaRow[];
+  theme?: { asked: number; correct: number };
+}): ProfileDomain[] {
+  const { summary } = input;
+  return DOMAINS.map((d) => {
+    const facts: string[] = [];
+    let sum = 0;
+    let weight = 0;
+    if (d.practice) {
+      const c = summary.criteria.find((x) => x.key === d.practice);
+      if (c && c.value !== null && c.count) {
+        sum += c.value * c.count;
+        weight += c.count;
+        facts.push(`${c.label} en pratique : ${n1(c.value)} sur 5 (${plural(c.count, "évaluation")})`);
+      }
+    }
+    const keys = Object.keys(d.match);
+    const rated = input.matches.filter((m) => keys.some((k) => typeof m.criteria?.[k] === "number"));
+    if (rated.length) {
+      const parts: string[] = [];
+      for (const k of keys) {
+        const vals = rated.map((m) => m.criteria[k]).filter((v): v is number => typeof v === "number" && v >= 1 && v <= 5);
+        if (!vals.length) continue;
+        const a = vals.reduce((x, y) => x + y, 0) / vals.length;
+        sum += a * vals.length;
+        weight += vals.length;
+        parts.push(`${d.match[k]} ${n1(a)}`);
+      }
+      if (parts.length) facts.push(`En match (${plural(rated.length, "fiche")}) : ${parts.join(" · ")} sur 5`);
+    }
+    if (d.key === "jeu" && input.theme && input.theme.asked > 0) {
+      facts.push(`A reconnu le thème de la semaine ${input.theme.correct} fois sur ${input.theme.asked} au sondage de fin de pratique`);
+    }
+    if (d.key === "mental") {
+      const fun = summary.wellbeing.find((w) => w.key === "practice_rating");
+      if (fun && fun.value !== null) facts.push(`Plaisir qu'elle dit avoir aux pratiques : ${n1(fun.value)} sur 10 (${plural(fun.count, "réponse")})`);
+      const conf = summary.wellbeing.find((w) => w.key === "confidence");
+      if (conf && conf.value !== null) facts.push(`Confiance avec le ballon : ${n1(conf.value)} sur 10 (${plural(conf.count, "réponse")})`);
+      if (summary.leadership.times) facts.push(`Capitaine ${summary.leadership.times} fois${summary.leadership.value !== null ? `, leadership ${n1(summary.leadership.value)} sur 5` : ""}`);
+    }
+    const value = weight ? Math.round((sum / weight) * 10) / 10 : null;
+    const lvl = levelOf(value);
+    const meaning = lvl ? d.levels[lvl.value - 1] : null;
+    if (value === null) facts.push(d.key === "physique" ? "Pas encore évalué en match : ce volet sera observé d'ici la fin de la saison." : "Pas encore assez d'observations.");
+    return { key: d.key, title: d.title, question: d.question, value, meaning, facts };
+  });
+}

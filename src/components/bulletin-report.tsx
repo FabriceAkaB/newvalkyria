@@ -146,6 +146,32 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
         <div><strong>{s.coaches}</strong><span>éducateur{s.coaches > 1 ? "s" : ""}</span></div>
       </section>
 
+      {data.profile?.length ? (
+        <section className="nvb-sec">
+          <div className="nvb-sec-head">
+            <h3 className="nvb-h">Où en est {player.firstName || "votre fille"} aujourd&apos;hui</h3>
+          </div>
+          <p className="nvb-small">Les 4 volets du joueur complet, d&apos;après les évaluations de ses éducatrices aux pratiques et aux matchs et ses propres réponses au sondage. {player.firstName || "Elle"} est comparée seulement à elle-même, jamais aux autres filles.</p>
+          <div className="nvb-profile">
+            {data.profile.map((d) => {
+              const l = levelOf(d.value);
+              return (
+                <div key={d.key} className="nvb-pcard" style={{ borderTopColor: l?.color ?? "#c8c2d4" }}>
+                  <div className="nvb-pcard-top">
+                    <h4 className="nvb-plan-h">{d.title}</h4>
+                    <span className="nvb-pill" style={{ background: l?.color ?? "#8a8496" }}>{l ? l.label : "À venir"}</span>
+                  </div>
+                  <p className="nvb-small">{d.question}</p>
+                  <Meter value={d.value} min={1} max={5} scaleOf={(v) => v} />
+                  {d.meaning ? <p className="nvb-pmeaning">{d.meaning}</p> : null}
+                  <ul className="nvb-pfacts">{d.facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
+
       <section className="nvb-sec">
         <div className="nvb-sec-head">
           <h3 className="nvb-h">Sur le terrain</h3>
@@ -293,6 +319,17 @@ function BulletinBody({ data, periodHref, feedback }: { data: BulletinReportData
           </section>
         );
       })}
+
+      {range.period === "mi-saison" ? (
+        <section className="nvb-sec nvb-lab">
+          <h3 className="nvb-h">Pour l&apos;accompagner à la maison</h3>
+          <p>
+            Au retour des vacances des Fêtes, des routines à faire à la maison et d&apos;autres outils seront proposés dans l&apos;espace{" "}
+            <strong>Valkyria Lab</strong> de votre espace famille, pour que vous puissiez accompagner {player.firstName || "votre fille"} au mieux
+            sur ses points à travailler jusqu&apos;à la fin de la saison.
+          </p>
+        </section>
+      ) : null}
 
       {data.notes.length ? (
         <section className="nvb-sec">

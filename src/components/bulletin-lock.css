@@ -16,3 +16,14 @@
 .nvb-plan-h { margin: 0; font-size: 0.95rem; font-weight: 700; }
 .nvb-plan-work { border-left: 3px solid #d97706; }
 .nvb-plan-power { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: rgba(138, 92, 208, 0.12); font-size: 0.95rem; line-height: 1.5; }
+
+/* Où en est-elle : 4 volets (JP, 15 déc. 2026). */
+.nvb-profile { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+.nvb-pcard { border: 1px solid var(--nvb-line); border-top: 4px solid; border-radius: 14px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; background: #fff; }
+.nvb-pcard-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.nvb-pill { color: #fff; font-size: 0.78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.nvb-pmeaning { margin: 0; font-size: 0.95rem; line-height: 1.5; font-weight: 500; }
+.nvb-pfacts { margin: 0; padding-left: 16px; display: grid; gap: 3px; font-size: 0.85rem; color: var(--nvb-muted); }
+.nvb-lab p { margin: 6px 0 0; line-height: 1.55; }
+@media (max-width: 640px) { .nvb-profile { grid-template-columns: minmax(0, 1fr); } }
+@media print { .nvb-pcard { break-inside: avoid; } }

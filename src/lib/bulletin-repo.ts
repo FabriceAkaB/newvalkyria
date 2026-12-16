@@ -1,4 +1,4 @@
-import { bulletinReadiness, checkFamilyComment, currentPeriod, familyPeriod, isReleased, periodRange, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange } from "@/lib/bulletin-report";
+import { bulletinReadiness, checkFamilyComment, currentPeriod, familyPeriod, isReleased, periodRange, profileDomains, seasonDates, summarize, type BulletinPeriod, type BulletinSummary, type PeriodRange, type ProfileDomain } from "@/lib/bulletin-report";
 import { getPlayerAttendanceHistory, getPlayerEvaluations, getPlayerObjectives } from "@/lib/coach-portal-repo";
 import type { BulletinMatch } from "@/lib/match-game";
 import { getPlayerMatches } from "@/lib/match-game-repo";
@@ -31,6 +31,8 @@ export interface BulletinReportData {
   matches: BulletinMatch[];
   /** Pour qui le bulletin a été préparé : la famille voit en plus le sondage court (P4.8.11). */
   audience: "equipe" | "parent";
+  /** Où en est-elle : technique, compréhension du jeu, physique, mental (JP, 15 déc. 2026). */
+  profile: ProfileDomain[];
 }
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
@@ -72,6 +74,18 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
   const matches = (await getPlayerMatches(registrationId, range.from, range.to).catch(() => [])).map((m) =>
     opts.audience === "parent" ? { ...m, coaches: m.coaches.map((c) => ({ ...c, comment: null })) } : m
   );
+  const [{ data: matchEvals }, { data: themeRows }] = await Promise.all([
+    db().from("match_player_evaluations").select("criteria, activity:coach_activities(activity_date)").eq("registration_id", registrationId),
+    db().from("activity_player_attendance").select("theme_correct, activity:coach_activities(activity_date)").eq("registration_id", registrationId).not("theme_correct", "is", null)
+  ]);
+  const themeIn = ((themeRows ?? []) as any[]).filter((r) => inRange(day(r.activity?.activity_date)));
+  const profile = profileDomains({
+    summary,
+    matches: ((matchEvals ?? []) as any[])
+      .map((m) => ({ date: day(m.activity?.activity_date), criteria: (m.criteria ?? {}) as Record<string, number> }))
+      .filter((m) => inRange(m.date)),
+    theme: { asked: themeIn.length, correct: themeIn.filter((r) => r.theme_correct === true).length }
+  });
   const readiness = bulletinReadiness(summary.evaluated, summary.attendance.present);
   // Bulletin retenu par JP : fermé aux familles même après sa date (les comptes de test le voient quand même).
   const held = opts.audience === "parent" && (await isBulletinHeld(registrationId, period).catch(() => false));
@@ -97,6 +111,7 @@ export async function getBulletinReport(registrationId: string, opts: { period?:
     released: (isReleased(range, opts.audience, readiness.ready) && !held) || (!!opts.earlyAccess && readiness.ready),
     readiness,
     matches,
+    profile,
     audience: opts.audience,
     notes:
       opts.audience === "parent"
@@ -117,6 +132,7 @@ export function hideUnreleased(d: BulletinReportData): BulletinReportData {
     objectives: [],
     familyComments: [],
     matches: [],
+    profile: [],
     notes: [],
     readiness: bulletinReadiness(0)
   };

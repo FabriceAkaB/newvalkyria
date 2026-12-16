@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bulletinKey, bulletinReadiness, familyPeriod, parseFamilyComment, shownWellbeing, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins } from "@/lib/bulletin-report";
+import { bulletinKey, bulletinReadiness, familyPeriod, profileDomains, summarize, parseFamilyComment, shownWellbeing, isHeldForFamily, parseConfirmedBulletins, parseHeldBulletins } from "@/lib/bulletin-report";
 
 describe("bulletins retenus par JP et confirmés un par un", () => {
   it("lit la liste des périodes retenues, rien d'autre", () => {
@@ -34,5 +34,21 @@ describe("bulletins retenus par JP et confirmés un par un", () => {
     const t = "Elle progresse.\n\nPour la 2e partie de la saison, nous attendons de Sofia :\nÀ travailler\n• Sa force.\n• Parler.\nÀ continuer\n• A.\n• B.\n• C.\n\nSon super pouvoir : sa force. Vraiment.";
     expect(parseFamilyComment(t)).toEqual({ intro: "Elle progresse.", work: ["Sa force.", "Parler."], keep: ["A.", "B.", "C."], superpower: "sa force. Vraiment." });
     expect(parseFamilyComment("Juste un mot.")).toEqual({ intro: "Juste un mot.", work: [], keep: [], superpower: null });
+  });
+  it("où en est-elle : 4 volets, pratiques et matchs ensemble, physique à venir sans match", () => {
+    const summary = summarize({
+      evaluations: [1, 2, 3, 4].map((i) => ({ date: `2026-10-0${i}`, coachId: "c", ratings: { "Ball mastery": 4, Prestation: 3, Attitude: 5 } })),
+      attendance: [{ date: "2026-10-01", status: "present", practice_rating: 9 }],
+      captaincies: [],
+      from: "2026-09-01",
+      to: "2026-12-15"
+    });
+    const p = profileDomains({ summary, matches: [], theme: { asked: 4, correct: 3 } });
+    expect(p.map((d) => d.key)).toEqual(["technique", "jeu", "physique", "mental"]);
+    expect(p[0].value).toBe(4);
+    expect(p[2].value).toBeNull();
+    expect(p[1].facts.at(-1)).toContain("3 fois sur 4");
+    const withMatch = profileDomains({ summary, matches: [{ date: "2026-10-05", criteria: { vitesse: 2, endurance: 4, duels: 3 } }] });
+    expect(withMatch[2].value).toBe(3);
   });
 });
