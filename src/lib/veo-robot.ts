@@ -141,5 +141,5 @@ export async function importVeoLinks(inputs: string[]): Promise<VeoImportResult[
       out.push({ title: slug, date: "", outcome: "erreur", reason: "Veo ne montre pas cet enregistrement (lien privé : enregistre le compte Veo dans l'admin)." });
     }
   }
-  return [...out, ...(await importVeoRecordings(list))];
+  return [...out, ...(await importVeoRecordings(list, { anyTitle: true }))];
 }

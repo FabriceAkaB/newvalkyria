@@ -149,7 +149,7 @@ export interface VeoImportResult {
 
 /** Range les enregistrements Veo « Newval » : match → familles de l'équipe, pratique → éducateurs. Un enregistrement
  *  déjà connu garde sa place ; seuls ses temps forts, périodes et liens sont remis à jour (Veo en ajoute après coup). */
-export async function importVeoRecordings(recs: VeoRecording[], opts: { dryRun?: boolean } = {}): Promise<VeoImportResult[]> {
+export async function importVeoRecordings(recs: VeoRecording[], opts: { dryRun?: boolean; anyTitle?: boolean } = {}): Promise<VeoImportResult[]> {
   const { data: existing } = await db().from("match_videos").select("id, veo_slug, title, status").eq("club_id", CLUB_ID).not("veo_slug", "is", null);
   const known = new Map(((existing ?? []) as any[]).map((r) => [String(r.veo_slug), r]));
   const out: VeoImportResult[] = [];
@@ -159,7 +159,8 @@ export async function importVeoRecordings(recs: VeoRecording[], opts: { dryRun?:
     const titled = isPracticeRecording(r.title) ? dateFromTitle(r.title) : null;
     const date = titled ?? parts.date;
     const startMin = titled ? null : parts.startMin;
-    if (!isNewvalRecording(r.title)) {
+    // Un lien collé par JP est rangé même sans « Newval » dans le titre (JP, 15 déc. 2026), jamais un match de garçons.
+    if (!isNewvalRecording(r.title) && !(opts.anyTitle && !/gar[cç]on/i.test(String(r.title ?? "")))) {
       out.push({ title: r.title, date, outcome: "ignoree", reason: "Le titre ne commence pas par « Newval »." });
       continue;
     }
