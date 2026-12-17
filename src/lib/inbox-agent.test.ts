@@ -184,3 +184,12 @@ describe("adresses de l'équipe", () => {
     expect(isTeamAddress("parent@gmail.com")).toBe(false);
   });
 });
+
+describe("marquer lu après une réponse", () => {
+  it("Message-ID sans chevrons pour la recherche Gmail", async () => {
+    const { bareMessageId } = await import("@/lib/inbox-mark-read");
+    expect(bareMessageId(" <CAE_jh1+x@mail.gmail.com> ")).toBe("CAE_jh1+x@mail.gmail.com");
+    expect(bareMessageId("abc@x")).toBe("abc@x");
+    expect(bareMessageId(null)).toBe("");
+  });
+});

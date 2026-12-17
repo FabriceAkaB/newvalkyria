@@ -57,4 +57,5 @@ Page `/admin/communications/courriels` (onglet « Courriels à répondre » de M
 5. **Mode assistant par défaut** : tout brouillon attend « Approuver et envoyer » (JP ; la gérante n'envoie pas une réponse de la route JP). Interrupteur « Envoi automatique » (`app_settings` « agent_courriels ») : seules les réponses d'information vérifiées partent, de 8 h à 20 h, dans le même fil (`Re:` + In-Reply-To / References), Christine en copie pour les partenaires.
    - Chaque envoi : `outreach_log` (campagne `courriels-agent`), `audit_log`, tâche `courriel:<Message-ID>` cochée.
    - Texte des courriels effacé après 120 jours (Loi 25).
+   - Après chaque envoi réussi, le courriel d'origine (et les plus anciens du même fil) passe à « lu » dans Gmail, INBOX et Tous les messages : `markRepliedAsRead(messageId | messageId[])` de `src/lib/inbox-mark-read.ts` (jamais pour un brouillon). **Toute réponse envoyée à la main dans un fil (test `tmp-*`) l'appelle aussi** avec le Message-ID du courriel reçu.
 6. À faire ensuite : mesurer les heures sauvées (P8.5.02), politique d'annulation écrite par JP dans la base.

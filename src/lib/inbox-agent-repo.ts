@@ -44,6 +44,7 @@ import {
   type WriterOutput
 } from "@/lib/inbox-agent";
 import { getMailConfig } from "@/lib/mail-config";
+import { markRepliedAsRead } from "@/lib/inbox-mark-read";
 import { logOutreach } from "@/lib/outreach";
 import { exactEmail } from "@/lib/parent-password";
 import { getResendClient } from "@/lib/resend";
@@ -653,6 +654,21 @@ async function sendRow(row: InboxRow, body: string, subject: string, by: string)
   await logOutreach({ parentEmail: row.from_email, parentName: row.sender?.parentName ?? row.from_name, playerName: girls.join(", ") || null, campaign: "courriels-agent", subject, kind: "reponse", notes: `Réponse à « ${row.subject ?? ""} » (${by})` }).catch(() => null);
   await logAudit({ actorRole: "agent", actorLabel: by, action: "inbox_reply_sent", entityType: "inbox_messages", entityId: row.id, entityLabel: row.subject, after: { to: row.from_email, subject, category: row.category } }).catch(() => null);
   await syncMessageTask({ ...row, status: "envoye" });
+  await markThreadRead(row);
+}
+
+/** Après un envoi réussi : le courriel répondu (et les plus anciens du même fil que la réponse couvre) passe à « lu »
+ *  dans Gmail. Un échec ne défait pas l'envoi : il est noté sur la ligne. */
+async function markThreadRead(row: InboxRow): Promise<void> {
+  const ids = [row.message_id];
+  if (row.thread_id) {
+    const { data } = await db().from("inbox_messages").select("message_id").eq("club_id", CLUB_ID).eq("thread_id", row.thread_id).eq("status", "remplace");
+    for (const r of (data ?? []) as any[]) ids.push(r.message_id);
+  }
+  const res = await markRepliedAsRead(ids);
+  if (res.error || res.marked === 0) {
+    await db().from("inbox_messages").update({ error: `Réponse envoyée, mais pas marquée lue dans Gmail : ${res.error ?? "courriel introuvable"}`.slice(0, 500) }).eq("id", row.id);
+  }
 }
 
 /** Le clic de JP (ou de la gérante pour une réponse d'information) : envoie le brouillon, corrigé ou non. L'argent, les
