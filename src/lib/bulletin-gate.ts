@@ -164,7 +164,9 @@ export function meetingTask(input: { period: string; girls: string[]; parentName
   };
 }
 
-/** Parrainage d'été (JP, 16 déc. 2026) : un « Oui » au sondage = une tâche de JP pour envoyer le lien de parrainage. */
+/** Parrainage d'été (JP, 16 déc. 2026) : un « Oui » au sondage = une tâche de JP pour envoyer le lien de parrainage.
+ *  Pas avant l'ouverture des inscriptions de l'été (février 2027) : avant, la famille ne peut rien acheter. */
+export const SUMMER_SALES_OPEN = "2027-02-01";
 export const referralRef = (email: string) => `parrainage-ete:${email.trim().toLowerCase()}`;
 export function referralTask(input: { girls: string[]; parentName: string | null; email: string; today: string }) {
   const girls = input.girls.length ? input.girls.join(" et ") : "sa fille";
@@ -177,6 +179,6 @@ export function referralTask(input: { girls: string[]; parentName: string | null
       "Offre (docs/strategie/offre-parrainage-ete-2027.md) : 1re personne inscrite = 25 % pour elle et 25 % sur la saison d'été de cette famille ; 2e personne = 25 % pour elle et 25 % sur la prochaine inscription de cette famille (crédit plafonné à 150 $). Maximum 2.",
       "À faire : lui envoyer son lien de parrainage et noter le contact dans Relances."
     ].join("\n"),
-    due: meetingDue(input.today)
+    due: [meetingDue(input.today), SUMMER_SALES_OPEN].sort()[1]
   };
 }

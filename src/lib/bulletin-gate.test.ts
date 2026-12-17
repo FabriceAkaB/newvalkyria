@@ -91,7 +91,8 @@ describe("sondage du bulletin, version du 16 déc. 2026", () => {
   it("un oui au parrainage d'été donne une tâche par parent", () => {
     const t = referralTask({ girls: ["Léa Roy"], parentName: "Anne", email: "Anne@X.ca ", today: "2026-12-16" });
     expect(t.ref).toBe("parrainage-ete:anne@x.ca");
-    expect(t.due).toBe("2027-01-05");
+    expect(t.due).toBe("2027-02-01"); // pas avant l'ouverture des inscriptions de l'été
+    expect(referralTask({ girls: [], parentName: null, email: "a@b.ca", today: "2027-03-10" }).due > "2027-03-10").toBe(true);
     expect(t.details).toMatch(/150 \$/);
   });
 });
