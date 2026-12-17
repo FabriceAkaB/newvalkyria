@@ -2,7 +2,7 @@
 
 import { Check, Copy, ExternalLink, Lock, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { SurveyQuestion } from "@/lib/surveys-repo";
 
@@ -35,7 +35,32 @@ export function BulletinGateSurvey({
   const [a, setA] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const set = (id: string, v: unknown) => setA((cur) => ({ ...cur, [id]: v }));
+  // Brouillon gardé sur l'appareil (JP, 16 déc. 2026 : une maman a perdu ses réponses quand la page a planté après une
+  // mise à jour du site) : chaque réponse est gardée et revient si la page se recharge ; effacé une fois envoyé.
+  const draftKey = `nv-bulletin-sondage:${period}`;
+  const loaded = useRef(false);
+  useEffect(() => {
+    if (loaded.current) return;
+    loaded.current = true;
+    try {
+      const raw = window.localStorage.getItem(draftKey);
+      const saved = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- brouillon lu une seule fois sur l'appareil
+      if (saved && typeof saved === "object") setA((cur) => ({ ...saved, ...cur }));
+    } catch {
+      /* navigation privée ou brouillon illisible : on repart de zéro */
+    }
+  }, [draftKey]);
+  const set = (id: string, v: unknown) =>
+    setA((cur) => {
+      const next = { ...cur, [id]: v };
+      try {
+        window.localStorage.setItem(draftKey, JSON.stringify(next));
+      } catch {
+        /* stockage plein ou interdit : la réponse reste à l'écran */
+      }
+      return next;
+    });
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,6 +75,11 @@ export function BulletinGateSurvey({
     if (!res?.ok) {
       setBusy(false);
       return setError(json?.error ?? "Pas envoyé : vérifiez votre connexion et réessayez.");
+    }
+    try {
+      window.localStorage.removeItem(draftKey);
+    } catch {
+      /* rien à effacer */
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
     router.refresh();
