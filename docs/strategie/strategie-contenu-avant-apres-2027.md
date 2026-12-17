@@ -12,6 +12,9 @@ le tournage en pièces (`docs/marketing/hormozi/01-750-pubs-un-seul-tournage.md`
 > reste). Les objectifs d'abonnés comptent un an à partir de la première publication : **au 4 janv. 2028**. Les dates
 > ci-dessous qui précèdent le 4 janv. sont remplacées par ce paragraphe.
 
+> **Complété le 17 déc. 2026** par `docs/strategie/plan-contenu-terrain-vache-mauve-2027.md` : vache mauve, avant-après aux
+> 6 semaines, micro sur les éducatrices, pratique de la semaine découpée en reels, solo séance 1 contre 8, organique + payant.
+
 **Objectif sur 1 an (au 4 janv. 2028, un an après la première publication) :** être LA référence du soccer féminin au Québec, avec 10 000 abonnés Instagram,
 5 000 abonnés Facebook et 1 000 abonnés YouTube. Objectif d'affaires immédiat (contrainte n°1 jusqu'au 28 févr. 2027) : les
 prospects de l'été 2027.
