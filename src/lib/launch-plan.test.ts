@@ -212,3 +212,15 @@ describe("la route garde tout ce que la fiche enregistre", () => {
     expect(normalizeInputs(parsed)).toEqual({ ...rest, decision: null, actuals: null });
   });
 });
+
+describe("les familles en veulent : places déjà promises par les sondages (16 déc. 2026)", () => {
+  it("vert dès que les sûres couvrent le seuil, jaune si seulement avec les probables", () => {
+    const s = scenario({});
+    const need = s.results.breakEvenCount!;
+    const green = answerSignals(s, need + 2, { sure: need, probable: 4 }).find((x) => x.key === "familles")!;
+    expect(green.tone).toBe("good");
+    expect(green.detail).toContain("déjà promise");
+    const yellow = answerSignals(s, need, { sure: Math.max(0, need - 2), probable: 4 }).find((x) => x.key === "familles")!;
+    expect(yellow.tone).toBe("warn");
+  });
+});

@@ -50,7 +50,8 @@ export default async function LaunchProjectPage({ searchParams }: { searchParams
     market: r.project.market ?? null,
     funding: r.project.funding ?? null,
     dropped: r.project.dropped ?? null,
-    interest: r.interest
+    interest: r.interest,
+    demand: r.demand
   }));
 
   // Les versions du même projet : la retenue d'abord, puis les autres, les plus récentes en premier.

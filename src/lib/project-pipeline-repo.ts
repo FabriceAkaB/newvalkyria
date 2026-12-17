@@ -1,6 +1,8 @@
 import { CLUB_ID } from "@/lib/club";
 import { listScenarios, type LaunchScenario } from "@/lib/launch-scenarios-repo";
 import { PROJECTS_2027, PROJECT_CHECKLIST_ID, projectOption, countInterest, evaluateProject, sortByDecision, type Interest, type Project, type ProjectEvaluation } from "@/lib/project-pipeline";
+import type { ProjectDemand, ReferralFamily } from "@/lib/return-intents";
+import { getDemandOverview, type DemandOverview } from "@/lib/return-intents-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Intérêt des familles : réponses du sondage d'intérêt (surveys de type « interet » qui contiennent les questions des
@@ -17,20 +19,26 @@ export interface ProjectRow {
   scenario: LaunchScenario | null;
   evaluation: ProjectEvaluation;
   scheduled: number;
+  /** Filles déjà rangées par les sondages (sûres, probables, sans réponse), par plage (JP, 16 déc. 2026). */
+  demand: ProjectDemand | null;
 }
 
 export interface ProjectBoard {
   rows: ProjectRow[];
   /** `checklist` = le sondage « Nos projets 2027 » (la liste à cocher commune) ; les autres sondent un seul projet. */
   surveys: { id: string; title: string; status: string; invited: number; responded: number; checklist: boolean }[];
+  referral: ReferralFamily[];
+  bulletin: DemandOverview["bulletin"] | null;
 }
 
 export async function getProjectBoard(): Promise<ProjectBoard> {
   const keys = new Set([...PROJECTS_2027.map((p) => p.key), PROJECT_CHECKLIST_ID]);
-  const [{ data: surveys }, scenarios, { data: tasks }] = await Promise.all([
+  const [{ data: surveys }, scenarios, { data: tasks }, demand] = await Promise.all([
     db().from("surveys").select("id, title, status, questions").eq("club_id", CLUB_ID).eq("kind", "interet").order("created_at", { ascending: false }),
     listScenarios(200),
-    db().from("team_tasks").select("ref").eq("club_id", CLUB_ID).like("ref", "projet:%").in("status", ["a_faire", "en_cours", "fait"])
+    db().from("team_tasks").select("ref").eq("club_id", CLUB_ID).like("ref", "projet:%").in("status", ["a_faire", "en_cours", "fait"]),
+    // Une lecture des cases qui échoue n'empêche pas la page : le calcul retombe sur l'intérêt du sondage seul.
+    getDemandOverview().catch(() => null)
   ]);
   const projectSurveys = ((surveys ?? []) as any[]).filter((s) => (s.questions ?? []).some((q: any) => keys.has(q.id)));
   const ids = projectSurveys.map((s) => s.id);
@@ -62,17 +70,36 @@ export async function getProjectBoard(): Promise<ProjectBoard> {
         if (who) names.push(`${who}${/^peut/i.test(String(a)) ? " (peut-être)" : ""}`);
       }
     }
-    const interest = countInterest(answers);
+    const d = demand?.projects.find((x) => x.key === project.key) ?? null;
+    const asked = d && d.girls.sure + d.girls.probable + d.girls.non > 0 ? d : null;
+    // Projet sondé ailleurs (bulletin, voyage) : ses familles rangées tiennent lieu de réponses.
+    const interest = answers.length || !asked ? countInterest(answers) : familiesInterest(asked);
     const scenario = scenarios.find((s) => s.projectKey === project.key) ?? null;
     const scheduled = ((tasks ?? []) as any[]).filter((t) => String(t.ref).startsWith(`projet:${project.key}:`)).length;
-    return { project, interest, interestedNames: names, scenario, evaluation: evaluateProject(interest, scenario), scheduled };
+    if (!names.length && asked) names.push(...asked.families.filter((f) => f.bucket === "sure" || f.bucket === "probable").map((f) => `${f.girls.map((g) => g.label).join(", ")}${f.bucket === "probable" ? " (probable)" : ""}`));
+    return { project, interest, interestedNames: names, scenario, evaluation: evaluateProject(interest, scenario, asked ? asked.girls : null), scheduled, demand: asked };
   });
 
   return {
+    referral: demand?.referral ?? [],
+    bulletin: demand?.bulletin ?? null,
     rows: sortByDecision(rows),
     surveys: projectSurveys.map((s) => {
       const inv = ((invites ?? []) as any[]).filter((i) => i.survey_id === s.id);
       return { id: s.id, title: s.title, status: s.status, invited: inv.length, responded: inv.filter((i) => i.responded_at).length, checklist: (s.questions ?? []).some((q: any) => q.id === PROJECT_CHECKLIST_ID) };
     })
   };
+}
+
+/** Réponses par famille tirées des cases : sûre = oui, probable = peut-être. */
+function familiesInterest(d: ProjectDemand): Interest {
+  const out: Interest = { yes: 0, maybe: 0, no: 0, answered: 0 };
+  for (const f of d.families) {
+    if (f.bucket === "sans-reponse") continue;
+    out.answered++;
+    if (f.bucket === "sure") out.yes++;
+    else if (f.bucket === "probable") out.maybe++;
+    else out.no++;
+  }
+  return out;
 }

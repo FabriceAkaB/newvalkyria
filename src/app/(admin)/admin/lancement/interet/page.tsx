@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { ProjectActions } from "@/components/project-actions";
+import { ProjectDemandCard, ReferralCard } from "@/components/project-demand";
 import { requireAdmin } from "@/lib/admin-auth";
 import { DECISION_LABEL, JP_HOUR_TARGET_CENTS, MAYBE_CONVERSION, YES_CONVERSION, type Decision } from "@/lib/project-pipeline";
 import { getProjectBoard } from "@/lib/project-pipeline-repo";
@@ -18,7 +19,16 @@ const pct = (x: number) => `${Math.round(x * 100)} %`;
  *  une heure de JP. La décision se prend dans la fiche (Lancer un projet). */
 export default async function ProjectsPage() {
   await requireAdmin({ roles: ["admin"] });
-  const [{ rows, surveys }, portrait] = await Promise.all([getProjectBoard(), getFamilyPortrait()]);
+  const [{ rows, surveys, referral, bulletin }, portrait] = await Promise.all([getProjectBoard(), getFamilyPortrait()]);
+  // Les projets qui ont déjà des filles rangées, le plus de places à compter d'abord ; les autres, pas encore sondés.
+  const live = rows.filter((r) => !r.project.dropped);
+  // L'été 2027 d'abord (contrainte n°1 jusqu'au 28 févr.), puis la réinscription, puis le reste.
+  const FIRST = ["valkyria-ete-2027", "saison-2027-2028", "camp-ete-2027"];
+  const rank = (k: string) => (FIRST.includes(k) ? FIRST.indexOf(k) : FIRST.length);
+  const ranked = live
+    .filter((r) => r.demand)
+    .sort((a, b) => rank(a.project.key) - rank(b.project.key) || b.demand!.expected - a.demand!.expected || b.demand!.girls.sure - a.demand!.girls.sure);
+  const unasked = live.filter((r) => !r.demand);
   const toLaunch = rows.filter((r) => r.evaluation.decision === "lancer");
   // Le sondage « Nos projets 2027 » (la liste à cocher commune), pas le plus récent : celui des tournois sonde un seul projet.
   const survey = surveys.find((s) => s.checklist) ?? surveys[0] ?? null;
@@ -54,6 +64,37 @@ export default async function ProjectsPage() {
             ) : null}
           </p>
         </header>
+
+        <section className="mda-card" id="demande">
+          <h2 className="mda-h2" style={{ marginTop: 0 }}>Clientes déjà là, projet par projet</h2>
+          <p className="mda-sub">
+            Chaque réponse des sondages range la fille dans une case. <strong>Sûre</strong> : réinscription « Oui », ou intérêt « Oui » avec une plage (ou une date) choisie ; pour l&apos;été, une plage choisie et « Oui » à la réinscription.{" "}
+            <strong>Probable</strong> : « Peut-être », ou intéressée sans plage choisie. <strong>Sans réponse</strong> : fille de la saison ou famille sondée qui n&apos;a pas encore répondu.
+            Une fille compte une seule fois par projet ; le revenu promis = les sûres × le prix. Ces chiffres nourrissent le verdict de chaque fiche.
+            {bulletin ? ` Sondage du bulletin : ${bulletin.responded} famille${bulletin.responded > 1 ? "s" : ""} sur ${bulletin.invited} ont répondu, les rappels partent le 18 et le 22 décembre.` : ""}
+          </p>
+          {ranked.length ? (
+            <div style={{ display: "grid", gap: 28 }}>
+              {ranked.map((r) => (
+                <div key={r.project.key} style={{ borderTop: "1px solid var(--adm-line)", paddingTop: 20 }}>
+                  <ProjectDemandCard d={r.demand!} />
+                  <p style={{ margin: "10px 0 0", fontSize: "0.8125rem" }}>
+                    {r.scenario ? <Link href={`/admin/lancement/projet?scenario=${r.scenario.id}`}>Ouvrir la fiche « {r.scenario.name} »</Link> : <Link href={`/admin/lancement/projet?projet=${r.project.key}`}>Chiffrer ce projet dans une fiche</Link>}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mda-muted" style={{ margin: 0 }}>Aucune réponse pour l&apos;instant.</p>
+          )}
+          {unasked.length ? (
+            <p className="mda-muted" style={{ margin: "20px 0 0", fontSize: "0.8125rem" }}>
+              Pas encore sondés : {unasked.map((r) => r.project.label).join(", ")}.
+            </p>
+          ) : null}
+        </section>
+
+        <ReferralCard list={referral} />
 
         <section className="mda-card" id="portrait">
           <h2 className="mda-h2" style={{ marginTop: 0 }}>Portrait des familles</h2>

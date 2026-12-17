@@ -8,7 +8,6 @@ import { FICHE_STEPS, STAGES, whoPays, type ProjectStage } from "@/lib/launch-pl
 import { getLaunchBoard, type BoardProject } from "@/lib/launch-project-repo";
 import { getLaunchAlerts, torontoToday, type LaunchScenario } from "@/lib/launch-scenarios-repo";
 import { scheduleInfo } from "@/lib/launch-schedule";
-import { probableSignups } from "@/lib/project-pipeline";
 
 export const metadata = { title: "Mes projets — Admin", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -180,13 +179,13 @@ export default async function LaunchHomePage() {
               </div>
             </div>
             <ul className="lh-list">
-              {board.ideas.map(({ project, interest }) => (
+              {board.ideas.map(({ project, interest, evaluation }) => (
                 <li key={project.key}>
                   <div style={{ minWidth: 0 }}>
                     <p className="lh-name">{project.label}</p>
                     <p className="lh-meta">
                       {project.when}
-                      {interest.answered ? ` · ${interest.yes} oui, ${interest.maybe} peut-être · ${probableSignups(interest)} inscrites probables` : " · pas encore de réponse"}
+                      {interest.answered ? ` · ${interest.yes} oui, ${interest.maybe} peut-être · ${evaluation.probable} inscrites probables` : " · pas encore de réponse"}
                     </p>
                   </div>
                   <Link className="admin-btn-ghost lh-btn" href={`/admin/lancement/projet?projet=${encodeURIComponent(project.key)}`}>

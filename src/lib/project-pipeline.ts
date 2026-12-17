@@ -49,7 +49,10 @@ export const PROJECTS_2027: Project[] = [
   { key: "ontario-automne-2027", label: "Tournée de tournois en Ontario", when: "automne 2027", start: null, funding: "Hors Québec : rarement admissible aux subventions. Commanditaire présentateur, levées de fonds, part des parents annoncée tôt." },
   { key: "tournoi-av-ontario", label: "Tournoi Game Awareness avec l'équipe avancée", when: "Mississauga, 2027 (sondage à part des équipes 2015 AV et 2016-2017 AV)", start: null, segment: "Équipe avancée", ownSurvey: true, market: "Inscription par équipe, taxes incluses : 9 contre 9 de 757 $ à 1 100 $, 7 contre 7 de 616 $ à 894 $ selon le tournoi (Family Day Cup 14-15 févr., Easter Cup 29 mars, Youth World Cup 3-4 juill., Youth Gold Cup 4 sept., Thanksgiving Cup 11 oct.). Hôtel et transport en plus.", funding: "Hors Québec : rarement admissible aux subventions. Commanditaire présentateur, levées de fonds, part des parents annoncée tôt." },
   { key: "prep-sport-etudes", label: "Programme préparatoire au Sport-Études", when: "pour les tests de l'automne 2027, entrée au secondaire en 2028", start: null, segment: "Entrée en 6e en 2027" },
-  { key: "saison-2027-2028", label: "Continuer avec New Valkyria la saison prochaine", when: "automne-hiver 2027-2028", start: "2027-09-07", existing: true }
+  { key: "saison-2027-2028", label: "Continuer avec New Valkyria la saison prochaine", when: "automne-hiver 2027-2028", start: "2027-09-07", existing: true },
+  // Sondés dans le sondage qui ouvre le bulletin (plage d'été, JP 16 déc. 2026) et dans les sondages du voyage : hors de la liste à cocher.
+  { key: "valkyria-ete-2027", label: "Valkyria Été (une pratique par semaine)", when: "été 2027 : lundi soir à Rosemère, mardi soir à Saint-Jérôme ou dimanche matin à Rosemère", start: null, ownSurvey: true, market: "Grille d'offres (brouillon) : 595 $, 549 $ pour les réinscriptions avant le 31 mars ; environ 100 places au total." },
+  { key: "voyage-2028", label: "Voyage international 2028", when: "relâche, mai ou vacances de la construction 2028 (sondages à part)", start: null, ownSurvey: true, funding: "Payé par les parents ; financement et levées de fonds dès mars 2027, comité de parents." }
 ];
 
 export const INTEREST_OPTIONS = ["Oui, très intéressée", "Peut-être", "Non"] as const;
@@ -86,6 +89,18 @@ export function probableSignups(i: Interest, capacity?: number): number {
   return capacity && capacity > 0 ? Math.min(n, capacity) : n;
 }
 
+/** Filles déjà rangées par les sondages (JP, 16 déc. 2026) : une sûre compte entière, une probable pour moitié. */
+export interface DemandCount {
+  sure: number;
+  probable: number;
+}
+
+/** Inscrites qu'on peut compter d'après les cases : remplace le calcul « moitié des oui » quand le projet a ses filles rangées. */
+export function demandSignups(d: DemandCount, capacity?: number): number {
+  const n = d.sure + Math.floor(d.probable * YES_CONVERSION + 1e-9);
+  return capacity && capacity > 0 ? Math.min(n, capacity) : n;
+}
+
 export type Decision = "lancer" | "a-risque" | "pas-assez" | "non" | "a-chiffrer" | "en-attente";
 
 export const DECISION_LABEL: Record<Decision, string> = {
@@ -113,8 +128,9 @@ export interface ProjectEvaluation {
 
 const money = (c: number) => `${Math.round(c / 100).toLocaleString("fr-CA")} $`;
 
-export function evaluateProject(interest: Interest, scenario: { inputs: LaunchInputs; results: LaunchResults } | null): ProjectEvaluation {
-  const probable0 = probableSignups(interest);
+export function evaluateProject(interest: Interest, scenario: { inputs: LaunchInputs; results: LaunchResults } | null, demand?: DemandCount | null): ProjectEvaluation {
+  const signups = (capacity?: number) => (demand && demand.sure + demand.probable > 0 ? demandSignups(demand, capacity) : probableSignups(interest, capacity));
+  const probable0 = signups();
   if (!scenario || !scenario.results.ready) {
     const who = interest.yes + interest.maybe;
     return {
@@ -130,7 +146,7 @@ export function evaluateProject(interest: Interest, scenario: { inputs: LaunchIn
     };
   }
   const { inputs, results } = scenario;
-  const probable = probableSignups(interest, inputs.capacity);
+  const probable = signups(inputs.capacity);
   // Le financement accordé ou reçu est un revenu fixe de plus, déjà dans le verdict du calculateur ; l'espéré se montre à part.
   const profit = probable * results.contributionCents - results.fixedCents + results.grantCents;
   const perHour = inputs.jpHours > 0 ? Math.round(profit / inputs.jpHours) : null;

@@ -252,7 +252,7 @@ export interface Signal {
 }
 
 /** Les 4 voyants de la réponse. `probable` = inscrites probables d'après le sondage (null = pas relié). */
-export function answerSignals(s: Pick<PlanScenario, "inputs" | "results">, probable: number | null): Signal[] {
+export function answerSignals(s: Pick<PlanScenario, "inputs" | "results">, probable: number | null, demand: { sure: number; probable: number } | null = null): Signal[] {
   const i = s.inputs;
   const r = s.results;
   const out: Signal[] = [];
@@ -269,6 +269,15 @@ export function answerSignals(s: Pick<PlanScenario, "inputs" | "results">, proba
   const haveWord = i.presales !== null ? "inscrites à ce jour" : "probables d'après le sondage";
   if (need === null || have === null) {
     out.push({ key: "familles", label: "Les familles en veulent", tone: "unknown", detail: have === null ? "Relie la fiche au sondage ou note les inscrites à ce jour." : "Le nombre nécessaire viendra avec le verdict." });
+  } else if (i.presales === null && demand) {
+    // Filles rangées par les sondages (JP, 16 déc. 2026) : les sûres sont des places déjà vendues d'avance.
+    const tone: SignalTone = demand.sure >= need ? "good" : have >= need ? "warn" : "bad";
+    out.push({
+      key: "familles",
+      label: "Les familles en veulent",
+      tone,
+      detail: `${demand.sure} place${demand.sure > 1 ? "s" : ""} déjà promise${demand.sure > 1 ? "s" : ""} et ${demand.probable} probable${demand.probable > 1 ? "s" : ""} (${have} à compter) pour ${need} nécessaires (ne rien perdre)`
+    });
   } else {
     const tone: SignalTone = have >= need ? "good" : have * 2 >= need ? "warn" : "bad";
     out.push({ key: "familles", label: "Les familles en veulent", tone, detail: `${have} ${haveWord} pour ${need} nécessaires (ne rien perdre)` });

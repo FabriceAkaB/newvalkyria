@@ -64,7 +64,9 @@ import {
 import { FICHE_STEPS, answerSignals, ficheSteps, launchPlan, nextAction, projectStage, stageLabel, whoPays, type PlanScenario } from "@/lib/launch-plan";
 import type { LaunchScenario } from "@/lib/launch-scenarios-repo";
 import { DAY_NAMES, DAY_SHORT, dayLabel, findConflicts, groupConflicts, hoursLabelOf, scenarioItems, scheduleInfo, scheduleSuggestion, type BusyItem, type ConflictGroup } from "@/lib/launch-schedule";
-import { probableSignups, type Interest } from "@/lib/project-pipeline";
+import { demandSignups, probableSignups, type Interest } from "@/lib/project-pipeline";
+import type { ProjectDemand } from "@/lib/return-intents";
+import { ProjectDemandCard } from "@/components/project-demand";
 
 /** La fiche d'un projet (Lancer un projet, JP 4 déc. 2026 : « nécessaire avant le lancement de n'importe quel projet,
  *  clair et concret, structuré »). Huit étapes, de l'idée à la décision, et à droite la réponse : bonne idée ou pas, ce
@@ -328,6 +330,8 @@ export interface FicheProject {
   funding: string | null;
   dropped: string | null;
   interest: Interest | null;
+  /** Filles déjà rangées par les sondages (sûres, probables, par plage) : nourrit le verdict (JP, 16 déc. 2026). */
+  demand: ProjectDemand | null;
 }
 
 interface Source {
@@ -447,10 +451,18 @@ export function LaunchProject({
     (source?.id ?? null) !== saved.sourceId;
   const projectKey = saved ? saved.projectKey : pendingProjectKey;
   const project = projectKey ? projects.find((p) => p.key === projectKey) ?? null : null;
-  const probable = project?.interest ? probableSignups(project.interest, inputs.capacity || undefined) : null;
+  const demand0 = project?.demand ?? null;
+  // Le prix tapé dans la fiche remplace celui de la grille (la réinscription garde le prix de chaque fille).
+  const demand =
+    demand0 && inputs.priceCents > 0 && demand0.key !== "saison-2027-2028"
+      ? { ...demand0, priceCents: inputs.priceCents, priceNote: "prix de cette fiche", promisedCents: demand0.girls.sure * inputs.priceCents, probableCents: demand0.girls.probable * inputs.priceCents }
+      : demand0;
+  // Filles rangées par les sondages : une sûre compte entière, une probable pour moitié ; sinon la moitié des « oui ».
+  const probable = demand ? demandSignups(demand.girls, inputs.capacity || undefined) : project?.interest ? probableSignups(project.interest, inputs.capacity || undefined) : null;
+  const promised = demand ? demand.girls.sure : null;
   const plan: PlanScenario = { id: saved?.id ?? "nouveau", name: form.name.trim(), inputs, results: r, checks: saved?.checks ?? {}, projectKey };
   const steps = ficheSteps(plan);
-  const signals = answerSignals(plan, probable);
+  const signals = answerSignals(plan, probable, demand ? { sure: demand.girls.sure, probable: demand.girls.probable } : null);
   const stage = projectStage(plan, today);
   const next = nextAction(plan, today);
   const planSteps = launchPlan(plan);
@@ -1619,7 +1631,7 @@ export function LaunchProject({
                     tone={r.marginCount !== null && r.marginCount <= inputs.capacity ? undefined : "bad"}
                   />
                 </div>
-                <FillGauge r={r} capacity={inputs.capacity} presales={inputs.presales} probable={probable} />
+                <FillGauge r={r} capacity={inputs.capacity} presales={inputs.presales} probable={probable} promised={promised} />
                 <details className="lc-details">
                   <summary>Le détail du calcul</summary>
                   <div className="mda-scroll" style={{ marginTop: 8 }}>
@@ -1689,7 +1701,7 @@ export function LaunchProject({
             {stepHead("familles", "Relie la fiche à la question du sondage aux familles, ou note les inscrites à ce jour.")}
             <div className="lc-fields" style={{ marginTop: 12 }}>
               <label className="lc-field" data-wide="">
-                <span className="lc-field-label">Question du sondage « Nos projets 2027 »</span>
+                <span className="lc-field-label">Projet sondé auprès des familles</span>
                 <select className="admin-input lc-select" value={projectKey ?? ""} onChange={(e) => link(e.target.value || null)} disabled={busy === "link"}>
                   <option value="">Pas relié au sondage</option>
                   {projects.map((p) => (
@@ -1703,7 +1715,17 @@ export function LaunchProject({
               <Field label="Inscrites à ce jour" value={form.presales} onChange={set("presales")} placeholder="—" inputMode="numeric" hint={source ? "Préventes du programme relié, comptées en direct" : "Vide tant que la vente n’est pas ouverte"} />
             </div>
             {project ? (
-              project.interest && project.interest.answered > 0 ? (
+              demand ? (
+                <div className="lc-preview" style={{ marginTop: 16 }}>
+                  <p className="mda-label" style={{ margin: "0 0 8px" }}>Clientes déjà là, d&apos;après les sondages</p>
+                  <ProjectDemandCard d={demand} heading={false} />
+                  <p className="lc-hint" style={{ margin: "10px 0 0" }}>
+                    À compter : <strong className="mda-tnum">{probable}</strong> (les {demand.girls.sure} sûres + la moitié des {demand.girls.probable} probables)
+                    {r.ready && r.breakEvenCount !== null ? ` pour ${r.breakEvenCount} nécessaires afin de ne rien perdre${r.marginCount !== null ? ` et ${r.marginCount} pour un GO` : ""}.` : "."}
+                    {r.ready && r.breakEvenCount !== null && demand.girls.sure >= r.breakEvenCount ? " Les sûres couvrent déjà le seuil." : ""}
+                  </p>
+                </div>
+              ) : project.interest && project.interest.answered > 0 ? (
                 <div className="lc-preview" style={{ marginTop: 16 }}>
                   <p className="mda-label" style={{ margin: 0 }}>Réponses des familles</p>
                   <p style={{ margin: "6px 0 0", fontSize: "0.95rem", color: "var(--adm-text)" }}>

@@ -193,7 +193,7 @@ export function SignalList({ signals }: { signals: Signal[] }) {
 
 /** Barre des places : zone de perte (sous le nombre pour ne rien perdre), zone de profit sous 50 %, zone de 50 % et plus ;
  *  repère du scénario pessimiste (70 %) et point des inscrites à ce jour (ou probables d'après le sondage). */
-export function FillGauge({ r, capacity, presales, probable }: { r: LaunchResults; capacity: number; presales: number | null; probable: number | null }) {
+export function FillGauge({ r, capacity, presales, probable, promised = null }: { r: LaunchResults; capacity: number; presales: number | null; probable: number | null; promised?: number | null }) {
   if (!r.ready || capacity <= 0) return null;
   const pos = (n: number) => Math.max(0, Math.min(100, (n / capacity) * 100));
   const be = r.breakEvenCount;
@@ -221,7 +221,7 @@ export function FillGauge({ r, capacity, presales, probable }: { r: LaunchResult
   }
   if (mc !== null && mc <= capacity) legend.push({ sw: "good", text: `50 % de marge et plus dès ${count(mc, "inscrite")}` });
   const dot = presales ?? probable;
-  const dotLabel = presales !== null ? `Inscrites à ce jour : ${presales}` : probable !== null ? `Probables d’après le sondage : ${probable}` : "";
+  const dotLabel = presales !== null ? `Inscrites à ce jour : ${presales}` : probable !== null ? (promised !== null ? `À compter d’après les sondages : ${probable}, dont ${promised} places déjà promises` : `Probables d’après le sondage : ${probable}`) : "";
 
   return (
     <div className="lc-gauge">

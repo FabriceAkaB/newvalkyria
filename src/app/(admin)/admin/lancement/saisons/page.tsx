@@ -321,7 +321,8 @@ function ComebackCard({ o }: { o: ReturnOverview }) {
         <div>
           <h2 className="mda-h2">Qui revient la saison prochaine</h2>
           <p className="mda-muted" style={{ margin: "2px 0 0" }}>
-            Réponse des familles à « Comptez-vous la réinscrire ? », posée dans le sondage qui ouvre le bulletin (toutes les familles y répondent). Prix de cette saison.
+            Réponse des familles à « Comptez-vous la réinscrire ? », posée dans le sondage qui ouvre le bulletin (toutes les familles y répondent). Prix de cette saison.{" "}
+            Chaque fille dans sa plage d&apos;été, les tournois, le voyage et le parrainage : <Link href="/admin/lancement/interet#demande">Clientes déjà là, projet par projet</Link>.
           </p>
         </div>
       </div>

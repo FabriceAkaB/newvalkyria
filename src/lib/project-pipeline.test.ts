@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeLaunch, normalizeInputs } from "@/lib/launch-calculator";
-import { agendaSteps, countInterest, evaluateProject, probableSignups, sortByDecision } from "@/lib/project-pipeline";
+import { agendaSteps, countInterest, demandSignups, evaluateProject, probableSignups, sortByDecision } from "@/lib/project-pipeline";
 
 const camp = (over: Record<string, unknown> = {}) => {
   const inputs = normalizeInputs({ priceCents: 30_000, capacity: 20, sessions: 5, hoursPerSession: 6, fieldMode: "contract", fieldContractCents: 60_000, coachCount: 2, coachHourlyCents: 2_000, jpHours: 20, ...over });
@@ -67,5 +67,19 @@ describe("projets à lancer", () => {
     const steps = agendaSteps("Camp des Fêtes", "2026-12-28", "2026-11-17");
     expect(steps.map((s) => s.due)).toEqual(["2026-11-17", "2026-11-17", "2026-12-14"]);
     expect(agendaSteps("Été", "2027-06-28", "2026-11-17").map((s) => s.due)).toEqual(["2027-04-29", "2027-05-14", "2027-06-14"]);
+  });
+});
+
+describe("verdict nourri par les filles rangées (sondages)", () => {
+  it("une sûre compte entière, une probable pour moitié, plafonné aux places", () => {
+    expect(demandSignups({ sure: 8, probable: 5 })).toBe(10);
+    expect(demandSignups({ sure: 8, probable: 5 }, 9)).toBe(9);
+    const s = camp();
+    const withDemand = evaluateProject({ yes: 2, maybe: 0, no: 0, answered: 2 }, s, { sure: 12, probable: 4 });
+    const without = evaluateProject({ yes: 2, maybe: 0, no: 0, answered: 2 }, s);
+    expect(withDemand.probable).toBe(14);
+    expect(without.probable).toBe(1);
+    // Aucune fille rangée : on retombe sur la moitié des oui.
+    expect(evaluateProject({ yes: 2, maybe: 0, no: 0, answered: 2 }, s, { sure: 0, probable: 0 }).probable).toBe(1);
   });
 });
