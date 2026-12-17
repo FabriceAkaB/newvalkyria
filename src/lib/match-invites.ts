@@ -128,6 +128,8 @@ export interface InviteContext {
   /** Matchs déjà joués contre nous (payés, passés). */
   played: number;
   lastPlayed: string | null;
+  /** Faux : le club est seulement noté au carnet, sans fiche (il la remplit en une minute avant de payer). */
+  registered?: boolean;
 }
 
 const MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -187,7 +189,7 @@ export function inviteMessage(kind: InviteMessageKind, ctx: InviteContext): { su
   const fmt = first.format ? `Format : ${first.format}. ` : "";
   const price = `${fmt}Prix : ${money(ctx.totalCents)}${two ? ` pour les ${ctx.slots.length} matchs` : ""}, payé en ligne${ctx.balanceCents ? ` (puis ${money(ctx.balanceCents)} le jour du match)` : ""}.`;
   const cta = two ? `Réserver mes ${ctx.slots.length} matchs` : "Réserver ce match";
-  const easy = "Votre équipe est déjà enregistrée et le match est coché : il ne reste qu'à payer, deux minutes.";
+  const easy = ctx.registered === false ? "Le match est déjà coché : décrivez votre équipe en une minute, puis payez en ligne." : "Votre équipe est déjà enregistrée et le match est coché : il ne reste qu'à payer, deux minutes.";
   const no = "Pas cette fois ? Répondez simplement « pas cette fois », sans problème : je vous garde en tête pour la prochaine date.";
   const minutes = ctx.slots.reduce((t, s) => {
     const [a, b] = [s.start, s.end].map((x) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3, 5)));

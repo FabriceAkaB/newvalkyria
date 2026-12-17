@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { InvitePanel, MonthCoverage } from "@/components/match-invite-panel";
+import { InvitePanel } from "@/components/match-invite-panel";
 import type { InviteRow } from "@/lib/match-invites";
 
 import { AdminTopbar } from "@/components/admin-topbar";
@@ -9,7 +9,7 @@ import { effectiveCategories, restrictionLabel, totalsFor, type SlotGender } fro
 import { formatMoney } from "@/lib/private-programs";
 import type { MatchBooking, MatchSlot, MatchSlotRequest, MatchTeamProfile } from "@/lib/match-slots-repo";
 import { NV_OPPONENT_PRESETS, placeName } from "@/lib/match-slots-core";
-import { gameLabel, type McsGame } from "@/lib/match-opponents";
+import { gameLabel, type ClubBookRow, type McsGame } from "@/lib/match-opponents";
 import type { MatchLinks } from "@/lib/match-links";
 
 type Slot = MatchSlot & { available: boolean };
@@ -90,7 +90,7 @@ function payload(d: Draft, only?: Set<keyof Draft>): Record<string, unknown> {
 
 const EMPTY_BULK: Draft = { format: "", opponent: "", categories: [], allowRequests: true, preferred: "", restrictionNote: "", notes: "", deposit: "", balance: "", location: "", field: "" };
 
-export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; bookings: Booking[]; profiles: MatchTeamProfile[]; requests: (MatchSlotRequest & { slot: MatchSlot; profile: MatchTeamProfile })[]; links: Record<string, MatchLinks>; away?: McsGame[]; invites?: Record<string, InviteRow[]> }; origin: string }) {
+export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; bookings: Booking[]; profiles: MatchTeamProfile[]; requests: (MatchSlotRequest & { slot: MatchSlot; profile: MatchTeamProfile })[]; links: Record<string, MatchLinks>; away?: McsGame[]; invites?: Record<string, InviteRow[]>; book?: ClubBookRow[] }; origin: string }) {
   const [data, setData] = useState(initial);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -140,37 +140,6 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
       // eslint-disable-next-line @next/next/no-img-element
       <img src={url} alt="" width={size} height={size} style={{ width: size, height: size, objectFit: "contain", borderRadius: 6, background: "#fff", verticalAlign: "middle", marginRight: 6 }} />
     ) : null;
-  const uploadLogo = async (profileId: string, file: File | undefined) => {
-    if (!file) return;
-    setBusy(true);
-    try {
-      const fd = new FormData();
-      fd.set("profileId", profileId);
-      fd.set("file", file);
-      const res = await fetch("/api/admin/matchs/logo", { method: "POST", body: fd });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error ?? "Erreur");
-      setData(await fetch("/api/admin/matchs").then((r) => r.json()));
-      flash("Logo ajouté : il s'affiche pour toutes les équipes de ce club.");
-    } catch (e) {
-      flash(e instanceof Error ? e.message : "Erreur");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const removeLogo = async (profileId: string) => {
-    setBusy(true);
-    try {
-      const res = await fetch(`/api/admin/matchs/logo?profileId=${profileId}`, { method: "DELETE" });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "Erreur");
-      setData(await fetch("/api/admin/matchs").then((r) => r.json()));
-      flash("Logo retiré.");
-    } catch (e) {
-      flash(e instanceof Error ? e.message : "Erreur");
-    } finally {
-      setBusy(false);
-    }
-  };
   const takenBy = (slotId: string) => data.bookings.find((b) => b.slot_id === slotId && (b.status === "paid" || b.status === "pending"));
   const slots = data.slots.filter((s) => showPast || s.slot_date >= today);
   const upcoming = data.slots.filter((s) => s.active && s.slot_date >= today);
@@ -183,6 +152,7 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
 
   const cell: React.CSSProperties = { padding: "0.45rem 0.5rem", borderBottom: "1px solid var(--adm-line)", fontSize: "0.76rem", color: "var(--adm-text-2)", verticalAlign: "top" };
   const card: React.CSSProperties = { background: "var(--adm-surface)", border: "1px solid var(--adm-border)", borderRadius: "12px", padding: "1rem", marginBottom: "1.25rem" };
+  const summary: React.CSSProperties = { cursor: "pointer", fontWeight: 700, color: "var(--adm-text)", fontSize: "0.9rem" };
   const lbl: React.CSSProperties = { display: "flex", flexDirection: "column", gap: "0.2rem", fontSize: "0.7rem", color: "var(--adm-text-2)" };
 
   const fields = (d: Draft, set: (n: Draft) => void, bulkMode = false) => {
@@ -273,12 +243,12 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
       <AdminTopbar />
       <div className="admin-content">
         <div className="admin-section">
-          <p className="admin-section-title" style={{ marginBottom: "0.3rem" }}>Matchs vendus aux académies</p>
-          <p style={{ fontSize: "0.78rem", color: "var(--adm-text-3)", marginBottom: "1rem" }}>
-            Page de réservation à envoyer aux équipes extérieures :{" "}
-            <a href={link} target="_blank" rel="noreferrer" style={{ color: "var(--adm-accent)" }}>{link}</a>{" "}
+          <p className="admin-section-title" style={{ marginBottom: "0.3rem" }}>Plages et réservations</p>
+          <p style={{ fontSize: "0.82rem", color: "var(--adm-text-2)", margin: "0 0 1rem", lineHeight: 1.5 }}>
+            Toutes les plages de match : les ajouter, les régler, inviter des clubs, et chaque réservation. Le quotidien (quoi vendre, qui relancer) est dans{" "}
+            <a href="/admin/matchs" style={{ color: "var(--adm-accent)" }}>À faire aujourd&apos;hui</a>.
+            <br />Page de réservation à envoyer aux clubs : <a href={link} target="_blank" rel="noreferrer" style={{ color: "var(--adm-accent)" }}>{link}</a>{" "}
             <button className="admin-btn-ghost" style={{ fontSize: "0.68rem" }} onClick={() => navigator.clipboard.writeText(link).then(() => flash("Lien copié."))}>Copier</button>
-            <br />Règles automatiques : le match est payé au complet en ligne pour réserver (150 $ par plage par défaut, aucun solde sur place), 2 plages maximum par équipe, doubles cédules réservées en bloc, restrictions vérifiées côté serveur.
           </p>
           {msg && <p style={{ fontSize: "0.78rem", color: "var(--adm-good)" }}>{msg}</p>}
           {shown && (
@@ -289,162 +259,6 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
             </div>
           )}
 
-          <div className="admin-stats" style={{ marginBottom: "1.2rem" }}>
-            <div className="admin-stat-card"><p className="admin-stat-value">{upcoming.length}</p><p className="admin-stat-label">Plages à venir{doublesCount ? ` (dont ${doublesCount} doubles)` : ""}</p></div>
-            <div className="admin-stat-card"><p className="admin-stat-value">{sold.filter((b) => b.slot.slot_date >= today).length}</p><p className="admin-stat-label">Vendues (à venir)</p></div>
-            <div className="admin-stat-card"><p className="admin-stat-value">{formatMoney(potential.totalCents)}</p><p className="admin-stat-label">Potentiel total si tout est vendu</p></div>
-            <div className="admin-stat-card"><p className="admin-stat-value">{formatMoney(depositsCents)}</p><p className="admin-stat-label">Acomptes encaissés</p></div>
-            <div className="admin-stat-card"><p className="admin-stat-value">{formatMoney(balanceExpected)}</p><p className="admin-stat-label">Soldes à recevoir (jour du match)</p></div>
-            <div className="admin-stat-card"><p className="admin-stat-value">{formatMoney(balanceReceived)}</p><p className="admin-stat-label">Soldes reçus</p></div>
-          </div>
-          <p style={{ fontSize: "0.76rem", color: "var(--adm-text-2)", margin: "-0.6rem 0 1.2rem" }}>
-            Potentiel : {upcoming.length} plage{upcoming.length > 1 ? "s" : ""} = {formatMoney(potential.depositCents)} d&apos;acomptes + {formatMoney(potential.balanceCents)} de soldes le jour du match.
-          </p>
-
-          {/* ── Demandes de match à approuver ── */}
-          <div style={card}>
-            <p style={{ fontWeight: 700, color: "var(--adm-text)", margin: "0 0 0.2rem" }}>
-              Demandes de match ({data.requests.filter((r) => r.status === "pending").length} à traiter)
-            </p>
-            <p style={{ fontSize: "0.74rem", color: "var(--adm-text-3)", margin: "0 0 0.6rem" }}>Équipes qui voient une plage sans y être admissibles d&apos;office. Approuvée : elle peut payer la plage (premier arrivé, premier servi). Un courriel lui est envoyé dans les deux cas.</p>
-            {data.requests.length === 0 ? (
-              <p className="admin-empty-text">Aucune demande pour l&apos;instant.</p>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "760px" }}>
-                  <thead><tr>{["Plage", "Équipe", "Contact", "Message", "Statut", ""].map((h) => <th key={h} style={{ ...cell, color: "var(--adm-text-2)", textAlign: "left", fontWeight: 600 }}>{h}</th>)}</tr></thead>
-                  <tbody>
-                    {data.requests.map((r) => (
-                      <tr key={r.id}>
-                        <td style={cell}>{r.slot.slot_date}<br />{r.slot.start_time} – {r.slot.end_time}<br /><span style={{ color: "var(--adm-text-3)" }}>{r.slot.opponent ?? ""}</span></td>
-                        <td style={cell}>
-                          <strong style={{ color: "var(--adm-text)" }}>{r.profile.org_name}</strong><br />{r.profile.team_label}
-                          <br />{GENDER_LABEL[r.profile.team_gender]} · {r.profile.team_birth_year_to && r.profile.team_birth_year_to !== r.profile.team_birth_year ? `groupe ${r.profile.team_birth_year}-${r.profile.team_birth_year_to}` : `nés en ${r.profile.team_birth_year}`} · {r.profile.team_level}
-                        </td>
-                        <td style={cell}>{r.profile.contact_name}<br />{r.profile.contact_email}<br />{r.profile.contact_phone}</td>
-                        <td style={cell}>{r.message ?? "—"}</td>
-                        <td style={cell}><span style={{ color: r.status === "approved" ? "var(--adm-good)" : r.status === "declined" ? "var(--adm-bad)" : "var(--adm-warn)", fontWeight: 700 }}>{r.status === "approved" ? "Approuvée" : r.status === "declined" ? "Refusée" : "À traiter"}</span></td>
-                        <td style={cell}>
-                          {r.status !== "approved" && <button className="admin-btn-primary" style={{ fontSize: "0.66rem" }} disabled={busy} onClick={() => call({ action: "request_approve", requestId: r.id }, "Demande approuvée : l'équipe est avisée et peut payer.")}>Approuver</button>}{" "}
-                          {r.status !== "declined" && <button className="admin-btn-ghost" style={{ fontSize: "0.66rem", color: "var(--adm-bad)" }} disabled={busy} onClick={() => confirm("Refuser cette demande ? L'équipe sera avisée.") && call({ action: "request_decline", requestId: r.id }, "Demande refusée : l'équipe est avisée.")}>Refuser</button>}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* ── Équipes ayant rempli le formulaire ── */}
-          <div style={card}>
-            <p style={{ fontWeight: 700, color: "var(--adm-text)", margin: "0 0 0.2rem" }}>Équipes ayant rempli le formulaire ({data.profiles.filter((p) => (p as { source?: string }).source !== "manuel").length})</p>
-            <p style={{ fontSize: "0.74rem", color: "var(--adm-text-3)", margin: "0 0 0.6rem" }}>Une équipe doit remplir ce formulaire avant de pouvoir choisir une plage. Utile pour relancer celles qui n&apos;ont pas réservé.</p>
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "760px" }}>
-                <thead><tr>{["Académie / équipe", "Catégorie", "Niveau", "Contact", "Réservation", "Reçu le"].map((h) => <th key={h} style={{ ...cell, color: "var(--adm-text-2)", textAlign: "left", fontWeight: 600 }}>{h}</th>)}</tr></thead>
-                <tbody>
-                  {data.profiles.filter((p) => (p as { source?: string }).source !== "manuel").map((p) => {
-                    const booked = data.bookings.filter((b) => b.team_profile_id === p.id && b.status !== "cancelled").length;
-                    return (
-                      <tr key={p.id}>
-                        <td style={cell}>
-                          {logoImg(p.logo_url ?? null, 36)}
-                          <strong style={{ color: "var(--adm-text)" }}>{p.org_name}</strong><br />{p.team_label}{p.notes ? <><br /><em>{p.notes}</em></> : null}
-                          <br />
-                          <label className="admin-btn-ghost" style={{ fontSize: "0.62rem", cursor: "pointer", display: "inline-block", marginTop: 4 }}>
-                            {p.logo_url ? "Changer le logo" : "+ Ajouter le logo"}
-                            <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: "none" }} disabled={busy} onChange={(e) => { void uploadLogo(p.id, e.target.files?.[0]); e.target.value = ""; }} />
-                          </label>
-                          {p.logo_url && <button className="admin-btn-ghost" style={{ fontSize: "0.62rem", color: "var(--adm-bad)", marginLeft: 4 }} disabled={busy} onClick={() => confirm("Retirer le logo de ce club ?") && removeLogo(p.id)}>Retirer</button>}
-                        </td>
-                        <td style={cell}>{GENDER_LABEL[p.team_gender]} · {p.team_birth_year_to && p.team_birth_year_to !== p.team_birth_year ? `groupe ${p.team_birth_year}-${p.team_birth_year_to}` : `nés en ${p.team_birth_year}`}</td>
-                        <td style={cell}>{p.team_level}{p.team_players ? <><br />{p.team_players} joueurs</> : null}</td>
-                        <td style={cell}>{p.contact_name}<br />{p.contact_email}<br />{p.contact_phone}</td>
-                        <td style={cell}>{booked > 0 ? <span style={{ color: "var(--adm-good)", fontWeight: 700 }}>{booked} plage{booked > 1 ? "s" : ""}</span> : <span style={{ color: "var(--adm-warn)" }}>Aucune — à relancer</span>}</td>
-                        <td style={cell}>
-                          {new Date(p.created_at).toLocaleDateString("fr-CA")}
-                          <br />
-                          <button className="admin-btn-ghost" style={{ fontSize: "0.64rem" }} onClick={() => navigator.clipboard.writeText(`${origin}/prive/matchs?equipe=${p.access_token}`).then(() => flash("Lien personnel de l'équipe copié."))}>Copier son lien</button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              {data.profiles.length === 0 && <p className="admin-empty-text">Aucune équipe n&apos;a encore rempli le formulaire.</p>}
-            </div>
-          </div>
-
-          {/* ── Réservations ── */}
-          <div style={card}>
-            <p style={{ fontWeight: 700, color: "var(--adm-text)", margin: "0 0 0.6rem" }}>Réservations ({data.bookings.length})</p>
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "900px" }}>
-                <thead><tr>{["Match", "Académie / équipe", "Contact", "Acompte", "Solde jour du match", "Statut", ""].map((h) => <th key={h} style={{ ...cell, color: "var(--adm-text-2)", textAlign: "left", fontWeight: 600 }}>{h}</th>)}</tr></thead>
-                <tbody>
-                  {data.bookings.map((b) => (
-                    <tr key={b.id} style={{ opacity: b.status === "cancelled" ? 0.5 : 1 }}>
-                      <td style={cell}>{b.slot.slot_date}<br />{b.slot.start_time} – {b.slot.end_time}{b.slot.double_group ? <><br /><span style={{ color: "var(--adm-accent)" }}>Double cédule</span></> : null}</td>
-                      <td style={cell}>
-                        {logoImg(logoOf(b.org_key))}<strong style={{ color: "var(--adm-text)" }}>{b.org_name}</strong><br />{b.team_label}
-                        {b.team_gender ? <><br />{GENDER_LABEL[b.team_gender]}{b.team_birth_year ? (b.team_birth_year_to && b.team_birth_year_to !== b.team_birth_year ? ` · groupe ${b.team_birth_year}-${b.team_birth_year_to}` : ` · nés en ${b.team_birth_year}`) : ""}{b.team_level ? ` · ${b.team_level}` : ""}</> : null}
-                        {b.notes ? <><br /><em>{b.notes}</em></> : null}
-                      </td>
-                      <td style={cell}>{b.contact_name}<br />{b.contact_email}<br />{b.contact_phone}</td>
-                      <td style={cell}>{formatMoney(b.price_cents)}</td>
-                      <td style={cell}>
-                        {formatMoney(b.balance_due_cents)}
-                        {b.status === "paid" && (
-                          <><br />
-                            {b.balance_paid_at
-                              ? <button className="admin-btn-ghost" style={{ fontSize: "0.66rem", color: "var(--adm-good)" }} disabled={busy} onClick={() => call({ action: "booking_balance_paid", bookingId: b.id, paid: false }, "Solde remis à recevoir.")}>✓ Solde reçu</button>
-                              : <button className="admin-btn-ghost" style={{ fontSize: "0.66rem" }} disabled={busy} onClick={() => call({ action: "booking_balance_paid", bookingId: b.id, paid: true }, "Solde marqué reçu.")}>Marquer le solde reçu</button>}
-                          </>
-                        )}
-                      </td>
-                      <td style={cell}><span style={{ color: STATUS[b.status][1], fontWeight: 700 }}>{STATUS[b.status][0]}</span>{b.cancelled_reason ? <><br /><span style={{ color: "var(--adm-text-3)" }}>{b.cancelled_reason}</span></> : null}</td>
-                      <td style={cell}>
-                        {b.status === "pending" && <button className="admin-btn-ghost" style={{ fontSize: "0.66rem" }} disabled={busy} onClick={() => confirm("Marquer comme payée (paiement reçu hors ligne) ?") && call({ action: "booking_mark_paid", bookingId: b.id }, "Marquée payée.")}>Marquer payée</button>}{" "}
-                        {b.status === "paid" && <button className="admin-btn-ghost" style={{ fontSize: "0.66rem" }} disabled={busy} onClick={() => call({ action: "booking_resend", bookingId: b.id }, "Confirmation renvoyée.")}>Renvoyer la confirmation</button>}{" "}
-                        {b.status !== "cancelled" && <button className="admin-btn-ghost" style={{ fontSize: "0.66rem", color: "var(--adm-bad)" }} disabled={busy} onClick={() => confirm(b.status === "paid" ? `Annuler et rembourser l'acompte de ${formatMoney(b.price_cents)} ?` : "Libérer cette plage ?") && call({ action: "booking_cancel", bookingId: b.id, refund: b.status === "paid" }, "Annulée")}>{b.status === "paid" ? "Annuler + rembourser" : "Libérer"}</button>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {data.bookings.length === 0 && <p className="admin-empty-text">Aucune réservation pour l&apos;instant.</p>}
-            </div>
-          </div>
-
-          {/* ── Matchs à l'extérieur (JP, 27 nov. 2026) : dans MonClubSportif, mais sur aucune de nos plages ── */}
-          <div style={card}>
-            <p style={{ fontWeight: 700, color: "var(--adm-text)", margin: "0 0 0.2rem" }}>Matchs à l&apos;extérieur ({(data.away ?? []).length})</p>
-            <p style={{ fontSize: "0.74rem", color: "var(--adm-text-3)", margin: "0 0 0.6rem" }}>Les matchs de nos équipes ajoutés dans MonClubSportif qui ne sont sur aucune de nos plages : nous jouons chez l&apos;adversaire (ou le match a été ajouté directement dans MonClubSportif). Rien à vendre ici.</p>
-            {(data.away ?? []).length === 0 ? (
-              <p className="admin-empty-text">Aucun match à l&apos;extérieur à venir.</p>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "640px" }}>
-                  <thead><tr>{["Date", "Notre équipe", "Match", "Lieu"].map((h) => <th key={h} style={{ ...cell, color: "var(--adm-text-2)", textAlign: "left", fontWeight: 600 }}>{h}</th>)}</tr></thead>
-                  <tbody>
-                    {(data.away ?? []).map((g, i) => (
-                      <tr key={`${g.team}-${g.date}-${g.start}-${i}`}>
-                        <td style={cell}>
-                          {new Date(g.date + "T12:00:00").toLocaleDateString("fr-CA", { weekday: "short", day: "numeric", month: "short" })}
-                          <br />{g.start ?? "?"}{g.end ? ` – ${g.end}` : ""}
-                        </td>
-                        <td style={cell}><strong style={{ color: "var(--adm-text)" }}>{g.team}</strong></td>
-                        <td style={cell}>{gameLabel(g.title)}</td>
-                        <td style={cell}>{g.location ?? <em style={{ color: "var(--adm-text-3)" }}>à préciser</em>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
           {/* ── Plages ── */}
           <div style={card}>
             <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.7rem" }}>
@@ -452,7 +266,10 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
               <label style={{ fontSize: "0.72rem", color: "var(--adm-text-2)" }}><input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} /> Afficher les plages passées</label>
             </div>
 
-            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", marginBottom: "0.9rem" }}>
+            <details style={{ marginBottom: "0.9rem" }}>
+              <summary style={{ ...summary, fontSize: "0.82rem", color: "var(--adm-accent)" }}>+ Ajouter une plage</summary>
+              <p style={{ fontSize: "0.74rem", color: "var(--adm-text-3)", margin: "0.5rem 0" }}>Date, début, fin, lieu, montant payé en ligne, solde sur place. Une plage qui suit une autre est liée en double cédule.</p>
+            <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", marginBottom: 0 }}>
               <input type="date" className="admin-input" value={ns.date} onChange={(e) => setNs({ ...ns, date: e.target.value })} />
               <input type="time" className="admin-input" value={ns.start} onChange={(e) => setNs({ ...ns, start: e.target.value })} />
               <input type="time" className="admin-input" value={ns.end} onChange={(e) => setNs({ ...ns, end: e.target.value })} />
@@ -461,6 +278,7 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
               <input className="admin-input" style={{ width: "80px" }} title="Solde le jour du match ($)" value={ns.balance} onChange={(e) => setNs({ ...ns, balance: e.target.value })} />
               <button className="admin-btn-primary" style={{ fontSize: "0.72rem" }} disabled={busy || !ns.date} onClick={() => call({ action: "slot_create", date: ns.date, start: ns.start, end: ns.end, location: ns.location, field: ns.field, priceCents: toCents(ns.deposit), balanceDueCents: toCents(ns.balance) }, "Plage ajoutée (liée automatiquement en double cédule si elle suit une autre plage).")}>+ Ajouter une plage</button>
             </div>
+            </details>
 
             {checked.length > 0 && (
               <div style={{ border: "1px solid #3a2f4d", borderRadius: "10px", padding: "0.8rem", marginBottom: "0.9rem", background: "var(--adm-surface)" }}>
@@ -488,15 +306,6 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
               </div>
             )}
 
-            <MonthCoverage
-              slots={data.slots}
-              bookings={data.bookings as any}
-              invites={data.invites ?? {}}
-              onInvite={(id) => {
-                setInviting(id);
-                setTimeout(() => document.getElementById(`plage-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
-              }}
-            />
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "860px" }}>
                 <tbody>
@@ -561,7 +370,7 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
                         {inviting === s.id && (
                           <tr>
                             <td colSpan={7} style={{ ...cell, background: "var(--adm-surface)" }}>
-                              <InvitePanel slot={s} profiles={data.profiles as any} bookings={data.bookings as any} invites={data.invites?.[s.id] ?? []} call={call} busy={busy} />
+                              <InvitePanel slot={s} profiles={data.profiles as any} bookings={data.bookings as any} invites={data.invites?.[s.id] ?? []} call={call} busy={busy} book={data.book ?? []} />
                             </td>
                           </tr>
                         )}
@@ -593,6 +402,128 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
               </table>
             </div>
           </div>
+
+          {/* ── Réservations ── */}
+          <details style={card}>
+            <summary style={summary}>Toutes les réservations ({data.bookings.length})</summary>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "900px" }}>
+                <thead><tr>{["Match", "Académie / équipe", "Contact", "Acompte", "Solde jour du match", "Statut", ""].map((h) => <th key={h} style={{ ...cell, color: "var(--adm-text-2)", textAlign: "left", fontWeight: 600 }}>{h}</th>)}</tr></thead>
+                <tbody>
+                  {data.bookings.map((b) => (
+                    <tr key={b.id} style={{ opacity: b.status === "cancelled" ? 0.5 : 1 }}>
+                      <td style={cell}>{b.slot.slot_date}<br />{b.slot.start_time} – {b.slot.end_time}{b.slot.double_group ? <><br /><span style={{ color: "var(--adm-accent)" }}>Double cédule</span></> : null}</td>
+                      <td style={cell}>
+                        {logoImg(logoOf(b.org_key))}<strong style={{ color: "var(--adm-text)" }}>{b.org_name}</strong><br />{b.team_label}
+                        {b.team_gender ? <><br />{GENDER_LABEL[b.team_gender]}{b.team_birth_year ? (b.team_birth_year_to && b.team_birth_year_to !== b.team_birth_year ? ` · groupe ${b.team_birth_year}-${b.team_birth_year_to}` : ` · nés en ${b.team_birth_year}`) : ""}{b.team_level ? ` · ${b.team_level}` : ""}</> : null}
+                        {b.notes ? <><br /><em>{b.notes}</em></> : null}
+                      </td>
+                      <td style={cell}>{b.contact_name}<br />{b.contact_email}<br />{b.contact_phone}</td>
+                      <td style={cell}>{formatMoney(b.price_cents)}</td>
+                      <td style={cell}>
+                        {formatMoney(b.balance_due_cents)}
+                        {b.status === "paid" && (
+                          <><br />
+                            {b.balance_paid_at
+                              ? <button className="admin-btn-ghost" style={{ fontSize: "0.66rem", color: "var(--adm-good)" }} disabled={busy} onClick={() => call({ action: "booking_balance_paid", bookingId: b.id, paid: false }, "Solde remis à recevoir.")}>✓ Solde reçu</button>
+                              : <button className="admin-btn-ghost" style={{ fontSize: "0.66rem" }} disabled={busy} onClick={() => call({ action: "booking_balance_paid", bookingId: b.id, paid: true }, "Solde marqué reçu.")}>Marquer le solde reçu</button>}
+                          </>
+                        )}
+                      </td>
+                      <td style={cell}><span style={{ color: STATUS[b.status][1], fontWeight: 700 }}>{STATUS[b.status][0]}</span>{b.cancelled_reason ? <><br /><span style={{ color: "var(--adm-text-3)" }}>{b.cancelled_reason}</span></> : null}</td>
+                      <td style={cell}>
+                        {b.status === "pending" && <button className="admin-btn-ghost" style={{ fontSize: "0.66rem" }} disabled={busy} onClick={() => confirm("Marquer comme payée (paiement reçu hors ligne) ?") && call({ action: "booking_mark_paid", bookingId: b.id }, "Marquée payée.")}>Marquer payée</button>}{" "}
+                        {b.status === "paid" && <button className="admin-btn-ghost" style={{ fontSize: "0.66rem" }} disabled={busy} onClick={() => call({ action: "booking_resend", bookingId: b.id }, "Confirmation renvoyée.")}>Renvoyer la confirmation</button>}{" "}
+                        {b.status !== "cancelled" && <button className="admin-btn-ghost" style={{ fontSize: "0.66rem", color: "var(--adm-bad)" }} disabled={busy} onClick={() => confirm(b.status === "paid" ? `Annuler et rembourser l'acompte de ${formatMoney(b.price_cents)} ?` : "Libérer cette plage ?") && call({ action: "booking_cancel", bookingId: b.id, refund: b.status === "paid" }, "Annulée")}>{b.status === "paid" ? "Annuler + rembourser" : "Libérer"}</button>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {data.bookings.length === 0 && <p className="admin-empty-text">Aucune réservation pour l&apos;instant.</p>}
+            </div>
+          </details>
+
+          {/* ── Demandes de match à approuver ── */}
+          <details style={card} open={data.requests.some((r) => r.status === "pending")}>
+            <summary style={summary}>
+              Demandes de match ({data.requests.filter((r) => r.status === "pending").length} à traiter)
+            </summary>
+            <p style={{ fontSize: "0.74rem", color: "var(--adm-text-3)", margin: "0 0 0.6rem" }}>Équipes qui voient une plage sans y être admissibles d&apos;office. Approuvée : elle peut payer la plage (premier arrivé, premier servi). Un courriel lui est envoyé dans les deux cas.</p>
+            {data.requests.length === 0 ? (
+              <p className="admin-empty-text">Aucune demande pour l&apos;instant.</p>
+            ) : (
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "760px" }}>
+                  <thead><tr>{["Plage", "Équipe", "Contact", "Message", "Statut", ""].map((h) => <th key={h} style={{ ...cell, color: "var(--adm-text-2)", textAlign: "left", fontWeight: 600 }}>{h}</th>)}</tr></thead>
+                  <tbody>
+                    {data.requests.map((r) => (
+                      <tr key={r.id}>
+                        <td style={cell}>{r.slot.slot_date}<br />{r.slot.start_time} – {r.slot.end_time}<br /><span style={{ color: "var(--adm-text-3)" }}>{r.slot.opponent ?? ""}</span></td>
+                        <td style={cell}>
+                          <strong style={{ color: "var(--adm-text)" }}>{r.profile.org_name}</strong><br />{r.profile.team_label}
+                          <br />{GENDER_LABEL[r.profile.team_gender]} · {r.profile.team_birth_year_to && r.profile.team_birth_year_to !== r.profile.team_birth_year ? `groupe ${r.profile.team_birth_year}-${r.profile.team_birth_year_to}` : `nés en ${r.profile.team_birth_year}`} · {r.profile.team_level}
+                        </td>
+                        <td style={cell}>{r.profile.contact_name}<br />{r.profile.contact_email}<br />{r.profile.contact_phone}</td>
+                        <td style={cell}>{r.message ?? "—"}</td>
+                        <td style={cell}><span style={{ color: r.status === "approved" ? "var(--adm-good)" : r.status === "declined" ? "var(--adm-bad)" : "var(--adm-warn)", fontWeight: 700 }}>{r.status === "approved" ? "Approuvée" : r.status === "declined" ? "Refusée" : "À traiter"}</span></td>
+                        <td style={cell}>
+                          {r.status !== "approved" && <button className="admin-btn-primary" style={{ fontSize: "0.66rem" }} disabled={busy} onClick={() => call({ action: "request_approve", requestId: r.id }, "Demande approuvée : l'équipe est avisée et peut payer.")}>Approuver</button>}{" "}
+                          {r.status !== "declined" && <button className="admin-btn-ghost" style={{ fontSize: "0.66rem", color: "var(--adm-bad)" }} disabled={busy} onClick={() => confirm("Refuser cette demande ? L'équipe sera avisée.") && call({ action: "request_decline", requestId: r.id }, "Demande refusée : l'équipe est avisée.")}>Refuser</button>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </details>
+
+          {/* ── Matchs à l'extérieur (JP, 27 nov. 2026) : dans MonClubSportif, mais sur aucune de nos plages ── */}
+          <details style={card}>
+            <summary style={summary}>Matchs à l&apos;extérieur ({(data.away ?? []).length})</summary>
+            <p style={{ fontSize: "0.74rem", color: "var(--adm-text-3)", margin: "0 0 0.6rem" }}>Les matchs de nos équipes ajoutés dans MonClubSportif qui ne sont sur aucune de nos plages : nous jouons chez l&apos;adversaire (ou le match a été ajouté directement dans MonClubSportif). Rien à vendre ici.</p>
+            {(data.away ?? []).length === 0 ? (
+              <p className="admin-empty-text">Aucun match à l&apos;extérieur à venir.</p>
+            ) : (
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "640px" }}>
+                  <thead><tr>{["Date", "Notre équipe", "Match", "Lieu"].map((h) => <th key={h} style={{ ...cell, color: "var(--adm-text-2)", textAlign: "left", fontWeight: 600 }}>{h}</th>)}</tr></thead>
+                  <tbody>
+                    {(data.away ?? []).map((g, i) => (
+                      <tr key={`${g.team}-${g.date}-${g.start}-${i}`}>
+                        <td style={cell}>
+                          {new Date(g.date + "T12:00:00").toLocaleDateString("fr-CA", { weekday: "short", day: "numeric", month: "short" })}
+                          <br />{g.start ?? "?"}{g.end ? ` – ${g.end}` : ""}
+                        </td>
+                        <td style={cell}><strong style={{ color: "var(--adm-text)" }}>{g.team}</strong></td>
+                        <td style={cell}>{gameLabel(g.title)}</td>
+                        <td style={cell}>{g.location ?? <em style={{ color: "var(--adm-text-3)" }}>à préciser</em>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </details>
+
+          <details style={card}>
+            <summary style={summary}>Chiffres de la vente (potentiel, acomptes, soldes)</summary>
+            <div style={{ marginTop: "0.8rem" }}>
+          <div className="admin-stats" style={{ marginBottom: "1rem" }}>
+            <div className="admin-stat-card"><p className="admin-stat-value">{upcoming.length}</p><p className="admin-stat-label">Plages à venir{doublesCount ? ` (dont ${doublesCount} doubles)` : ""}</p></div>
+            <div className="admin-stat-card"><p className="admin-stat-value">{sold.filter((b) => b.slot.slot_date >= today).length}</p><p className="admin-stat-label">Vendues (à venir)</p></div>
+            <div className="admin-stat-card"><p className="admin-stat-value">{formatMoney(potential.totalCents)}</p><p className="admin-stat-label">Potentiel total si tout est vendu</p></div>
+            <div className="admin-stat-card"><p className="admin-stat-value">{formatMoney(depositsCents)}</p><p className="admin-stat-label">Acomptes encaissés</p></div>
+            <div className="admin-stat-card"><p className="admin-stat-value">{formatMoney(balanceExpected)}</p><p className="admin-stat-label">Soldes à recevoir (jour du match)</p></div>
+            <div className="admin-stat-card"><p className="admin-stat-value">{formatMoney(balanceReceived)}</p><p className="admin-stat-label">Soldes reçus</p></div>
+          </div>
+          <p style={{ fontSize: "0.76rem", color: "var(--adm-text-2)", margin: 0 }}>
+            Potentiel : {upcoming.length} plage{upcoming.length > 1 ? "s" : ""} = {formatMoney(potential.depositCents)} d&apos;acomptes + {formatMoney(potential.balanceCents)} de soldes le jour du match.
+          </p>
+
+            </div>
+          </details>
         </div>
       </div>
     </>

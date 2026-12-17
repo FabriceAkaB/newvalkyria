@@ -310,15 +310,17 @@ export const ADMIN_NAV: AdminNavSection[] = [
       },
       {
         key: "matchs",
-        label: "Matchs, tournois & arbitres",
+        label: "Vente de matchs",
         icon: "calendar",
-        description: "Plages de match offertes aux autres clubs, tournois et compétitions (ce que les familles ont répondu, suivi étape par étape), arbitres qui réservent leurs matchs, paie des arbitres, bilan financier de chaque match, et matchs et pratiques filmés (Veo) rangés pour les familles et les éducateurs.",
+        // Simplifié pour Christine (JP, 16 déc. 2026) : on entre par « À faire aujourd'hui », le reste suit.
+        description: "Vendre nos plages de match aux autres clubs : ce qu'il faut faire aujourd'hui, les plages et les paiements, le carnet des clubs adversaires (contacts et notes des échanges), les arbitres, les tournois et les vidéos des matchs.",
         tabs: [
-          { href: "/admin/matchs", label: "Vente de matchs" },
-          { href: "/admin/tournois", label: "Tournois et compétitions" },
-          { href: "/admin/matchs/adversaires", label: "Adversaires" },
-          { href: "/admin/arbitres", label: "Arbitres et bilan" },
-          { href: "/admin/matchs/videos", label: "Matchs et pratiques filmés" }
+          { href: "/admin/matchs", label: "À faire aujourd'hui" },
+          { href: "/admin/matchs/plages", label: "Plages et réservations" },
+          { href: "/admin/matchs/adversaires", label: "Carnet des clubs" },
+          { href: "/admin/arbitres", label: "Arbitres" },
+          { href: "/admin/tournois", label: "Tournois" },
+          { href: "/admin/matchs/videos", label: "Vidéos des matchs" }
         ]
       }
     ]

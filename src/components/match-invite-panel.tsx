@@ -45,14 +45,23 @@ export function slotSaleState(slot: SlotLite, bookings: BookingLite[], invites: 
 }
 
 /** Haut de « Vente de matchs » : le mois en cours et le suivant doivent être vendus au complet (JP, 8 déc. 2026). */
-export function MonthCoverage({ slots, bookings, invites, onInvite }: { slots: SlotLite[]; bookings: BookingLite[]; invites: Record<string, InviteRow[]>; onInvite: (slotId: string) => void }) {
+export function MonthCoverage({ slots, bookings, invites, onInvite, primary = false }: { slots: SlotLite[]; bookings: BookingLite[]; invites: Record<string, InviteRow[]>; onInvite: (slotId: string) => void; primary?: boolean }) {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: TZ });
   const cur = monthOf(today);
   const nextD = new Date(`${cur}-15T12:00:00Z`);
   nextD.setUTCMonth(nextD.getUTCMonth() + 1);
   const months = [cur, nextD.toISOString().slice(0, 7)];
+  // Une seule action principale à l'écran : la plage libre la plus proche (les autres en boutons discrets).
+  const seenFirst = new Set<string>();
+  const firstTodo = primary
+    ? slots
+        .filter((s) => s.active && s.slot_date >= today && months.includes(monthOf(s.slot_date)))
+        .sort((a, b) => (a.slot_date + a.start_time).localeCompare(b.slot_date + b.start_time))
+        .filter((s) => (s.double_group ? (seenFirst.has(s.double_group) ? false : (seenFirst.add(s.double_group), true)) : true))
+        .find((s) => ["libre", "attente"].includes(slotSaleState(s, bookings, invites[s.id])))?.id ?? null
+    : null;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: 12, margin: "0 0 1rem" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: 12, margin: "0 0 1rem", alignItems: "start" }}>
       {months.map((m) => {
         // Une double cédule compte une fois (elle se vend en bloc).
         const seen = new Set<string>();
@@ -90,7 +99,7 @@ export function MonthCoverage({ slots, bookings, invites, onInvite }: { slots: S
                       {s.double_group ? " (double)" : ""}
                       {state === "attente" ? <span style={{ color: "var(--adm-text-3)" }}> · en attente</span> : null}
                     </span>
-                    <button type="button" className="admin-btn-ghost" style={{ fontSize: "0.72rem" }} onClick={() => onInvite(s.id)}>
+                    <button type="button" className={s.id === firstTodo ? "admin-btn-primary" : "admin-btn-ghost"} style={{ fontSize: "0.75rem", flexShrink: 0 }} onClick={() => onInvite(s.id)}>
                       Inviter des clubs
                     </button>
                   </li>
@@ -105,7 +114,10 @@ export function MonthCoverage({ slots, bookings, invites, onInvite }: { slots: S
 }
 
 /** Le panneau d'une plage : la file des clubs invités, et l'ajout de clubs dans l'ordre voulu. */
-export function InvitePanel({ slot, profiles, bookings, invites, call, busy }: { slot: SlotLite; profiles: Profile[]; bookings: BookingLite[]; invites: InviteRow[]; call: Call; busy: boolean }) {
+/** Une ligne du carnet des clubs (Christine, 16 déc. 2026) : un club noté sans fiche peut être invité par son courriel. */
+type BookLite = { org_key: string; org_name: string; contact_email: string | null; status: string | null };
+
+export function InvitePanel({ slot, profiles, bookings, invites, call, busy, book = [] }: { slot: SlotLite; profiles: Profile[]; bookings: BookingLite[]; invites: InviteRow[]; call: Call; busy: boolean; book?: BookLite[] }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [preview, setPreview] = useState<{ to: string; subject: string; text: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -115,7 +127,7 @@ export function InvitePanel({ slot, profiles, bookings, invites, call, busy }: {
 
   // Clubs à proposer : ceux qui ont déjà joué contre nous d'abord, puis ceux dont une équipe convient à la plage.
   const clubs = useMemo(() => {
-    const by = new Map<string, { key: string; name: string; logo: string | null; teams: Profile[]; email: boolean; played: number; fits: boolean }>();
+    const by = new Map<string, { key: string; name: string; logo: string | null; teams: Profile[]; email: boolean; played: number; fits: boolean; blocked?: boolean }>();
     for (const p of profiles) {
       if (p.archived_at) continue;
       const c = by.get(p.org_key) ?? { key: p.org_key, name: p.org_name, logo: null, teams: [], email: false, played: 0, fits: false };
@@ -127,12 +139,20 @@ export function InvitePanel({ slot, profiles, bookings, invites, call, busy }: {
       if (fit) c.fits = true;
       by.set(p.org_key, c);
     }
+    // Le carnet : un club noté sans fiche s'invite par le courriel du carnet ; « Ne plus inviter » reste grisé.
+    for (const r of book) {
+      const c = by.get(r.org_key) ?? (profiles.some((p) => p.org_key === r.org_key) ? null : { key: r.org_key, name: r.org_name, logo: null, teams: [], email: false, played: 0, fits: false });
+      if (!c) continue;
+      if (String(r.contact_email ?? "").includes("@")) c.email = true;
+      if (r.status === "ne-plus-inviter") c.blocked = true;
+      by.set(r.org_key, c);
+    }
     for (const b of bookings) {
       const c = by.get(b.org_key);
       if (c && b.status === "paid" && String(b.slot?.slot_date ?? "").slice(0, 10) < today) c.played++;
     }
-    return [...by.values()].filter((c) => !c.name.startsWith("DÉMO")).sort((a, b) => Number(b.played > 0) - Number(a.played > 0) || Number(b.fits) - Number(a.fits) || b.played - a.played || a.name.localeCompare(b.name, "fr"));
-  }, [profiles, bookings, slot, today]);
+    return [...by.values()].filter((c) => !c.name.startsWith("DÉMO")).sort((a, b) => Number(Boolean(a.blocked)) - Number(Boolean(b.blocked)) || Number(b.played > 0) - Number(a.played > 0) || Number(b.fits) - Number(a.fits) || b.played - a.played || a.name.localeCompare(b.name, "fr"));
+  }, [profiles, bookings, slot, today, book]);
 
   const toggle = (key: string) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
 
@@ -185,7 +205,7 @@ export function InvitePanel({ slot, profiles, bookings, invites, call, busy }: {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: 6 }}>
           {clubs.map((c) => {
             const n = picked.indexOf(c.key);
-            const disabled = !c.email || inQueue.has(c.key);
+            const disabled = !c.email || inQueue.has(c.key) || Boolean(c.blocked);
             return (
               <button
                 key={c.key}
@@ -202,7 +222,8 @@ export function InvitePanel({ slot, profiles, bookings, invites, call, busy }: {
                 <span style={{ color: "var(--adm-text-2)" }}>
                   {categoryChips(c.teams).map((x) => `${x.gender === "filles" ? "F" : x.gender === "garcons" ? "G" : ""} ${x.label}`.trim()).join(" · ")}
                   {c.played ? ` · ${c.played} match${c.played > 1 ? "s" : ""} joué${c.played > 1 ? "s" : ""}` : ""}
-                  {!c.email ? " · pas de courriel" : inQueue.has(c.key) ? " · déjà invité" : ""}
+                  {c.blocked ? " · ne plus inviter" : !c.email ? " · pas de courriel (à ajouter au carnet)" : inQueue.has(c.key) ? " · déjà invité" : ""}
+                  {!c.teams.length && !c.blocked ? " · noté au carnet, sans fiche" : ""}
                 </span>
               </button>
             );

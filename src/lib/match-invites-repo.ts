@@ -77,7 +77,19 @@ async function pickProfile(orgKey: string, slot: SlotRow): Promise<any | null> {
     (!slot.allowed_gender || slot.allowed_gender === "tous" || p.team_gender === slot.allowed_gender) &&
     (!slot.birth_year_min || (p.team_birth_year ?? 0) >= slot.birth_year_min) &&
     (!slot.birth_year_max || (p.team_birth_year ?? 9999) <= slot.birth_year_max);
-  return list.find((p) => !p.archived_at && fits(p)) ?? list.find((p) => !p.archived_at) ?? list[0] ?? null;
+  const best = list.find((p) => !p.archived_at && fits(p)) ?? list.find((p) => !p.archived_at) ?? list[0] ?? null;
+  if (best) return best;
+  // Pas encore de fiche avec un courriel : le contact du carnet des clubs (Christine, 16 déc. 2026). Le lien de
+  // l'invitation ouvre alors la page des clubs, où il remplit sa fiche avant de payer.
+  const { data: book } = await db().from("match_clubs").select("org_name, contact_name, contact_email, status").eq("org_key", orgKey).maybeSingle();
+  if (!book || !String(book.contact_email ?? "").includes("@")) return null;
+  return { id: null, org_key: orgKey, org_name: book.org_name, contact_name: book.contact_name ?? "", contact_email: book.contact_email, access_token: null, team_label: null };
+}
+
+/** Les clubs notés « Ne plus inviter » au carnet : jamais invités, ni à la main ni par le cycle. */
+async function blockedClubs(): Promise<Set<string>> {
+  const { data, error } = await db().from("match_clubs").select("org_key").eq("status", "ne-plus-inviter");
+  return new Set(error ? [] : ((data ?? []) as { org_key: string }[]).map((r) => r.org_key));
 }
 
 async function history(orgKey: string): Promise<{ played: number; lastPlayed: string | null }> {
@@ -105,7 +117,8 @@ async function contextFor(inv: InviteRow, slots: SlotRow[], expiresAt: string): 
     expiresAt,
     round: inv.round,
     played: h.played,
-    lastPlayed: h.lastPlayed
+    lastPlayed: h.lastPlayed,
+    registered: Boolean(profile?.access_token)
   };
 }
 
@@ -161,11 +174,16 @@ async function advance(slotId: string, now: Date, force = false): Promise<string
   }
   if (rows.some((r) => r.status === "envoyee")) return "en cours";
   let next = nextInQueue(rows);
+  if (next && (await blockedClubs()).has(next.org_key)) {
+    await db().from("match_slot_invites").update({ status: "annulee", closed_at: now.toISOString(), closed_reason: "Ne plus inviter (carnet des clubs)" }).eq("id", next.id);
+    return advance(slotId, now, force);
+  }
   if (!next) {
-    const again = nextRound(rows);
+    const blocked = await blockedClubs();
+    const again = nextRound(rows).filter((r) => !blocked.has(r.org_key));
     if (!again.length) {
       await holdFor(slots, null, null);
-      await syncRefTask(taskRef(main.id), { title: `Plage du ${slotLabel(main)} : plus aucun club à inviter`, details: "Tous les clubs invités ont refusé. Ajouter d'autres clubs à la file (Matchs › Vente de matchs › Inviter des clubs), ou remettre la plage en vente.", due: todayIso() });
+      await syncRefTask(taskRef(main.id), { title: `Plage du ${slotLabel(main)} : plus aucun club à inviter`, details: "Tous les clubs invités ont refusé. Ajouter d'autres clubs à la file (Vente de matchs › À faire aujourd'hui › Inviter des clubs), ou remettre la plage en vente.", due: todayIso() });
       return "liste vide";
     }
     const round = Math.max(...rows.map((r) => r.round)) + 1;
@@ -208,8 +226,13 @@ export async function createInvites(input: { slotId: string; orgKeys: string[]; 
   const round = Math.max(1, ...rows.map((r) => r.round));
   const added: string[] = [];
   const skipped: string[] = [];
+  const blocked = await blockedClubs();
   for (const key of [...new Set(input.orgKeys)]) {
     if (open.has(key)) continue;
+    if (blocked.has(key)) {
+      skipped.push(key);
+      continue;
+    }
     const p = await pickProfile(key, main);
     if (!p) {
       skipped.push(key);

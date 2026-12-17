@@ -31,7 +31,7 @@ export const FOLLOWUP_STEPS: Record<TournamentMode, FollowupStep[]> = {
     { key: "decision", label: "Décision prise : dates, catégories, format", hint: "Années, nombre d'équipes, durée des matchs." },
     { key: "terrain", label: "Terrain réservé et confirmé", hint: "Note le lieu et le coût." },
     { key: "prix", label: "Prix par équipe et seuil de rentabilité fixés", hint: "Le calculateur de lancement donne le nombre d'équipes minimum." },
-    { key: "offre", label: "Invitation envoyée aux clubs", hint: "Commencer par les clubs de l'onglet Adversaires." },
+    { key: "offre", label: "Invitation envoyée aux clubs", hint: "Commencer par les clubs du carnet des clubs (Vente de matchs)." },
     { key: "equipes", label: "Assez d'équipes inscrites", hint: "Note combien, et lesquelles." },
     { key: "encaisse", label: "Toutes les équipes ont payé", hint: "Pas payé = pas dans l'horaire." },
     { key: "arbitres", label: "Arbitres réservés", hint: "Onglet Arbitres et bilan." },

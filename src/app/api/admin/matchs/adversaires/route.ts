@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { z, ZodError } from "zod";
 
-import { isAdminRequest } from "@/lib/admin-auth";
+import { getCurrentAdminRole } from "@/lib/admin-auth";
 import { jsonError } from "@/lib/http";
-import { addManualTeam, removeManualTeam, setOpponentArchived, updateTeam } from "@/lib/match-opponents-repo";
+import { addClub, addClubNote, addManualTeam, removeClubNote, removeManualTeam, setClubStatus, setOpponentArchived, updateClubContact, updateTeam } from "@/lib/match-opponents-repo";
 
 export const dynamic = "force-dynamic";
 
 const year = z.number().int().min(2000).max(2030);
+const status = z.enum(["discussion", "a-joue", "ne-plus-inviter"]);
 const schema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("add"),
@@ -26,16 +27,41 @@ const schema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("update"), id: z.string().uuid(), count: z.number().int().min(1).max(20).optional(), players: z.number().int().min(1).max(60).nullable().optional(), level: z.string().trim().max(40).optional(), notes: z.string().trim().max(500).nullable().optional() }),
   z.object({ action: z.literal("remove"), id: z.string().uuid() }),
-  z.object({ action: z.literal("archive"), key: z.string().min(1).max(120), archived: z.boolean() })
+  z.object({ action: z.literal("archive"), key: z.string().min(1).max(120), archived: z.boolean() }),
+  // Carnet des clubs (Christine, 16 déc. 2026)
+  z.object({
+    action: z.literal("club_add"),
+    orgName: z.string().trim().min(1).max(120),
+    contactName: z.string().trim().max(120).default(""),
+    contactEmail: z.string().trim().max(160).default(""),
+    contactPhone: z.string().trim().max(40).default(""),
+    website: z.string().trim().max(200).default(""),
+    status: status.nullable().default(null),
+    note: z.string().trim().max(2000).default("")
+  }),
+  z.object({ action: z.literal("club_contact"), key: z.string().min(1).max(120), contactName: z.string().trim().max(120), contactEmail: z.string().trim().max(160), contactPhone: z.string().trim().max(40), website: z.string().trim().max(200) }),
+  z.object({ action: z.literal("club_status"), key: z.string().min(1).max(120), status: status.nullable() }),
+  z.object({ action: z.literal("club_note"), key: z.string().min(1).max(120), on: z.string().max(10).optional(), withWho: z.string().trim().max(80).optional(), text: z.string().trim().min(1).max(2000) }),
+  z.object({ action: z.literal("club_note_remove"), key: z.string().min(1).max(120), id: z.string().min(1).max(60) })
 ]);
 
 /** Adversaires (Matchs & arbitres) : ajouter un club ou une équipe à la main, sa catégorie et combien d'équipes,
  *  archiver un club. */
 export async function POST(request: Request) {
-  if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
+  const role = await getCurrentAdminRole();
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
+  const actor = role === "admin" ? "JP" : "Christine";
   try {
     const b = schema.parse(await request.json());
-    if (b.action === "add") {
+    if (b.action === "club_add") {
+      const r = await addClub({ ...b, actor });
+      return NextResponse.json({ ok: true, ...r });
+    }
+    if (b.action === "club_contact") await updateClubContact(b.key, b, actor);
+    else if (b.action === "club_status") await setClubStatus(b.key, b.status, actor);
+    else if (b.action === "club_note") await addClubNote(b.key, b, actor);
+    else if (b.action === "club_note_remove") await removeClubNote(b.key, b.id);
+    else if (b.action === "add") {
       if (b.contactEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.contactEmail)) return jsonError("Courriel invalide.", 422);
       await addManualTeam({ ...b, birthYearTo: b.birthYearTo });
     } else if (b.action === "update") await updateTeam(b.id, b);

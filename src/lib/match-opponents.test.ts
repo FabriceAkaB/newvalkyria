@@ -83,3 +83,55 @@ describe("catégories d'un club en un coup d'œil (JP, 8 déc. 2026)", () => {
     ]);
   });
 });
+
+describe("carnet des clubs (Christine, 16 déc. 2026)", () => {
+  it("un club noté au carnet sans fiche apparaît ; avec une fiche, un seul club et le contact du carnet passe d'abord", async () => {
+    const { mergeClubBook } = await import("@/lib/match-opponents");
+    const opps = groupOpponents([team({ source: "formulaire" })], [], "2026-12-16");
+    const book = [
+      { org_key: "dollard", org_name: "Dollard", contact_name: "Paul", contact_email: "", contact_phone: null, website: "https://dollard.ca", status: null, notes: [], created_at: "2026-12-01" },
+      { org_key: "esm", org_name: "ESM", contact_name: "Lise", contact_email: "lise@esm.ca", contact_phone: "450", website: null, status: "discussion" as const, notes: [], created_at: "2026-12-01" }
+    ];
+    const clubs = mergeClubBook(opps, book);
+    expect(clubs.map((c) => c.key).sort()).toEqual(["dollard", "esm"]);
+    const d = clubs.find((c) => c.key === "dollard")!;
+    expect(d.contact).toEqual({ name: "Paul", email: "marie@dollard.ca", phone: "514", website: "https://dollard.ca" });
+    expect(d.filledForm).toBe(true);
+    const e = clubs.find((c) => c.key === "esm")!;
+    expect(e.inBook && !e.filledForm && e.teams.length === 0).toBe(true);
+    expect(e.contacts[0].email).toBe("lise@esm.ca");
+  });
+
+  it("la fiche remplie plus tard complète seulement les champs vides", async () => {
+    const { completeFromForm } = await import("@/lib/match-opponents");
+    expect(completeFromForm({ contact_name: "Lise", contact_email: "", contact_phone: null }, { name: "Autre", email: "x@esm.ca", phone: "514" })).toEqual({ contact_email: "x@esm.ca", contact_phone: "514" });
+    expect(completeFromForm({ contact_name: "Lise", contact_email: "lise@esm.ca", contact_phone: "450" }, { name: "Autre", email: "x@esm.ca", phone: "514" })).toEqual({});
+  });
+
+  it("statut : ne plus inviter l'emporte, un club qui a joué « a déjà joué »", async () => {
+    const { clubStatus } = await import("@/lib/match-opponents");
+    expect(clubStatus("ne-plus-inviter", true)).toBe("ne-plus-inviter");
+    expect(clubStatus(null, true)).toBe("a-joue");
+    expect(clubStatus("discussion", true)).toBe("a-joue");
+    expect(clubStatus(null, false)).toBe("discussion");
+    expect(clubStatus("a-joue", false)).toBe("a-joue");
+  });
+
+  it("clubs à relancer : en discussion, sans match à venir, sans échange depuis 7 jours", async () => {
+    const { mergeClubBook, clubsToFollowUp } = await import("@/lib/match-opponents");
+    const note = (on: string) => ({ id: on, on, by: "Christine", withWho: null, text: "appel", at: `${on}T10:00:00Z` });
+    const row = (key: string, notes: ReturnType<typeof note>[], status: "discussion" | "ne-plus-inviter" | null = null) => ({ org_key: key, org_name: key.toUpperCase(), contact_name: null, contact_email: null, contact_phone: null, website: null, status, notes, created_at: "2026-12-01" });
+    const clubs = mergeClubBook([], [row("recent", [note("2026-12-14")]), row("vieux", [note("2026-12-01")]), row("jamais", []), row("non", [], "ne-plus-inviter")]);
+    const list = clubsToFollowUp(clubs, "2026-12-16");
+    expect(list.map((f) => f.club.key)).toEqual(["jamais", "vieux"]);
+    expect(list[1].reason).toBe("Dernier échange il y a 15 jours");
+  });
+
+  it("note propre et site nettoyé", async () => {
+    const { normalizeNote, cleanWebsite } = await import("@/lib/match-opponents");
+    expect(normalizeNote({ text: "  " }, "2026-12-16", "a", "t")).toBeNull();
+    expect(normalizeNote({ text: "Rappel lundi", on: "2027-01-01", by: "" }, "2026-12-16", "a", "t")).toEqual({ id: "a", on: "2026-12-16", by: "Nous", withWho: null, text: "Rappel lundi", at: "t" });
+    expect(cleanWebsite("esmcanada.ca")).toBe("https://esmcanada.ca");
+    expect(cleanWebsite("pas un site")).toBe("");
+  });
+});

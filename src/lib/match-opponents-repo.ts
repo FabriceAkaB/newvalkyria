@@ -1,6 +1,18 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
-import { awayMatches, groupOpponents, type McsGame, type Opponent } from "@/lib/match-opponents";
+import {
+  awayMatches,
+  cleanWebsite,
+  completeFromForm,
+  groupOpponents,
+  mergeClubBook,
+  normalizeNote,
+  type Club,
+  type ClubBookRow,
+  type ClubStatus,
+  type McsGame,
+  type Opponent
+} from "@/lib/match-opponents";
 import { resolveOrgKey } from "@/lib/match-slots-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -54,7 +66,8 @@ export async function addManualTeam(input: ManualTeamInput): Promise<void> {
   if (!key) throw new Error("Nom du club invalide.");
   // Le contact du club, s'il n'est pas donné : celui déjà connu.
   const { data: known } = await db().from("match_team_profiles").select("contact_name, contact_email, contact_phone, logo_url").eq("org_key", key).order("created_at").limit(1);
-  const k = (known ?? [])[0] ?? {};
+  const book = await bookRow(key).catch(() => null);
+  const k = (known ?? [])[0] ?? { contact_name: book?.contact_name, contact_email: book?.contact_email, contact_phone: book?.contact_phone };
   const { error } = await db()
     .from("match_team_profiles")
     .insert({
@@ -127,4 +140,130 @@ export async function getAwayMatches(): Promise<McsGame[]> {
     seen.add(k);
     return true;
   });
+}
+
+/* ── Carnet des clubs (JP et Christine, 16 déc. 2026) ──────────────── */
+
+/** Le carnet tel qu'écrit (vide si la table n'existe pas encore). */
+export async function getClubBook(): Promise<ClubBookRow[]> {
+  const { data, error } = await db().from("match_clubs").select("*");
+  if (error) return [];
+  return (data ?? []) as ClubBookRow[];
+}
+
+/** Chaque club adverse (fiche remplie, équipes ajoutées à la main, réservations, carnet) : un seul par clé. */
+export async function getClubs(): Promise<Club[]> {
+  const [opponents, book] = await Promise.all([getOpponents(), getClubBook()]);
+  return mergeClubBook(opponents, book);
+}
+
+/** Le nom du club pour une clé : carnet, sinon fiche, sinon réservation. */
+async function nameOf(key: string): Promise<string | null> {
+  const [{ data: b }, { data: t }, { data: k }] = await Promise.all([
+    db().from("match_clubs").select("org_name").eq("org_key", key).maybeSingle(),
+    db().from("match_team_profiles").select("org_name").eq("org_key", key).order("created_at").limit(1),
+    db().from("match_slot_bookings").select("org_name").eq("org_key", key).limit(1)
+  ]);
+  return b?.org_name ?? (t ?? [])[0]?.org_name ?? (k ?? [])[0]?.org_name ?? null;
+}
+
+async function bookRow(key: string): Promise<ClubBookRow | null> {
+  const { data } = await db().from("match_clubs").select("*").eq("org_key", key).maybeSingle();
+  return (data as ClubBookRow | null) ?? null;
+}
+
+const todayMtl = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+
+export interface ClubInput {
+  orgName: string;
+  contactName?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  website?: string;
+  status?: ClubStatus | null;
+  note?: string;
+  actor: string;
+}
+
+/** Ajoute un club au carnet. Un club déjà connu (même écrit autrement : « ESM » = « Académie E.S.M. Canada ») n'est
+ *  jamais créé en double : ses champs vides sont complétés et la note s'ajoute à son fil. */
+export async function addClub(input: ClubInput): Promise<{ key: string; name: string; existed: boolean }> {
+  const { key } = await resolveOrgKey(input.orgName);
+  if (!key) throw new Error("Nom du club invalide.");
+  const known = await nameOf(key);
+  const row = await bookRow(key);
+  const email = String(input.contactEmail ?? "").trim();
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Courriel invalide.");
+  const now = new Date().toISOString();
+  const note = input.note ? normalizeNote({ text: input.note, by: input.actor }, todayMtl(), randomUUID(), now) : null;
+  const fresh = {
+    contact_name: String(input.contactName ?? "").trim() || null,
+    contact_email: email || null,
+    contact_phone: String(input.contactPhone ?? "").trim() || null,
+    website: cleanWebsite(input.website) || null
+  };
+  if (row) {
+    const patch: Record<string, unknown> = { updated_at: now };
+    for (const [k, v] of Object.entries(fresh)) if (v && !String((row as any)[k] ?? "").trim()) patch[k] = v;
+    if (input.status && !row.status) patch.status = input.status;
+    if (note) patch.notes = [...(row.notes ?? []), note];
+    const { error } = await db().from("match_clubs").update(patch).eq("org_key", key);
+    if (error) throw new Error(error.message);
+  } else {
+    const { error } = await db().from("match_clubs").insert({ org_key: key, org_name: known ?? input.orgName.trim(), ...fresh, status: input.status ?? null, notes: note ? [note] : [], created_by: input.actor });
+    if (error) throw new Error(error.message);
+  }
+  return { key, name: known ?? input.orgName.trim(), existed: Boolean(known) };
+}
+
+/** Change le contact du club (ce que Christine écrit remplace l'ancien contact du carnet). */
+export async function updateClubContact(key: string, patch: { contactName: string; contactEmail: string; contactPhone: string; website: string }, actor: string): Promise<void> {
+  const email = patch.contactEmail.trim();
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Courriel invalide.");
+  const site = patch.website.trim();
+  if (site && !cleanWebsite(site)) throw new Error("Adresse du site invalide (ex. esmcanada.ca).");
+  const fields = { contact_name: patch.contactName.trim() || null, contact_email: email || null, contact_phone: patch.contactPhone.trim() || null, website: cleanWebsite(site) || null, updated_at: new Date().toISOString() };
+  await upsertRow(key, fields, actor);
+}
+
+async function upsertRow(key: string, fields: Record<string, unknown>, actor: string): Promise<void> {
+  if (await bookRow(key)) {
+    const { error } = await db().from("match_clubs").update(fields).eq("org_key", key);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  const name = await nameOf(key);
+  if (!name) throw new Error("Club introuvable.");
+  const { error } = await db().from("match_clubs").insert({ org_key: key, org_name: name, notes: [], created_by: actor, ...fields });
+  if (error) throw new Error(error.message);
+}
+
+/** Le statut du lien avec le club (null = calculé : « a déjà joué » s'il a joué, sinon en discussion). */
+export async function setClubStatus(key: string, status: ClubStatus | null, actor: string): Promise<void> {
+  await upsertRow(key, { status, updated_at: new Date().toISOString() }, actor);
+}
+
+/** Ajoute une note d'échange datée au fil du club. */
+export async function addClubNote(key: string, input: { on?: string; withWho?: string; text: string }, actor: string): Promise<void> {
+  const note = normalizeNote({ ...input, by: actor }, todayMtl(), randomUUID(), new Date().toISOString());
+  if (!note) throw new Error("Écrivez ce qui a été dit.");
+  const row = await bookRow(key);
+  await upsertRow(key, { notes: [...(row?.notes ?? []), note], updated_at: new Date().toISOString() }, actor);
+}
+
+/** Retire une note (erreur de saisie). */
+export async function removeClubNote(key: string, id: string): Promise<void> {
+  const row = await bookRow(key);
+  if (!row) return;
+  const { error } = await db().from("match_clubs").update({ notes: (row.notes ?? []).filter((n) => n.id !== id), updated_at: new Date().toISOString() }).eq("org_key", key);
+  if (error) throw new Error(error.message);
+}
+
+/** Le club remplit sa fiche : les champs vides de son carnet se complètent (rien n'est écrasé). */
+export async function completeClubFromForm(key: string, form: { name?: string | null; email?: string | null; phone?: string | null }): Promise<void> {
+  const row = await bookRow(key);
+  if (!row) return;
+  const patch = completeFromForm(row, form);
+  if (!Object.keys(patch).length) return;
+  await db().from("match_clubs").update({ ...patch, updated_at: new Date().toISOString() }).eq("org_key", key);
 }

@@ -116,9 +116,14 @@ export interface TeamProfileInput {
 export async function resolveOrgKey(name: string): Promise<{ key: string; logo: string | null }> {
   const raw = orgKey(name);
   if (!raw) return { key: "", logo: null };
-  const { data } = await db().from("match_team_profiles").select("org_key, org_name, logo_url").order("created_at");
+  const [{ data }, { data: book }] = await Promise.all([
+    db().from("match_team_profiles").select("org_key, org_name, logo_url").order("created_at"),
+    // Les clubs notés au carnet avant d'avoir rempli leur fiche (Christine, 16 déc. 2026) : la fiche s'y rattache.
+    db().from("match_clubs").select("org_key, org_name").then((r: any) => r, () => ({ data: [] }))
+  ]);
   const rows = (data ?? []) as { org_key: string; org_name: string; logo_url: string | null }[];
-  const key = resolveClubKey(raw, name, rows.map((r) => ({ key: r.org_key, name: r.org_name }))) ?? raw;
+  const known = [...rows.map((r) => ({ key: r.org_key, name: r.org_name })), ...((book ?? []) as { org_key: string; org_name: string }[]).map((r) => ({ key: r.org_key, name: r.org_name }))];
+  const key = resolveClubKey(raw, name, known) ?? raw;
   return { key, logo: rows.find((r) => r.org_key === key && r.logo_url)?.logo_url ?? null };
 }
 
@@ -156,6 +161,8 @@ export async function saveTeamProfile(input: TeamProfileInput): Promise<MatchTea
   const q = existing?.id ? db().from("match_team_profiles").update(row).eq("id", existing.id) : db().from("match_team_profiles").insert(row);
   const { data, error } = await q.select("*").single();
   if (error) throw new Error(error.message);
+  // Le club était noté au carnet : sa fiche complète les champs vides du carnet, sans rien écraser.
+  await import("@/lib/match-opponents-repo").then((m) => m.completeClubFromForm(key, { name: input.contactName, email: email, phone: input.contactPhone })).catch(() => null);
   return data as MatchTeamProfile;
 }
 

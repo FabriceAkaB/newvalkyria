@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Archive, ArchiveRestore, ImagePlus, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Archive, ArchiveRestore, Globe, ImagePlus, Info, Link2, Mail, MessageSquarePlus, Pencil, Phone, Plus, Search, Trash2, X } from "lucide-react";
 
-import { categoryChips, categoryLabel, GENDER_WORD, type CategoryChip, type Opponent } from "@/lib/match-opponents";
+import { categoryChips, categoryLabel, CLUB_STATUS_LABEL, CLUB_STATUSES, GENDER_WORD, type CategoryChip, type Club, type ClubStatus } from "@/lib/match-opponents";
 
-/** Adversaires (JP, 27 nov. 2026) : chaque club qui joue contre nous, ses équipes (catégorie, calibre, combien
- *  d'équipes), ses matchs payés ; ajout à la main ; archives. Jetons --adm-*, icônes Lucide. */
+/** Carnet des clubs (anciennement « Adversaires », JP 27 nov. 2026 ; carnet : Christine, 16 déc. 2026) : chaque club
+ *  adverse, son contact (responsable, courriel, téléphone, site), le statut du lien, les notes datées des échanges,
+ *  ses équipes (catégorie, calibre, combien), ses matchs payés ; archives. Jetons --adm-*, icônes Lucide. */
 
 const money = (c: number) => `${(c / 100).toLocaleString("fr-CA", { maximumFractionDigits: 0 })} $`;
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" });
@@ -192,15 +193,190 @@ function Chips({ chips }: { chips: CategoryChip[] }) {
   );
 }
 
-export function AdminOpponents({ opponents, archives }: { opponents: Opponent[]; archives: boolean }) {
+const STATUS_TONE: Record<ClubStatus, string> = { discussion: "info", "a-joue": "good", "ne-plus-inviter": "bad" };
+
+async function postClub(body: Record<string, unknown>): Promise<any> {
+  const res = await fetch("/api/admin/matchs/adversaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.error ?? "Erreur");
+  return json;
+}
+
+const todayLocal = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+const shortDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" });
+const label = { display: "grid", gap: 4, fontSize: "0.8125rem", color: "var(--adm-text-2)" } as const;
+
+/** Ajouter un club au carnet : nom, contact, statut et la première note. Un club déjà connu n'est jamais créé en double. */
+function ClubForm({ onDone, onCancel }: { onDone: (text: string, key: string) => void; onCancel: () => void }) {
+  const [d, setD] = useState({ orgName: "", contactName: "", contactEmail: "", contactPhone: "", website: "", status: "discussion", note: "" });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const set = (k: keyof typeof d) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }));
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setMsg(null);
+        try {
+          const r = await postClub({ action: "club_add", ...d });
+          onDone(r.existed ? `${r.name} était déjà connu : rien en double, ses champs vides sont complétés${d.note ? " et votre note est ajoutée" : ""}.` : `${r.name} est ajouté au carnet.`, r.key);
+        } catch (err) {
+          setMsg(err instanceof Error ? err.message : "Erreur");
+        } finally {
+          setBusy(false);
+        }
+      }}
+      className="mda-card"
+      style={{ display: "grid", gap: 12, background: "var(--adm-surface-2)" }}
+    >
+      <strong style={{ color: "var(--adm-text)" }}>Ajouter un club au carnet</strong>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 12 }}>
+        <label style={label}>
+          Club *
+          <input className="admin-input" required value={d.orgName} onChange={set("orgName")} placeholder="Ex. ESM, VC Soccer" />
+        </label>
+        <label style={label}>
+          Responsable
+          <input className="admin-input" value={d.contactName} onChange={set("contactName")} placeholder="Prénom et nom" />
+        </label>
+        <label style={label}>
+          Courriel
+          <input className="admin-input" type="email" value={d.contactEmail} onChange={set("contactEmail")} placeholder="pour les invitations" />
+        </label>
+        <label style={label}>
+          Téléphone
+          <input className="admin-input" type="tel" value={d.contactPhone} onChange={set("contactPhone")} />
+        </label>
+        <label style={label}>
+          Site
+          <input className="admin-input" value={d.website} onChange={set("website")} placeholder="ex. esmcanada.ca" />
+        </label>
+        <label style={label}>
+          Statut
+          <select className="admin-input" value={d.status} onChange={set("status")}>
+            {CLUB_STATUSES.map((s) => <option key={s} value={s}>{CLUB_STATUS_LABEL[s]}</option>)}
+          </select>
+        </label>
+      </div>
+      <label style={label}>
+        Premier échange (facultatif)
+        <textarea className="admin-input" rows={2} value={d.note} onChange={set("note")} placeholder="Ex. Parlé à Marc au téléphone : intéressé par un match en janvier, équipe F2015 AA." />
+      </label>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <button className="admin-btn-primary" disabled={busy}>Ajouter au carnet</button>
+        <button type="button" className="admin-btn-ghost" onClick={onCancel}>Annuler</button>
+        {msg ? <span style={{ color: "var(--adm-bad)", fontSize: "0.8125rem" }} role="alert">{msg}</span> : null}
+      </div>
+    </form>
+  );
+}
+
+function ContactForm({ club, onDone, onCancel }: { club: Club; onDone: () => void; onCancel: () => void }) {
+  const [d, setD] = useState({ contactName: club.contact.name, contactEmail: club.contact.email, contactPhone: club.contact.phone, website: club.contact.website });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const set = (k: keyof typeof d) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }));
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setMsg(null);
+        try {
+          await postClub({ action: "club_contact", key: club.key, ...d });
+          onDone();
+        } catch (err) {
+          setMsg(err instanceof Error ? err.message : "Erreur");
+        } finally {
+          setBusy(false);
+        }
+      }}
+      style={{ display: "grid", gap: 10, padding: 12, borderRadius: 10, background: "var(--adm-surface-2)" }}
+    >
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: 10 }}>
+        <label style={label}>Responsable<input className="admin-input" value={d.contactName} onChange={set("contactName")} /></label>
+        <label style={label}>Courriel<input className="admin-input" type="email" value={d.contactEmail} onChange={set("contactEmail")} /></label>
+        <label style={label}>Téléphone<input className="admin-input" type="tel" value={d.contactPhone} onChange={set("contactPhone")} /></label>
+        <label style={label}>Site<input className="admin-input" value={d.website} onChange={set("website")} placeholder="ex. esmcanada.ca" /></label>
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <button className="admin-btn-primary" disabled={busy}>Enregistrer le contact</button>
+        <button type="button" className="admin-btn-ghost" onClick={onCancel}>Annuler</button>
+        {msg ? <span style={{ color: "var(--adm-bad)", fontSize: "0.8125rem" }} role="alert">{msg}</span> : null}
+      </div>
+    </form>
+  );
+}
+
+function NoteForm({ club, onDone, onCancel }: { club: Club; onDone: () => void; onCancel: () => void }) {
+  const [d, setD] = useState({ on: todayLocal(), withWho: club.contact.name, text: "" });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setMsg(null);
+        try {
+          await postClub({ action: "club_note", key: club.key, ...d });
+          onDone();
+        } catch (err) {
+          setMsg(err instanceof Error ? err.message : "Erreur");
+        } finally {
+          setBusy(false);
+        }
+      }}
+      style={{ display: "grid", gap: 10, padding: 12, borderRadius: 10, background: "var(--adm-surface-2)" }}
+    >
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 150px), 1fr))", gap: 10 }}>
+        <label style={label}>Quand<input className="admin-input" type="date" max={todayLocal()} value={d.on} onChange={(e) => setD({ ...d, on: e.target.value })} /></label>
+        <label style={label}>Avec qui au club<input className="admin-input" value={d.withWho} onChange={(e) => setD({ ...d, withWho: e.target.value })} placeholder="Ex. Marc, entraîneur F2015" /></label>
+      </div>
+      <label style={label}>
+        Ce qui a été dit *
+        <textarea className="admin-input" rows={3} required value={d.text} onChange={(e) => setD({ ...d, text: e.target.value })} placeholder="Ex. Veut 2 matchs en janvier, me rappelle lundi avec ses disponibilités." />
+      </label>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <button className="admin-btn-primary" disabled={busy}>Ajouter la note</button>
+        <button type="button" className="admin-btn-ghost" onClick={onCancel}>Annuler</button>
+        {msg ? <span style={{ color: "var(--adm-bad)", fontSize: "0.8125rem" }} role="alert">{msg}</span> : null}
+      </div>
+    </form>
+  );
+}
+
+const iconLink = { display: "inline-flex", alignItems: "center", gap: 6, color: "var(--adm-text)", textDecoration: "none", minWidth: 0, overflowWrap: "anywhere" } as const;
+
+export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; archives: boolean; origin: string }) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [addTo, setAddTo] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [noting, setNoting] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const active = opponents.filter((o) => !o.archived);
-  const archived = opponents.filter((o) => o.archived);
-  const list = archives ? archived : active;
+  const [done, setDone] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<ClubStatus | "tous">("tous");
+  const [focus, setFocus] = useState<string | null>(null);
+  const active = clubs.filter((o) => !o.archived);
+  const archived = clubs.filter((o) => o.archived);
+  const base = archives ? archived : active;
+  const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const list = base.filter((o) => (filter === "tous" || o.status === filter) && (!q.trim() || fold(`${o.name} ${o.contact.name} ${o.contact.email}`).includes(fold(q.trim()))));
+
+  // Un lien « Noter l'échange » (#club-<clé>) ouvre la fiche du club et sa note.
+  useEffect(() => {
+    const key = decodeURIComponent(window.location.hash.match(/^#club-(.+)$/)?.[1] ?? "");
+    if (!key || !clubs.some((c) => c.key === key)) return;
+    setFocus(key);
+    setNoting(key);
+    setTimeout(() => document.getElementById(`club-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 350);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const act = async (key: string, body: Record<string, unknown>) => {
     setBusy(key);
     setError(null);
@@ -217,170 +393,264 @@ export function AdminOpponents({ opponents, archives }: { opponents: Opponent[];
   return (
     <div className="admin-section mda" style={{ display: "grid", gap: 16 }}>
       <header style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "end" }}>
-        <div>
-          <h1 className="mda-h1" style={{ margin: 0 }}>{archives ? `Adversaires archivés · ${archived.length}` : `Adversaires · ${active.length}`}</h1>
-          <p className="mda-lead" style={{ margin: "4px 0 0" }}>Chaque club qui joue contre nous : ses équipes (catégorie, calibre, combien), ses matchs payés. Les équipes viennent du formulaire des clubs, ou s&apos;ajoutent à la main.</p>
+        <div style={{ minWidth: 0 }}>
+          <h1 className="mda-h1" style={{ margin: 0 }}>{archives ? `Clubs archivés · ${archived.length}` : `Carnet des clubs · ${active.length}`}</h1>
+          <p className="mda-lead" style={{ margin: "4px 0 0" }}>Chaque club adverse : son responsable, son courriel, son téléphone, où on en est avec lui et ce qui s&apos;est dit. Les invitations de match partent au courriel noté ici.</p>
         </div>
         {!archives ? (
           <button type="button" className="admin-btn-primary" onClick={() => setAdding((a) => !a)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <Plus size={16} aria-hidden /> Ajouter un adversaire
+            <Plus size={16} aria-hidden /> Ajouter un club
           </button>
         ) : null}
       </header>
 
-      <div className="mda-tabs" role="tablist" style={{ display: "flex", gap: 6 }}>
-        <Link href="/admin/matchs/adversaires" className={archives ? "admin-btn-ghost" : "admin-btn-primary"} aria-current={!archives ? "page" : undefined} style={{ textDecoration: "none" }}>
-          Actifs · {active.length}
-        </Link>
-        <Link href="/admin/matchs/adversaires?vue=archives" className={archives ? "admin-btn-primary" : "admin-btn-ghost"} aria-current={archives ? "page" : undefined} style={{ textDecoration: "none" }}>
-          Archives · {archived.length}
-        </Link>
-      </div>
+      {!archives ? (
+        <div style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 14px", borderRadius: 12, background: "var(--adm-info-soft)", color: "var(--adm-text)", fontSize: "0.875rem", lineHeight: 1.5 }}>
+          <Info size={18} aria-hidden style={{ color: "var(--adm-info)", flexShrink: 0, marginTop: 2 }} />
+          <span>
+            <strong>Ajoutez un club dès votre premier échange</strong>, même s&apos;il n&apos;a pas rempli sa fiche. Quand il la remplira (même avec un nom écrit autrement, ex. « ESM » ou « Académie E.S.M. Canada »), elle se rattache à ce même club : <strong>rien en double, rien à effacer</strong>. Votre contact et vos notes restent ; la fiche complète seulement ce qui manque.
+          </span>
+        </div>
+      ) : null}
 
       {adding && !archives ? (
-        <TeamForm
-          initial={EMPTY}
+        <ClubForm
           onCancel={() => setAdding(false)}
-          onDone={() => {
+          onDone={(text, key) => {
             setAdding(false);
+            setDone(text);
+            setFocus(key);
             router.refresh();
           }}
         />
       ) : null}
+      {done ? <p role="status" style={{ margin: 0, padding: "10px 12px", borderRadius: 10, background: "var(--adm-good-soft)", color: "var(--adm-good)", fontSize: "0.875rem" }}>{done}</p> : null}
       {error ? <p style={{ margin: 0, color: "var(--adm-bad)" }} role="alert">{error}</p> : null}
+
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <label style={{ position: "relative", flex: "1 1 220px", maxWidth: 360 }}>
+          <Search size={15} aria-hidden style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--adm-text-3)" }} />
+          <input className="admin-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un club ou un responsable" aria-label="Chercher un club" style={{ paddingLeft: 32, width: "100%" }} />
+        </label>
+        <select className="admin-input" value={filter} onChange={(e) => setFilter(e.target.value as ClubStatus | "tous")} aria-label="Filtrer par statut" style={{ flex: "0 0 auto" }}>
+          <option value="tous">Tous les statuts</option>
+          {CLUB_STATUSES.map((s) => <option key={s} value={s}>{CLUB_STATUS_LABEL[s]} · {base.filter((o) => o.status === s).length}</option>)}
+        </select>
+        <Link href={archives ? "/admin/matchs/adversaires" : "/admin/matchs/adversaires?vue=archives"} className="admin-btn-ghost" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
+          {archives ? <>Retour au carnet · {active.length}</> : <><Archive size={15} aria-hidden /> Archives · {archived.length}</>}
+        </Link>
+      </div>
 
       {list.length === 0 ? (
         <div className="mda-card">
-          <p style={{ margin: 0, color: "var(--adm-text-2)" }}>{archives ? "Aucun adversaire archivé." : "Aucun adversaire pour l'instant. Ajoutez-en un, ou envoyez le lien de réservation des matchs aux clubs."}</p>
+          <p style={{ margin: 0, color: "var(--adm-text-2)" }}>{archives ? "Aucun club archivé." : q || filter !== "tous" ? "Aucun club ne correspond." : "Le carnet est vide. Ajoutez le premier club avec qui vous parlez."}</p>
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: 16, alignItems: "start" }}>
-        {list.map((o) => (
-          <section key={o.key} className="mda-card" style={{ display: "grid", gap: 12, minWidth: 0 }}>
-            <div style={{ display: "flex", gap: 12, alignItems: "center", minWidth: 0 }}>
-                {o.logo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={o.logo} alt="" width={44} height={44} style={{ borderRadius: 10, objectFit: "contain", background: "var(--adm-surface-2)" }} />
-                ) : (
-                  <span aria-hidden style={{ width: 44, height: 44, borderRadius: 10, display: "grid", placeItems: "center", background: "var(--adm-accent-soft)", color: "var(--adm-accent)", fontWeight: 700 }}>{o.name.trim().charAt(0).toUpperCase()}</span>
-                )}
-                <div style={{ minWidth: 0 }}>
-                  <h2 className="mda-h2" style={{ margin: 0 }}>{o.name}</h2>
-                  <p style={{ margin: "2px 0 0", color: "var(--adm-text-2)", fontSize: "0.875rem", fontVariantNumeric: "tabular-nums" }}>
-                    {o.teamTotal} équipe{o.teamTotal > 1 ? "s" : ""} · {o.matchesPaid} match{o.matchesPaid > 1 ? "s" : ""} payé{o.matchesPaid > 1 ? "s" : ""} · {money(o.paidCents)}
-                    {o.nextMatch ? ` · prochain match le ${day(o.nextMatch)}` : o.lastMatch ? ` · dernier match le ${day(o.lastMatch)}` : ""}
-                  </p>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 360px), 1fr))", gap: 16, alignItems: "start" }}>
+          {list.map((o) => {
+            const last = o.notes[0];
+            return (
+              <section key={o.key} id={`club-${o.key}`} className="mda-card" style={{ display: "grid", gap: 12, minWidth: 0, scrollMarginTop: 80, borderColor: focus === o.key ? "var(--adm-accent)" : undefined }}>
+                <div style={{ display: "flex", gap: 12, alignItems: "center", minWidth: 0 }}>
+                  {o.logo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={o.logo} alt="" width={44} height={44} style={{ borderRadius: 10, objectFit: "contain", background: "var(--adm-surface-2)", flexShrink: 0 }} />
+                  ) : (
+                    <span aria-hidden style={{ width: 44, height: 44, borderRadius: 10, flexShrink: 0, display: "grid", placeItems: "center", background: "var(--adm-accent-soft)", color: "var(--adm-accent)", fontWeight: 700 }}>{o.name.trim().charAt(0).toUpperCase()}</span>
+                  )}
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <h2 className="mda-h2" style={{ margin: 0, overflowWrap: "anywhere" }}>{o.name}</h2>
+                    <p style={{ margin: "2px 0 0", color: "var(--adm-text-2)", fontSize: "0.8125rem", fontVariantNumeric: "tabular-nums" }}>
+                      {o.matchesPaid ? `${o.matchesPaid} match${o.matchesPaid > 1 ? "s" : ""} payé${o.matchesPaid > 1 ? "s" : ""} · ${money(o.paidCents)}` : o.filledForm ? "Fiche remplie, aucun match payé" : "Pas encore de fiche"}
+                      {o.nextMatch ? ` · prochain match le ${day(o.nextMatch)}` : o.lastMatch ? ` · dernier match le ${day(o.lastMatch)}` : ""}
+                    </p>
+                  </div>
+                  <span className="mda-pill" data-tone={o.status === "discussion" && o.nextMatch ? "accent" : STATUS_TONE[o.status]} style={{ flexShrink: 0 }}>{o.status === "discussion" && o.nextMatch ? "Match prévu" : CLUB_STATUS_LABEL[o.status]}</span>
                 </div>
-            </div>
 
-            <Chips chips={categoryChips(o.teams)} />
+                <Chips chips={categoryChips(o.teams)} />
 
-            <details>
-              <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Détail des équipes, contacts, logo et archives</summary>
-              <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {!archives ? (
-                  <button type="button" className="admin-btn-ghost" onClick={() => setAddTo(addTo === o.key ? null : o.key)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <Plus size={15} aria-hidden /> Ajouter une équipe
-                  </button>
+                {editing === o.key ? (
+                  <ContactForm club={o} onCancel={() => setEditing(null)} onDone={() => { setEditing(null); router.refresh(); }} />
+                ) : (
+                  <div style={{ display: "grid", gap: 6, fontSize: "0.875rem" }}>
+                    {o.contact.name || o.contact.email || o.contact.phone || o.contact.website ? (
+                      <>
+                        {o.contact.name ? <span style={{ fontWeight: 600, color: "var(--adm-text)" }}>{o.contact.name}</span> : null}
+                        {o.contact.email ? <a href={`mailto:${o.contact.email}`} style={iconLink}><Mail size={15} aria-hidden style={{ color: "var(--adm-text-3)", flexShrink: 0 }} />{o.contact.email}</a> : <span style={{ color: "var(--adm-warn)" }}>Pas de courriel : les invitations ne peuvent pas partir</span>}
+                        {o.contact.phone ? <a href={`tel:${o.contact.phone.replace(/[^\d+]/g, "")}`} style={iconLink}><Phone size={15} aria-hidden style={{ color: "var(--adm-text-3)", flexShrink: 0 }} />{o.contact.phone}</a> : null}
+                        {o.contact.website ? <a href={o.contact.website} target="_blank" rel="noreferrer" style={iconLink}><Globe size={15} aria-hidden style={{ color: "var(--adm-text-3)", flexShrink: 0 }} />{o.contact.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}</a> : null}
+                      </>
+                    ) : (
+                      <span style={{ color: "var(--adm-text-3)" }}>Aucun contact noté.</span>
+                    )}
+                  </div>
+                )}
+
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  {!archives ? (
+                    <button type="button" className="admin-btn-ghost" onClick={() => setNoting(noting === o.key ? null : o.key)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <MessageSquarePlus size={15} aria-hidden style={{ color: "var(--adm-accent)" }} /> Noter un échange
+                    </button>
+                  ) : null}
+                  {editing !== o.key ? (
+                    <button type="button" className="admin-btn-ghost" onClick={() => setEditing(o.key)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <Pencil size={15} aria-hidden /> {o.contact.email || o.contact.name ? "Modifier le contact" : "Ajouter le contact"}
+                    </button>
+                  ) : null}
+                  <select
+                    className="admin-input"
+                    aria-label={`Statut de ${o.name}`}
+                    value={o.status}
+                    disabled={busy === o.key}
+                    onChange={(e) => act(o.key, { action: "club_status", key: o.key, status: e.target.value })}
+                    style={{ flex: "0 0 auto", width: "auto" }}
+                  >
+                    {CLUB_STATUSES.map((s) => <option key={s} value={s}>{CLUB_STATUS_LABEL[s]}</option>)}
+                  </select>
+                </div>
+
+                {noting === o.key ? <NoteForm club={o} onCancel={() => setNoting(null)} onDone={() => { setNoting(null); setDone(`Échange noté pour ${o.name}.`); router.refresh(); }} /> : null}
+
+                {last ? (
+                  <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--adm-text-2)", lineHeight: 1.5 }}>
+                    <strong style={{ color: "var(--adm-text)" }}>Dernier échange, {shortDay(last.on)}</strong> · {last.by}{last.withWho ? ` avec ${last.withWho}` : ""} : {last.text}
+                  </p>
                 ) : null}
-                {o.teams[0] ? (
-                  <label className="admin-btn-ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-                    <ImagePlus size={15} aria-hidden /> {o.logo ? "Changer le logo" : "Ajouter le logo"}
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      style={{ display: "none" }}
-                      onChange={async (e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = "";
-                        if (!file) return;
-                        setBusy(o.key);
-                        setError(null);
-                        const fd = new FormData();
-                        fd.append("profileId", o.teams[0].id);
-                        fd.append("file", file);
-                        const res = await fetch("/api/admin/matchs/logo", { method: "POST", body: fd });
-                        const json = await res.json().catch(() => null);
-                        setBusy(null);
-                        if (!res.ok) setError(json?.error ?? "Logo refusé.");
-                        else router.refresh();
-                      }}
-                    />
-                  </label>
+
+                {o.notes.length > 1 || (o.notes.length === 1 && !archives) ? (
+                  <details open={focus === o.key && o.notes.length > 1}>
+                    <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Tous les échanges · {o.notes.length}</summary>
+                    <ol style={{ listStyle: "none", margin: "10px 0 0", padding: 0, display: "grid", gap: 8 }}>
+                      {o.notes.map((n) => (
+                        <li key={n.id} style={{ display: "flex", gap: 8, justifyContent: "space-between", alignItems: "flex-start", fontSize: "0.8125rem", paddingBottom: 8, borderBottom: "1px solid var(--adm-line)" }}>
+                          <span style={{ minWidth: 0, color: "var(--adm-text-2)", lineHeight: 1.5 }}>
+                            <strong style={{ color: "var(--adm-text)" }}>{shortDay(n.on)}</strong> · {n.by}{n.withWho ? ` avec ${n.withWho}` : ""}
+                            <span style={{ display: "block", color: "var(--adm-text)", whiteSpace: "pre-line" }}>{n.text}</span>
+                          </span>
+                          <button type="button" className="admin-btn-ghost" aria-label="Retirer cette note" disabled={busy === n.id} onClick={() => window.confirm("Retirer cette note ?") && act(n.id, { action: "club_note_remove", key: o.key, id: n.id })} style={{ flexShrink: 0 }}>
+                            <X size={14} aria-hidden />
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
                 ) : null}
-                <button type="button" className="admin-btn-ghost" disabled={busy === o.key} onClick={() => act(o.key, { action: "archive", key: o.key, archived: !archives })} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  {archives ? <ArchiveRestore size={15} aria-hidden /> : <Archive size={15} aria-hidden />}
-                  {archives ? "Sortir des archives" : "Archiver"}
-                </button>
-              </div>
 
-            {o.contacts.length ? (
-              <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>
-                {o.contacts.map((c, i) => (
-                  <span key={`${c.email}-${i}`}>
-                    {i ? " · " : ""}
-                    {[c.name, c.email, c.phone].filter(Boolean).join(", ")}
-                  </span>
-                ))}
-              </p>
-            ) : null}
+                <details>
+                  <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Équipes, logo et archives · {o.teamTotal} équipe{o.teamTotal > 1 ? "s" : ""}</summary>
+                  <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      {!archives ? (
+                        <button type="button" className="admin-btn-ghost" onClick={() => setAddTo(addTo === o.key ? null : o.key)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                          <Plus size={15} aria-hidden /> Ajouter une équipe
+                        </button>
+                      ) : null}
+                      {o.teams[0] ? (
+                        <label className="admin-btn-ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                          <ImagePlus size={15} aria-hidden /> {o.logo ? "Changer le logo" : "Ajouter le logo"}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            style={{ display: "none" }}
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (!file) return;
+                              setBusy(o.key);
+                              setError(null);
+                              const fd = new FormData();
+                              fd.append("profileId", o.teams[0].id);
+                              fd.append("file", file);
+                              const res = await fetch("/api/admin/matchs/logo", { method: "POST", body: fd });
+                              const json = await res.json().catch(() => null);
+                              setBusy(null);
+                              if (!res.ok) setError(json?.error ?? "Logo refusé.");
+                              else router.refresh();
+                            }}
+                          />
+                        </label>
+                      ) : null}
+                      {o.teams.length ? (
+                        <button type="button" className="admin-btn-ghost" disabled={busy === o.key} onClick={() => act(o.key, { action: "archive", key: o.key, archived: !archives })} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                          {archives ? <ArchiveRestore size={15} aria-hidden /> : <Archive size={15} aria-hidden />}
+                          {archives ? "Sortir des archives" : "Archiver"}
+                        </button>
+                      ) : null}
+                    </div>
+                    {!o.teams.length ? <p style={{ margin: 0, color: "var(--adm-text-3)", fontSize: "0.8125rem" }}>Le logo s&apos;ajoute quand le club a une équipe (sa fiche, ou « Ajouter une équipe »).</p> : null}
 
-            {addTo === o.key ? (
-              <TeamForm
-                lockClub
-                initial={{ ...EMPTY, orgName: o.name }}
-                onCancel={() => setAddTo(null)}
-                onDone={() => {
-                  setAddTo(null);
-                  router.refresh();
-                }}
-              />
-            ) : null}
+                    {o.contacts.length > 1 ? (
+                      <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>
+                        Autres contacts des fiches :{" "}
+                        {o.contacts.filter((c) => c.email !== o.contact.email).map((c, i) => (
+                          <span key={`${c.email}-${i}`}>
+                            {i ? " · " : ""}
+                            {[c.name, c.email, c.phone].filter(Boolean).join(", ")}
+                          </span>
+                        ))}
+                      </p>
+                    ) : null}
 
-            {o.teams.length ? (
-              <div className="mda-scroll">
-                <table className="mda-table" style={{ minWidth: 560 }}>
-                  <thead>
-                    <tr>
-                      <th>Catégorie</th>
-                      <th>Équipe</th>
-                      <th className="r">Joueurs</th>
-                      <th className="r">Combien</th>
-                      <th>Ajoutée</th>
-                      <th aria-label="Retirer" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {o.teams.map((t) => (
-                      <tr key={t.id}>
-                        <td style={{ fontWeight: 600 }}>{categoryLabel(t)}</td>
-                        <td>
-                          {t.team_label}
-                          {t.notes ? <span style={{ display: "block", fontSize: "0.75rem", color: "var(--adm-text-3)" }}>{t.notes}</span> : null}
-                        </td>
-                        <td className="r">{t.team_players ?? "—"}</td>
-                        <td className="r">{archives ? t.team_count ?? 1 : <CountInput id={t.id} value={t.team_count ?? 1} />}</td>
-                        <td style={{ color: "var(--adm-text-2)", fontSize: "0.8125rem" }}>{t.source === "manuel" ? "À la main" : "Formulaire du club"}</td>
-                        <td>
-                          {t.source === "manuel" && !archives ? (
-                            <button type="button" className="admin-btn-ghost" aria-label={`Retirer ${t.team_label}`} disabled={busy === t.id} onClick={() => window.confirm("Retirer cette équipe ?") && act(t.id, { action: "remove", id: t.id })}>
-                              <Trash2 size={15} aria-hidden />
-                            </button>
-                          ) : null}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p style={{ margin: 0, color: "var(--adm-text-3)", fontSize: "0.875rem" }}>Aucune équipe enregistrée (club connu par ses réservations seulement).</p>
-            )}
-              </div>
-            </details>
-          </section>
-        ))}
+                    {addTo === o.key ? (
+                      <TeamForm
+                        lockClub
+                        initial={{ ...EMPTY, orgName: o.name }}
+                        onCancel={() => setAddTo(null)}
+                        onDone={() => {
+                          setAddTo(null);
+                          router.refresh();
+                        }}
+                      />
+                    ) : null}
+
+                    {o.teams.length ? (
+                      <div className="mda-scroll">
+                        <table className="mda-table" style={{ minWidth: 560 }}>
+                          <thead>
+                            <tr>
+                              <th>Catégorie</th>
+                              <th>Équipe</th>
+                              <th className="r">Joueurs</th>
+                              <th className="r">Combien</th>
+                              <th>Ajoutée</th>
+                              <th aria-label="Actions" />
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {o.teams.map((t) => (
+                              <tr key={t.id}>
+                                <td style={{ fontWeight: 600 }}>{categoryLabel(t)}</td>
+                                <td>
+                                  {t.team_label}
+                                  {t.notes ? <span style={{ display: "block", fontSize: "0.75rem", color: "var(--adm-text-3)" }}>{t.notes}</span> : null}
+                                </td>
+                                <td className="r">{t.team_players ?? "—"}</td>
+                                <td className="r">{archives ? t.team_count ?? 1 : <CountInput id={t.id} value={t.team_count ?? 1} />}</td>
+                                <td style={{ color: "var(--adm-text-2)", fontSize: "0.8125rem" }}>{t.source === "manuel" ? "À la main" : "Fiche du club"}</td>
+                                <td style={{ whiteSpace: "nowrap" }}>
+                                  {t.access_token ? (
+                                    <button type="button" className="admin-btn-ghost" title="Son lien personnel : le club choisit une plage sans refaire sa fiche." aria-label={`Copier le lien de ${t.team_label}`} onClick={() => navigator.clipboard?.writeText(`${origin}/prive/matchs?equipe=${t.access_token}`).then(() => setDone(`Lien de ${o.name} · ${t.team_label} copié.`), () => setDone(`${origin}/prive/matchs?equipe=${t.access_token}`))}>
+                                      <Link2 size={15} aria-hidden />
+                                    </button>
+                                  ) : null}
+                                  {t.source === "manuel" && !archives ? (
+                                    <button type="button" className="admin-btn-ghost" aria-label={`Retirer ${t.team_label}`} disabled={busy === t.id} onClick={() => window.confirm("Retirer cette équipe ?") && act(t.id, { action: "remove", id: t.id })}>
+                                      <Trash2 size={15} aria-hidden />
+                                    </button>
+                                  ) : null}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : null}
+                  </div>
+                </details>
+              </section>
+            );
+          })}
         </div>
       )}
     </div>

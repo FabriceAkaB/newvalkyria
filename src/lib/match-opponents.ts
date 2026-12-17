@@ -20,6 +20,8 @@ export interface OpponentTeamRow {
   logo_url?: string | null;
   archived_at?: string | null;
   source?: string | null;
+  /** Lien personnel de l'équipe : /prive/matchs?equipe=<access_token>. */
+  access_token?: string | null;
   created_at: string;
 }
 
@@ -159,4 +161,161 @@ export function categoryChips(teams: Pick<OpponentTeamRow, "team_gender" | "team
     else by.set(key, { gender: g, label, count: n, sort: (g === "filles" ? 0 : g === "garcons" ? 1 : 2) * 10000 + (y1 ?? 9999) });
   }
   return [...by.values()].sort((a, b) => a.sort - b.sort || a.label.localeCompare(b.label, "fr"));
+}
+
+/* ── Carnet des clubs (JP et Christine, 16 déc. 2026) ──────────────── */
+
+/** Le lien avec le club : « en discussion », « a déjà joué » ou « ne plus inviter ». */
+export type ClubStatus = "discussion" | "a-joue" | "ne-plus-inviter";
+export const CLUB_STATUSES: ClubStatus[] = ["discussion", "a-joue", "ne-plus-inviter"];
+export const CLUB_STATUS_LABEL: Record<ClubStatus, string> = { discussion: "En discussion", "a-joue": "A déjà joué", "ne-plus-inviter": "Ne plus inviter" };
+
+/** Une note d'échange : qui de chez nous a parlé à qui, quand, et ce qui a été dit. */
+export interface ClubNote {
+  id: string;
+  /** Jour de l'échange (AAAA-MM-JJ). */
+  on: string;
+  /** Qui de chez nous (Christine, JP…). */
+  by: string;
+  /** À qui on a parlé au club. */
+  withWho: string | null;
+  text: string;
+  /** Quand la note a été écrite. */
+  at: string;
+}
+
+/** Une ligne du carnet (table match_clubs). */
+export interface ClubBookRow {
+  org_key: string;
+  org_name: string;
+  contact_name: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  website: string | null;
+  status: ClubStatus | null;
+  notes: ClubNote[] | null;
+  created_at: string;
+}
+
+export interface ClubContact {
+  name: string;
+  email: string;
+  phone: string;
+  website: string;
+}
+
+/** Le club tel que le carnet le montre : l'adversaire + son contact, son statut et ses notes. */
+export interface Club extends Opponent {
+  /** Contact du carnet d'abord, sinon celui de la fiche remplie par le club. */
+  contact: ClubContact;
+  /** Statut affiché (calculé). */
+  status: ClubStatus;
+  /** Statut choisi à la main (null = jamais choisi). */
+  statusSet: ClubStatus | null;
+  /** Notes des échanges, la plus récente d'abord. */
+  notes: ClubNote[];
+  /** Le club est noté dans le carnet. */
+  inBook: boolean;
+  /** Le club a rempli sa fiche (au moins une équipe venue du formulaire). */
+  filledForm: boolean;
+}
+
+const blank = (v: string | null | undefined) => !String(v ?? "").trim();
+
+/** « Ne plus inviter » l'emporte ; un club qui a joué contre nous (ou noté ainsi) « a déjà joué » ; sinon en discussion. */
+export function clubStatus(stored: ClubStatus | null | undefined, played: boolean): ClubStatus {
+  if (stored === "ne-plus-inviter") return stored;
+  if (played || stored === "a-joue") return "a-joue";
+  return "discussion";
+}
+
+/** Ce que la fiche remplie par le club ajoute au carnet : seulement les champs vides, jamais un champ déjà écrit. */
+export function completeFromForm(row: Pick<ClubBookRow, "contact_name" | "contact_email" | "contact_phone">, form: { name?: string | null; email?: string | null; phone?: string | null }): Partial<Pick<ClubBookRow, "contact_name" | "contact_email" | "contact_phone">> {
+  const patch: Partial<Pick<ClubBookRow, "contact_name" | "contact_email" | "contact_phone">> = {};
+  if (blank(row.contact_name) && !blank(form.name)) patch.contact_name = String(form.name).trim();
+  if (blank(row.contact_email) && String(form.email ?? "").includes("@")) patch.contact_email = String(form.email).trim();
+  if (blank(row.contact_phone) && !blank(form.phone)) patch.contact_phone = String(form.phone).trim();
+  return patch;
+}
+
+const sortNotes = (notes: ClubNote[] | null | undefined) => [...(notes ?? [])].sort((a, b) => (b.on + b.at).localeCompare(a.on + a.at));
+
+/** Les adversaires + le carnet : un seul club par clé ; un club noté dans le carnet sans fiche apparaît quand même. */
+export function mergeClubBook(opponents: Opponent[], book: ClubBookRow[]): Club[] {
+  const byKey = new Map(book.map((r) => [r.org_key, r]));
+  const out: Club[] = opponents.map((o) => toClub(o, byKey.get(o.key) ?? null));
+  for (const r of book) {
+    if (opponents.some((o) => o.key === r.org_key)) continue;
+    const empty: Opponent = { key: r.org_key, name: r.org_name, logo: null, archived: false, teams: [], teamTotal: 0, contacts: [], matchesPaid: 0, paidCents: 0, lastMatch: null, nextMatch: null };
+    out.push(toClub(empty, r));
+  }
+  return out.sort((a, b) => Number(Boolean(b.nextMatch)) - Number(Boolean(a.nextMatch)) || b.matchesPaid - a.matchesPaid || a.name.localeCompare(b.name, "fr"));
+}
+
+function toClub(o: Opponent, r: ClubBookRow | null): Club {
+  const form = o.contacts.find((c) => c.email) ?? o.contacts[0] ?? { name: "", email: "", phone: "" };
+  const contact: ClubContact = {
+    name: String(r?.contact_name ?? "").trim() || form.name || "",
+    email: String(r?.contact_email ?? "").trim() || form.email || "",
+    phone: String(r?.contact_phone ?? "").trim() || form.phone || "",
+    website: String(r?.website ?? "").trim()
+  };
+  const contacts = [...o.contacts];
+  if (contact.email && !contacts.some((c) => c.email.toLowerCase() === contact.email.toLowerCase())) contacts.unshift({ name: contact.name, email: contact.email, phone: contact.phone });
+  return {
+    ...o,
+    // Le nom écrit au carnet passe d'abord (c'est celui que Christine utilise).
+    name: String(r?.org_name ?? "").trim() || o.name,
+    contacts,
+    contact,
+    status: clubStatus(r?.status ?? null, Boolean(o.lastMatch)),
+    statusSet: r?.status ?? null,
+    notes: sortNotes(r?.notes),
+    inBook: Boolean(r),
+    filledForm: o.teams.some((t) => t.source !== "manuel")
+  };
+}
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to.slice(0, 10)}T12:00:00Z`) - Date.parse(`${from.slice(0, 10)}T12:00:00Z`)) / 86400000);
+
+export interface FollowUp {
+  club: Club;
+  /** Pourquoi le relancer, en mots simples. */
+  reason: string;
+  /** Dernier échange noté (AAAA-MM-JJ), ou null. */
+  lastOn: string | null;
+}
+
+/** Les clubs à relancer : en discussion, sans match à venir, et sans échange noté depuis `days` jours (le plus vieux
+ *  d'abord). Jamais un club archivé ou « ne plus inviter ». */
+export function clubsToFollowUp(clubs: Club[], today: string, days = 7): FollowUp[] {
+  const out: FollowUp[] = [];
+  for (const c of clubs) {
+    if (c.archived || c.status !== "discussion" || c.nextMatch || c.name.startsWith("DÉMO")) continue;
+    const lastOn = c.notes[0]?.on ?? null;
+    if (lastOn && daysBetween(lastOn, today) < days) continue;
+    const reason = lastOn
+      ? `Dernier échange il y a ${daysBetween(lastOn, today)} jours`
+      : c.filledForm
+        ? "A rempli sa fiche, n'a pas encore réservé"
+        : "Aucun échange noté";
+    out.push({ club: c, reason, lastOn });
+  }
+  return out.sort((a, b) => (a.lastOn ?? "").localeCompare(b.lastOn ?? "") || a.club.name.localeCompare(b.club.name, "fr"));
+}
+
+/** Une note propre : texte obligatoire, jour valide (aujourd'hui sinon), noms coupés. */
+export function normalizeNote(input: { on?: string | null; by?: string | null; withWho?: string | null; text?: string | null }, today: string, id: string, now: string): ClubNote | null {
+  const text = String(input.text ?? "").trim().slice(0, 2000);
+  if (!text) return null;
+  const on = /^\d{4}-\d{2}-\d{2}$/.test(String(input.on ?? "")) && String(input.on) <= today ? String(input.on) : today;
+  return { id, on, by: String(input.by ?? "").trim().slice(0, 60) || "Nous", withWho: String(input.withWho ?? "").trim().slice(0, 80) || null, text, at: now };
+}
+
+/** Site du club : ajoute https:// au besoin ; vide si ce n'est pas une adresse. */
+export function cleanWebsite(v: string | null | undefined): string {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  const url = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+  return /^https?:\/\/[^\s/.]+\.[^\s]+$/i.test(url) ? url : "";
 }

@@ -10,7 +10,7 @@ import { slotLinks } from "@/lib/match-links";
 import { areConsecutive, MATCH_FORMAT } from "@/lib/match-slots-core";
 import { cancelBookings, decideSlotRequest, getAllBookings, getAllSlotRequests, getAllTeamProfiles, getBookingsByIds, getSlotsWithAvailability, toEmailSlots } from "@/lib/match-slots-repo";
 import { cancelInvites, createInvites, getUpcomingInvites, previewInvite, refuseInvite } from "@/lib/match-invites-repo";
-import { getAwayMatches } from "@/lib/match-opponents-repo";
+import { getAwayMatches, getClubBook } from "@/lib/match-opponents-repo";
 import { getStripeClient } from "@/lib/stripe";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -20,8 +20,8 @@ function db() {
 
 export async function GET() {
   if (!(await isAdminRequest())) return jsonError("Non autorisé", 401);
-  const [slots, bookings, profiles, requests, away, invites] = await Promise.all([getSlotsWithAvailability({ includeInactive: true, includePast: true }), getAllBookings(), getAllTeamProfiles(), getAllSlotRequests(), getAwayMatches().catch(() => []), getUpcomingInvites().catch(() => ({}))]);
-  return NextResponse.json({ slots, bookings, profiles, requests, away, invites, links: slotLinks(slots, bookings) });
+  const [slots, bookings, profiles, requests, away, invites, book] = await Promise.all([getSlotsWithAvailability({ includeInactive: true, includePast: true }), getAllBookings(), getAllTeamProfiles(), getAllSlotRequests(), getAwayMatches().catch(() => []), getUpcomingInvites().catch(() => ({})), getClubBook()]);
+  return NextResponse.json({ slots, bookings, profiles, requests, away, invites, book, links: slotLinks(slots, bookings) });
 }
 
 /** Convertit les champs d'édition d'une plage (corps de requête) en colonnes — seulement ceux fournis. */
@@ -221,7 +221,7 @@ export async function POST(request: Request) {
       }
       case "invite_preview": {
         const r = await previewInvite(String(body.slotId), String(body.orgKey));
-        if (!r) return jsonError("Ce club n'a pas de courriel : ajoutez-le dans Adversaires.", 404);
+        if (!r) return jsonError("Ce club n'a pas de courriel : ajoutez-le dans le carnet des clubs.", 404);
         return NextResponse.json({ ok: true, ...r });
       }
       case "invite_refuse": {

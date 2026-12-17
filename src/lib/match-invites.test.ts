@@ -86,3 +86,11 @@ describe("les messages, personnalisés", () => {
     expect(inviteMessage("invitation", ctx({ round: 2 })).subject).toBe("Mathieu, la plage du dimanche 3 janvier est encore libre");
   });
 });
+
+describe("club noté au carnet sans fiche (Christine, 16 déc. 2026)", () => {
+  it("l'invitation ne dit pas que son équipe est déjà enregistrée", () => {
+    expect(inviteMessage("invitation", ctx({ registered: false })).text).toContain("décrivez votre équipe en une minute");
+    expect(inviteMessage("invitation", ctx({ registered: false })).text).not.toContain("déjà enregistrée");
+    expect(inviteMessage("invitation", ctx()).text).toContain("déjà enregistrée");
+  });
+});
