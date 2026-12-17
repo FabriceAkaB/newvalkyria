@@ -46,6 +46,10 @@ export default async function VideographerPage() {
                 <span className="coach-card__label">Demandes de vidéos du jour</span>
                 <span style={{ display: "block", fontWeight: 600, marginTop: 4 }}>Les filles de la pratique d&apos;aujourd&apos;hui : dépose leurs capsules ou marque-les absentes</span>
               </a>
+              <a href="/entraineur/videos-joueuses/extraits" className="coach-card" style={{ marginTop: 12, display: "block", textDecoration: "none", color: "var(--adm-text)" }}>
+                <span className="coach-card__label">Extraits des vidéos 360</span>
+                <span style={{ display: "block", fontWeight: 600, marginTop: 4 }}>Une vidéo de groupe, un extrait recadré par fille, rangé dans sa fiche</span>
+              </a>
               {groups.map((g) => {
                 const list = rows.filter((r) => r.group === g);
                 const cps = list[0]?.checkpoints ?? [];

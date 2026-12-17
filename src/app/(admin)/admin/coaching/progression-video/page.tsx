@@ -35,7 +35,7 @@ export default async function ProgressVideosPage() {
             <h1 className="mda-h1">{due.length ? `${missing} fille${missing > 1 ? "s" : ""} à filmer pour la ${CHECKPOINTS.find((c) => c.key === now)!.label.toLowerCase()}` : "Aucune fille à filmer"}</h1>
             <p className="mda-lead">
               Un court extrait (environ 30 secondes) de chaque fille, toujours le même exercice, à chaque moment de la saison : début, mi-saison et fin pour les petites (2016 et plus jeunes), mi-saison et fin pour les 2015 et plus vieilles. La famille le voit dans son espace (Progression), et à la fin, l&apos;avant / après.
-              {win ? ` En ce moment : du ${fr(win.from)} au ${fr(win.to)}.` : ""} Toutes les vidéos d&apos;une fille, peu importe la date : clic sur son nom. Les capsules de chaque pratique : <Link href="/admin/coaching/progression-video/demandes">Demandes de vidéos du jour</Link>.
+              {win ? ` En ce moment : du ${fr(win.from)} au ${fr(win.to)}.` : ""} Toutes les vidéos d&apos;une fille, peu importe la date : clic sur son nom. Les capsules de chaque pratique : <Link href="/admin/coaching/progression-video/demandes">Demandes de vidéos du jour</Link>. Une vidéo 360 de tout le groupe : <Link href="/admin/coaching/progression-video/extraits">Extraits des vidéos 360</Link>.
             </p>
           </header>
           {groups.map((g) => {

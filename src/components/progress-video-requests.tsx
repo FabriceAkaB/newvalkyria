@@ -52,10 +52,14 @@ export interface UploadMeta {
   title: string;
   activityId?: string;
   filmedOn?: string;
+  /** D'où vient la vidéo (ex. extrait d'une vidéo 360), gardé avec elle. */
+  note?: string;
+  gesture?: string;
+  touches?: number | null;
 }
 
 /** Envoie une vidéo et la relie à la fille ; reprend toute seule jusqu'à 3 fois si le réseau coupe. */
-async function uploadOne(endpoint: string, registrationId: string, file: File, meta: UploadMeta, onProgress: (p: number) => void, onRetry: (n: number) => void): Promise<void> {
+export async function uploadOne(endpoint: string, registrationId: string, file: File, meta: UploadMeta, onProgress: (p: number) => void, onRetry: (n: number) => void): Promise<void> {
   if (file.type && !/^video\//i.test(file.type)) throw new FatalUpload("Ce fichier n'est pas une vidéo.");
   let last: unknown = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -66,7 +70,7 @@ async function uploadOne(endpoint: string, registrationId: string, file: File, m
         throw new Error("Le site ne répond pas.");
       }
       await putFile(start.json.signedUrl, file, onProgress);
-      const done = await post(endpoint, { action: "relier", registrationId, path: start.json.path, fileName: file.name, checkpoint: meta.checkpoint, title: meta.title, activityId: meta.activityId, filmedOn: meta.filmedOn });
+      const done = await post(endpoint, { action: "relier", registrationId, path: start.json.path, fileName: file.name, checkpoint: meta.checkpoint, title: meta.title, activityId: meta.activityId, filmedOn: meta.filmedOn, note: meta.note, gesture: meta.gesture, touches: meta.touches });
       if (!done.ok) throw new Error(done.json?.error ?? "La vidéo n'a pas été reliée.");
       return;
     } catch (e) {
