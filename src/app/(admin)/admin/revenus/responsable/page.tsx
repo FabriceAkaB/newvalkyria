@@ -1,9 +1,10 @@
 import Link from "next/link";
 
 import { FinanceRequirement } from "@/components/finance-requirement";
+import { PromisedRevenueCard, TournamentMoneyCard } from "@/components/promised-revenue";
 import { ProjectActions } from "@/components/project-actions";
 import { requireAdmin } from "@/lib/admin-auth";
-import { SMALL_SUPPLIER_CENTS, requirementsDone } from "@/lib/finance-officer";
+import { SMALL_SUPPLIER_CENTS, promisedTotals, requirementsDone } from "@/lib/finance-officer";
 import { getFinanceOfficer } from "@/lib/finance-officer-repo";
 import { DECISION_LABEL, type Decision } from "@/lib/project-pipeline";
 
@@ -47,6 +48,8 @@ export default async function FinanceOfficerPage() {
   const toLaunch = f.projects.filter((p) => p.evaluation.decision === "lancer");
   const billsTotal = f.billsSoon.reduce((s, b) => s + b.amountCents, 0);
   const taxAlert = tax.rate <= 0 && tax.threshold.overThreshold;
+  const promised = f.promised ? promisedTotals(f.promised) : null;
+  const tournamentsToPay = (f.tournaments ?? []).filter((t) => t.organizerCents !== null && !t.organizerPaid);
   const alerts = [
     ...(taxAlert
       ? [
@@ -108,6 +111,12 @@ export default async function FinanceOfficerPage() {
             </p>
           </div>
           <div className="admin-stat-card">
+            <p className="admin-stat-label">Promis par les sondages (prévision)</p>
+            <p className="admin-stat-value" style={{ color: "var(--adm-text-2)" }}>
+              {promised ? money(promised.promisedCents) : "—"}
+            </p>
+          </div>
+          <div className="admin-stat-card">
             <p className="admin-stat-label">TPS/TVQ</p>
             <p
               className="admin-stat-value"
@@ -145,6 +154,16 @@ export default async function FinanceOfficerPage() {
             ))}
           </section>
         ) : null}
+
+        <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
+          <PromisedRevenueCard rows={f.promised} />
+          <TournamentMoneyCard rows={f.tournaments} today={f.today} />
+          {tournamentsToPay.length ? (
+            <p className="mda-muted" style={{ margin: 0, fontSize: "0.8125rem" }}>
+              {tournamentsToPay.length} inscription{tournamentsToPay.length > 1 ? "s" : ""} d&apos;équipe à payer à l&apos;organisateur : elles sont aussi dans « À payer d&apos;ici 60 jours » dès que le tournoi approche.
+            </p>
+          ) : null}
+        </div>
 
         <h2 className="mda-h" style={{ marginTop: 28 }}>
           Projets : lancer ou pas

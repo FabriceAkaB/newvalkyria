@@ -1,5 +1,6 @@
 import type { LaunchInputs, LaunchResults } from "@/lib/launch-calculator";
 import type { ProjectEvaluation } from "@/lib/project-pipeline";
+import type { ProjectDemand } from "@/lib/return-intents";
 
 /** Le responsable financier (JP, 17 nov. 2026 ; agent A04) : il lit les projets et l'argent, et dit quoi faire.
  *  Règles pures : les conditions à remplir avant de lancer un projet, le seuil de la TPS/TVQ, la taxe à remettre.
@@ -78,4 +79,168 @@ export function taxThreshold(months: { month: string; revenueCents: number }[], 
 /** TPS/TVQ perçue (incluse dans les revenus) depuis l'inscription : l'argent à remettre à l'État. */
 export function taxCollected(months: { month: string; revenueCents: number; revenueExTaxCents: number }[]): number {
   return months.reduce((s, m) => s + (m.revenueCents - m.revenueExTaxCents), 0);
+}
+
+/* ── Revenu promis par les sondages (JP, 16 déc. 2026) ─────────────────────────────────────────────────────────────
+   Une PRÉVISION, jamais de l'encaissé : chaque fille « sûre » d'un projet × son prix (fiche du projet, grille d'offres ou
+   prix de cette saison pour la réinscription). Prix inconnu = null (« — »), jamais 0 $. Programme par programme :
+   une fille qui a choisi plusieurs plages compte une fois au total (son prix est partagé entre ses plages). */
+
+
+export interface PromisedSlot {
+  label: string;
+  sure: number;
+  probable: number;
+  promisedCents: number | null;
+  probableCents: number | null;
+}
+
+export interface PromisedRow {
+  key: string;
+  label: string;
+  when: string;
+  slotWord: string;
+  sure: number;
+  probable: number;
+  /** Sûres + la moitié des probables (comme le verdict des fiches). */
+  expected: number;
+  promisedCents: number | null;
+  probableCents: number | null;
+  /** Sûres dont le prix est inconnu : le montant promis est incomplet. */
+  unpricedSure: number;
+  priceNote: string;
+  slots: PromisedSlot[];
+  headline: string;
+}
+
+const dollarsFr = (c: number) => `${Math.round(c / 100).toLocaleString("fr-CA")} $`;
+
+export function promisedRevenue(demands: ProjectDemand[]): PromisedRow[] {
+  return demands
+    .map((d) => {
+      const girls = d.families.flatMap((f) => f.girls);
+      const sure = girls.filter((g) => g.bucket === "sure");
+      const probable = girls.filter((g) => g.bucket === "probable");
+      const sum = (list: typeof girls) => (list.some((g) => g.priceCents !== null) ? list.reduce((s, g) => s + (g.priceCents ?? 0), 0) : null);
+      const slotMap = new Map<string, { sure: number; probable: number; sureC: number; probC: number; sureP: boolean; probP: boolean }>();
+      for (const g of [...sure, ...probable]) {
+        for (const label of g.slots) {
+          const s = slotMap.get(label) ?? { sure: 0, probable: 0, sureC: 0, probC: 0, sureP: false, probP: false };
+          const share = g.priceCents === null ? null : Math.round(g.priceCents / g.slots.length);
+          if (g.bucket === "sure") {
+            s.sure += 1;
+            if (share !== null) (s.sureC += share), (s.sureP = true);
+          } else {
+            s.probable += 1;
+            if (share !== null) (s.probC += share), (s.probP = true);
+          }
+          slotMap.set(label, s);
+        }
+      }
+      const promisedCents = sum(sure);
+      const unpricedSure = sure.filter((g) => g.priceCents === null).length;
+      const headline =
+        sure.length === 0
+          ? `${d.label} : aucune sûre pour l'instant`
+          : promisedCents === null
+            ? `${d.label} : ${sure.length} sûre${sure.length > 1 ? "s" : ""}, prix à fixer`
+            : `${d.label} : ${dollarsFr(promisedCents)} promis par ${sure.length} sûre${sure.length > 1 ? "s" : ""}`;
+      return {
+        key: d.key,
+        label: d.label,
+        when: d.when,
+        slotWord: d.slotWord,
+        sure: sure.length,
+        probable: probable.length,
+        expected: d.expected,
+        promisedCents,
+        probableCents: sum(probable),
+        unpricedSure,
+        priceNote: d.priceNote,
+        slots: [...slotMap.entries()]
+          .map(([label, s]) => ({ label, sure: s.sure, probable: s.probable, promisedCents: s.sureP ? s.sureC : null, probableCents: s.probP ? s.probC : null }))
+          .sort((a, b) => b.sure - a.sure || b.probable - a.probable || a.label.localeCompare(b.label, "fr")),
+        headline
+      };
+    })
+    .sort((a, b) => (b.promisedCents ?? -1) - (a.promisedCents ?? -1) || b.sure - a.sure);
+}
+
+export function promisedTotals(rows: PromisedRow[]): { promisedCents: number; probableCents: number; sure: number; probable: number; unpriced: number } {
+  return {
+    promisedCents: rows.reduce((s, r) => s + (r.promisedCents ?? 0), 0),
+    probableCents: rows.reduce((s, r) => s + (r.probableCents ?? 0), 0),
+    sure: rows.reduce((s, r) => s + r.sure, 0),
+    probable: rows.reduce((s, r) => s + r.probable, 0),
+    unpriced: rows.filter((r) => r.sure > 0 && r.promisedCents === null).length
+  };
+}
+
+/* ── Tournois dans les finances (JP, 16 déc. 2026 : « le suivi des paiements des tournois va au responsable financier ») ──
+   Entrées : les places payées par les familles (encaissé) et les places offertes pas encore payées (attendu).
+   Sorties : l'inscription de l'équipe à l'organisateur (payée quand l'étape « paiement » du suivi est cochée) et le
+   salaire du coach (payé par la paie des éducateurs). Frais pas encore saisis = null (« — »), jamais 0 $. */
+
+export interface TournamentMoneyInput {
+  slug: string;
+  name: string;
+  dates: string[];
+  entryFeeCents: number;
+  coachFeeCents: number;
+  teams: number;
+  /** Prix par joueuse figé au go (null = pas de go). */
+  goPriceCents: number | null;
+  goDeadline: string | null;
+  offered: number;
+  paid: number;
+  /** Somme réellement payée par les familles (inscriptions payées). */
+  collectedCents: number;
+  organizerPaidAt: string | null;
+  test: boolean;
+}
+
+export interface TournamentMoney {
+  slug: string;
+  name: string;
+  firstDate: string | null;
+  priceCents: number | null;
+  places: number;
+  paid: number;
+  waiting: number;
+  collectedCents: number;
+  /** Places offertes pas encore payées × prix (null sans go). */
+  expectedCents: number | null;
+  deadline: string | null;
+  organizerCents: number | null;
+  organizerPaid: boolean;
+  coachCents: number | null;
+  /** Ce qui reste à sortir : organisateur pas payé + coach (null si un des deux frais manque). */
+  toPayCents: number | null;
+  missing: string[];
+}
+
+export function tournamentMoney(t: TournamentMoneyInput): TournamentMoney {
+  const teams = Math.max(1, t.teams);
+  const organizerCents = t.entryFeeCents > 0 ? t.entryFeeCents * teams : null;
+  const coachCents = t.coachFeeCents > 0 ? t.coachFeeCents * teams : null;
+  const organizerPaid = !!t.organizerPaidAt;
+  const missing = [...(organizerCents === null ? ["inscription de l'équipe"] : []), ...(coachCents === null ? ["salaire du coach"] : [])];
+  const toPayCents = organizerCents === null || coachCents === null ? null : (organizerPaid ? 0 : organizerCents) + coachCents;
+  return {
+    slug: t.slug,
+    name: t.name,
+    firstDate: [...t.dates].sort()[0] ?? null,
+    priceCents: t.goPriceCents,
+    places: t.offered + t.paid,
+    paid: t.paid,
+    waiting: t.offered,
+    collectedCents: t.collectedCents,
+    expectedCents: t.goPriceCents === null ? null : t.offered * t.goPriceCents,
+    deadline: t.goDeadline,
+    organizerCents,
+    organizerPaid,
+    coachCents,
+    toPayCents,
+    missing
+  };
 }

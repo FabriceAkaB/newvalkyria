@@ -247,6 +247,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [
           { href: "/admin/revenus", label: "Vue d'ensemble", adminOnly: true },
           { href: "/admin/revenus/responsable", label: "Responsable financier", adminOnly: true },
+          { href: "/admin/revenus/dettes", label: "Dettes et charges", adminOnly: true },
           { href: "/admin/revenus/rapprochement", label: "Rapprochement Stripe", adminOnly: true },
           { href: "/admin/revenus/paiements", label: "Paiements échelonnés", adminOnly: true },
           { href: "/admin/revenus/tresorerie", label: "Trésorerie", adminOnly: true },
@@ -565,6 +566,13 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/moi/tournages", label: "Mes tournages", adminOnly: true },
           { href: "/admin/moi/confiees", label: "Tâches confiées", adminOnly: true }
         ]
+      },
+      {
+        key: "mes-finances",
+        label: "Mes finances",
+        icon: "chart",
+        description: "Mon argent perso à côté de celui de l'entreprise, jamais mélangés : dettes, charges, revenus et ce qui reste chaque mois.",
+        tabs: [{ href: "/admin/moi/finances", label: "Mes finances", adminOnly: true }]
       },
       {
         key: "mon-calendrier",

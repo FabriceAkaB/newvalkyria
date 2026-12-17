@@ -1,9 +1,11 @@
 import Link from "next/link";
 
 import { Pill } from "@/components/mandalart/ui";
+import { PromisedRevenueCard } from "@/components/promised-revenue";
 import { SeasonPlanSettings } from "@/components/season-plan-settings";
 import { requireAdmin } from "@/lib/admin-auth";
 import { VERDICT_LABEL, VERDICT_TONE, dollars, marginLabel } from "@/lib/launch-calculator";
+import { getPromisedRevenue } from "@/lib/finance-officer-repo";
 import { getAccountingSeasons, getSeasonSettings, getSpentBySeason, listScenarios, torontoToday } from "@/lib/launch-scenarios-repo";
 import { RETURN_LABEL } from "@/lib/return-intents";
 import { getReturnOverview, type ReturnOverview } from "@/lib/return-intents-repo";
@@ -21,12 +23,13 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
   await requireAdmin({ roles: ["admin"] });
   const sp = await searchParams;
   const today = torontoToday();
-  const [scenarios, allSettings, accounting, spentBySeason, comeback] = await Promise.all([
+  const [scenarios, allSettings, accounting, spentBySeason, comeback, promised] = await Promise.all([
     listScenarios(200, today),
     getSeasonSettings(),
     getAccountingSeasons().catch(() => []),
     getSpentBySeason().catch(() => ({}) as Record<string, Record<string, number>>),
-    getReturnOverview().catch(() => null)
+    getReturnOverview().catch(() => null),
+    getPromisedRevenue()
   ]);
   const labels = seasonLabels(scenarios);
 
@@ -117,6 +120,7 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
         </div>
 
         {comeback ? <ComebackCard o={comeback} /> : null}
+        <PromisedRevenueCard rows={promised} id="promis-projets" />
 
         <section className="mda-card-flush">
           <div className="mda-card-head">

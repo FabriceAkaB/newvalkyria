@@ -39,3 +39,72 @@ describe("responsable financier", () => {
     expect(taxCollected([{ month: "2027-09", revenueCents: 114_975, revenueExTaxCents: 100_000 }])).toBe(14_975);
   });
 });
+
+import { promisedRevenue, promisedTotals, tournamentMoney } from "@/lib/finance-officer";
+import type { ProjectDemand } from "@/lib/return-intents";
+
+const demand = (over: Partial<Omit<ProjectDemand, "girls">> & { list: { bucket: "sure" | "probable" | "non" | "sans-reponse"; slots: string[]; priceCents: number | null }[] }): ProjectDemand => ({
+  key: over.key ?? "valkyria-ete-2027",
+  label: over.label ?? "Valkyria Été",
+  when: "Été 2027",
+  slotWord: "Plage",
+  sources: [],
+  girls: { sure: 0, probable: 0, non: 0, "sans-reponse": 0 },
+  families: [{ familyKey: "f", bucket: "sure", slots: [], source: null, at: null, girls: over.list.map((g, i) => ({ key: `g${i}`, label: `G${i}`, ...g })) }],
+  slots: [],
+  multiSlot: 0,
+  priceCents: over.priceCents ?? 54_900,
+  priceNote: "grille",
+  promisedCents: 0,
+  probableCents: 0,
+  expected: 0
+});
+
+describe("revenu promis par les sondages (prévision)", () => {
+  it("sûres × prix, plage par plage ; une fille à 2 plages partage son prix", () => {
+    const [row] = promisedRevenue([
+      demand({
+        list: [
+          { bucket: "sure", slots: ["Lundi"], priceCents: 54_900 },
+          { bucket: "sure", slots: ["Lundi", "Mardi"], priceCents: 54_900 },
+          { bucket: "probable", slots: ["Mardi"], priceCents: 54_900 },
+          { bucket: "non", slots: [], priceCents: 54_900 }
+        ]
+      })
+    ]);
+    expect(row.sure).toBe(2);
+    expect(row.promisedCents).toBe(109_800);
+    expect(row.probableCents).toBe(54_900);
+    expect(row.headline.replace(/\s/g, " ")).toBe("Valkyria Été : 1 098 $ promis par 2 sûres");
+    const lundi = row.slots.find((s) => s.label === "Lundi")!;
+    const mardi = row.slots.find((s) => s.label === "Mardi")!;
+    expect(lundi.promisedCents! + mardi.promisedCents!).toBe(109_800);
+    expect(mardi.probable).toBe(1);
+  });
+
+  it("prix inconnu = « — » (null), jamais 0 $", () => {
+    const [row] = promisedRevenue([demand({ key: "voyage", label: "Voyage", priceCents: null, list: [{ bucket: "sure", slots: [], priceCents: null }] })]);
+    expect(row.promisedCents).toBeNull();
+    expect(row.headline).toContain("prix à fixer");
+    expect(promisedTotals([row]).unpriced).toBe(1);
+  });
+});
+
+describe("tournois dans les finances", () => {
+  const base = { slug: "t", name: "Easter Cup", dates: ["2027-04-03", "2027-04-02"], teams: 1, goPriceCents: 7500, goDeadline: "2026-12-24T04:59:00Z", offered: 9, paid: 3, collectedCents: 22_500, organizerPaidAt: null, test: false };
+  it("encaissé, attendu, frais inconnus = « — »", () => {
+    const m = tournamentMoney({ ...base, entryFeeCents: 0, coachFeeCents: 0 });
+    expect(m.places).toBe(12);
+    expect(m.expectedCents).toBe(67_500);
+    expect(m.firstDate).toBe("2027-04-02");
+    expect(m.organizerCents).toBeNull();
+    expect(m.toPayCents).toBeNull();
+    expect(m.missing).toHaveLength(2);
+  });
+  it("organisateur payé quand l'étape du suivi est cochée ; le coach reste à payer", () => {
+    const m = tournamentMoney({ ...base, entryFeeCents: 90_000, coachFeeCents: 20_000, teams: 2, organizerPaidAt: "2027-01-10" });
+    expect(m.organizerCents).toBe(180_000);
+    expect(m.organizerPaid).toBe(true);
+    expect(m.toPayCents).toBe(40_000);
+  });
+});

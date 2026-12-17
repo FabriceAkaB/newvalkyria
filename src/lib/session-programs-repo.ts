@@ -322,3 +322,66 @@ export async function markInstallmentFailed(
   if (error) throw new Error(error.message);
   return { attemptCount, isFinal, wasFirstFailure };
 }
+
+/** Pour les revenus (JP, 16 déc. 2026 : « côté finance, béton ») : chaque inscription payée d'un programme à dates
+ *  fixes (garçons, solos, camps, tournois) avec ses versements encaissés. Lecture seule. */
+export interface SessionProgramRevenueRow {
+  id: string;
+  programSlug: string;
+  programName: string;
+  programKind: string;
+  parentName: string;
+  playerName: string;
+  createdAt: string;
+  amountCents: number;
+  installments: { amountCents: number; paidAt: string }[];
+}
+
+export async function getSessionProgramRevenueRows(): Promise<SessionProgramRevenueRow[]> {
+  const [{ data: regs, error }, { data: programs }, { data: plans }] = await Promise.all([
+    db().from("session_program_registrations").select("id, program_slug, parent_name, player_first_name, player_last_name, created_at, price_cents, total_due_cents").eq("status", "paid"),
+    db().from("session_programs").select("slug, name, program_kind"),
+    db().from("session_program_payment_plans").select("id, registration_id, installments:session_program_payment_plan_installments(amount_cents, status, paid_at)")
+  ]);
+  if (error) throw new Error(error.message);
+  const prog = new Map<string, any>(((programs ?? []) as any[]).map((p) => [p.slug, p]));
+  const planByReg = new Map<string, any[]>();
+  for (const p of (plans ?? []) as any[]) planByReg.set(p.registration_id, [...(planByReg.get(p.registration_id) ?? []), ...((p.installments ?? []) as any[])]);
+  return ((regs ?? []) as any[]).map((r) => ({
+    id: r.id,
+    programSlug: r.program_slug,
+    programName: prog.get(r.program_slug)?.name ?? r.program_slug,
+    programKind: prog.get(r.program_slug)?.program_kind ?? "standard",
+    parentName: String(r.parent_name ?? ""),
+    playerName: [r.player_first_name, r.player_last_name].filter(Boolean).join(" "),
+    createdAt: String(r.created_at),
+    amountCents: Number(r.total_due_cents ?? r.price_cents ?? 0) || 0,
+    installments: (planByReg.get(r.id) ?? []).filter((i) => i.status === "paid" && i.paid_at).map((i) => ({ amountCents: Number(i.amount_cents) || 0, paidAt: String(i.paid_at) }))
+  }));
+}
+
+/** Plans de versements des programmes à dates fixes, au format de la saison (versements à venir dans la trésorerie). */
+export async function getSessionProgramPlansOverview(): Promise<import("@/lib/season-admin-repo").PaymentPlanOverview[]> {
+  const { data, error } = await db()
+    .from("session_program_payment_plans")
+    .select("id, registration_id, total_amount_cents, installment_count, created_at, registration:session_program_registrations(status, program_slug, parent_name, parent_email, player_first_name, player_last_name), installments:session_program_payment_plan_installments(id, sequence_no, amount_cents, due_date, status, paid_at)");
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as any[])
+    .filter((p) => p.registration?.status === "paid")
+    .map((p) => ({
+      planId: p.id,
+      registrationId: p.registration_id,
+      seasonId: "programmes",
+      programId: p.registration?.program_slug ?? null,
+      parentName: String(p.registration?.parent_name ?? ""),
+      parentEmail: String(p.registration?.parent_email ?? ""),
+      playerFirstName: p.registration?.player_first_name ?? null,
+      playerLastName: p.registration?.player_last_name ?? null,
+      totalAmountCents: Number(p.total_amount_cents) || 0,
+      installmentCount: Number(p.installment_count) || 0,
+      createdAt: String(p.created_at),
+      installments: ((p.installments ?? []) as any[])
+        .map((i) => ({ id: i.id, sequenceNo: i.sequence_no, amountCents: Number(i.amount_cents) || 0, dueDate: String(i.due_date).slice(0, 10), status: i.status, paidAt: i.paid_at ?? null }))
+        .sort((a, b) => a.sequenceNo - b.sequenceNo)
+    }));
+}

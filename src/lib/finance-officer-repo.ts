@@ -1,5 +1,18 @@
 import { CLUB_ID } from "@/lib/club";
-import { projectRequirements, taxCollected, taxThreshold, type Requirement, type TaxThreshold } from "@/lib/finance-officer";
+import {
+  projectRequirements,
+  promisedRevenue,
+  taxCollected,
+  taxThreshold,
+  tournamentMoney,
+  type PromisedRow,
+  type Requirement,
+  type TaxThreshold,
+  type TournamentMoney
+} from "@/lib/finance-officer";
+import { getDemandOverview } from "@/lib/return-intents-repo";
+import { readFollowup } from "@/lib/tournament-followup";
+import { listTournaments } from "@/lib/tournaments-repo";
 import { torontoToday } from "@/lib/launch-scenarios-repo";
 import { getProjectBoard, type ProjectRow } from "@/lib/project-pipeline-repo";
 import { computeFinancialDashboard, computeRevenueSummary, getUpcomingMovements, type FinancialDashboard } from "@/lib/revenue-calc";
@@ -25,14 +38,64 @@ export interface FinanceOfficer {
   projects: (ProjectRow & { requirements: Requirement[] })[];
   surveyInfo: { id: string; title: string; status: string; invited: number; responded: number } | null;
   tasks: FinanceTask[];
+  /** Prévision tirée des sondages (jamais de l'encaissé) ; null si la lecture a échoué. */
+  promised: PromisedRow[] | null;
+  /** Tournois : encaissé, attendu, à payer à l'organisateur et au coach ; null si la lecture a échoué. */
+  tournaments: TournamentMoney[] | null;
 }
 
-const FINANCE_REFS = ["azimut:%", "compta:%", "subventions:%", "projet:%", "financement:%", "lancement:%"];
+/** Revenu promis par projet, d'après les réponses des sondages des parents (`return-intents`). */
+export async function getPromisedRevenue(): Promise<PromisedRow[] | null> {
+  try {
+    return promisedRevenue((await getDemandOverview()).projects);
+  } catch (e) {
+    console.error("revenu promis", e);
+    return null;
+  }
+}
+
+/** L'argent de chaque tournoi (sauf les tournois d'essai) : places payées, en attente, frais à payer. */
+export async function getTournamentMoney(): Promise<TournamentMoney[] | null> {
+  try {
+    const db = getSupabaseAdminClient() as any;
+    const list = (await listTournaments()).filter((t) => !t.settings.test);
+    const slugs = list.map((t) => t.slug);
+    const { data: regs } = slugs.length
+      ? await db.from("session_program_registrations").select("program_slug, total_due_cents, price_cents").in("program_slug", slugs).eq("status", "paid")
+      : { data: [] };
+    const collected = new Map<string, number>();
+    for (const r of (regs ?? []) as any[]) collected.set(r.program_slug, (collected.get(r.program_slug) ?? 0) + (Number(r.total_due_cents ?? r.price_cents) || 0));
+    return list
+      .filter((t) => t.settings.go || t.tally.paid > 0 || t.settings.entryFeeCents > 0)
+      .map((t) =>
+        tournamentMoney({
+          slug: t.slug,
+          name: t.name,
+          dates: t.dates,
+          entryFeeCents: t.settings.entryFeeCents,
+          coachFeeCents: t.settings.coachFeeCents,
+          teams: t.settings.teams,
+          goPriceCents: t.settings.go?.priceCents ?? null,
+          goDeadline: t.settings.go?.deadline ?? null,
+          offered: t.tally.offered,
+          paid: t.tally.paid,
+          collectedCents: collected.get(t.slug) ?? 0,
+          organizerPaidAt: readFollowup(t.presentation).done.paiement?.at ?? null,
+          test: t.settings.test
+        })
+      );
+  } catch (e) {
+    console.error("tournois dans les finances", e);
+    return null;
+  }
+}
+
+const FINANCE_REFS = ["azimut:%", "compta:%", "subventions:%", "projet:%", "financement:%", "lancement:%", "finances:%", "paie:%", "tournoi:%:inscription", "tournoi:%:coach"];
 
 export async function getFinanceOfficer(): Promise<FinanceOfficer> {
   const today = torontoToday();
   const db = getSupabaseAdminClient() as any;
-  const [dashboard, movements, board, summary, settings, { data: tasks }] = await Promise.all([
+  const [dashboard, movements, board, summary, settings, { data: tasks }, promised, tournaments] = await Promise.all([
     computeFinancialDashboard(),
     getUpcomingMovements(),
     getProjectBoard(),
@@ -44,13 +107,20 @@ export async function getFinanceOfficer(): Promise<FinanceOfficer> {
       .eq("club_id", CLUB_ID)
       .in("status", ["a_faire", "en_cours"])
       .or([...FINANCE_REFS.map((r) => `ref.like.${r}`), "mandalart_code.like.P7.%"].join(","))
-      .order("due", { ascending: true, nullsFirst: false })
+      .order("due", { ascending: true, nullsFirst: false }),
+    getPromisedRevenue(),
+    getTournamentMoney()
   ]);
   const in60 = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
+  // Ce qui reste à payer pour les tournois (organisateur pas encore payé, coach) s'ajoute aux sorties à venir, à la date du tournoi.
+  const tournamentBills = (tournaments ?? []).flatMap((t) => [
+    ...(t.organizerCents !== null && !t.organizerPaid ? [{ date: t.firstDate ?? today, amountCents: t.organizerCents, description: `${t.name} : inscription de l'équipe à l'organisateur` }] : []),
+    ...(t.coachCents !== null && (!t.firstDate || t.firstDate >= today) ? [{ date: t.firstDate ?? today, amountCents: t.coachCents, description: `${t.name} : salaire du coach (par la paie)` }] : [])
+  ]);
   return {
     today,
     dashboard,
-    billsSoon: movements.outgoing.filter((m) => m.date <= in60).sort((a, b) => a.date.localeCompare(b.date)),
+    billsSoon: [...movements.outgoing, ...tournamentBills].filter((m) => m.date <= in60).sort((a, b) => a.date.localeCompare(b.date)),
     tax: {
       rate: settings.revenue_tax_rate,
       from: settings.revenue_tax_from,
@@ -59,6 +129,8 @@ export async function getFinanceOfficer(): Promise<FinanceOfficer> {
     },
     projects: board.rows.map((row) => ({ ...row, requirements: projectRequirements(row.scenario, row.evaluation) })),
     surveyInfo: board.surveys[0] ?? null,
-    tasks: ((tasks ?? []) as any[]).map((t) => ({ id: t.id, title: t.title, due: t.due ? String(t.due).slice(0, 10) : null, ref: t.ref ?? null, mandalartCode: t.mandalart_code ?? null }))
+    tasks: ((tasks ?? []) as any[]).map((t) => ({ id: t.id, title: t.title, due: t.due ? String(t.due).slice(0, 10) : null, ref: t.ref ?? null, mandalartCode: t.mandalart_code ?? null })),
+    promised,
+    tournaments
   };
 }

@@ -23,6 +23,7 @@ import {
   type Season
 } from "@/lib/season-admin-repo";
 import { getOrders } from "@/lib/shop-repo";
+import { getSessionProgramPlansOverview, getSessionProgramRevenueRows } from "@/lib/session-programs-repo";
 import { getAllRegistrations as getAllSportEtudesRegistrations } from "@/lib/sport-etudes-repo";
 
 export const ETE_SEASON_KEY = "ete-2026";
@@ -37,6 +38,11 @@ export const BOUTIQUE_KEY = "boutique";
 export const BOUTIQUE_LABEL = "Boutique";
 export const SPORT_ETUDES_KEY = "sport-etudes";
 export const SPORT_ETUDES_LABEL = "Sport-Études";
+/** Programmes à dates fixes (garçons, solos, camps) et tournois (JP, 16 déc. 2026) : jusque-là absents des revenus. */
+export const SESSION_PROGRAMS_KEY = "programmes";
+export const SESSION_PROGRAMS_LABEL = "Programmes à dates fixes";
+export const TOURNAMENTS_KEY = "tournois";
+export const TOURNAMENTS_LABEL = "Tournois";
 import { GENERAL_KEY } from "@/lib/revenue-keys";
 export { GENERAL_KEY };
 export const GENERAL_LABEL = "Charges générales";
@@ -209,7 +215,7 @@ async function computeRevenueData(): Promise<{
   payrollRows: PayrollRow[];
   seasons: Season[];
 }> {
-  const [leads, seasons, goals, orders, expenseRows, incomeRows, settings, monthlyGoals, payrollRows, sportEtudesRegistrations] = await Promise.all([
+  const [leads, seasons, goals, orders, expenseRows, incomeRows, settings, monthlyGoals, payrollRows, sportEtudesRegistrations, sessionProgramRows] = await Promise.all([
     getAllLeads(),
     getSeasons(),
     getRevenueGoals(),
@@ -219,7 +225,11 @@ async function computeRevenueData(): Promise<{
     getRevenueSettings(),
     getMonthlyGoals(),
     getPayrollRows(),
-    getAllSportEtudesRegistrations()
+    getAllSportEtudesRegistrations(),
+    getSessionProgramRevenueRows().catch((e) => {
+      console.error("revenus programmes à dates fixes", e);
+      return [];
+    })
   ]);
 
   const goalCents = (key: string) => goals.find((g) => g.season_key === key)?.goal_cents ?? 0;
@@ -331,6 +341,27 @@ async function computeRevenueData(): Promise<{
     });
   }
 
+  // ── Programmes à dates fixes et tournois (JP, 16 déc. 2026) — inscriptions payées de session_program_registrations.
+  // Un plan de versements compte chaque versement encaissé (montant et date exacts), comme la saison ; sinon le montant
+  // dû de l'inscription, à sa date de création. Un tournoi (program_kind « tournoi ») a sa propre carte : l'argent des
+  // familles sert à payer l'organisateur et le coach (dépenses à venir dans le responsable financier). ──
+  for (const key of [SESSION_PROGRAMS_KEY, TOURNAMENTS_KEY]) {
+    paidCountBySeasonKey.set(key, 0);
+    unknownBySeasonKey.set(key, 0);
+  }
+  for (const r of sessionProgramRows) {
+    const key = r.programKind === "tournoi" ? TOURNAMENTS_KEY : SESSION_PROGRAMS_KEY;
+    paidCountBySeasonKey.set(key, (paidCountBySeasonKey.get(key) ?? 0) + 1);
+    const who = `${r.parentName}${r.playerName ? ` (${r.playerName})` : ""}`;
+    if (r.installments.length) {
+      for (const i of r.installments) revenueEvents.push({ date: i.paidAt.slice(0, 10), amountCents: i.amountCents, seasonKey: key, description: `${r.programName} — ${who} (versement)` });
+    } else if (r.amountCents > 0) {
+      revenueEvents.push({ date: r.createdAt.slice(0, 10), amountCents: r.amountCents, seasonKey: key, description: `${r.programName} — ${who}` });
+    } else {
+      unknownBySeasonKey.set(key, (unknownBySeasonKey.get(key) ?? 0) + 1);
+    }
+  }
+
   // ── Revenus saisis manuellement (commandites, subventions, dons...) —
   // jamais d'inscription/boutique ici, déjà couvertes ci-dessus. ──
   for (const income of incomeRows) {
@@ -394,7 +425,9 @@ async function computeRevenueData(): Promise<{
   const seasonCards = [
     buildCard(ETE_SEASON_KEY, ETE_SEASON_LABEL),
     ...seasons.filter((s) => s.id !== ETE_SEASON_KEY).map((s) => buildCard(s.id, s.label)),
-    buildCard(SPORT_ETUDES_KEY, SPORT_ETUDES_LABEL)
+    buildCard(SPORT_ETUDES_KEY, SPORT_ETUDES_LABEL),
+    buildCard(SESSION_PROGRAMS_KEY, SESSION_PROGRAMS_LABEL),
+    buildCard(TOURNAMENTS_KEY, TOURNAMENTS_LABEL)
   ];
   const boutique = buildCard(BOUTIQUE_KEY, BOUTIQUE_LABEL);
   const general = buildCard(GENERAL_KEY, GENERAL_LABEL);
@@ -511,9 +544,21 @@ export interface FinancialDashboard {
  *  taille de l'académie. */
 const LOW_CASH_RATIO = 1.2;
 
+/** Versements des parents : saison filles + programmes à dates fixes (JP, 16 déc. 2026). */
+async function getAllPlansOverview() {
+  const [season, programs] = await Promise.all([
+    getAllPaymentPlansOverview(),
+    getSessionProgramPlansOverview().catch((e) => {
+      console.error("versements des programmes à dates fixes", e);
+      return [];
+    })
+  ]);
+  return [...season, ...programs];
+}
+
 export async function computeFinancialDashboard(): Promise<FinancialDashboard> {
   const { summary, revenueEvents, expenseEvents, payrollRows, seasons } = await computeRevenueData();
-  const plans = await getAllPaymentPlansOverview();
+  const plans = await getAllPlansOverview();
 
   const now = new Date();
   const todayISO = now.toISOString().slice(0, 10);
@@ -673,7 +718,7 @@ export interface UpcomingMovements {
  *  versements de parents en attente et factures à payer — triés par date,
  *  pour la page Trésorerie. */
 export async function getUpcomingMovements(): Promise<UpcomingMovements> {
-  const [expenseRows, plans] = await Promise.all([getRevenueExpenses(), getAllPaymentPlansOverview()]);
+  const [expenseRows, plans] = await Promise.all([getRevenueExpenses(), getAllPlansOverview()]);
 
   const outgoing: CashMovement[] = expenseRows
     .filter((e) => e.status === "due")
