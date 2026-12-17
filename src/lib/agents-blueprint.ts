@@ -73,8 +73,8 @@ export const AGENT_BLUEPRINTS: AgentBlueprint[] = [
     id: "A01",
     scope: "Tout l'administratif des familles, tous programmes confondus (saison filles, garçons privés, Sport-Études, essais) : inscriptions, paiements, relances, questions, annonces.",
     missions: [
-      { title: "Répondre aux courriels des parents dans le même fil", when: "Courriel reçu sur info@ (vérifié toutes les heures)", mode: "brouillon", state: "partiel", validation: "JP ou Annie (envoi) ; argent, plainte, santé : JP", existing: "Lecture de la boîte en IMAP (skill boite-courriels), réponse dans le fil avec In-Reply-To", missing: "Relève automatique de la boîte et brouillons dans la boîte des agents", automation: "AU16" },
-      { title: "Alerte : question d'un parent sans réponse depuis 20 h", when: "Toutes les heures", mode: "regle", state: "a_construire", validation: null, missing: "Lecture de la boîte + tâche dans Aujourd'hui", automation: "AU16" },
+      { title: "Répondre aux courriels des parents dans le même fil", when: "Courriel reçu sur info@ (lu chaque heure, cron « courriels »)", mode: "brouillon", state: "existe", validation: "JP ou Christine approuvent d'un clic (mode assistant) ; argent, plainte, santé, sécurité, annulation : JP, toujours. Interrupteur « Envoi automatique » de JP : les réponses d'information vérifiées partent seules de 8 h à 20 h", existing: "Agent des courriels (JP, 16 déc. 2026) : inbox-agent.ts, inbox-agent-repo.ts, base de connaissances academy-knowledge.ts, /admin/communications/courriels ; rédaction et relecture par Claude (API) ou par la tâche programmée nv-agent-courriels", missing: "Clé ANTHROPIC_API_KEY dans Vercel pour rédiger sans le Mac ; mesurer les heures sauvées (P8.5.02)", automation: "AU16" },
+      { title: "Alerte : question d'un parent qui attend une réponse", when: "Toutes les heures", mode: "regle", state: "existe", validation: null, existing: "Section « Courriels de familles à répondre » d'Aujourd'hui, tâche courriel:<message-id> pour chaque courriel qui attend JP, tâche courriels:a-approuver", automation: "AU16" },
       { title: "Bienvenue et confirmation après une inscription payée", when: "Paiement Stripe reçu (webhook)", mode: "regle", state: "existe", validation: null, existing: "sendConfirmationEmail, sendPrivateProgramConfirmationEmail, avis à JP (sendPaidRegistrationNotification)", missing: "Vidéo de bienvenue de JP dans le courriel" },
       { title: "Confirmer un essai, rappel la veille, offre de conversion après l'essai", when: "Essai réservé ; veille de l'essai ; 1 et 3 jours après", mode: "brouillon", state: "partiel", validation: "JP pour le prix ou la bourse", existing: "sendSeasonTrialConfirmationEmail, sendBoysTrialConfirmationEmail, lien trial-conversion (paiement en plusieurs versements)", missing: "Rappel de la veille et suite de relances après l'essai" },
       { title: "Versements échelonnés : prélever, reçu, échec, relances 1-7-14 jours, signalement à 30 jours", when: "Chaque jour à 4 h", mode: "regle", state: "partiel", validation: "JP pour une entente de paiement", existing: "Cron charge-installments, sendInstallmentReceiptEmail, sendPaymentPlanFailedEmail, lien installment-retry", missing: "Relances à 7 et 14 jours et signalement à 30 jours", automation: "AU04" },
@@ -87,13 +87,13 @@ export const AGENT_BLUEPRINTS: AgentBlueprint[] = [
       { title: "Réinscription : ouvrir l'avantage fidèle 4 semaines avant la fin de saison", when: "4 semaines avant la fin de chaque saison", mode: "brouillon", state: "a_construire", validation: "JP approuve l'offre", automation: "AU09" },
       { title: "Remboursement ou annulation demandée", when: "Demande d'un parent", mode: "brouillon", state: "partiel", validation: "JP, toujours (argent réel)", existing: "Skill paiement (Stripe live), annulation dans l'admin", missing: "Dossier prêt à approuver (qui, combien, pourquoi)" }
     ],
-    reads: ["registrations", "programs", "birth_categories", "time_slot_templates", "seasons", "registration_payment_plans", "registration_payment_plan_installments", "registration_completions", "session_programs", "session_program_registrations", "session_program_payment_plans", "sport_etudes_registrations", "boys_trials", "trial_slots", "leads", "special_offers", "outreach_log", "communications", "referral_codes", "family_credit_ledger", "shop_orders"],
-    writes: ["outreach_log", "communications", "special_offers", "registration_completions", "referral_codes", "audit_log"],
+    reads: ["inbox_messages", "coach_activities", "coaches", "match_team_profiles", "sponsors", "registrations", "programs", "birth_categories", "time_slot_templates", "seasons", "registration_payment_plans", "registration_payment_plan_installments", "registration_completions", "session_programs", "session_program_registrations", "session_program_payment_plans", "sport_etudes_registrations", "boys_trials", "trial_slots", "leads", "special_offers", "outreach_log", "communications", "referral_codes", "family_credit_ledger", "shop_orders"],
+    writes: ["inbox_messages", "team_tasks", "outreach_log", "communications", "special_offers", "registration_completions", "referral_codes", "audit_log"],
     forbidden: ["lab_submissions", "player_evaluations", "coach_sessions", "employee_contracts", "revenue_expenses", "staff_members"],
-    tools: [MAIL, AUDIT, { module: "outreach", fn: "logOutreach", why: "Une ligne par joueuse pour chaque relance, offre, réponse ou excuse." }, { module: "communications-repo", fn: "resolveAudience", why: "Trouver les familles d'un groupe ou d'un programme." }, { module: "communications-repo", fn: "logCommunication", why: "Garder l'historique des annonces." }, { module: "special-offers", fn: "fullGroupsForOffer", why: "Ne jamais offrir une place dans un groupe complet." }, { module: "season-admin-repo", fn: "getDueInstallments", why: "Versements à prélever ou en retard." }, { module: "season-admin-repo", fn: "searchRegistrations", why: "Vérifier par nom qu'une joueuse n'est pas déjà inscrite." }, { module: "referrals-repo", fn: "getOrCreateReferralCode", why: "Lien personnel de parrainage." }, { module: "payment-plan", fn: "parsePlanSchedule", why: "Lire un calendrier de versements." }],
+    tools: [MAIL, AUDIT, { module: "inbox-agent-repo", fn: "runInboxAgent", why: "Lire info@, préparer et relire les réponses, envoyer ce qui peut partir." }, { module: "inbox-agent-repo", fn: "approveAndSend", why: "Envoyer une réponse approuvée dans le même fil." }, { module: "academy-knowledge-repo", fn: "getAcademyKnowledge", why: "La base de connaissances de l'académie (seule source des faits d'une réponse)." }, { module: "outreach", fn: "logOutreach", why: "Une ligne par joueuse pour chaque relance, offre, réponse ou excuse." }, { module: "communications-repo", fn: "resolveAudience", why: "Trouver les familles d'un groupe ou d'un programme." }, { module: "communications-repo", fn: "logCommunication", why: "Garder l'historique des annonces." }, { module: "special-offers", fn: "fullGroupsForOffer", why: "Ne jamais offrir une place dans un groupe complet." }, { module: "season-admin-repo", fn: "getDueInstallments", why: "Versements à prélever ou en retard." }, { module: "season-admin-repo", fn: "searchRegistrations", why: "Vérifier par nom qu'une joueuse n'est pas déjà inscrite." }, { module: "referrals-repo", fn: "getOrCreateReferralCode", why: "Lien personnel de parrainage." }, { module: "payment-plan", fn: "parsePlanSchedule", why: "Lire un calendrier de versements." }],
     channels: ["Courriel info@newvalkyria.com (Gmail)", "Liens de paiement Stripe (création par JP ou validation)", "Christine en copie des annonces"],
     secrets: ["Réglage chiffré email_settings (Gmail)", "STRIPE_LIVE_SYNC_KEY (lecture et liens validés)", "ANTHROPIC_API_KEY"],
-    knowledge: ["FAQ des familles (à écrire)", "Politique d'annulation et de remboursement (P7.1)", "Prix et programmes de la saison (season-2027.ts)", "Modèles de messages approuvés par JP", "Règles de relance (vérifier la joueuse par nom et courriel)"]
+    knowledge: ["Base de connaissances de l'agent des courriels (/admin/communications/courriels#base : FAQ, lieux, saison, pratiques, espace famille, bulletin, ajouts de JP)", "Politique d'annulation et de remboursement (P7.1)", "Prix et programmes de la saison (season-2027.ts)", "Modèles de messages approuvés par JP", "Règles de relance (vérifier la joueuse par nom et courriel)"]
   },
   {
     id: "A02",
@@ -394,7 +394,7 @@ export function blueprintSummary(list: AgentBlueprint[] = AGENT_BLUEPRINTS) {
  *  est calculé par `agents-daily.ts` et montré dans /admin/mandalart/agents et dans Aujourd'hui. */
 
 /** Comment le site sait qu'un agent a produit sa tâche du jour. */
-export type AgentOutput = "veille" | "scenariste" | "contacts" | "apprentissage" | "revue";
+export type AgentOutput = "veille" | "scenariste" | "contacts" | "apprentissage" | "revue" | "courriels";
 
 export interface DailyMission {
   /** Heure locale (Montréal), « 7 h 05 ». */
@@ -522,6 +522,27 @@ export const SCHEDULED_AGENTS: ScheduledAgent[] = [
     permissions: [RUN_SH]
   },
   {
+    taskId: "nv-agent-courriels",
+    name: "Courriels des familles",
+    contentAgent: null,
+    blueprint: "A01",
+    // Premier passage du jour ; la tâche programmée tourne chaque heure de 8 h 40 à 19 h 40 (« 40 8-19 * * * »).
+    cron: "40 8 * * *",
+    schedule: "Chaque heure, de 8 h 40 à 19 h 40 (tant que la clé ANTHROPIC_API_KEY n'est pas dans Vercel)",
+    days: [],
+    since: "2026-12-17",
+    dueMinutes: 8 * 60 + 40,
+    graceMinutes: 11 * 60,
+    output: "courriels",
+    missions: [
+      { at: "Chaque heure", title: "Lire info@ et sortir les courriels à rédiger (run.sh courriels-contexte)", produces: "Courriels de familles, d'éducateurs et de partenaires sans réponse, avec ce que le site sait de chaque personne et la base de connaissances", where: "/admin/communications/courriels" },
+      { at: "Chaque heure", title: "Rédiger chaque réponse, puis la relire comme un autre (répond-elle vraiment ? chaque fait vient-il de la base ?)", produces: "Brouillons rangés par run.sh courriels-brouillons ; argent, plainte, santé, sécurité, annulation : brouillon prudent et tâche de JP", where: "/admin/communications/courriels" }
+    ],
+    mandalart: { objectives: ["P8.5", "P4.5", "P3.6"], tasks: ["P8.5.01", "P4.5.02", "P3.6.10"], kpis: ["delai_reponse_familles", "prospects_semaine"] },
+    commands: ["brief", "courriels-contexte", "courriels-brouillons", "passage"],
+    permissions: [RUN_SH]
+  },
+  {
     taskId: "revue-hebdo-admin-newvalkyria",
     name: "Revue de la semaine (admin)",
     contentAgent: null,
@@ -559,7 +580,7 @@ export const JP_PRIORITIES: { title: string; detail: string; until?: string }[] 
 
 /** Les règles que tous les agents suivent, sans exception. */
 export const AGENT_HARD_RULES: string[] = [
-  "Rien ne part tout seul : ni courriel, ni message, ni publication, ni paiement. L'agent prépare, JP ou Christine cliquent.",
+  "Rien ne part tout seul : ni courriel, ni message, ni publication, ni paiement. L'agent prépare, JP ou Christine cliquent. Seule exception : les réponses d'information de l'agent des courriels, vérifiées deux fois, une fois que JP a lui-même allumé « Envoi automatique ».",
   "Aux familles de l'essai : seulement un merci de leur présence. Jamais d'offre ni de prix.",
   "Loi 25 : aucune fille reconnaissable sans l'autorisation photo de sa famille (presque aucune ne l'a) ; donc sans visage par défaut. Jamais de nom d'enfant dans le contenu public.",
   "Jamais les garçons dans le contenu.",
@@ -574,7 +595,6 @@ export const AGENT_HARD_RULES: string[] = [
  *  des agents du plan (section 5 du dossier) et des missions encore vides du cahier de charges ; on les construit un à
  *  la fois, dans l'ordre, après que les 5 agents actuels tournent seuls une semaine sans faute. */
 export const PROPOSED_AGENTS: { order: number; name: string; blueprint: AgentId; schedule: string; does: string; validates: string; serves: string; needs: string; existing: string }[] = [
-  { order: 1, name: "Brouillons des courriels simples", blueprint: "A01", schedule: "Chaque jour à 8 h et à 13 h", does: "Lit la boîte info@ ; pour chaque question simple (horaire, lieu, quoi apporter, lien de l'espace famille, date d'essai), écrit la réponse en brouillon dans le même fil. Les questions d'argent, de santé ou les plaintes deviennent une tâche de JP, sans brouillon.", validates: "JP ou Christine relisent et envoient", serves: "P8.5.01, P4.5.02 · délai de réponse aux familles", needs: "Écrire un brouillon dans info@ (IMAP, dossier Brouillons) depuis le skill boite-courriels ; la boîte de brouillons des agents (fondation).", existing: "Lecture de la boîte (skill boite-courriels, inbox.py), réponse dans le fil (In-Reply-To)" },
   { order: 2, name: "Point du matin de la contrainte n°1", blueprint: "A11", schedule: "Chaque jour à 7 h 45", does: "Compare la semaine en cours aux cibles (40 prospects, 12 essais réservés, 7 publications, essais contactés en 24 h) et écrit LA chose à faire aujourd'hui pour rattraper l'écart, avec le lien.", validates: "Personne (lecture), JP décide", serves: "Contrainte n°1 · prospects_semaine, essais_semaine, publications_semaine", needs: "Une commande « point » qui lit getAcquisitionGoals et l'entonnoir des essais, et une seule tâche du jour pour JP.", existing: "Objectifs d'acquisition (acquisition-goals-repo), entonnoir des essais, rapport du lundi du contenu" },
   { order: 3, name: "Remplissage 2027-2028 et liste d'attente", blueprint: "A01", schedule: "Chaque lundi à 8 h", does: "Programme par programme : places, réinscriptions sûres et probables (sondage du bulletin), essais à convertir ; dit quels groupes seront complets, lesquels manquent de filles et à qui écrire en premier (liste montrée à JP, jamais envoyée). Compte les 30 premières inscrites pour l'imperméable.", validates: "JP approuve la liste avant tout envoi", serves: "Saison 2027-2028 complète avec liste d'attente · remplissage, retour_saison", needs: "Une commande qui lit getReturnOverview et la capacité (max_places) ; un compteur des 30 premières inscrites dès l'ouverture.", existing: "Qui revient la saison prochaine, Clientes déjà là (return-intents), capacité des plages" },
   { order: 4, name: "Essais sans perte", blueprint: "A01", schedule: "Chaque jour à 9 h", does: "Repère chaque demande d'essai pas contactée depuis 24 h, chaque essai fait sans offre préparée, chaque relance du jour 3, 7 ou 14 due ; prépare le texte à copier et la tâche de la bonne personne.", validates: "JP ou Christine envoient", serves: "P3.6.10 · essais_semaine", needs: "Une commande qui lit getTrialFunnel et prépare les textes (trialFollowUpMessages existe).", existing: "Entonnoir des essais, offre après l'essai, rappel de la veille automatique" },

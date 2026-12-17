@@ -208,9 +208,10 @@ export const ADMIN_NAV: AdminNavSection[] = [
         key: "communications",
         label: "Messages aux familles",
         icon: "mail",
-        description: "Envoi de messages, suivi des relances et campagne de références.",
+        description: "Envoi de messages, courriels reçus à répondre (agent des courriels), suivi des relances et campagne de références.",
         tabs: [
           { href: "/admin/communications", label: "Envoyer un message" },
+          { href: "/admin/communications/courriels", label: "Courriels à répondre" },
           { href: "/admin/relances", label: "Relances et suivi" },
           { href: "/admin/communications/programmes", label: "Messages et tâches programmés" },
           { href: "/admin/communications/message-hebdo", label: "Message de la semaine" },

@@ -41,19 +41,20 @@ description: Lire la boîte info@newvalkyria.com, retrouver ce qu'une famille ou
   - au 1er paiement, le webhook crée le plan et garde la carte ; le cron `charge-installments` prélève la suite ;
   - les anciens liens sont désactivés.
 
-## L'agent administratif (chantier n° 1 de docs/PLAN_CHANTIERS.md)
+## L'agent administratif des courriels (construit le 16 déc. 2026)
 
-1. **Lecture toutes les 10 minutes** (cron Vercel) des nouveaux messages.
-   - Table des messages reçus : id Gmail, Message-ID, de, sujet, date, famille reconnue, statut.
-   - Aucun texte de courriel dans les tables `mandalart_*`.
-2. **Classement :**
-   - essai, inscription, paiement, horaire ou absence, annulation ou remboursement, partenaire, autre ;
-   - famille reconnue par le courriel et par le nom de la joueuse, dans toutes les inscriptions.
-3. **Brouillon** rédigé avec les vraies données : groupe, horaire, ce qui est payé, liens, FAQ et politique d'annulation validées par JP.
-   - Il faut une clé API Anthropic dans Vercel (`ANTHROPIC_API_KEY`).
-   - Modèle : le plus récent de la famille Claude (skill `claude-api`).
-4. **Mode assistant** (une page admin « Courriels à répondre » et un avis dans Aujourd'hui) : JP touche Envoyer, ou corrige d'abord.
-   - Chaque envoi est noté dans `outreach_log`.
-5. **Semi-automatique** (après 2 ou 3 semaines sans correction) : les questions fréquentes partent seules.
-   - L'argent, les plaintes et les cas délicats restent pour JP.
-   - Mesurer les heures sauvées (P8.5.02).
+Page `/admin/communications/courriels` (onglet « Courriels à répondre » de Messages aux familles), alerte dans Aujourd'hui.
+
+1. **Lecture chaque heure** : cron `courriels` (Vercel 35 min, secours Supabase 55 min), `runInboxAgent` de `src/lib/inbox-agent-repo.ts`.
+   - Boîte « Tous les messages » d'info@, 10 derniers jours ; garde seulement familles, éducateurs, partenaires (et prospects qui parlent d'inscription ou d'essai) sans réponse.
+   - Ignore infolettres, avis automatiques, envois groupés en copie cachée, nos envois, l'équipe (`TEAM_ADDRESSES` : Christine, ses deux adresses).
+   - Table `inbox_messages` (une ligne par Message-ID, statut, brouillon, relecture) ; un fil répondu dans Gmail sort tout seul (`repondu_ailleurs`).
+2. **Base de connaissances** tirée du code et de la base, jamais recopiée : `academy-knowledge.ts` (FAQ du site, lieux, liens de l'espace famille, bulletin, saison et programmes, pratiques des 28 jours depuis `coach_activities`, l'horaire réel fait foi) + les réponses que JP ajoute dans la page (`app_settings` « base_connaissances_courriels »).
+3. **Tri sans IA d'abord** (`sensitiveTopic`) : argent, plainte, santé, sécurité, annulation = route JP forcée, l'IA ne peut pas la changer. Un simple merci = fermé sans réponse.
+4. **Rédaction + relecture** : par l'API (`ANTHROPIC_API_KEY` dans Vercel, `claude-opus-5-5`, rédacteur puis relecteur) ou, sans clé, par la tâche programmée `nv-agent-courriels` sur le Mac :
+   `scripts/agents/run.sh courriels-contexte` puis `scripts/agents/run.sh courriels-brouillons - <<'JSON' [...] JSON` (champs de `schemaReponse` + `relecture`).
+   - Garde déterministe `guardDraft` : chaque heure, date, année ou lien du brouillon doit être écrit dans la base, le dossier de la famille ou le courriel reçu ; aucun mot d'argent dans une réponse d'information ; fin « L'équipe New Valkyria », jamais de signature.
+5. **Mode assistant par défaut** : tout brouillon attend « Approuver et envoyer » (JP ; la gérante n'envoie pas une réponse de la route JP). Interrupteur « Envoi automatique » (`app_settings` « agent_courriels ») : seules les réponses d'information vérifiées partent, de 8 h à 20 h, dans le même fil (`Re:` + In-Reply-To / References), Christine en copie pour les partenaires.
+   - Chaque envoi : `outreach_log` (campagne `courriels-agent`), `audit_log`, tâche `courriel:<Message-ID>` cochée.
+   - Texte des courriels effacé après 120 jours (Loi 25).
+6. À faire ensuite : mesurer les heures sauvées (P8.5.02), politique d'annulation écrite par JP dans la base.

@@ -13,13 +13,17 @@
  *                                                       contrainte n°1, priorités de JP, avatar, calendrier, Mandalart
  *   npx tsx --conditions=react-server scripts/agents/agent.ts contacts-contexte   → les 10 contacts (sans courriel ni téléphone)
  *   npx tsx --conditions=react-server scripts/agents/agent.ts contacts-messages f.json → messages réécrits par Claude
+ *   npx tsx --conditions=react-server scripts/agents/agent.ts courriels-contexte  → relit info@ et donne les courriels à rédiger
+ *   npx tsx --conditions=react-server scripts/agents/agent.ts courriels-brouillons f.json → range les réponses rédigées et relues
+ *                                                       (le site décide : mode assistant, interrupteur « Envoi automatique » de JP)
  *   npx tsx --conditions=react-server scripts/agents/agent.ts bilan               → l'état de chaque agent du jour
  *   npx tsx --conditions=react-server scripts/agents/agent.ts passage <tâche> ok|erreur "résumé" → note le passage
  *
  * Les tâches programmées passent par `scripts/agents/run.sh <commande>` (une seule autorisation « Toujours autoriser »
  * pour toutes les commandes) ; un fichier « - » se lit sur l'entrée standard (heredoc), sans écrire dans /tmp.
  *
- * Rien ici ne publie, n'envoie de courriel ni ne répond : ces gestes restent au clic de JP dans l'admin.
+ * Rien ici ne publie ni ne répond à la place de JP : ces gestes restent au clic de JP dans l'admin. Seule exception :
+ * l'agent des courriels laisse partir les réponses d'information vérifiées si JP a allumé « Envoi automatique ».
  */
 import { readFileSync } from "node:fs";
 
@@ -75,6 +79,31 @@ async function main() {
     console.log(`${res.changed} message(s) personnalisé(s).`);
     for (const x of res.refused) console.log(`- refusé ${x.cle} : ${x.raison}`);
     await pass("nv-agent-contacts-du-jour", "fin", true, `10 contacts prêts, ${res.changed} message(s) personnalisé(s) par Claude.`);
+    return;
+  }
+  if (cmd === "courriels-contexte") {
+    // L'agent des courriels (A01) : relit info@ d'abord, puis donne les courriels à rédiger, la base et les règles.
+    const r = await import("../../src/lib/inbox-agent-repo");
+    const settings = await r.getAgentSettings();
+    if (settings.paused) return void console.log(JSON.stringify({ arrete: "L'agent des courriels est arrêté dans l'admin : rien à faire." }));
+    const sync = await r.syncInbox().catch((e) => ({ error: String(e?.message ?? e) }));
+    await r.draftPending({ max: 20 }).catch(() => null);
+    const files = await r.getAgentCaseFiles(10);
+    console.log(JSON.stringify({ lecture: sync, aRediger: files.courriels.length, ...files }, null, 2));
+    await pass("nv-agent-courriels", "debut", true, `Boîte lue : ${files.courriels.length} courriel(s) à rédiger.`);
+    return;
+  }
+  if (cmd === "courriels-brouillons") {
+    const raw = readInput(file);
+    if (!raw) throw new Error("Donne le JSON des brouillons : courriels-brouillons - (heredoc) ou un fichier.");
+    const r = await import("../../src/lib/inbox-agent-repo");
+    const res = await r.submitAgentDrafts(JSON.parse(raw), "Claude (tâche programmée nv-agent-courriels)");
+    const sent = await r.sendReadyReplies().catch((e) => ({ sent: 0, held: String(e?.message ?? e), errors: [] }));
+    console.log(`${res.saved.length} courriel(s) rangé(s) : ${res.saved.map((x) => x.status).join(", ") || "—"}.`);
+    for (const x of res.refused) console.log(`- refusé ${x.id} : ${x.reason}`);
+    console.log(sent.held ? `Envoi automatique : ${sent.held}` : `${sent.sent} réponse(s) envoyée(s) automatiquement.`);
+    console.log("https://www.newvalkyria.com/admin/communications/courriels");
+    await pass("nv-agent-courriels", "fin", true, `${res.saved.length} courriel(s) rédigé(s) et relu(s), ${res.refused.length} refusé(s).`);
     return;
   }
   const m = await import("../../src/lib/content-machine-repo");
@@ -157,7 +186,7 @@ async function main() {
     console.log("https://www.newvalkyria.com/admin/contenu/agents/vigie#veille");
     return;
   }
-  console.error("Commande inconnue : brief <tâche> | contexte | scenariste [f.json|-] | apprentissage | contacts | contacts-contexte | contacts-messages <f.json|-> | veille-contexte | veille <f.json|-> | bilan | passage <tâche> ok|erreur \"résumé\"");
+  console.error("Commande inconnue : brief <tâche> | contexte | scenariste [f.json|-] | apprentissage | contacts | contacts-contexte | contacts-messages <f.json|-> | courriels-contexte | courriels-brouillons <f.json|-> | veille-contexte | veille <f.json|-> | bilan | passage <tâche> ok|erreur \"résumé\"");
   process.exit(2);
 }
 

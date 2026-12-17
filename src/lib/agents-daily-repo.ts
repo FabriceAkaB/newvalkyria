@@ -68,6 +68,18 @@ async function productions(since: string): Promise<Record<string, Production[]>>
     .filter((v) => v.day >= since)
     .map((v) => ({ day: v.day, summary: `Rapport rangé : ${(v.ideas ?? []).map((i) => i.title).filter(Boolean).slice(0, 3).join(" · ") || "3 idées"}.`, byClaude: true }));
 
+  const { data: mails } = await db().from("inbox_messages").select("drafted_at, drafted_by").eq("club_id", CLUB_ID).gte("drafted_at", `${addDays(since, -1)}T00:00:00Z`).then((r: any) => r, () => ({ data: [] }));
+  const mailDays = new Map<string, { n: number; claude: number }>();
+  for (const m of (mails ?? []) as any[]) {
+    const day = new Date(m.drafted_at).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+    if (day < since) continue;
+    const cur = mailDays.get(day) ?? { n: 0, claude: 0 };
+    cur.n++;
+    if (/claude/i.test(String(m.drafted_by ?? ""))) cur.claude++;
+    mailDays.set(day, cur);
+  }
+  out["nv-agent-courriels"] = [...mailDays].map(([day, v]) => ({ day, summary: `${v.n} courriel(s) classé(s), ${v.claude} réponse(s) rédigée(s) par Claude.`, byClaude: v.claude > 0 }));
+
   out["revue-hebdo-admin-newvalkyria"] = (revues as any[])
     .map((r) => String(r.ref).slice("revue-admin:".length))
     .filter((day) => day >= since)

@@ -12,7 +12,8 @@ export const CRON_JOBS = {
   "mandalart-report": { label: "Report des tâches Mandalart (chaque matin)", vercel: ["0 9 * * *"], backup: ["20 9 * * *"], windowMinutes: 600, maxGapHours: 26 },
   "mcs-sync": { label: "Relecture des calendriers MonClubSportif (chaque matin)", vercel: ["0 10 * * *"], backup: ["20 10 * * *"], windowMinutes: 600, maxGapHours: 26 },
   arbitres: { label: "Invitation des arbitres (chaque jour)", vercel: ["0 15 * * *"], backup: ["20 15 * * *"], windowMinutes: 600, maxGapHours: 26 },
-  reseaux: { label: "Lecture des réseaux sociaux pour le tableau de bord du contenu (chaque matin, 7 h)", vercel: ["0 12 * * *"], backup: ["20 12 * * *"], windowMinutes: 600, maxGapHours: 26 }
+  reseaux: { label: "Lecture des réseaux sociaux pour le tableau de bord du contenu (chaque matin, 7 h)", vercel: ["0 12 * * *"], backup: ["20 12 * * *"], windowMinutes: 600, maxGapHours: 26 },
+  courriels: { label: "Agent des courriels : lecture d'info@ et réponses préparées (chaque heure)", vercel: ["35 * * * *"], backup: ["55 * * * *"], windowMinutes: 50, maxGapHours: 3 }
 } as const;
 
 /** Tout ce que fait chaque tâche automatique, en mots simples (JP, 8 déc. 2026 : « toutes les automatisations stockées
@@ -63,6 +64,13 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Machine à contenu : la leçon des reels publiés (ce qui retient le mieux), les 3 scripts du jour sans IA (réécrits par la tâche programmée de l'app Claude quand le Mac est ouvert) et les 10 contacts du jour",
     "Le lundi : la vigie internationale (vidéos de soccer à 5 fois la normale de leur compte aux États-Unis, en Angleterre, en Espagne, au Brésil et en France, par la recherche YouTube et les comptes Instagram suivis ; JP choisit 2 concepts pour le labo) et le rapport du lundi du contenu (abonnés contre le rythme, gagnant, règle des 100, réserve, une décision dans les tâches de JP)",
     "Chaque matin : garde chaque publication lue 72 h après sa sortie (verdicts du labo des formats)"
+  ],
+  courriels: [
+    "Lit la boîte info@ (10 derniers jours) et garde les courriels de familles, d'éducateurs et de partenaires sans réponse ; jamais les infolettres, avis automatiques ni nos propres envois",
+    "Reconnaît la famille (inscriptions, horaire MonClubSportif, derniers envois) et prépare la réponse à partir de la base de connaissances de l'académie, puis la relit (répond-elle vraiment ? chaque fait vient-il de la base ?)",
+    "Argent, plainte, santé, sécurité, annulation ou réponse pas certaine : brouillon et tâche de JP, rien ne part",
+    "Mode assistant tant que JP n'a pas allumé « Envoi automatique » ; ensuite, seules les réponses d'information vérifiées partent, de 8 h à 20 h, dans le même fil",
+    "Un courriel répondu dans Gmail sort de la file tout seul ; le texte des courriels est effacé après 120 jours (Loi 25)"
   ]
 };
 
