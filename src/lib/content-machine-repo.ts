@@ -300,7 +300,7 @@ const nextShootDay = (day: string) => {
 
 /** Le scénariste du matin. `drafts` : les scripts écrits par la tâche programmée de l'app Claude (sinon, les scripts
  *  sans IA de draftScripts). Une seule fournée par jour : refaite seulement si personne n'y a encore touché. */
-export async function runScenariste(opts: { drafts?: unknown[]; by?: string; now?: Date } = {}): Promise<{ created: number; replaced: number; skipped: boolean; scripts: ScriptDraft[] }> {
+export async function runScenariste(opts: { drafts?: unknown[]; by?: string; now?: Date; fillOnly?: boolean } = {}): Promise<{ created: number; replaced: number; skipped: boolean; scripts: ScriptDraft[] }> {
   const settings = await getMachineSettings();
   if (settings.paused.scenariste) return { created: 0, replaced: 0, skipped: true, scripts: [] };
   const ctx = await getScriptContext(opts.now);
@@ -309,6 +309,9 @@ export async function runScenariste(opts: { drafts?: unknown[]; by?: string; now
   const { data: today } = await db().from("jp_video_shoots").select("id, status, publish_state, video_path").eq("club_id", CLUB_ID).eq("agent", "scenariste").filter("inspiration->>day", "eq", ctx.day);
   const untouched = ((today ?? []) as any[]).filter((r) => r.status === "idee" && !r.publish_state && !r.video_path);
   if ((today ?? []).length && untouched.length !== (today ?? []).length) return { created: 0, replaced: 0, skipped: true, scripts };
+  // Le secours sans IA (cron reseaux, vers 7 h 20) ne remplit qu'un jour vide : il ne remplace jamais les scripts que
+  // Claude a écrits à 7 h (avant le 16 déc. 2026, il les aurait effacés parce qu'ils étaient « intacts »).
+  if (opts.fillOnly && (today ?? []).length) return { created: 0, replaced: 0, skipped: true, scripts };
   if (untouched.length) await db().from("jp_video_shoots").delete().in("id", untouched.map((r) => r.id));
   const shootOn = nextShootDay(ctx.day);
   const rows = scripts.map((s, i) => ({

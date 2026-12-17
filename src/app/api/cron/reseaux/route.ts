@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const m = await import("@/lib/content-machine-repo");
   const err = (e: unknown) => ({ error: e instanceof Error ? e.message : "erreur" });
   const learnings = await m.runApprentissage().then((l) => ({ sample: l?.sample ?? 0, rules: l?.rules.length ?? 0 })).catch(err);
-  const scripts = await m.runScenariste({ by: "Scénariste du site (sans IA)" }).then((r) => ({ created: r.created, skipped: r.skipped })).catch(err);
+  const scripts = await m.runScenariste({ by: "Scénariste du site (sans IA)", fillOnly: true }).then((r) => ({ created: r.created, skipped: r.skipped })).catch(err);
   const contacts = await m.getDailyContacts().then((s) => ({ items: s.items.length })).catch(err);
   // Le lundi : la vigie internationale et le rapport du lundi (agents du contenu, section 16).
   const agents = await (await import("@/lib/content-agents-repo")).runContentAgentsDaily().catch(err);

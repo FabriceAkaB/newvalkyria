@@ -9,6 +9,15 @@
  *   npx tsx --conditions=react-server scripts/agents/agent.ts contacts            → les 10 contacts du jour
  *   npx tsx --conditions=react-server scripts/agents/agent.ts veille-contexte     → contexte de la veille du matin (JSON)
  *   npx tsx --conditions=react-server scripts/agents/agent.ts veille f.json       → range le rapport de veille du jour
+ *   npx tsx --conditions=react-server scripts/agents/agent.ts brief <tâche>        → le brief complet de l'agent (JSON) :
+ *                                                       contrainte n°1, priorités de JP, avatar, calendrier, Mandalart
+ *   npx tsx --conditions=react-server scripts/agents/agent.ts contacts-contexte   → les 10 contacts (sans courriel ni téléphone)
+ *   npx tsx --conditions=react-server scripts/agents/agent.ts contacts-messages f.json → messages réécrits par Claude
+ *   npx tsx --conditions=react-server scripts/agents/agent.ts bilan               → l'état de chaque agent du jour
+ *   npx tsx --conditions=react-server scripts/agents/agent.ts passage <tâche> ok|erreur "résumé" → note le passage
+ *
+ * Les tâches programmées passent par `scripts/agents/run.sh <commande>` (une seule autorisation « Toujours autoriser »
+ * pour toutes les commandes) ; un fichier « - » se lit sur l'entrée standard (heredoc), sans écrire dans /tmp.
  *
  * Rien ici ne publie, n'envoie de courriel ni ne répond : ces gestes restent au clic de JP dans l'admin.
  */
@@ -19,8 +28,55 @@ for (const l of readFileSync(".env.local", "utf8").split("\n")) {
   if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^"|"$/g, "");
 }
 
+/** Lit un fichier JSON, ou l'entrée standard si le nom est « - » (heredoc de la tâche programmée). */
+function readInput(file: string | undefined): string | null {
+  if (!file) return null;
+  return readFileSync(file === "-" ? 0 : file, "utf8");
+}
+
+/** Note le passage de la tâche programmée (suivi de /admin/mandalart/agents) ; jamais bloquant. */
+async function pass(taskId: string, step: "debut" | "fin", ok: boolean, summary: string) {
+  const r = await import("../../src/lib/agents-daily-repo");
+  await r.recordTaskPass(taskId, { step, ok, summary }).catch((e) => console.error("(passage non noté :", e instanceof Error ? e.message : e, ")"));
+}
+
 async function main() {
-  const [cmd, file] = process.argv.slice(2);
+  const [cmd, file, ...rest] = process.argv.slice(2);
+  if (cmd === "brief") {
+    const r = await import("../../src/lib/agents-daily-repo");
+    console.log(JSON.stringify(await r.getAgentBrief(file ?? ""), null, 2));
+    return;
+  }
+  if (cmd === "passage") {
+    const [status, ...words] = rest;
+    if (!file || !["ok", "erreur"].includes(status ?? "")) throw new Error('Usage : passage <tâche> ok|erreur "résumé"');
+    await pass(file, "fin", status === "ok", words.join(" ") || (status === "ok" ? "Tâche du jour faite." : "Erreur."));
+    console.log(`Passage noté pour ${file} (${status}).`);
+    return;
+  }
+  if (cmd === "bilan") {
+    const r = await import("../../src/lib/agents-daily-repo");
+    const b = await r.getDailyAgentsBoard();
+    for (const row of b.rows) console.log(`- ${row.agent.name} (${row.agent.schedule}) : ${row.state.label}${row.state.dueDay ? ` [${row.state.dueDay}]` : ""} · ${row.state.detail}`);
+    console.log(b.alerts.length ? `${b.alerts.length} alerte(s) dans Aujourd'hui.` : "Aucune alerte.");
+    console.log("https://www.newvalkyria.com/admin/mandalart/agents#chaque-jour");
+    return;
+  }
+  if (cmd === "contacts-contexte") {
+    const r = await import("../../src/lib/agents-daily-repo");
+    console.log(JSON.stringify(await r.getContactsForAgent(), null, 2));
+    return;
+  }
+  if (cmd === "contacts-messages") {
+    const raw = readInput(file);
+    if (!raw) throw new Error("Donne le JSON des messages : contacts-messages - (heredoc) ou un fichier.");
+    const r = await import("../../src/lib/agents-daily-repo");
+    const res = await r.rewriteContactMessages(JSON.parse(raw));
+    console.log(`${res.changed} message(s) personnalisé(s).`);
+    for (const x of res.refused) console.log(`- refusé ${x.cle} : ${x.raison}`);
+    await pass("nv-agent-contacts-du-jour", "fin", true, `10 contacts prêts, ${res.changed} message(s) personnalisé(s) par Claude.`);
+    return;
+  }
   const m = await import("../../src/lib/content-machine-repo");
   const core = await import("../../src/lib/content-machine");
   if (cmd === "contexte") {
@@ -48,13 +104,16 @@ async function main() {
       brouillonSansIA: core.draftScripts(ctx)
     };
     console.log(JSON.stringify(out, null, 2));
+    await pass("nv-agent-scenariste", "debut", true, "Contexte du jour lu.");
     return;
   }
   if (cmd === "scenariste") {
-    const drafts = file ? JSON.parse(readFileSync(file, "utf8")) : undefined;
+    const raw = readInput(file);
+    const drafts = raw ? JSON.parse(raw) : undefined;
     const res = await m.runScenariste({ drafts: Array.isArray(drafts) ? drafts : undefined, by: drafts ? "Claude (tâche programmée)" : "Scénariste (sans IA)" });
     console.log(res.skipped ? "Scripts du jour déjà commencés par JP : rien de remplacé." : `${res.created} scripts rangés (${res.replaced} remplacés).`);
     for (const s of res.scripts) console.log(`- ${s.hookId ?? ""} ${s.hook}`);
+    if (drafts) await pass("nv-agent-scenariste", "fin", true, res.skipped ? "JP avait déjà commencé les scripts du jour : rien remplacé." : `${res.created} scripts écrits par Claude : ${res.scripts.map((x) => x.hookId).filter(Boolean).join(", ")}.`);
     return;
   }
   if (cmd === "apprentissage") {
@@ -62,12 +121,14 @@ async function main() {
     const sync = await syncSocial().catch((e) => ({ error: String(e?.message ?? e) }));
     const l = await m.runApprentissage();
     console.log(JSON.stringify({ lecture: sync, lecon: l }, null, 2));
+    await pass("nv-agent-apprentissage", "fin", true, l?.sample ? `Leçon tirée de ${l.sample} reels (${l.rules.length} règle(s)).` : "Aucun reel publié avec des vues : pas encore de leçon.");
     return;
   }
   if (cmd === "contacts") {
     const s = await m.getDailyContacts();
     console.log(`${s.items.length} familles à joindre le ${s.day} (${Object.keys(s.done).length} déjà faites) : https://www.newvalkyria.com/admin/relances/contacts`);
     for (const c of s.items) console.log(`- ${core.contactKindLabel(c.kind)} : ${c.girl} ${c.lastName ?? ""}`.trim());
+    await pass("nv-agent-contacts-du-jour", "debut", true, `${s.items.length} familles choisies.`);
     return;
   }
   if (cmd === "veille-contexte") {
@@ -75,25 +136,28 @@ async function main() {
     // La vigie (YouTube officiel, comptes Instagram par Business Discovery) se relit chaque matin avec la veille.
     const vigie = await agents.runVigie(new Date(), { force: true }).catch((e) => ({ error: String(e?.message ?? e) }));
     console.log(JSON.stringify({ ...(await agents.getVeilleContext()), vigieDuMatin: vigie }, null, 2));
+    await pass("nv-agent-veille", "debut", true, "Contexte de la veille lu.");
     return;
   }
   if (cmd === "veille") {
-    if (!file) throw new Error("Donne le fichier JSON du rapport : agent.ts veille /tmp/nv-veille-rapport.json");
+    if (!file) throw new Error("Donne le rapport JSON : run.sh veille - (heredoc) ou un fichier.");
     const agents = await import("../../src/lib/content-agents-repo");
-    const res = await agents.saveVeilleReport(JSON.parse(readFileSync(file, "utf8")), { by: "Claude (tâche programmée nv-agent-veille)" });
+    const res = await agents.saveVeilleReport(JSON.parse(readInput(file)!), { by: "Claude (tâche programmée nv-agent-veille)" });
     if (res.paused) return void console.log("La veille du matin est arrêtée dans l'admin : rien de rangé.");
     if (!res.saved) {
       console.log(`Rapport refusé : ${res.errors.join(" ")}${res.warnings.length ? ` Avertissements : ${res.warnings.join(" ")}` : ""}`);
+      await pass("nv-agent-veille", "fin", false, `Rapport refusé : ${res.errors.join(" ")}`);
       process.exit(3);
     }
     const r = res.report!;
     console.log(`Rapport du ${r.day} rangé : ${r.trends.length} tendances, ${r.breakouts.length} percées, ${r.sources.length} sources, ${res.watchAdded} percée(s) à 5 fois la normale ajoutée(s) à la vigie.`);
     for (const i of r.ideas) console.log(`- ${i.title} : ${i.hook}`);
+    await pass("nv-agent-veille", "fin", true, `Rapport du ${r.day} : ${r.ideas.map((i) => i.title).join(" · ")}.`);
     if (res.warnings.length) console.log(`Avertissements : ${res.warnings.join(" ")}`);
     console.log("https://www.newvalkyria.com/admin/contenu/agents/vigie#veille");
     return;
   }
-  console.error("Commande inconnue : contexte | scenariste [fichier.json] | apprentissage | contacts | veille-contexte | veille fichier.json");
+  console.error("Commande inconnue : brief <tâche> | contexte | scenariste [f.json|-] | apprentissage | contacts | contacts-contexte | contacts-messages <f.json|-> | veille-contexte | veille <f.json|-> | bilan | passage <tâche> ok|erreur \"résumé\"");
   process.exit(2);
 }
 

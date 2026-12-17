@@ -386,3 +386,197 @@ export function blueprintSummary(list: AgentBlueprint[] = AGENT_BLUEPRINTS) {
     autonome: count((m) => m.mode === "autonome")
   };
 }
+
+/* ── Les agents qui tournent chaque jour (tâches programmées de l'app Claude sur le Mac de JP) ─────────────────────
+ *  JP, 16 déc. 2026 : « ils manquent de contexte et d'autonomie ». Chaque agent a sa liste de tâches du jour (ce qu'il
+ *  produit, où, à quelle heure), son lien avec le Mandalart (objectifs, tâches, indicateurs qu'il sert) et les
+ *  permissions que JP accepte une fois (« Toujours autoriser »). Le suivi (dernier passage, production, tâche ratée)
+ *  est calculé par `agents-daily.ts` et montré dans /admin/mandalart/agents et dans Aujourd'hui. */
+
+/** Comment le site sait qu'un agent a produit sa tâche du jour. */
+export type AgentOutput = "veille" | "scenariste" | "contacts" | "apprentissage" | "revue";
+
+export interface DailyMission {
+  /** Heure locale (Montréal), « 7 h 05 ». */
+  at: string;
+  title: string;
+  /** Ce qu'il produit, en mots simples. */
+  produces: string;
+  /** Où JP le voit dans l'admin. */
+  where: string;
+}
+
+export interface ScheduledAgent {
+  /** Identifiant de la tâche programmée de l'app Claude. */
+  taskId: string;
+  name: string;
+  /** Agent du contenu correspondant (bouton Arrêter de l'admin), s'il y en a un. */
+  contentAgent: string | null;
+  /** Case du cahier de charges (A01 à A13). */
+  blueprint: AgentId;
+  /** Expression cron locale (doit égaler la tâche programmée). */
+  cron: string;
+  schedule: string;
+  /** Jours où il doit tourner (0 = dimanche) ; vide = chaque jour. */
+  days: number[];
+  /** Premier jour où la tâche existait (rien n'est « raté » avant). */
+  since: string;
+  /** Heure prévue (minutes depuis minuit) et délai après lequel la tâche du jour est ratée. */
+  dueMinutes: number;
+  graceMinutes: number;
+  output: AgentOutput;
+  /** Ce qu'il doit faire chaque fois, dans l'ordre. */
+  missions: DailyMission[];
+  /** Le Mandalart qu'il sert : objectifs (P3.2…), tâches (P3.2.25…) et indicateurs. */
+  mandalart: { objectives: string[]; tasks: string[]; kpis: string[] };
+  /** Les commandes de `scripts/agents/run.sh` qu'il lance. */
+  commands: string[];
+  /** Ce que JP accepte une fois dans l'app (« Toujours autoriser ») pour qu'il tourne seul. */
+  permissions: string[];
+}
+
+const RUN_SH = "Bash : scripts/agents/run.sh (une seule autorisation pour toutes ses commandes)";
+
+export const SCHEDULED_AGENTS: ScheduledAgent[] = [
+  {
+    taskId: "nv-agent-veille",
+    name: "Veille du matin",
+    contentAgent: "veille",
+    blueprint: "A05",
+    cron: "0 6 * * *",
+    schedule: "Chaque jour à 6 h",
+    days: [],
+    since: "2026-12-16",
+    dueMinutes: 6 * 60,
+    graceMinutes: 180,
+    output: "veille",
+    missions: [
+      { at: "6 h", title: "Lire son contexte du jour", produces: "Brief (contrainte n°1, priorités de JP, avatar, calendrier) + idées déjà proposées", where: "—" },
+      { at: "6 h 05", title: "Chercher ce qui perce (soccer, soccer féminin, 3 autres sports, sources de tendances)", produces: "4 à 8 tendances et 3 à 8 percées analysées, avec leurs liens", where: "/admin/contenu/agents/vigie#veille" },
+      { at: "6 h 30", title: "Tirer 3 idées pour Mélanie (la maman de Léa), sans visage", produces: "3 idées (concept, crochet, façon de filmer), au moins une d'un autre sport et une qui sert l'été 2027", where: "/admin/contenu/agents/vigie#veille" }
+    ],
+    mandalart: { objectives: ["P3.2", "P8.7"], tasks: ["P3.2.25", "P3.8.21", "P8.7.04"], kpis: ["publications_semaine", "abonnes_reseaux"] },
+    commands: ["brief", "veille-contexte", "veille", "passage"],
+    permissions: [RUN_SH, "WebSearch (recherche web)", "WebFetch (lire une page publique)"]
+  },
+  {
+    taskId: "nv-agent-scenariste",
+    name: "Scénariste",
+    contentAgent: "scenariste",
+    blueprint: "A05",
+    cron: "0 7 * * *",
+    schedule: "Chaque jour à 7 h",
+    days: [],
+    since: "2026-12-10",
+    dueMinutes: 7 * 60,
+    graceMinutes: 180,
+    output: "scenariste",
+    missions: [
+      { at: "7 h", title: "Lire son contexte : pratique du jour, crochets C0xx, leçon d'hier, veille de 6 h, brief", produces: "—", where: "—" },
+      { at: "7 h 05", title: "Écrire 3 scripts de reels d'essai (crochet × corps × un appel)", produces: "3 scripts sans visage, dont un tiré de la veille, un qui pousse l'été 2027 (prévente de février) et, le lundi, un avant-après", where: "/admin/contenu/agents/scripts" },
+      { at: "7 h 10", title: "Les ranger pour le prochain tournage (lundi ou jeudi)", produces: "3 lignes du calendrier (agent « scenariste »), jamais par-dessus ce que JP a commencé", where: "/admin/contenu/agents/scripts" }
+    ],
+    mandalart: { objectives: ["P3.2", "P3.8"], tasks: ["P3.2.25", "P3.2.29", "P3.8.21"], kpis: ["publications_semaine", "videos_semaine", "essais_semaine"] },
+    commands: ["brief", "contexte", "scenariste", "passage"],
+    permissions: [RUN_SH]
+  },
+  {
+    taskId: "nv-agent-contacts-du-jour",
+    name: "Contacts du jour",
+    contentAgent: "contacts",
+    blueprint: "A01",
+    cron: "30 7 * * *",
+    schedule: "Chaque jour à 7 h 30",
+    days: [],
+    since: "2026-12-10",
+    dueMinutes: 7 * 60 + 30,
+    graceMinutes: 180,
+    output: "contacts",
+    missions: [
+      { at: "7 h 30", title: "Bâtir la liste des 10 familles (vérifiées par nom et courriel contre les inscriptions payées)", produces: "3 familles actuelles (une amie à l'essai), 2 anciennes (été 2027), 2 essais (merci seulement), 2 prospects, 1 du réseau de Christine", where: "/admin/relances/contacts" },
+      { at: "7 h 35", title: "Relire et personnaliser chaque message (sauf les essais : merci seulement)", produces: "10 messages prêts à copier, au « tu », sans prix ni offre écrite", where: "/admin/relances/contacts" }
+    ],
+    mandalart: { objectives: ["P3.6", "P3.1"], tasks: ["P3.6.09", "P3.6.02", "P3.1.08", "P3.8.13"], kpis: ["prospects_semaine", "essais_semaine", "retour_saison"] },
+    commands: ["brief", "contacts", "contacts-contexte", "contacts-messages", "passage"],
+    permissions: [RUN_SH]
+  },
+  {
+    taskId: "nv-agent-apprentissage",
+    name: "Leçon du soir",
+    contentAgent: "apprentissage",
+    blueprint: "A06",
+    cron: "0 21 * * *",
+    schedule: "Chaque jour à 21 h",
+    days: [],
+    since: "2026-12-10",
+    dueMinutes: 21 * 60,
+    graceMinutes: 180,
+    output: "apprentissage",
+    missions: [
+      { at: "21 h", title: "Relire les réseaux branchés et relier chaque reel à son script", produces: "Vues, rétention, partages de chaque reel d'essai", where: "/admin/contenu/tableau" },
+      { at: "21 h 05", title: "Écrire la leçon du jour pour le Scénariste de demain", produces: "Gagnant, crochets, formats et appels qui retiennent le mieux (jamais un chiffre inventé)", where: "/admin/contenu/agents" },
+      { at: "21 h 10", title: "Faire le bilan des agents du jour", produces: "Qui a tourné, qui a produit, qui a raté (dit dans son résumé)", where: "/admin/mandalart/agents#chaque-jour" }
+    ],
+    mandalart: { objectives: ["P3.8", "P8.7"], tasks: ["P3.8.21", "P3.8.18", "P8.7.03"], kpis: ["publications_semaine", "abonnes_reseaux", "cout_par_prospect"] },
+    commands: ["brief", "apprentissage", "bilan", "passage"],
+    permissions: [RUN_SH]
+  },
+  {
+    taskId: "revue-hebdo-admin-newvalkyria",
+    name: "Revue de la semaine (admin)",
+    contentAgent: null,
+    blueprint: "A11",
+    cron: "0 7 * * 1",
+    schedule: "Chaque lundi à 7 h",
+    days: [1],
+    since: "2026-12-14",
+    dueMinutes: 7 * 60,
+    graceMinutes: 240,
+    output: "revue",
+    missions: [
+      { at: "7 h", title: "Relire le code ajouté dans la semaine", produces: "Doublons, pages difficiles à trouver, oublis de la recherche", where: "docs/revues/" },
+      { at: "7 h 30", title: "Proposer 3 simplifications à JP", produces: "Rapport docs/revues/AAAA-MM-JJ.md + tâche « Revue de la semaine »", where: "/admin/aujourdhui" }
+    ],
+    mandalart: { objectives: ["P8.7"], tasks: ["P8.7.08"], kpis: ["taches_confiees"] },
+    commands: ["passage"],
+    permissions: ["Bash (git log, lecture du code)", "Écrire dans docs/revues/", "Bash : npx vitest run (la tâche de JP)"]
+  }
+];
+
+export const scheduledAgentOf = (taskId: string) => SCHEDULED_AGENTS.find((a) => a.taskId === taskId) ?? null;
+
+/** Ce que JP veut que chaque agent garde en tête (JP, 16 déc. 2026). Donné à chaque agent dans son brief du jour,
+ *  dans cet ordre : la contrainte n°1 d'abord, puis la saison 2027-2028. À tenir à jour quand JP change de cap. */
+export const JP_PRIORITIES: { title: string; detail: string; until?: string }[] = [
+  { title: "Contrainte n°1 : les prospects de l'été 2027", detail: "Une machine d'acquisition qui amène assez de familles à l'essai pour remplir les 2 camps de jour d'été, Valkyria Été (soir) et la saison 2027-2028. Cible : 40 nouvelles familles intéressées et 12 essais réservés par semaine, une publication par jour.", until: "2027-02-28" },
+  { title: "Une équipe qui livre sans JP", detail: "JP est absent des pratiques les semaines du 18 janv., du 1er févr. et du 15 févr. 2027 : l'équipe donne les pratiques seule. Ne jamais planifier JP comme éducateur nécessaire ces semaines-là.", until: "2027-02-28" },
+  { title: "L'été 2027 se vend en février", detail: "Inscriptions de tous les programmes d'été ouvertes en février 2027 (prévente aux familles actuelles en janvier, prix hâtifs), début en mai. Tout le contenu de janvier prépare cette ouverture." },
+  { title: "Saison 2027-2028 : chaque programme complet, avec liste d'attente", detail: "Chaque programme rempli à sa taille maximale, au point d'avoir des familles en liste d'attente. Jamais de surréservation : au-delà du maximum, la famille va en liste d'attente." },
+  { title: "Offre de lancement 2027-2028 : l'imperméable", detail: "Les 30 premières inscrites de la saison 2027-2028 reçoivent un imperméable New Valkyria gratuit (en plus du maillot), comme le sac à dos de cette saison. On en parle sans prix." },
+  { title: "Les parents, notre plus gros canal", detail: "Parrainage de l'été 2027 (25 % pour l'amie, 25 % pour la famille ; calcul dans docs/strategie/offre-parrainage-ete-2027.md) et « Amène ton amie » (n°1 annoncée le 11 janv., semaine du 25 au 31 janv. ; n°2 vers le 8 mars)." },
+  { title: "Le contenu publie dès le 4 janvier 2027", detail: "Toujours 14 jours de vidéos prêtes d'avance ; tournages des Fêtes du 21 au 31 déc. ; l'avant-après est l'arme n°1 (cycle de 10 semaines depuis le 14 déc.)." }
+];
+
+/** Les règles que tous les agents suivent, sans exception. */
+export const AGENT_HARD_RULES: string[] = [
+  "Rien ne part tout seul : ni courriel, ni message, ni publication, ni paiement. L'agent prépare, JP ou Christine cliquent.",
+  "Aux familles de l'essai : seulement un merci de leur présence. Jamais d'offre ni de prix.",
+  "Loi 25 : aucune fille reconnaissable sans l'autorisation photo de sa famille (presque aucune ne l'a) ; donc sans visage par défaut. Jamais de nom d'enfant dans le contenu public.",
+  "Jamais les garçons dans le contenu.",
+  "Jamais un chiffre, un lien ou une citation inventés : « — » quand on ne sait pas.",
+  "Avant tout message à une famille « non inscrite » : vérifier la fille par son nom ET le courriel du parent contre les inscriptions payées.",
+  "Tout ce qui reste à faire pour JP devient une tâche (team_tasks), jamais une phrase perdue dans un résumé.",
+  "Ne jamais afficher une clé ni un mot de passe ; ne jamais se connecter à un compte à la place de JP."
+];
+
+/** Les agents qui manquent pour des tâches que JP fait encore lui-même (JP, 16 déc. 2026). Tous en mode assistant :
+ *  l'agent prépare, un humain clique. Aucun ne touche à l'argent ni n'envoie en masse sans le clic de JP. Ils partent
+ *  des agents du plan (section 5 du dossier) et des missions encore vides du cahier de charges ; on les construit un à
+ *  la fois, dans l'ordre, après que les 5 agents actuels tournent seuls une semaine sans faute. */
+export const PROPOSED_AGENTS: { order: number; name: string; blueprint: AgentId; schedule: string; does: string; validates: string; serves: string; needs: string; existing: string }[] = [
+  { order: 1, name: "Brouillons des courriels simples", blueprint: "A01", schedule: "Chaque jour à 8 h et à 13 h", does: "Lit la boîte info@ ; pour chaque question simple (horaire, lieu, quoi apporter, lien de l'espace famille, date d'essai), écrit la réponse en brouillon dans le même fil. Les questions d'argent, de santé ou les plaintes deviennent une tâche de JP, sans brouillon.", validates: "JP ou Christine relisent et envoient", serves: "P8.5.01, P4.5.02 · délai de réponse aux familles", needs: "Écrire un brouillon dans info@ (IMAP, dossier Brouillons) depuis le skill boite-courriels ; la boîte de brouillons des agents (fondation).", existing: "Lecture de la boîte (skill boite-courriels, inbox.py), réponse dans le fil (In-Reply-To)" },
+  { order: 2, name: "Point du matin de la contrainte n°1", blueprint: "A11", schedule: "Chaque jour à 7 h 45", does: "Compare la semaine en cours aux cibles (40 prospects, 12 essais réservés, 7 publications, essais contactés en 24 h) et écrit LA chose à faire aujourd'hui pour rattraper l'écart, avec le lien.", validates: "Personne (lecture), JP décide", serves: "Contrainte n°1 · prospects_semaine, essais_semaine, publications_semaine", needs: "Une commande « point » qui lit getAcquisitionGoals et l'entonnoir des essais, et une seule tâche du jour pour JP.", existing: "Objectifs d'acquisition (acquisition-goals-repo), entonnoir des essais, rapport du lundi du contenu" },
+  { order: 3, name: "Remplissage 2027-2028 et liste d'attente", blueprint: "A01", schedule: "Chaque lundi à 8 h", does: "Programme par programme : places, réinscriptions sûres et probables (sondage du bulletin), essais à convertir ; dit quels groupes seront complets, lesquels manquent de filles et à qui écrire en premier (liste montrée à JP, jamais envoyée). Compte les 30 premières inscrites pour l'imperméable.", validates: "JP approuve la liste avant tout envoi", serves: "Saison 2027-2028 complète avec liste d'attente · remplissage, retour_saison", needs: "Une commande qui lit getReturnOverview et la capacité (max_places) ; un compteur des 30 premières inscrites dès l'ouverture.", existing: "Qui revient la saison prochaine, Clientes déjà là (return-intents), capacité des plages" },
+  { order: 4, name: "Essais sans perte", blueprint: "A01", schedule: "Chaque jour à 9 h", does: "Repère chaque demande d'essai pas contactée depuis 24 h, chaque essai fait sans offre préparée, chaque relance du jour 3, 7 ou 14 due ; prépare le texte à copier et la tâche de la bonne personne.", validates: "JP ou Christine envoient", serves: "P3.6.10 · essais_semaine", needs: "Une commande qui lit getTrialFunnel et prépare les textes (trialFollowUpMessages existe).", existing: "Entonnoir des essais, offre après l'essai, rappel de la veille automatique" },
+  { order: 5, name: "Équipe sans JP (semaines du 18 janv., 1er et 15 févr.)", blueprint: "A10", schedule: "Le jeudi à 18 h avant chaque semaine sans JP", does: "Vérifie que chaque pratique de la semaine a 2 éducateurs dont un coach principal, que les pratiques sont prêtes (diapos déposées) et lues ; tâche de JP pour chaque trou.", validates: "JP", serves: "P8.3.08, P1.4.14 · pratiques_annulees_jp", needs: "Une commande qui lit les pratiques à venir, les assignations et la prise de connaissance.", existing: "Pratiques préparées d'avance (vert / jaune / rouge), syncCoachSchedule, alerte à moins de 2 éducateurs" }
+];

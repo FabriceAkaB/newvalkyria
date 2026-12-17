@@ -443,6 +443,24 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
     );
   }
 
+  // ── Agents IA de chaque jour (tâches programmées de l'app Claude, JP 16 déc. 2026) : pas tourné, rien produit, arrêté en route ──
+  {
+    const { getDailyAgentsBoard } = await import("@/lib/agents-daily-repo");
+    const board = await getDailyAgentsBoard(new Date(now)).catch(() => null);
+    if (board)
+      sections.push(
+        section({
+          key: "agents-ia",
+          title: "Agents IA du jour",
+          level: board.alerts.some((a) => !/sans IA/.test(a.title)) ? "orange" : "info",
+          emptyText: "Chaque agent a fait sa tâche du jour.",
+          href: "/admin/mandalart/agents#chaque-jour",
+          hrefLabel: "Agents de chaque jour",
+          items: board.alerts.map((a) => ({ title: a.title, detail: a.detail, href: a.href }))
+        })
+      );
+  }
+
   // ── Espaces familles : la liste des équipes lue dans MonClubSportif doit être fraîche (sinon un changement d'équipe n'y est pas) ──
   {
     const { data: reads } = await db().from("mcs_teams").select("name, members_read_at, mcs_team_id, active").not("mcs_team_id", "is", null);

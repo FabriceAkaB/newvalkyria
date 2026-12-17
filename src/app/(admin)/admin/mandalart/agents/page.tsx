@@ -2,11 +2,13 @@ import Link from "next/link";
 
 import { AdminTopbar } from "@/components/admin-topbar";
 import { AgentBlueprintView } from "@/components/mandalart/agent-blueprint";
+import { DailyAgents } from "@/components/mandalart/daily-agents";
 import { AgentStateForm } from "@/components/mandalart/forms";
 import { Pill } from "@/components/mandalart/ui";
 import { requireAdmin } from "@/lib/admin-auth";
 import { AGENT_FOUNDATION, blueprintOf, blueprintSummary } from "@/lib/agents-blueprint";
 import { PLAN } from "@/lib/mandalart-plan";
+import { getDailyAgentsBoard } from "@/lib/agents-daily-repo";
 import { getAgentStates, getLiveTasks, initialAutomationStatus } from "@/lib/mandalart-repo";
 
 export const metadata = { title: "Mandalart — Agents IA et automatisations", robots: "noindex" };
@@ -34,7 +36,7 @@ const ADVICE = [
 /** Les 12 agents IA et les 20 automatisations du plan, leur état et leurs tâches liées. */
 export default async function MandalartAgentsPage() {
   await requireAdmin({ roles: ["admin", "gerante"] });
-  const [states, tasks] = await Promise.all([getAgentStates(), getLiveTasks()]);
+  const [states, tasks, daily] = await Promise.all([getAgentStates(), getLiveTasks(), getDailyAgentsBoard().catch(() => null)]);
   const stateOf = (id: string, initial: string) => states.find((s) => s.item_id === id) ?? { item_id: id, status: initial as any, mode: null, hours_saved_week: null, note: null, updated_at: "" };
   const taskDone = (code: string) => tasks.find((t) => t.code === code)?.status === "fait";
   const activeAgents = PLAN.agents.filter((a) => stateOf(a.id, "a_creer").status === "actif").length;
@@ -67,6 +69,8 @@ export default async function MandalartAgentsPage() {
               <p className="mda-label">Heures sauvées par semaine (déclarées par agent)</p>
             </div>
           </section>
+
+          {daily ? <DailyAgents rows={daily.rows} doneTasks={new Set(tasks.filter((t) => t.status === "fait").map((t) => t.code))} /> : null}
 
           <section className="mda-card">
             <h2 className="mda-h2">Comment on construit un agent</h2>
