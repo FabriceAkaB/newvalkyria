@@ -286,7 +286,8 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
   // ── Plages de match du mois en cours et du suivant pas encore vendues (JP, 8 déc. 2026 : la priorité, c'est que
   //    ces deux mois soient vendus au complet). Une plage sans invitation en cours = à inviter aujourd'hui.
   const unsold = await import("@/lib/match-invites-repo").then((m) => m.getUnsoldSoon()).catch(() => []);
-  const toInvite = unsold.filter((u) => u.state !== "invitation");
+  // Une plage réservée pour un club n'est pas à inviter : son rappel arrive à Christine avant la date limite.
+  const toInvite = unsold.filter((u) => u.state !== "invitation" && u.state !== "reservee");
   sections.push(
     section({
       key: "plages-a-vendre",

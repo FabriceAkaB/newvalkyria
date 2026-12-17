@@ -49,6 +49,7 @@ interface SlotRow {
   planned_org_key: string | null;
   on_hold: boolean;
   hold_note: string | null;
+  reserved_at?: string | null;
 }
 
 const day10 = (d: string) => String(d).slice(0, 10);
@@ -135,10 +136,12 @@ async function send(inv: InviteRow & { message_id?: string | null; messages?: an
 }
 
 async function holdFor(slots: SlotRow[], orgKey: string | null, note: string | null) {
+  // Une plage « réservée pour un club » ne bouge jamais par le cycle des invitations.
   await db()
     .from("match_slots")
     .update(orgKey ? { on_hold: true, planned_org_key: orgKey, hold_note: note } : { on_hold: false, planned_org_key: null, hold_note: null })
-    .in("id", slots.map((s) => s.id));
+    .in("id", slots.map((s) => s.id))
+    .is("reserved_at", null);
 }
 
 const taskRef = (slotId: string) => `invitation-match:${slotId}`;
@@ -166,6 +169,10 @@ async function advance(slotId: string, now: Date, force = false): Promise<string
   const slots = await slotGroup(slotId);
   const main = slots[0];
   let rows = await rowsOf(slotId);
+  if (main.reserved_at) {
+    await closeOpen(slotId, "annulee", "Plage réservée pour un club");
+    return "réservée pour un club";
+  }
   if (!canStillOffer(main.slot_date, now)) {
     await closeOpen(slotId, "annulee", "Match trop proche");
     await holdFor(slots, null, null);
@@ -219,6 +226,7 @@ export async function createInvites(input: { slotId: string; orgKeys: string[]; 
   const main = slots[0];
   const state = await bookingState(slots.map((s) => s.id));
   if (state.paidBy) throw new Error("Cette plage est déjà vendue.");
+  if (main.reserved_at) throw new Error("Cette plage est réservée pour un club : libérez-la d'abord pour inviter d'autres clubs.");
   if (!canStillOffer(main.slot_date, new Date())) throw new Error("Le match est dans moins de 3 jours : trop tard pour une invitation.");
   const rows = await rowsOf(main.id);
   const open = new Set(rows.filter((r) => r.status === "envoyee" || r.status === "en-attente").map((r) => r.org_key));
@@ -342,7 +350,7 @@ export interface UnsoldSlot {
   date: string;
   start: string;
   double: boolean;
-  state: "libre" | "attente" | "invitation";
+  state: "libre" | "attente" | "invitation" | "reservee";
   invitedOrg: string | null;
 }
 
@@ -353,7 +361,7 @@ export async function getUnsoldSoon(): Promise<UnsoldSlot[]> {
   end.setUTCMonth(end.getUTCMonth() + 2);
   const until = `${end.toISOString().slice(0, 7)}-01`;
   const [{ data: slots }, { data: bookings }, { data: invites }] = await Promise.all([
-    db().from("match_slots").select("id, slot_date, start_time, double_group, active, on_hold").gte("slot_date", today).lt("slot_date", until).eq("active", true).order("slot_date").order("start_time"),
+    db().from("match_slots").select("id, slot_date, start_time, double_group, active, on_hold, reserved_at, planned_org_key, hold_note").gte("slot_date", today).lt("slot_date", until).eq("active", true).order("slot_date").order("start_time"),
     db().from("match_slot_bookings").select("slot_id, status").neq("status", "cancelled"),
     db().from("match_slot_invites").select("slot_id, org_name, status").in("status", ["envoyee", "en-attente"])
   ]);
@@ -365,7 +373,8 @@ export async function getUnsoldSoon(): Promise<UnsoldSlot[]> {
     if (g.some((s) => booked.has(s.id))) continue;
     const inv = ((invites ?? []) as any[]).filter((i) => g.some((s) => s.id === i.slot_id));
     const cur = inv.find((i) => i.status === "envoyee") ?? inv[0];
-    out.push({ slotId: g[0].id, date: day10(g[0].slot_date), start: g[0].start_time, double: g.length > 1, state: inv.length ? "invitation" : g[0].on_hold ? "attente" : "libre", invitedOrg: cur?.org_name ?? null });
+    const reserved = g.some((s) => s.reserved_at && s.planned_org_key);
+    out.push({ slotId: g[0].id, date: day10(g[0].slot_date), start: g[0].start_time, double: g.length > 1, state: reserved ? "reservee" : inv.length ? "invitation" : g[0].on_hold ? "attente" : "libre", invitedOrg: reserved ? (g[0].hold_note ?? null) : (cur?.org_name ?? null) });
   }
   return out;
 }

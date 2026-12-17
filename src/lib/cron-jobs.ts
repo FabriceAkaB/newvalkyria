@@ -23,6 +23,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
   "mcs-robot": [
     "Envoie les courriels et les publications MonClubSportif programmés",
     "Invitations de match aux clubs : relance à 24 h, 2 jours et 4 jours, au 5e jour la plage passe au club suivant, et le cycle recommence tant que personne n'a payé",
+    "Plages de match réservées pour un club : la veille de la date limite (5 jours avant le match si aucune date), une tâche et un courriel à Christine si le club n'a pas payé ; la plage reste réservée",
     "Tournois : une place pas payée à la date limite passe à la famille suivante",
     "Relances des sondages aux familles (2, 5 et 7 jours)",
     "Rappel de l'essai la veille (16 h) : quand, où, quoi apporter, bouton pour confirmer ; noté dans l'entonnoir des essais",

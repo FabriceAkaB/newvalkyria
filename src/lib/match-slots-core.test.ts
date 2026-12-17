@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { areConsecutive, checkEligibility, expandDoubles, NV_OPPONENT_PRESETS, parseTeamYears, restrictionLabel, teamYearsLabel, totalsFor, type SlotRules } from "./match-slots-core";
+import { areConsecutive, canPaySlots, checkEligibility, expandDoubles, NV_OPPONENT_PRESETS, parseTeamYears, reservationDeadline, reservationLabel, reservationReminderDue, reservedFor, restrictionLabel, teamYearsLabel, totalsFor, type SlotRules } from "./match-slots-core";
 
 const open: SlotRules = { allowed_gender: "tous", birth_year_min: null, birth_year_max: null, restriction_note: null };
 
@@ -160,5 +160,56 @@ describe("totaux", () => {
     const one = { price_cents: 5000, balance_due_cents: 10000 };
     expect(totalsFor([one])).toEqual({ depositCents: 5000, balanceCents: 10000, totalCents: 15000 });
     expect(totalsFor([one, one])).toEqual({ depositCents: 10000, balanceCents: 20000, totalCents: 30000 });
+  });
+});
+
+describe("plage réservée pour un club (JP, 16 déc. 2026)", () => {
+  const reserved = { planned_org_key: "esm", reserved_at: "2026-12-16T15:00:00Z", reserved_until: null };
+  const invited = { planned_org_key: "esm", reserved_at: null };
+  const free = { planned_org_key: null, reserved_at: null };
+
+  it("seule une réservation compte, pas une invitation en cours", () => {
+    expect(reservedFor(reserved)).toBe("esm");
+    expect(reservedFor(invited)).toBeNull();
+    expect(reservedFor(free)).toBeNull();
+  });
+
+  it("qui peut payer : tout le monde si libre, seulement le club réservé sinon", () => {
+    expect(canPaySlots([free], { orgKey: "tns" }).ok).toBe(true);
+    expect(canPaySlots([invited], { orgKey: "tns" }).ok).toBe(true);
+    expect(canPaySlots([reserved], { orgKey: "esm" }).ok).toBe(true);
+    const no = canPaySlots([reserved], { orgKey: "tns", email: "coach@tns.ca" });
+    expect(no.ok).toBe(false);
+    if (!no.ok) expect(no.reason).toMatch(/réservée pour un autre club/);
+  });
+
+  it("le club réservé qui écrit son nom autrement passe par son courriel connu", () => {
+    const emails = { esm: ["Direction@ESM.ca", null] };
+    expect(canPaySlots([reserved], { orgKey: "academieesmcanada", email: " direction@esm.ca " }, emails).ok).toBe(true);
+    expect(canPaySlots([reserved], { orgKey: "academieesmcanada", email: "autre@esm.ca" }, emails).ok).toBe(false);
+    expect(canPaySlots([reserved], { orgKey: "x", email: null }, { esm: [null] }).ok).toBe(false);
+  });
+
+  it("une double cédule suit la même règle : une moitié réservée bloque le bloc", () => {
+    expect(canPaySlots([free, reserved], { orgKey: "tns" }).ok).toBe(false);
+    expect(canPaySlots([reserved, reserved], { orgKey: "esm" }).ok).toBe(true);
+  });
+
+  it("date limite : choisie, sinon 5 jours avant le match ; rappel la veille, une seule fois", () => {
+    const slot = { ...reserved, slot_date: "2027-01-17" };
+    expect(reservationDeadline(slot)).toBe("2027-01-12");
+    expect(reservationReminderDue(slot, "2027-01-10").due).toBe(false);
+    expect(reservationReminderDue(slot, "2027-01-11")).toEqual({ due: true, deadline: "2027-01-12", late: false });
+    expect(reservationReminderDue(slot, "2027-01-13")).toEqual({ due: true, deadline: "2027-01-12", late: true });
+    expect(reservationReminderDue({ ...slot, reserved_reminder_at: "2027-01-11T13:00:00Z" }, "2027-01-11").due).toBe(false);
+    const withDate = { ...slot, reserved_until: "2026-12-20" };
+    expect(reservationDeadline(withDate)).toBe("2026-12-20");
+    expect(reservationReminderDue({ ...invited, slot_date: "2027-01-17" }, "2027-01-16").due).toBe(false);
+  });
+
+  it("libellé de l'écran", () => {
+    expect(reservationLabel("ESM", "2026-12-20")).toBe("Réservée pour ESM jusqu'au 20 décembre");
+    expect(reservationLabel("ESM", null)).toBe("Réservée pour ESM");
+    expect(reservationLabel("ESM", "2027-03-01")).toBe("Réservée pour ESM jusqu'au 1er mars");
   });
 });

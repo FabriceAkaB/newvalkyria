@@ -1,5 +1,5 @@
 import { resolveClubKey } from "@/lib/match-faces-core";
-import { checkEligibility, expandDoubles, type CategoryRule, type SlotGender, type TeamGender } from "@/lib/match-slots-core";
+import { canPaySlots, checkEligibility, expandDoubles, reservationLabel, reservationReminderDue, reservedFor, type CategoryRule, type SlotGender, type TeamGender } from "@/lib/match-slots-core";
 import { getSlotConflicts } from "@/lib/mcs-teams-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -43,6 +43,13 @@ export interface MatchSlot {
    *  lien de paiement direct la vend encore. */
   on_hold?: boolean;
   hold_note?: string | null;
+  /** Club confirmé sans avoir payé, ou invité en ce moment (sa clé au carnet). */
+  planned_org_key?: string | null;
+  /** « Réservée pour un club » (JP, 16 déc. 2026) : avec planned_org_key, seul ce club peut payer. */
+  reserved_at?: string | null;
+  reserved_by?: string | null;
+  reserved_until?: string | null;
+  reserved_reminder_at?: string | null;
 }
 
 export interface MatchBooking {
@@ -311,6 +318,19 @@ export async function reserveSlots(input: ReserveInput): Promise<{ bookings: Mat
   if (error) throw new Error(error.message);
   const today = new Date().toISOString().slice(0, 10);
   if ((slots ?? []).length !== slotIds.length) throw new MatchConflictError("Une des plages n'existe plus.");
+  // Plage « réservée pour un club » : seul ce club peut la payer, par n'importe quel chemin (JP, 16 déc. 2026).
+  // Pour lui, la réservation vaut le lien direct (plage en attente, catégorie approuvée).
+  {
+    const reservedKeys = Array.from(new Set((slots as MatchSlot[]).map((s) => reservedFor(s as any)).filter((k): k is string => Boolean(k))));
+    if (reservedKeys.length) {
+      const allowed = canPaySlots(slots as any[], { orgKey: key, email: input.contactEmail }, await clubEmails(reservedKeys));
+      if (!allowed.ok) throw new MatchConflictError(allowed.reason);
+      for (const s of slots as MatchSlot[]) if (reservedFor(s as any)) {
+        directIds.add(s.id);
+        approvedSlotIds.add(s.id);
+      }
+    }
+  }
   for (const s of slots as MatchSlot[]) {
     // Une plage masquée ne se paie que par le lien direct de l'académie.
     if (((!s.active || s.on_hold) && !directIds.has(s.id)) || s.slot_date < today) throw new MatchConflictError("Une des plages n'est plus offerte.");
@@ -388,7 +408,9 @@ export async function markBookingsPaid(sessionId: string, paymentIntentId: strin
     .neq("status", "cancelled")
     .select("*, slot:match_slots(*)");
   if (error) throw new Error(error.message);
-  return (data ?? []) as (MatchBooking & { slot: MatchSlot })[];
+  const paid = (data ?? []) as (MatchBooking & { slot: MatchSlot })[];
+  await clearReservationsOnPaid(paid.map((b) => b.slot_id)).catch((e) => console.error("Unable to clear match slot reservation", e));
+  return paid;
 }
 
 export async function releaseBySession(sessionId: string): Promise<void> {
@@ -488,3 +510,140 @@ export async function decideSlotRequest(requestId: string, status: "approved" | 
     .select("*, slot:match_slots(*), profile:match_team_profiles(*)");
   return (data ?? []) as (MatchSlotRequest & { slot: MatchSlot; profile: MatchTeamProfile })[];
 }
+
+/* ── « Réservée pour un club » (JP, 16 déc. 2026) ───────────────────────────────────────────────────────── */
+
+/** Les courriels connus de chaque club (carnet + fiches) : le responsable reconnu même s'il écrit son club autrement. */
+async function clubEmails(keys: string[]): Promise<Record<string, (string | null)[]>> {
+  const out: Record<string, (string | null)[]> = {};
+  if (!keys.length) return out;
+  const [{ data: book }, { data: teams }] = await Promise.all([
+    db().from("match_clubs").select("org_key, contact_email").in("org_key", keys).then((r: any) => r, () => ({ data: [] })),
+    db().from("match_team_profiles").select("org_key, contact_email").in("org_key", keys)
+  ]);
+  for (const r of [...((book ?? []) as any[]), ...((teams ?? []) as any[])]) (out[r.org_key] ??= []).push(r.contact_email ?? null);
+  return out;
+}
+
+/** La plage et l'autre moitié de sa double cédule. */
+async function slotWithDouble(slotId: string): Promise<MatchSlot[]> {
+  const { data: s } = await db().from("match_slots").select("*").eq("id", slotId).maybeSingle();
+  if (!s) throw new MatchConflictError("Plage introuvable.");
+  if (!s.double_group) return [s as MatchSlot];
+  const { data: sib } = await db().from("match_slots").select("*").eq("double_group", s.double_group).order("start_time");
+  return (sib ?? []) as MatchSlot[];
+}
+
+const reservationRef = (slotId: string) => `reservation-match:${slotId}`;
+const CHRISTINE = "Christine";
+const CHRISTINE_EMAIL = "Christinedurand.2@hotmail.com";
+const dayFr = (d: string) => new Date(`${String(d).slice(0, 10)}T12:00:00Z`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+async function clubName(key: string): Promise<string> {
+  const [{ data: book }, { data: team }] = await Promise.all([
+    db().from("match_clubs").select("org_name").eq("org_key", key).maybeSingle().then((r: any) => r, () => ({ data: null })),
+    db().from("match_team_profiles").select("org_name").eq("org_key", key).order("created_at", { ascending: false }).limit(1).maybeSingle()
+  ]);
+  return String(book?.org_name ?? team?.org_name ?? key);
+}
+
+/** Réserve une plage (et sa double cédule) pour un club : plus offerte à personne d'autre, invitations en cours
+ *  arrêtées. Refusé si la plage est vendue ou si un autre club est en train de la payer. */
+export async function reserveSlotForClub(input: { slotId: string; orgKey: string; until?: string | null; note?: string | null; actor: string }): Promise<{ label: string }> {
+  const key = String(input.orgKey ?? "").trim();
+  if (!key) throw new MatchConflictError("Choisissez le club.");
+  const until = input.until && /^\d{4}-\d{2}-\d{2}$/.test(input.until) ? input.until : null;
+  const slots = await slotWithDouble(input.slotId);
+  const ids = slots.map((s) => s.id);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  if (slots[0].slot_date < today) throw new MatchConflictError("Ce match est déjà passé.");
+  if (until && until > String(slots[0].slot_date).slice(0, 10)) throw new MatchConflictError("La date limite doit être avant le match.");
+  await expireStale();
+  const { data: live } = await db().from("match_slot_bookings").select("org_key, status").in("slot_id", ids).in("status", ["pending", "paid"]);
+  const rows = (live ?? []) as { org_key: string; status: string }[];
+  if (rows.some((b) => b.status === "paid")) throw new MatchConflictError("Cette plage est déjà vendue.");
+  if (rows.some((b) => b.org_key !== key)) throw new MatchConflictError("Un autre club est en train de payer cette plage : attendez la fin de son paiement (30 minutes au plus).");
+  const name = await clubName(key);
+  const label = reservationLabel(name, until);
+  const now = new Date().toISOString();
+  const { error } = await db()
+    .from("match_slots")
+    .update({ on_hold: true, planned_org_key: key, hold_note: [label, input.note?.trim()].filter(Boolean).join(" · "), reserved_at: now, reserved_by: input.actor, reserved_until: until, reserved_reminder_at: null })
+    .in("id", ids);
+  if (error) throw new Error(error.message);
+  // Les invitations en cours s'arrêtent : la plage est promise.
+  await db()
+    .from("match_slot_invites")
+    .update({ status: "annulee", closed_at: now, closed_reason: `Plage réservée pour ${name}` })
+    .in("slot_id", ids)
+    .in("status", ["envoyee", "en-attente"]);
+  await import("@/lib/team-tasks-repo").then((m) => m.syncRefTask(`invitation-match:${ids[0]}`, { title: "Plage réservée pour un club", done: true, doneNote: label })).catch(() => null);
+  await import("@/lib/match-opponents-repo").then((m) => m.addClubNote(key, { text: `${label} (${dayFr(slots[0].slot_date)}, ${slots[0].start_time}).${input.note?.trim() ? ` ${input.note.trim()}` : ""}` }, input.actor)).catch(() => null);
+  await import("@/lib/audit-repo").then((m) => m.logAudit({ actorRole: "admin", actorLabel: input.actor, action: "plage-reservee-club", entityType: "match_slots", entityId: ids[0], entityLabel: `${slots[0].slot_date} ${slots[0].start_time}`, after: { club: key, jusqu_au: until } })).catch(() => null);
+  return { label };
+}
+
+/** Libère la plage (bouton « Libérer la plage ») : elle redevient offerte à tous les clubs. */
+export async function releaseSlotReservation(slotId: string, actor: string): Promise<void> {
+  const slots = await slotWithDouble(slotId);
+  const key = reservedFor(slots[0] as any);
+  await db()
+    .from("match_slots")
+    .update({ on_hold: false, planned_org_key: null, hold_note: null, reserved_at: null, reserved_by: null, reserved_until: null, reserved_reminder_at: null })
+    .in("id", slots.map((s) => s.id));
+  await import("@/lib/team-tasks-repo").then((m) => m.syncRefTask(reservationRef(slots[0].id), { title: "Plage libérée", done: true, doneNote: `Libérée par ${actor}` })).catch(() => null);
+  if (key) await import("@/lib/match-opponents-repo").then((m) => m.addClubNote(key, { text: `Plage du ${dayFr(slots[0].slot_date)} (${slots[0].start_time}) libérée : plus réservée pour ce club.` }, actor)).catch(() => null);
+  await import("@/lib/audit-repo").then((m) => m.logAudit({ actorRole: "admin", actorLabel: actor, action: "plage-liberee", entityType: "match_slots", entityId: slots[0].id, entityLabel: `${slots[0].slot_date} ${slots[0].start_time}`, after: { club: key } })).catch(() => null);
+}
+
+/** Le club a payé : la réservation tombe toute seule (plage et double cédule). */
+export async function clearReservationsOnPaid(slotIds: string[]): Promise<void> {
+  const ids = Array.from(new Set(slotIds.filter(Boolean)));
+  if (!ids.length) return;
+  const { data } = await db().from("match_slots").select("id, double_group, reserved_at").in("id", ids);
+  const rows = (data ?? []) as { id: string; double_group: string | null; reserved_at: string | null }[];
+  const groups = rows.map((r) => r.double_group).filter(Boolean);
+  const all = new Set(ids);
+  if (groups.length) {
+    const { data: sib } = await db().from("match_slots").select("id").in("double_group", groups);
+    for (const s of (sib ?? []) as { id: string }[]) all.add(s.id);
+  }
+  const { data: reserved } = await db().from("match_slots").select("id").in("id", [...all]).not("reserved_at", "is", null);
+  const list = ((reserved ?? []) as { id: string }[]).map((r) => r.id);
+  if (!list.length) return;
+  await db().from("match_slots").update({ on_hold: false, hold_note: null, reserved_at: null, reserved_by: null, reserved_until: null, reserved_reminder_at: null }).in("id", list);
+  const tasks = await import("@/lib/team-tasks-repo");
+  for (const id of list) await tasks.syncRefTask(reservationRef(id), { title: "Plage réservée payée", done: true, doneNote: "Le club a payé." }).catch(() => null);
+}
+
+/** Rappel à Christine (cron horaire) : la veille de la date limite d'une plage réservée pas encore payée, ou dès
+ *  qu'elle est dépassée. Une tâche par plage (`reservation-match:<plage>`), avec courriel ; la plage reste réservée. */
+export async function runReservationReminders(now = new Date()): Promise<{ reminded: string[] }> {
+  const today = now.toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const { data } = await db().from("match_slots").select("*").not("reserved_at", "is", null).gte("slot_date", today).order("slot_date").order("start_time");
+  const seen = new Set<string>();
+  const reminded: string[] = [];
+  for (const s of (data ?? []) as MatchSlot[]) {
+    if (s.double_group && seen.has(s.double_group)) continue;
+    if (s.double_group) seen.add(s.double_group);
+    const r = reservationReminderDue({ ...(s as any), slot_date: String(s.slot_date).slice(0, 10) }, today);
+    if (!r.due) continue;
+    const key = reservedFor(s as any)!;
+    const name = await clubName(key);
+    const { data: book } = await db().from("match_clubs").select("contact_name, contact_phone, contact_email").eq("org_key", key).maybeSingle().then((x: any) => x, () => ({ data: null }));
+    const contact = [book?.contact_name, book?.contact_phone, book?.contact_email].filter(Boolean).join(" · ");
+    await import("@/lib/team-tasks-repo").then((m) =>
+      m.syncRefTask(reservationRef(s.id), {
+        title: `${name} n'a pas encore payé le match du ${dayFr(s.slot_date)} (${s.start_time})`,
+        details: `${r.late ? "La date limite est passée" : "Date limite"} : ${dayFr(r.deadline)}. La plage lui est réservée : personne d'autre ne peut la payer. Appeler le club${contact ? ` (${contact})` : ""} ; s'il ne la prend plus, « Libérer la plage » dans Vente de matchs › Plages et réservations.`,
+        due: r.late ? today : r.deadline,
+        assignee: CHRISTINE,
+        assigneeEmail: CHRISTINE_EMAIL
+      })
+    );
+    await db().from("match_slots").update({ reserved_reminder_at: now.toISOString() }).eq(s.double_group ? "double_group" : "id", s.double_group ?? s.id);
+    reminded.push(`${s.slot_date} ${s.start_time} : ${name}`);
+  }
+  return { reminded };
+}
+

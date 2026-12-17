@@ -225,3 +225,67 @@ export const NV_OPPONENT_PRESETS: { key: string; opponent: string; categories: C
     note: "Seulement des équipes filles 2016."
   }
 ];
+
+/* ── « Réservée pour un club » (JP, 16 déc. 2026) ─────────────────────────────────────────────────────────
+ * Une plage promise à un club précis : tant que le statut est là, seul ce club peut la payer, par la page
+ * publique, un lien direct ou une invitation. Le statut tombe quand ce club paie, ou quand Christine ou JP
+ * libèrent la plage. La date limite est facultative : elle sert au rappel, elle ne libère jamais la plage seule.
+ * Une double cédule est réservée en bloc (mêmes champs sur ses deux plages). */
+
+export interface SlotReservation {
+  planned_org_key: string | null;
+  reserved_at: string | null;
+  reserved_until?: string | null;
+}
+
+/** La clé du club pour qui la plage est réservée, sinon null (une simple invitation en cours ne réserve pas). */
+export function reservedFor(slot: SlotReservation): string | null {
+  return slot.reserved_at && slot.planned_org_key ? slot.planned_org_key : null;
+}
+
+const sameEmail = (a: string | null | undefined, b: string | null | undefined) => Boolean(a && b && a.trim().toLowerCase() === b.trim().toLowerCase());
+
+/** Qui peut payer ces plages : n'importe quel club si aucune n'est réservée ; sinon seulement le club réservé,
+ *  reconnu par sa clé, ou par un courriel connu de ce club (carnet ou fiche : le responsable qui a écrit le nom
+ *  de son club autrement). Vérifié par le serveur au moment du paiement. */
+export function canPaySlots(
+  slots: SlotReservation[],
+  payer: { orgKey: string; email?: string | null },
+  clubEmails: Record<string, (string | null)[]> = {}
+): { ok: true } | { ok: false; reason: string } {
+  for (const s of slots) {
+    const key = reservedFor(s);
+    if (!key || key === payer.orgKey) continue;
+    if ((clubEmails[key] ?? []).some((e) => sameEmail(e, payer.email))) continue;
+    return { ok: false, reason: "Cette plage est réservée pour un autre club. Écrivez-nous à info@newvalkyria.com si vous pensez que c'est une erreur." };
+  }
+  return { ok: true };
+}
+
+const addDays = (day: string, n: number) => {
+  const d = new Date(`${day.slice(0, 10)}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Sans date limite, le club doit avoir payé 5 jours avant le match (les invitations s'arrêtent à 3 jours). */
+export const RESERVATION_DEFAULT_DAYS_BEFORE = 5;
+
+/** La date limite pour payer : celle choisie, sinon 5 jours avant le match. */
+export function reservationDeadline(slot: SlotReservation & { slot_date: string }): string {
+  return slot.reserved_until ? String(slot.reserved_until).slice(0, 10) : addDays(slot.slot_date, -RESERVATION_DEFAULT_DAYS_BEFORE);
+}
+
+/** Le rappel à Christine : la veille de la date limite (ou après, si elle est dépassée), une seule fois. */
+export function reservationReminderDue(slot: SlotReservation & { slot_date: string; reserved_reminder_at?: string | null }, today: string): { due: boolean; deadline: string; late: boolean } {
+  const deadline = reservationDeadline(slot);
+  const late = today > deadline;
+  return { due: Boolean(reservedFor(slot)) && !slot.reserved_reminder_at && today >= addDays(deadline, -1), deadline, late };
+}
+
+/** « Réservée pour ESM jusqu'au 20 décembre » (la date limite seulement si elle a été choisie). */
+export function reservationLabel(clubName: string, until: string | null | undefined): string {
+  if (!until) return `Réservée pour ${clubName}`;
+  const d = new Date(`${String(until).slice(0, 10)}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", timeZone: "UTC" }).replace(/^1 /, "1er ");
+  return `Réservée pour ${clubName} jusqu'au ${d}`;
+}

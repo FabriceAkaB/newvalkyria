@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BookOpen, Check, Link2, Mail, Phone, Send, X } from "lucide-react";
 
 import { AdminTopbar } from "@/components/admin-topbar";
-import { InvitePanel, MonthCoverage, slotSaleState } from "@/components/match-invite-panel";
+import { clubNameOf, InvitePanel, MonthCoverage, slotSaleState } from "@/components/match-invite-panel";
 import { REMINDER_HOURS, type InviteRow } from "@/lib/match-invites";
 import type { ClubBookRow, ClubContact } from "@/lib/match-opponents";
 import type { MatchBooking, MatchSlot, MatchSlotRequest, MatchTeamProfile } from "@/lib/match-slots-repo";
@@ -194,7 +194,7 @@ export function MatchSalesToday({ initial, followUps, today, origin }: { initial
           </div>
 
           <Step n={1} id="inviter" title="Offrir les plages libres aux clubs" sub="Chaque plage sans club : « Inviter des clubs », choisissez-les dans l'ordre. Le site écrit l'invitation, relance et passe au club suivant tout seul (vous êtes en copie).">
-            <MonthCoverage slots={data.slots} bookings={data.bookings as never} invites={data.invites} onInvite={openInvite} primary />
+            <MonthCoverage slots={data.slots} bookings={data.bookings as never} invites={data.invites} onInvite={openInvite} primary nameOf={(k) => clubNameOf(k, data.profiles, data.book)} />
             {invSlot ? (
               <div id="inviter-panneau" style={{ display: "grid", gap: 10, padding: 16, borderRadius: 12, border: "1px solid var(--adm-accent)", background: "var(--adm-surface)", scrollMarginTop: 80 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>

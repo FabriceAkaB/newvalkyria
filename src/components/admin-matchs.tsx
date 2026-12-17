@@ -1,11 +1,11 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import { InvitePanel } from "@/components/match-invite-panel";
+import { clubNameOf, InvitePanel, reservedOf } from "@/components/match-invite-panel";
 import type { InviteRow } from "@/lib/match-invites";
 
 import { AdminTopbar } from "@/components/admin-topbar";
-import { effectiveCategories, restrictionLabel, totalsFor, type SlotGender } from "@/lib/match-slots-core";
+import { effectiveCategories, reservationLabel, restrictionLabel, totalsFor, type SlotGender } from "@/lib/match-slots-core";
 import { formatMoney } from "@/lib/private-programs";
 import type { MatchBooking, MatchSlot, MatchSlotRequest, MatchTeamProfile } from "@/lib/match-slots-repo";
 import { NV_OPPONENT_PRESETS, placeName } from "@/lib/match-slots-core";
@@ -330,7 +330,7 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
                           <td style={cell}>{restr ?? <span style={{ color: "var(--adm-text-3)" }}>Aucune restriction</span>}{s.preferred_note ? <><br /><span style={{ color: "var(--adm-good)" }}>{s.preferred_note}</span></> : null}</td>
                           <td style={cell}>Acompte {formatMoney(s.price_cents)}<br />Solde {formatMoney(s.balance_due_cents)}</td>
                           <td style={cell}>
-                            {b ? <span style={{ color: STATUS[b.status][1], fontWeight: 700 }}>{logoImg(logoOf(b.org_key), 22)}{b.status === "paid" ? "Vendue" : "En paiement"} — {b.org_name}</span> : s.on_hold ? <span style={{ color: "var(--adm-warn)", fontWeight: 700 }}>En attente{s.hold_note ? <span style={{ fontWeight: 400, color: "var(--adm-text-2)" }}> · {s.hold_note}</span> : null}</span> : <span style={{ color: "var(--adm-good)" }}>Libre</span>}
+                            {b ? <span style={{ color: STATUS[b.status][1], fontWeight: 700 }}>{logoImg(logoOf(b.org_key), 22)}{b.status === "paid" ? "Vendue" : "En paiement"} — {b.org_name}</span> : reservedOf(s as any) ? <span style={{ color: "var(--adm-accent-strong)", fontWeight: 700 }}>{logoImg(logoOf(reservedOf(s as any)!), 22)}{reservationLabel(clubNameOf(reservedOf(s as any)!, data.profiles, data.book ?? []), s.reserved_until)}</span> : s.on_hold ? <span style={{ color: "var(--adm-warn)", fontWeight: 700 }}>En attente{s.hold_note ? <span style={{ fontWeight: 400, color: "var(--adm-text-2)" }}> · {s.hold_note}</span> : null}</span> : <span style={{ color: "var(--adm-good)" }}>Libre</span>}
                             {data.links?.[s.id] && (
                               <span style={{ display: "flex", gap: "0.25rem", flexWrap: "wrap", marginTop: "0.35rem" }}>
                                 {!b && <button className="admin-btn-ghost" style={{ fontSize: "0.62rem" }} title={s.active ? "La plage est déjà choisie : le club remplit son équipe et paie, même hors de la catégorie prévue." : "Plage masquée de la page publique : seul le club qui reçoit ce lien peut la payer."} onClick={() => copy(data.links[s.id].pay, "Lien de paiement copié : envoyez-le au club qui veut ce match.")}>🔗 Lien de paiement</button>}
@@ -342,7 +342,11 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
                           <td style={cell}>
                             <button className="admin-btn-ghost" style={{ fontSize: "0.66rem" }} disabled={busy} onClick={() => { if (open) { setEditing(null); setDraft(null); } else { setEditing(s.id); setDraft(draftOf(s)); } }}>{open ? "Fermer" : "Modifier"}</button>{" "}
                             <button className="admin-btn-ghost" style={{ fontSize: "0.66rem" }} disabled={busy} onClick={() => call({ action: "slot_update", slotId: s.id, active: !s.active }, s.active ? "Plage masquée." : "Plage affichée.")}>{s.active ? "Masquer" : "Afficher"}</button>{" "}
-                            {!b && (
+                            {!b && reservedOf(s as any) ? (
+                              <button className="admin-btn-ghost" style={{ fontSize: "0.66rem", color: "var(--adm-accent-strong)" }} disabled={busy} onClick={() => confirm("Libérer la plage ? Elle redeviendra offerte à tous les clubs.") && call({ action: "slot_release", slotId: s.id }, "Plage libérée : elle est de nouveau offerte aux clubs.")}>
+                                Libérer la plage
+                              </button>
+                            ) : !b && (
                               <button
                                 className="admin-btn-ghost"
                                 style={{ fontSize: "0.66rem", color: s.on_hold ? "var(--adm-warn)" : undefined }}
@@ -360,7 +364,7 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
                             )}{" "}
                             {!b && s.slot_date >= today && (
                               <button className="admin-btn-ghost" style={{ fontSize: "0.66rem", color: (data.invites?.[s.id] ?? []).some((i) => i.status === "envoyee") ? "var(--adm-accent)" : undefined }} disabled={busy} onClick={() => setInviting(inviting === s.id ? null : s.id)}>
-                                {inviting === s.id ? "Fermer les invitations" : (data.invites?.[s.id] ?? []).some((i) => i.status === "envoyee" || i.status === "en-attente") ? "Invitations en cours" : "Inviter des clubs"}
+                                {inviting === s.id ? "Fermer" : reservedOf(s as any) ? "Réservation" : (data.invites?.[s.id] ?? []).some((i) => i.status === "envoyee" || i.status === "en-attente") ? "Invitations en cours" : "Inviter des clubs"}
                               </button>
                             )}{" "}
                             {s.double_group && <button className="admin-btn-ghost" style={{ fontSize: "0.66rem" }} disabled={busy} onClick={() => confirm("Dissocier cette double cédule ? Les deux plages redeviennent indépendantes.") && call({ action: "slot_unlink_double", slotId: s.id }, "Double cédule dissociée.")}>Dissocier</button>}{" "}

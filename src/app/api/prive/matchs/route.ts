@@ -6,7 +6,7 @@ import { getRequestOrigin } from "@/lib/request-origin";
 import { getStripeClient } from "@/lib/stripe";
 import { isValidPhone } from "@/lib/form-validation";
 import { checkSlotPass } from "@/lib/match-links";
-import { MATCH_FORMAT, restrictionLabel } from "@/lib/match-slots-core";
+import { MATCH_FORMAT, reservedFor, restrictionLabel } from "@/lib/match-slots-core";
 import {
   cancelBookings,
   getRequestsForProfile,
@@ -33,9 +33,14 @@ export async function GET(request: Request) {
   const all = await getSlotsWithAvailability({ includeInactive: Boolean(directId) });
   // Une plage réservée (ou une double cédule dont une moitié l'est) disparaît de la page publique.
   const directSlot = directId ? all.find((s) => s.id === directId) : null;
-  const isDirect = (s: (typeof all)[number]) => Boolean(directSlot && (s.id === directSlot.id || (directSlot.double_group && s.double_group === directSlot.double_group)));
+  // Plage « réservée pour un club » (JP, 16 déc. 2026) : ouverte d'office à ce club (reconnu par sa fiche), fermée
+  // à tout autre club qui a une fiche. Sans fiche, le paiement refait la vérification (reserveSlots).
+  const reservedKey = (s: (typeof all)[number]) => reservedFor({ planned_org_key: s.planned_org_key ?? null, reserved_at: s.reserved_at ?? null });
+  const mine = (s: (typeof all)[number]) => Boolean(profile && reservedKey(s) && reservedKey(s) === profile.org_key);
+  const closedToMe = (s: (typeof all)[number]) => Boolean(profile && reservedKey(s) && reservedKey(s) !== profile.org_key);
+  const isDirect = (s: (typeof all)[number]) => mine(s) || Boolean(directSlot && (s.id === directSlot.id || (directSlot.double_group && s.double_group === directSlot.double_group)));
   // Une plage « en attente » reste payable par le club qui a reçu son lien direct.
-  const open = (s: (typeof all)[number]) => s.available || (isDirect(s) && s.openForDirect);
+  const open = (s: (typeof all)[number]) => !closedToMe(s) && (s.available || (isDirect(s) && s.openForDirect));
   const blockedGroups = new Set(all.filter((s) => !open(s) && s.double_group).map((s) => s.double_group));
   const slots = all.filter((s) => (s.active || isDirect(s)) && open(s) && !(s.double_group && blockedGroups.has(s.double_group)));
   return NextResponse.json({

@@ -8,7 +8,7 @@ import { env } from "@/lib/env";
 import { jsonError } from "@/lib/http";
 import { slotLinks } from "@/lib/match-links";
 import { areConsecutive, MATCH_FORMAT } from "@/lib/match-slots-core";
-import { cancelBookings, decideSlotRequest, getAllBookings, getAllSlotRequests, getAllTeamProfiles, getBookingsByIds, getSlotsWithAvailability, toEmailSlots } from "@/lib/match-slots-repo";
+import { cancelBookings, clearReservationsOnPaid, decideSlotRequest, getAllBookings, getAllSlotRequests, getAllTeamProfiles, getBookingsByIds, getSlotsWithAvailability, releaseSlotReservation, reserveSlotForClub, toEmailSlots } from "@/lib/match-slots-repo";
 import { cancelInvites, createInvites, getUpcomingInvites, previewInvite, refuseInvite } from "@/lib/match-invites-repo";
 import { getAwayMatches, getClubBook } from "@/lib/match-opponents-repo";
 import { getStripeClient } from "@/lib/stripe";
@@ -112,6 +112,20 @@ export async function POST(request: Request) {
         if (Object.keys(patch).length === 0) return jsonError("Rien à modifier.", 400);
         const { error } = await db().from("match_slots").update(patch).eq("id", body.slotId);
         if (error) throw new Error(error.message);
+        // « Remettre en vente » sur une plage réservée pour un club = la libérer (plage et double cédule).
+        if (body.onHold === false) {
+          const { data: r } = await db().from("match_slots").select("reserved_at").eq("id", body.slotId).maybeSingle();
+          if (r?.reserved_at) await releaseSlotReservation(String(body.slotId), role === "admin" ? "JP" : "Christine");
+        }
+        break;
+      }
+      case "slot_reserve": {
+        // « Réservée pour un club » (JP, 16 déc. 2026) : seul ce club peut payer la plage jusqu'à ce qu'il paie ou qu'on la libère.
+        const r = await reserveSlotForClub({ slotId: String(body.slotId ?? ""), orgKey: String(body.orgKey ?? ""), until: body.until ? String(body.until) : null, note: typeof body.note === "string" ? body.note : null, actor: role === "admin" ? "JP" : "Christine" });
+        return NextResponse.json({ ok: true, label: r.label });
+      }
+      case "slot_release": {
+        await releaseSlotReservation(String(body.slotId ?? ""), role === "admin" ? "JP" : "Christine");
         break;
       }
       case "slots_bulk_update": {
@@ -190,7 +204,8 @@ export async function POST(request: Request) {
         break;
       }
       case "booking_mark_paid": {
-        await db().from("match_slot_bookings").update({ status: "paid", reservation_expires_at: null, updated_at: new Date().toISOString() }).eq("id", body.bookingId).eq("status", "pending");
+        const { data: paid } = await db().from("match_slot_bookings").update({ status: "paid", reservation_expires_at: null, updated_at: new Date().toISOString() }).eq("id", body.bookingId).eq("status", "pending").select("slot_id");
+        await clearReservationsOnPaid(((paid ?? []) as { slot_id: string }[]).map((b) => b.slot_id)).catch(() => null);
         break;
       }
       case "booking_balance_paid": {

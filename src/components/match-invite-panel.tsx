@@ -4,12 +4,13 @@ import { useMemo, useState } from "react";
 
 import { categoryChips } from "@/lib/match-opponents";
 import { REMINDER_HOURS, STATUS_LABEL, type InviteRow } from "@/lib/match-invites";
+import { reservationDeadline, reservationLabel, reservedFor } from "@/lib/match-slots-core";
 
 /** Invitations directes des clubs pour une plage (JP, 8 déc. 2026) et suivi « le mois en cours et le suivant vendus
  *  au complet ». Règles : match-invites.ts ; cycle automatique : runMatchInvites (cron horaire). */
 
 type Profile = { org_key: string; org_name: string; contact_email: string; logo_url?: string | null; archived_at?: string | null; team_gender: string | null; team_birth_year: number | null; team_birth_year_to: number | null; team_level: string; team_count?: number | null };
-type SlotLite = { id: string; slot_date: string; start_time: string; end_time: string; double_group: string | null; active: boolean; on_hold?: boolean; allowed_gender?: string | null; birth_year_min?: number | null; birth_year_max?: number | null; opponent?: string | null };
+type SlotLite = { id: string; slot_date: string; start_time: string; end_time: string; double_group: string | null; active: boolean; on_hold?: boolean; hold_note?: string | null; planned_org_key?: string | null; reserved_at?: string | null; reserved_until?: string | null; allowed_gender?: string | null; birth_year_min?: number | null; birth_year_max?: number | null; opponent?: string | null };
 type BookingLite = { slot_id: string; org_key: string; status: string; slot?: { slot_date?: string } | null };
 type Call = (body: Record<string, unknown>, ok: string) => Promise<boolean>;
 
@@ -35,17 +36,28 @@ function ClubLogo({ src, name, size = 28 }: { src: string | null; name: string; 
 }
 
 /** Où en est chaque plage des 2 mois : vendue, invitation en cours, ou libre (à inviter). */
-export function slotSaleState(slot: SlotLite, bookings: BookingLite[], invites: InviteRow[] | undefined): "vendue" | "paiement" | "invitation" | "attente" | "libre" {
+export function slotSaleState(slot: SlotLite, bookings: BookingLite[], invites: InviteRow[] | undefined): "vendue" | "paiement" | "reservee" | "invitation" | "attente" | "libre" {
   const b = bookings.find((x) => x.slot_id === slot.id && x.status !== "cancelled");
   if (b?.status === "paid") return "vendue";
   if (b) return "paiement";
+  if (reservedOf(slot)) return "reservee";
   if ((invites ?? []).some((i) => i.status === "envoyee" || i.status === "en-attente")) return "invitation";
   if (slot.on_hold) return "attente";
   return "libre";
 }
 
+/** La clé du club pour qui la plage est réservée (JP, 16 déc. 2026), sinon null. */
+export function reservedOf(slot: SlotLite): string | null {
+  return reservedFor({ planned_org_key: slot.planned_org_key ?? null, reserved_at: slot.reserved_at ?? null });
+}
+
+/** Le nom d'un club d'après les fiches et le carnet (la clé sinon). */
+export function clubNameOf(key: string, profiles: { org_key: string; org_name: string }[], book: { org_key: string; org_name: string }[] = []): string {
+  return book.find((r) => r.org_key === key)?.org_name ?? profiles.find((p) => p.org_key === key)?.org_name ?? key;
+}
+
 /** Haut de « Vente de matchs » : le mois en cours et le suivant doivent être vendus au complet (JP, 8 déc. 2026). */
-export function MonthCoverage({ slots, bookings, invites, onInvite, primary = false }: { slots: SlotLite[]; bookings: BookingLite[]; invites: Record<string, InviteRow[]>; onInvite: (slotId: string) => void; primary?: boolean }) {
+export function MonthCoverage({ slots, bookings, invites, onInvite, primary = false, nameOf = (k) => k }: { slots: SlotLite[]; bookings: BookingLite[]; invites: Record<string, InviteRow[]>; onInvite: (slotId: string) => void; primary?: boolean; nameOf?: (key: string) => string }) {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: TZ });
   const cur = monthOf(today);
   const nextD = new Date(`${cur}-15T12:00:00Z`);
@@ -72,6 +84,7 @@ export function MonthCoverage({ slots, bookings, invites, onInvite, primary = fa
         const st = list.map((s) => ({ s, state: slotSaleState(s, bookings, invites[s.id]) }));
         const sold = st.filter((x) => x.state === "vendue" || x.state === "paiement").length;
         const inviting = st.filter((x) => x.state === "invitation").length;
+        const reserved = st.filter((x) => x.state === "reservee");
         const todo = st.filter((x) => x.state === "libre" || x.state === "attente");
         const full = list.length > 0 && sold === list.length;
         return (
@@ -83,12 +96,13 @@ export function MonthCoverage({ slots, bookings, invites, onInvite, primary = fa
             {list.length ? (
               <div aria-hidden style={{ display: "flex", height: 8, borderRadius: 999, overflow: "hidden", background: "var(--adm-surface-2)", gap: 2 }}>
                 <span style={{ flex: sold, background: "var(--adm-good)" }} />
+                <span style={{ flex: reserved.length, background: "var(--adm-accent-strong)" }} />
                 <span style={{ flex: inviting, background: "var(--adm-accent)" }} />
                 <span style={{ flex: todo.length, background: "var(--adm-warn-soft)" }} />
               </div>
             ) : null}
             <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--adm-text-2)" }}>
-              {sold} vendue{sold > 1 ? "s" : ""} · {inviting} en invitation · {todo.length} sans club
+              {sold} vendue{sold > 1 ? "s" : ""}{reserved.length ? ` · ${reserved.length} réservée${reserved.length > 1 ? "s" : ""}` : ""} · {inviting} en invitation · {todo.length} sans club
             </p>
             {todo.length ? (
               <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 4 }}>
@@ -101,6 +115,22 @@ export function MonthCoverage({ slots, bookings, invites, onInvite, primary = fa
                     </span>
                     <button type="button" className={s.id === firstTodo ? "admin-btn-primary" : "admin-btn-ghost"} style={{ fontSize: "0.75rem", flexShrink: 0 }} onClick={() => onInvite(s.id)}>
                       Inviter des clubs
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {reserved.length ? (
+              <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 4 }}>
+                {reserved.map(({ s }) => (
+                  <li key={s.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", fontSize: "0.8rem" }}>
+                    <span style={{ color: "var(--adm-text)" }}>
+                      {dayShort(s.slot_date)} · {s.start_time}
+                      {s.double_group ? " (double)" : ""}
+                      <span style={{ color: "var(--adm-accent-strong)", fontWeight: 600 }}> · {reservationLabel(nameOf(reservedOf(s)!), s.reserved_until)}</span>
+                    </span>
+                    <button type="button" className="admin-btn-ghost" style={{ fontSize: "0.75rem", flexShrink: 0 }} onClick={() => onInvite(s.id)}>
+                      Voir
                     </button>
                   </li>
                 ))}
@@ -155,6 +185,10 @@ export function InvitePanel({ slot, profiles, bookings, invites, call, busy, boo
   }, [profiles, bookings, slot, today, book]);
 
   const toggle = (key: string) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
+  const reservedKey = reservedOf(slot);
+
+  // Plage réservée pour un club (JP, 16 déc. 2026) : seul ce club peut la payer, aucune invitation ne part.
+  if (reservedKey) return <ReservedBox slot={slot} name={clubNameOf(reservedKey, profiles, book)} call={call} busy={busy} />;
 
   return (
     // Le panneau vit dans le grand tableau des plages (défilement horizontal) : il reste dans la largeur de l'écran.
@@ -272,6 +306,84 @@ export function InvitePanel({ slot, profiles, bookings, invites, call, busy, boo
           </div>
         ) : null}
       </div>
+
+      <ReserveForm slot={slot} clubs={clubs.filter((c) => !c.blocked)} call={call} busy={busy} />
     </div>
+  );
+}
+
+const longDay = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+/** La plage est promise à un club : qui, jusqu'à quand, et « Libérer la plage ». */
+function ReservedBox({ slot, name, call, busy }: { slot: SlotLite; name: string; call: Call; busy: boolean }) {
+  const deadline = reservationDeadline({ planned_org_key: slot.planned_org_key ?? null, reserved_at: slot.reserved_at ?? null, reserved_until: slot.reserved_until ?? null, slot_date: slot.slot_date });
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: TZ });
+  const late = today > deadline;
+  const extra = slot.hold_note?.split(" · ").slice(1).join(" · ");
+  return (
+    <div style={{ display: "grid", gap: 8, padding: "12px 14px", borderRadius: 10, border: "1px solid var(--adm-accent)", background: "var(--adm-accent-soft)", position: "sticky", left: 0, maxWidth: "min(100%, calc(100vw - 72px))", boxSizing: "border-box" }}>
+      <strong style={{ color: "var(--adm-accent-strong)" }}>{reservationLabel(name, slot.reserved_until)}</strong>
+      <span style={{ fontSize: "0.8rem", color: "var(--adm-text)" }}>
+        Personne d&apos;autre ne peut payer cette plage{slot.double_group ? " ni sa double cédule" : ""}, ni par la page des clubs, ni par un lien, ni par une invitation. Elle se libère toute seule quand {name} paie.
+      </span>
+      <span style={{ fontSize: "0.8rem", color: late ? "var(--adm-bad)" : "var(--adm-text-2)" }}>
+        {late ? `Date limite passée (${longDay(deadline)}) : appeler le club, ou libérer la plage.` : slot.reserved_until ? `À payer d'ici le ${longDay(deadline)}. Christine reçoit un rappel la veille.` : `Pas de date limite choisie : Christine reçoit un rappel le ${longDay(new Date(new Date(`${deadline}T12:00:00Z`).getTime() - 86_400_000).toISOString())} si le club n'a pas payé (5 jours avant le match).`}
+      </span>
+      {extra ? <span style={{ fontSize: "0.8rem", color: "var(--adm-text-2)" }}>Note : {extra}</span> : null}
+      <button type="button" className="admin-btn-ghost" style={{ justifySelf: "start", fontSize: "0.78rem" }} disabled={busy} onClick={() => confirm(`Libérer la plage ? Elle ne sera plus réservée pour ${name} et redeviendra offerte à tous les clubs.`) && call({ action: "slot_release", slotId: slot.id }, "Plage libérée : elle est de nouveau offerte aux clubs.")}>
+        Libérer la plage
+      </button>
+    </div>
+  );
+}
+
+/** « Réservée pour un club » : on pense avoir ce club comme adversaire, la plage lui est promise. */
+function ReserveForm({ slot, clubs, call, busy }: { slot: SlotLite; clubs: { key: string; name: string }[]; call: Call; busy: boolean }) {
+  const [key, setKey] = useState("");
+  const [until, setUntil] = useState("");
+  const [note, setNote] = useState("");
+  return (
+    <details style={{ borderTop: "1px solid var(--adm-line)", paddingTop: 10 }}>
+      <summary style={{ cursor: "pointer", fontSize: "0.82rem", fontWeight: 600, color: "var(--adm-text)" }}>Réserver la plage pour un club précis</summary>
+      <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+        <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--adm-text-2)" }}>
+          Pour un club qu&apos;on pense avoir comme adversaire : seul lui pourra payer la plage{slot.double_group ? " (et sa double cédule)" : ""}, personne ne nous passera devant. Les invitations en cours s&apos;arrêtent. La réservation tombe quand il paie, ou quand vous la libérez.
+        </p>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 200px), 1fr))", gap: 8 }}>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.78rem", color: "var(--adm-text-2)" }}>
+            Club
+            <select className="admin-input" value={key} onChange={(e) => setKey(e.target.value)}>
+              <option value="">Choisir le club…</option>
+              {[...clubs].sort((a, b) => a.name.localeCompare(b.name, "fr")).map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.78rem", color: "var(--adm-text-2)" }}>
+            Payer au plus tard le (facultatif)
+            <input className="admin-input" type="date" value={until} max={slot.slot_date.slice(0, 10)} onChange={(e) => setUntil(e.target.value)} />
+          </label>
+        </div>
+        <input className="admin-input" placeholder="Note (facultatif) : ce qui a été convenu" value={note} onChange={(e) => setNote(e.target.value)} />
+        <button
+          type="button"
+          className="admin-btn-ghost"
+          style={{ justifySelf: "start", fontSize: "0.78rem" }}
+          disabled={busy || !key}
+          onClick={async () => {
+            const name = clubs.find((c) => c.key === key)?.name ?? "ce club";
+            if (await call({ action: "slot_reserve", slotId: slot.id, orgKey: key, until: until || null, note }, `Plage réservée pour ${name}.`)) {
+              setKey("");
+              setUntil("");
+              setNote("");
+            }
+          }}
+        >
+          Réserver pour ce club
+        </button>
+      </div>
+    </details>
   );
 }
