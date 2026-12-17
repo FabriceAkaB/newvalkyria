@@ -492,12 +492,14 @@ function offerMail(t: Tournament, r: ResponseRow, deadline: string, reminder = f
     ? `<p>Petit rappel : la place de <strong>${esc(r.firstName)}</strong> au <strong>${esc(t.name)}</strong> n'est pas encore payée. Elle reste réservée jusqu'au <strong>${deadlineLabel(deadline)}</strong> ; ensuite, elle passe à la joueuse suivante sur la liste.</p>`
     : `<p>Bonne nouvelle : assez de familles ont confirmé, nous inscrivons l'équipe au <strong>${esc(t.name)}</strong>. Une place est réservée pour <strong>${esc(r.firstName)}</strong>.</p>`;
   const html = wrap(
-    `<p>${hello}</p>${intro}<p><strong>Quand :</strong> ${esc(t.datesLabel)}<br><strong>Où :</strong> ${esc(where || "à confirmer")}<br><strong>Équipe :</strong> ${esc(t.settings.teamLabel || t.name)}<br><strong>Frais de participation :</strong> ${price} (inscription de l'équipe et coach, partagés entre les joueuses)</p>` +
-      `<p>Le transport et l'hébergement restent à la charge de chaque famille.</p>` +
+    `<p>${hello}</p>${intro}<p><strong>Quand :</strong> ${esc(t.datesLabel)}<br><strong>Où :</strong> ${esc(where || "à confirmer")}<br><strong>Équipe :</strong> ${esc(t.settings.teamLabel || t.name)}<br><strong>Frais de participation :</strong> ${price} ${t.settings.playerPriceCents ? "par joueuse (inscription au tournoi)" : "(inscription de l'équipe et coach, partagés entre les joueuses)"}</p>` +
+      (t.settings.lodging
+        ? `<p>Le transport et l'hôtel restent à la charge de chaque famille. Pour l'hôtel (tarif de groupe), nous vous reviendrons très bientôt avec les informations pour réserver votre chambre.</p>`
+        : `<p>Le transport et l'hébergement restent à la charge de chaque famille.</p>`) +
       `<p>Pour confirmer sa place, payez avant le <strong>${deadlineLabel(deadline)}</strong> :</p>${btn(url, "Payer la place de " + esc(r.firstName))}` +
       `<p>Elle ne peut plus venir ? Le même lien permet de répondre « Pas cette fois » : sa place ira à une autre joueuse.</p><p>L'équipe New Valkyria</p>`
   );
-  const text = `${hello}\n\n${reminder ? `Rappel : la place de ${r.firstName} au ${t.name} n'est pas encore payée. Elle reste réservée jusqu'au ${deadlineLabel(deadline)}, ensuite elle passe à la joueuse suivante.` : `Assez de familles ont confirmé : nous inscrivons l'équipe au ${t.name}. Une place est réservée pour ${r.firstName}.`}\n\nQuand : ${t.datesLabel}\nOù : ${where || "à confirmer"}\nFrais de participation : ${price}\n\nPayer avant le ${deadlineLabel(deadline)} : ${url}\n\nL'équipe New Valkyria`;
+  const text = `${hello}\n\n${reminder ? `Rappel : la place de ${r.firstName} au ${t.name} n'est pas encore payée. Elle reste réservée jusqu'au ${deadlineLabel(deadline)}, ensuite elle passe à la joueuse suivante.` : `Assez de familles ont confirmé : nous inscrivons l'équipe au ${t.name}. Une place est réservée pour ${r.firstName}.`}\n\nQuand : ${t.datesLabel}\nOù : ${where || "à confirmer"}\nFrais de participation : ${price}${t.settings.lodging ? "\nTransport et hôtel à la charge de chaque famille : nous vous reviendrons très bientôt avec les informations pour réserver votre chambre (tarif de groupe)." : ""}\n\nPayer avant le ${deadlineLabel(deadline)} : ${url}\n\nL'équipe New Valkyria`;
   return { subject, html, text };
 }
 
@@ -526,7 +528,7 @@ export async function giveGo(slug: string, by: string): Promise<{ ok: true; offe
   if (!found) return { ok: false, error: "Tournoi introuvable." };
   const t = found.tournament;
   if (t.settings.go) return { ok: false, error: "Le go est déjà donné." };
-  if (t.settings.entryFeeCents + t.settings.coachFeeCents <= 0) return { ok: false, error: "Indique d'abord le prix d'inscription du tournoi et le salaire du coach." };
+  if (!t.settings.playerPriceCents && t.settings.entryFeeCents + t.settings.coachFeeCents <= 0) return { ok: false, error: "Indique d'abord le prix d'inscription du tournoi et le salaire du coach." };
   const plan = planGo(found.responses.map(lite), t.maxPlayers);
   if (!plan.offer.length) return { ok: false, error: "Aucune famille disponible : rien à offrir." };
   const priceCents = costPerPlayerCents(t.settings, plan.offer.length) ?? 0;
