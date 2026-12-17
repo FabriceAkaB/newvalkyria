@@ -109,7 +109,7 @@ export const shotLabel = (id: ShotId) => SHOT_TYPES.find((s) => s.id === id)?.la
 
 /* ── La liste des plans à prendre à chaque pratique ───────────────────── */
 
-export type PracticeMoment = "avant" | "ball_mastery" | "technique" | "forme_jouee" | "fin" | "lab" | "entrevue";
+export type PracticeMoment = "avant" | "ball_mastery" | "technique" | "forme_jouee" | "fin" | "entrevue";
 
 export const PRACTICE_MOMENTS: { id: PracticeMoment; label: string }[] = [
   { id: "avant", label: "Avant la pratique" },
@@ -117,7 +117,6 @@ export const PRACTICE_MOMENTS: { id: PracticeMoment; label: string }[] = [
   { id: "technique", label: "Exercices techniques" },
   { id: "forme_jouee", label: "Forme jouée" },
   { id: "fin", label: "Fin de pratique" },
-  { id: "lab", label: "Blocs Valkyria Lab (à la maison)" },
   { id: "entrevue", label: "Entrevue de la semaine" }
 ];
 
@@ -151,20 +150,16 @@ export const PRACTICE_SHOTS: ShotItem[] = [
   { key: "jeu-reaction", moment: "forme_jouee", shot: "reaction", what: "Les célébrations, les encouragements, les tapes dans la main.", count: 3, formats: ["reel30", "carrousel"] },
   { key: "fin-cercle", moment: "fin", shot: "large", what: "Le cercle de fin et le cri d'équipe.", count: 1, formats: ["reel30"] },
   { key: "fin-championne", moment: "fin", shot: "moyen", what: "La championne du jour, si elle a le consentement photo (sinon de dos avec son ballon).", count: 1, formats: ["reel30", "carrousel"] },
-  { key: "lab-demo", moment: "lab", shot: "moyen", what: "Bloc 1 et bloc 2 : une fille ou la coach fait l'exercice à la maison, en entier, 3 fois.", count: 2, formats: ["lab"] },
-  { key: "lab-pieds", moment: "lab", shot: "pieds", what: "Le détail des pieds de chaque bloc, pour le gros plan du geste.", count: 2, formats: ["lab"] },
-  { key: "lab-coach", moment: "lab", shot: "entrevue", what: "La coach face caméra : le nom de l'exercice et le truc en une phrase.", count: 2, formats: ["lab"] },
   { key: "entrevue-reponses", moment: "entrevue", shot: "entrevue", what: "La joueuse de la semaine répond aux questions du guide (5 minutes).", count: 1, formats: ["entrevue"] },
   { key: "entrevue-geste", moment: "entrevue", shot: "moyen", what: "Elle montre son geste préféré avec le ballon (10 secondes).", count: 1, formats: ["entrevue"] },
   { key: "entrevue-jeu", moment: "entrevue", shot: "serre", what: "Des plans d'elle pendant la pratique, pour couvrir sa voix au montage.", count: 3, formats: ["entrevue"] }
 ];
 
-/** La liste du jour : la pratique en gymnase ajoute le ball mastery à 360° ; les blocs Lab et l'entrevue
- *  s'ajoutent seulement quand ils sont prévus ce jour-là. */
-export function shotListFor(input: { gym: boolean; labBlocks?: number; interview?: boolean }): ShotItem[] {
+/** La liste du jour : la pratique en gymnase ajoute le ball mastery à 360° ; l'entrevue s'ajoute seulement quand
+ *  elle est prévue ce jour-là. (Le Valkyria Lab n'est plus une rubrique de contenu : JP, 16 déc. 2026.) */
+export function shotListFor(input: { gym: boolean; interview?: boolean }): ShotItem[] {
   return PRACTICE_SHOTS.filter((s) => {
     if (s.gymOnly && !input.gym) return false;
-    if (s.moment === "lab") return (input.labBlocks ?? 0) > 0;
     if (s.moment === "entrevue") return Boolean(input.interview);
     return true;
   });
@@ -175,7 +170,7 @@ export const clipCount = (items: ShotItem[]) => items.reduce((n, s) => n + s.cou
 
 /* ── La recette de chaque format ──────────────────────────────────────── */
 
-export type FormatId = "reel30" | "carrousel" | "entrevue" | "avant_apres" | "lab";
+export type FormatId = "reel30" | "carrousel" | "entrevue" | "avant_apres";
 
 export interface FormatRecipe {
   id: FormatId;
@@ -253,21 +248,6 @@ export const FORMATS: FormatRecipe[] = [
     shots: ["pieds", "moyen", "ralenti"],
     text: "AVANT et APRÈS en gros, la date de chaque clip, le nom du geste.",
     tips: ["Toujours filmer le même exercice, du même endroit, à la même hauteur : c'est ce qui rend la comparaison possible.", "Les vidéos de progression des familles servent de clip « avant » (avec leur accord).", "Sans consentement photo : seulement les pieds."]
-  },
-  {
-    id: "lab",
-    label: "Bloc Valkyria Lab",
-    goal: "Donner un exercice à faire à la maison : utile aux familles inscrites, aimant pour les autres.",
-    length: "45 à 60 secondes pour le Lab, coupé en 30 s pour les réseaux",
-    steps: [
-      { at: "Début", what: "La coach face caméra : le nom de l'exercice et à quoi il sert, en une phrase." },
-      { at: "Démonstration", what: "L'exercice en entier, 3 fois, en plan moyen, puis le détail des pieds." },
-      { at: "Le truc", what: "L'erreur à éviter et le repère à garder, dit par la coach." },
-      { at: "Fin", what: "Combien de répétitions faire par jour ; sur les réseaux, « " + CTA + " »." }
-    ],
-    shots: ["entrevue", "moyen", "pieds"],
-    text: "Le nom de l'exercice, le nombre de répétitions et la durée à l'écran.",
-    tips: ["2 blocs à chaque sortie de tournage de JP (plan des 90 jours, section 8).", "Un petit espace comme à la maison : un salon, un mur, une chaise.", "Le bloc entier va dans Valkyria Lab, l'extrait de 30 s dans le calendrier."]
   }
 ];
 

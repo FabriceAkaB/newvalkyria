@@ -5,7 +5,7 @@ import { ShootForm } from "@/components/jp-shoots";
 import { requireAdmin } from "@/lib/admin-auth";
 import { addDaysIso, ANGLES, calendarWeeks, filterAccount, NETWORK_LINKS, POST_KINDS, postKindLabel, weekStart, type CalendarAccount, type CalendarItem } from "@/lib/content-core";
 import { shortDate } from "@/lib/content-format";
-import { BRING_A_FRIEND, buildPlan90, FAMILIES, familyOf, FUNNELS, HOLIDAYS, PILLARS, PUBLIC_PROMISE, PROMISE_FROM, REALIGN_FROM, funnelLabel, HOOK_BANK, hooksOf, MIN_TESTS_PER_WEEK, plan90ForSeed, PLAN90_END, PLAN90_START, POSTS_PER_DAY, POSTS_PER_WEEK, SHOOT_DAYS, weekBalance, WINNER_REUSES_PER_WEEK, WINNER_RULE } from "@/lib/content-plan-90";
+import { BRING_A_FRIEND, buildPlan90, FAMILIES, familyOf, FUNNELS, HOLIDAYS, PILLARS, PUBLIC_PROMISE, PROMISE_FROM, REALIGN_FROM, VERSION_RAMP, funnelLabel, HOOK_BANK, hooksOf, MIN_TESTS_PER_WEEK, plan90ForSeed, PLAN90_END, PLAN90_START, POSTS_PER_DAY, POSTS_PER_WEEK, SHOOT_DAYS, weekBalance, WINNER_REUSES_PER_WEEK, WINNER_RULE } from "@/lib/content-plan-90";
 import { getCalendarItems, plan90Count } from "@/lib/content-repo";
 import { fmtInt, networkLabel } from "@/lib/marketing-posts-core";
 import { CTA } from "@/lib/shooting-guide-core";
@@ -97,10 +97,13 @@ export default async function CalendrierPage({ searchParams }: { searchParams: P
             <div style={{ maxWidth: 640 }}>
               <h2 className="mda-h2" style={{ marginTop: 0 }}>Le plan des 90 jours de l&apos;académie</h2>
               <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--adm-text-2)", lineHeight: 1.5 }}>
-                Du {shortDate(PLAN90_START)} 2026 (jour 1) au {shortDate(PLAN90_END)} 2027, en volume : {POSTS_PER_DAY} publications par jour, soit {POSTS_PER_WEEK} par semaine (
-                {FUNNELS.map((f) => `${f.perWeek} ${f.label.toLowerCase()}`).join(", ")}). Deux jours de tournage par semaine ({SHOOT_DAYS.map((d) => `${d.label.toLowerCase()} : ${d.videos} vidéos`).join(", ")}) ;
-                chaque vidéo sort en 3 versions avec 3 crochets différents (le test de crochet, au moins {MIN_TESTS_PER_WEEK} par semaine), plus le carrousel du dimanche et une
-                story chaque jour. Le jour 1 se publie avec le tournage du 27 nov. Diffusion sur Instagram, Facebook, TikTok et YouTube Shorts.
+                Refait le 16 déc. 2026 (aucune vidéo n&apos;était encore tournée) : la réserve se tourne aux matins des Fêtes, New Valkyria publie dès le {shortDate(PLAN90_START)} 2027
+                et monte en volume quand la réserve tient ses 14 jours d&apos;avance :{" "}
+                {VERSION_RAMP.map((r) => `dès le ${shortDate(r.from)}, ${r.label.charAt(0).toLowerCase()}${r.label.slice(1)}`).join(" ; ")}. Au volume complet (jusqu&apos;au {shortDate(PLAN90_END)}) :{" "}
+                {POSTS_PER_DAY} publications par jour, soit {POSTS_PER_WEEK} par semaine ({FUNNELS.map((f) => `${f.perWeek} ${f.label.toLowerCase()}`).join(", ")}). Deux jours de tournage par semaine
+                dès la rentrée ({SHOOT_DAYS.map((d) => `${d.label.toLowerCase()} : ${d.videos} vidéos`).join(", ")}) ; chaque vidéo sort en 3 versions avec 3 crochets différents (au moins{" "}
+                {MIN_TESTS_PER_WEEK} tests par semaine). JP Coach, compte à part, commence le 11 janv. Diffusion sur Instagram, Facebook, TikTok et YouTube Shorts. Les scripts des matins des Fêtes :{" "}
+                <Link href="/admin/contenu/guide#fetes">guide de tournage</Link>.
               </p>
               <p style={{ margin: "8px 0 0", fontSize: "0.88rem", color: "var(--adm-text)", lineHeight: 1.5 }}>
                 {WINNER_RULE} Dans le calendrier, ces {WINNER_REUSES_PER_WEEK} publications s&apos;appellent « Reprise du gagnant ».
@@ -152,7 +155,7 @@ export default async function CalendrierPage({ searchParams }: { searchParams: P
           </div>
           <div style={{ marginTop: 14, border: "1px solid var(--adm-line)", borderRadius: 10, padding: "10px 12px", fontSize: "0.85rem", lineHeight: 1.55, color: "var(--adm-text)" }}>
             <strong>Depuis le {shortDate(REALIGN_FROM)} : la stratégie avant-après.</strong> Chaque semaine, {PILLARS.map((p) => `${p.perWeek} ${p.label.toLowerCase()}`).join(", ")}.
-            Du {shortDate(HOLIDAYS.from)} au {shortDate(HOLIDAYS.to)}, pas de pratique : la banque tournée en décembre et le défi des Fêtes du Valkyria Lab.
+            Du {shortDate(HOLIDAYS.from)} au {shortDate(HOLIDAYS.to)}, pas de pratique : JP tourne la réserve 8 matins au Club des Recrues (le Valkyria Lab n&apos;est plus une rubrique de contenu).
             Entrevues cosy publiées dès le 21 janv. ; Amène ton amie n°{BRING_A_FRIEND[0].n} du {shortDate(BRING_A_FRIEND[0].from)} au {shortDate(BRING_A_FRIEND[0].to)} (n°{BRING_A_FRIEND[1].n} du {shortDate(BRING_A_FRIEND[1].from)} au {shortDate(BRING_A_FRIEND[1].to)}, dans le prochain calendrier) ;
             dès le {shortDate(PROMISE_FROM)}, le bas de l&apos;entonnoir porte la promesse « {PUBLIC_PROMISE} » ; une vidéo longue YouTube par mois. Le détail : docs/strategie/strategie-contenu-avant-apres-2027.md.
           </div>

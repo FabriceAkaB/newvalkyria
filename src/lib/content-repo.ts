@@ -448,8 +448,8 @@ export async function seedPlan90(): Promise<{ added: number; updated: number; re
       if (e) throw e;
     }
   }
-  // Le labo des formats (30 reels d'essai du 15 déc. au 10 janv.) : dans la file des agents, une ligne par essai.
-  const { laboTrials, LABO_SERIES, LABO_AGENT, LABO_CTA } = await import("@/lib/labo-formats");
+  // Le labo des formats (30 reels d'essai du 4 janv. au 2 févr. 2027, refait le 16 déc.) : dans la file des agents, une ligne par essai.
+  const { laboTrials, LABO_SERIES, LABO_AGENT, LABO_CTA, LABO_VERDICTS } = await import("@/lib/labo-formats");
   const { data: labo } = await db().from("jp_video_shoots").select("id, title, status, publish_state").eq("club_id", CLUB_ID).eq("series", LABO_SERIES);
   for (const [n, t] of laboTrials().entries()) {
     const key = `${t.format.id} ·`;
@@ -457,11 +457,11 @@ export async function seedPlan90(): Promise<{ added: number; updated: number; re
     const row = {
       title: t.title,
       hook: t.hook,
-      message: `${t.format.what}\nPourquoi : ${t.format.why}\nUn format = une seule chose qui change : même sujet (le ball mastery), même appel, 15 à 25 s. ${t.format.shotBy === "JP" ? "JP face caméra ; aucune fille de face." : "Pieds et ballon, de dos ou de loin : aucune fille de face, jamais de garçons."}\nTourné par ${t.format.shotBy} le ${longDate(t.format.shootOn)}. Lu 72 h après la publication ; verdict le 13 janv.`,
+      message: `${t.format.what}\nPourquoi : ${t.format.why}\nUn format = une seule chose qui change : même sujet (le ball mastery), même appel, 15 à 25 s. ${t.format.shotBy === "JP" ? "JP face caméra ; aucune fille de face." : "Pieds et ballon, de dos ou de loin : aucune fille de face, jamais de garçons."}\nTourné par ${t.format.shotBy} le ${longDate(t.shootOn)}. Lu 72 h après la publication ; verdict le ${longDate(LABO_VERDICTS)}.`,
       angle: `Labo des formats · ${t.format.id} · ${t.format.name}`,
       cta: LABO_CTA,
       publish_on: t.date,
-      shoot_on: t.format.shootOn,
+      shoot_on: t.shootOn,
       post_kind: "essai",
       trial_reel: true,
       format: "Reel de 15 à 25 s",

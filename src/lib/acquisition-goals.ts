@@ -28,11 +28,13 @@ export const METRIC_DEFS: Record<Metric, { label: string; help: string }> = {
 };
 
 /** Objectifs par semaine, mois par mois (tableau de la section 2 du plan). Les essais faits n'ont pas de cible.
- *  Publications et reels d'essai : volume Hormozi (JP, 26 nov. 2026), 21 publications et 17 tests de crochets par semaine. */
+ *  Publications et reels d'essai : refaits le 16 déc. 2026 (aucune vidéo encore tournée) : rien en décembre (on tourne
+ *  la réserve aux Fêtes), la montée de janvier (CONTENT_WEEK_GOALS), puis 21 publications et 14 reels d'essai par
+ *  semaine (2 par jour au plus) dès février. */
 export const WEEKLY_GOALS: Record<string, GoalSet> = {
-  "2026-12": { prospects: 10, trialsBooked: 4, trialsDone: null, inscriptions: 2, reviews: 5, posts: 21, trialReels: 17 },
-  "2027-01": { prospects: 25, trialsBooked: 8, trialsDone: null, inscriptions: 4, reviews: 5, posts: 21, trialReels: 17 },
-  "2027-02": { prospects: 40, trialsBooked: 12, trialsDone: null, inscriptions: 6, reviews: 5, posts: 21, trialReels: 17 },
+  "2026-12": { prospects: 10, trialsBooked: 4, trialsDone: null, inscriptions: 2, reviews: 5, posts: 0, trialReels: 0 },
+  "2027-01": { prospects: 25, trialsBooked: 8, trialsDone: null, inscriptions: 4, reviews: 5, posts: 10, trialReels: 7 },
+  "2027-02": { prospects: 40, trialsBooked: 12, trialsDone: null, inscriptions: 6, reviews: 5, posts: 21, trialReels: 14 },
   // Plan marketing sur 12 mois (docs/strategie/plan-marketing-12-mois-2027.md, 10 déc. 2026) : environ 2 200 prospects
   // pour 706 000 $ de ventes en 2027 ; inscriptions = enfants inscrits, camps compris ; au plus 2 reels d'essai par jour.
   "2027-03": { prospects: 70, trialsBooked: 12, trialsDone: null, inscriptions: 35, reviews: 5, posts: 21, trialReels: 14 },
@@ -46,8 +48,23 @@ export const WEEKLY_GOALS: Record<string, GoalSet> = {
   "2027-11": { prospects: 30, trialsBooked: 8, trialsDone: null, inscriptions: 10, reviews: 5, posts: 21, trialReels: 14 },
   "2027-12": { prospects: 25, trialsBooked: 5, trialsDone: null, inscriptions: 8, reviews: 5, posts: 21, trialReels: 14 }
 };
-/** Trimestre au 28 février (≈ du plan ; publications et tests de crochets : calendrier de contenu du 27 nov., content-plan-90.ts). */
-export const QUARTER_GOALS: GoalSet = { prospects: 300, trialsBooked: 100, trialsDone: null, inscriptions: 50, reviews: 60, posts: 282, trialReels: 230 };
+/** La montée du contenu semaine par semaine (lundi → cible), d'après le calendrier refait le 16 déc. 2026
+ *  (content-plan-90.ts, VERSION_RAMP, et le labo des formats, 1 par jour du 4 janv. au 2 févr.). */
+export const CONTENT_WEEK_GOALS: Record<string, { posts: number; trialReels: number }> = {
+  "2027-01-04": { posts: 7, trialReels: 7 },
+  "2027-01-11": { posts: 7, trialReels: 7 },
+  "2027-01-18": { posts: 14, trialReels: 7 },
+  "2027-01-25": { posts: 14, trialReels: 7 },
+  "2027-02-01": { posts: 21, trialReels: 14 }
+};
+/** Les mois du contenu comptés jour par jour (le calcul « semaine × jours ÷ 7 » se tromperait pendant la montée). */
+export const CONTENT_MONTH_GOALS: Record<string, { posts: number; trialReels: number }> = {
+  "2026-12": { posts: 0, trialReels: 0 },
+  "2027-01": { posts: 42, trialReels: 28 },
+  "2027-02": { posts: 81, trialReels: 54 }
+};
+/** Trimestre au 28 février (≈ du plan ; publications et reels d'essai : la somme de CONTENT_MONTH_GOALS). */
+export const QUARTER_GOALS: GoalSet = { prospects: 300, trialsBooked: 100, trialsDone: null, inscriptions: 50, reviews: 60, posts: 123, trialReels: 82 };
 
 /* ── Dates (AAAA-MM-JJ, semaines du lundi au dimanche) ── */
 
@@ -78,7 +95,8 @@ export const monthName = (month: string) => FR_MONTHS[Number(month.slice(5, 7)) 
  *  de décembre (aperçu) ; après le 28 février, ceux de février. */
 export function weeklyGoalsFor(monday: string): { goals: GoalSet; month: string; preview: boolean } {
   const month = addDays(monday, 3).slice(0, 7);
-  if (WEEKLY_GOALS[month]) return { goals: WEEKLY_GOALS[month], month, preview: false };
+  const content = CONTENT_WEEK_GOALS[monday];
+  if (WEEKLY_GOALS[month]) return { goals: content ? { ...WEEKLY_GOALS[month], ...content } : WEEKLY_GOALS[month], month, preview: false };
   const months = Object.keys(WEEKLY_GOALS).sort();
   const fallback = month < months[0] ? months[0] : months[months.length - 1];
   return { goals: WEEKLY_GOALS[fallback], month: fallback, preview: month < months[0] };
@@ -89,7 +107,8 @@ export function monthlyGoals(month: string): GoalSet | null {
   const w = WEEKLY_GOALS[month];
   if (!w) return null;
   const f = daysInMonth(month) / 7;
-  return Object.fromEntries(METRICS.map((m) => [m, w[m] === null ? null : Math.round(w[m]! * f)])) as GoalSet;
+  const goals = Object.fromEntries(METRICS.map((m) => [m, w[m] === null ? null : Math.round(w[m]! * f)])) as GoalSet;
+  return CONTENT_MONTH_GOALS[month] ? { ...goals, ...CONTENT_MONTH_GOALS[month] } : goals;
 }
 
 export interface GoalPeriod {

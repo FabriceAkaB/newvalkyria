@@ -10,6 +10,11 @@ describe("objectifs du plan", () => {
     expect(weeklyGoalsFor("2026-11-30").month).toBe("2026-12"); // jeudi 3 déc.
     expect(weeklyGoalsFor("2026-12-28").month).toBe("2026-12"); // jeudi 31 déc.
     expect(weeklyGoalsFor("2027-01-25").goals.trialsBooked).toBe(8);
+    // Le contenu refait le 16 déc. 2026 : la montée de janvier, puis 21 publications et 14 reels d'essai par semaine.
+    expect(weeklyGoalsFor("2026-12-28").goals.posts).toBe(0);
+    expect(weeklyGoalsFor("2027-01-04").goals).toMatchObject({ posts: 7, trialReels: 7, prospects: 25 });
+    expect(weeklyGoalsFor("2027-01-18").goals).toMatchObject({ posts: 14, trialReels: 7 });
+    expect(weeklyGoalsFor("2027-02-15").goals).toMatchObject({ posts: 21, trialReels: 14 });
     expect(weeklyGoalsFor("2027-02-22").goals.prospects).toBe(40);
     expect(weeklyGoalsFor("2027-03-15")).toMatchObject({ month: "2027-03", preview: false });
     expect(weeklyGoalsFor("2027-03-15").goals.prospects).toBe(70);
@@ -23,8 +28,9 @@ describe("objectifs du plan", () => {
   });
 
   it("mois : cible de la semaine × jours ÷ 7", () => {
-    expect(monthlyGoals("2026-12")).toMatchObject({ prospects: 44, trialsBooked: 18, inscriptions: 9, posts: 93, trialsDone: null });
-    expect(monthlyGoals("2027-02")).toMatchObject({ trialsBooked: 48, trialReels: 68 });
+    expect(monthlyGoals("2026-12")).toMatchObject({ prospects: 44, trialsBooked: 18, inscriptions: 9, posts: 0, trialsDone: null });
+    expect(monthlyGoals("2027-02")).toMatchObject({ trialsBooked: 48, posts: 81, trialReels: 54 });
+    expect(monthlyGoals("2027-01")).toMatchObject({ posts: 42, trialReels: 28 });
     expect(monthlyGoals("2026-11")).toBeNull();
   });
 

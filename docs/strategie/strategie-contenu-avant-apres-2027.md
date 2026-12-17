@@ -4,7 +4,15 @@
 le tournage en pièces (`docs/marketing/hormozi/01-750-pubs-un-seul-tournage.md`) et la machine d'acquisition de 90 jours
 (`docs/strategie/machine-acquisition-90-jours.md`), qu'il complète sans la remplacer.
 
-**Objectif sur 1 an (au 10 déc. 2027) :** être LA référence du soccer féminin au Québec, avec 10 000 abonnés Instagram,
+> **Refait le 16 déc. 2026 (JP, appel vocal).** Aucune vidéo n'était encore tournée. La réserve se tourne aux matins des
+> Fêtes (8 matins, du 21 au 31 déc., de 7 h à 9 h au Club des Recrues, scripts prêts dans le guide de tournage, section
+> « Tournages des Fêtes », `src/lib/content-holiday-shoots.ts`). New Valkyria publie dès le **lundi 4 janv. 2027** : le labo
+> des formats seul (1 par jour) jusqu'au 17 janv., 2 par jour dès le 18 janv., 3 par jour dès le 1er au 3 févr.
+> (`VERSION_RAMP`). JP Coach commence le 11 janv. Le **Valkyria Lab n'est plus une rubrique de contenu** (le labo des formats
+> reste). Les objectifs d'abonnés comptent un an à partir de la première publication : **au 4 janv. 2028**. Les dates
+> ci-dessous qui précèdent le 4 janv. sont remplacées par ce paragraphe.
+
+**Objectif sur 1 an (au 4 janv. 2028, un an après la première publication) :** être LA référence du soccer féminin au Québec, avec 10 000 abonnés Instagram,
 5 000 abonnés Facebook et 1 000 abonnés YouTube. Objectif d'affaires immédiat (contrainte n°1 jusqu'au 28 févr. 2027) : les
 prospects de l'été 2027.
 
@@ -215,9 +223,9 @@ Pour les saisons suivantes : une édition en octobre (les groupes sont installé
 
 | Semaine | Ce qui se passe | Contenu | Conversations |
 |---|---|---|---|
-| **14 au 20 déc.** | Semaine test de Will. Première publication le lundi 14 (pas avant). Dernières pratiques le samedi 19. | Will filme la **semaine 0** de chaque fille présente + corps. JP : bloc d'accroches lundi, reels d'essai approuvés chaque jour. | Contacts du jour ; JP branche Meta (Instagram + Facebook). |
-| **21 déc. au 3 janv.** | Vacances, pas de pratique. | On publie la banque (tournages de déc.) ; **défi des Fêtes Valkyria Lab** : une routine maison par jour (JP filme les routines). Vidéo longue YouTube n° 1 : « Notre méthode en 10 minutes ». | Moins de messages, mais on répond à tout (un jour sur deux). |
-| **4 au 10 janv.** | Retour. Semaine 0 des filles absentes en décembre. | Premiers avant-après « septembre → janvier » pour les filles qui ont une vidéo de début. | Contacts du jour reprennent. |
+| **14 au 20 déc.** | Semaine test de Will. Dernières pratiques le samedi 19. Rien de publié (refait le 16 déc.). | Will filme la **semaine 0** de chaque fille présente. | Contacts du jour ; JP branche Meta (Instagram + Facebook) avant le 3 janv. |
+| **21 déc. au 3 janv.** | Vacances, pas de pratique. 25 déc. et 1er janv. : congé. | **8 matins de tournage** (21, 22, 23, 24, 28, 29, 30, 31 déc., 7 h à 9 h, Club des Recrues) : les formats de JP du labo, les gestes expliqués de janvier et février, « Qui est New Valkyria », JP Coach. Reprises les 26-27 déc. au besoin ; montage final le 2 janv. ; 14 vidéos montées le 3 janv. | Moins de messages, mais on répond à tout (un jour sur deux). |
+| **4 au 10 janv.** | Retour. Semaine 0 des filles absentes en décembre. **Première publication le lundi 4.** | Le labo des formats, 1 par jour. Will filme les formats F6, F7, F9 et la réserve du 18 janv. | Contacts du jour reprennent. |
 | **11 au 24 janv.** | Entrevues cosy pendant les journées solo (ven.-sam.). JP absent la semaine du 18 janv. : l'équipe livre seule, Will filme quand même. | 2 entrevues par semaine ; chacune donne 5 à 10 courts. | Annonce de « Amène ton amie » n° 1 (le 11 janv.). |
 | **25 au 31 janv.** | **Amène ton amie n° 1.** | Reels « Amène ton amie », semaine 0 des amies. | Offres de vive voix, relances préparées. |
 | **1er au 28 févr.** | Ouverture des inscriptions de l'été. Pubs à 20 $/jour. JP absent les semaines du 1er et du 15 févr. | Avant-après en pub ; promesse 20 semaines partout. | Contacts du jour orientés été. |
@@ -253,7 +261,7 @@ tâches de JP.
 
 | Indicateur | Cible | Où |
 |---|---|---|
-| Abonnés Instagram | +190 par semaine (10 000 en 1 an) | Tableau de bord du contenu |
+| Abonnés Instagram | +190 par semaine (10 000 en 1 an, au 4 janv. 2028) | Tableau de bord du contenu |
 | Abonnés Facebook | +95 par semaine (5 000 en 1 an) | idem |
 | Abonnés YouTube | +20 par semaine (1 000 en 1 an) | idem |
 | Publications | 21 par semaine, dont au moins 15 tests d'accroches | Calendrier de contenu |
@@ -327,8 +335,9 @@ On ne compte pas sur la motivation, on compte sur le système.
 
 ## 15. Labo des formats et format signature
 
-Du 14 déc. 2026 au 10 janv. 2027 : 10 formats × 3 reels d'essai (30 reels, environ 1 par jour), verdicts le 13 janv.,
-2e tour des 3 meilleurs jusqu'au 31 janv., format signature nommé le 1er févr. et repris chaque semaine et dans les pubs.
+Du 4 janv. au 2 févr. 2027 (refait le 16 déc. 2026) : 10 formats × 3 reels d'essai (30 reels, 1 par jour, la première
+publication de l'académie), verdicts le 5 févr., 2e tour des 3 meilleurs jusqu'à la fin de février, format signature nommé
+au début de mars et repris chaque semaine et dans les pubs.
 Tout le détail : `docs/marketing/labo-formats-30-jours.md`.
 
 ## 16. Le calcul de la croissance, la règle des 100 et les agents à construire (10 déc. 2026)
@@ -340,7 +349,7 @@ se lira au branchement de Meta).
 
 **Combien de vidéos** (estimation prudente, à corriger chaque lundi avec les vrais chiffres) :
 
-| Réseau | Objectif au 10 déc. 2027 | Publications par jour | Publications dans l'année | Vues par vidéo (1er → 12e mois) | Abonnés pour 1 000 vues | Résultat estimé |
+| Réseau | Objectif au 4 janv. 2028 | Publications par jour | Publications dans l'année | Vues par vidéo (1er → 12e mois) | Abonnés pour 1 000 vues | Résultat estimé |
 |---|---|---|---|---|---|---|
 | Instagram | 10 000 | 3 (dont 1 reel d'essai) | ≈ 1 100 | 300 → 5 000 | 4 | ≈ 11 600 en nov. 2027 |
 | Facebook | 5 000 | 2 | ≈ 730 | 200 → 3 500 | 2,5 | ≈ 5 000 avec les pubs (+160 par mois dès février) |
@@ -350,8 +359,8 @@ se lira au branchement de Meta).
 Soit **≈ 365 vidéos tournées** dans l'année (7 par semaine, lundis et jeudis), chacune en 3 versions avec 3 crochets,
 publiées sur les 4 réseaux, et **≈ 3 millions de vues** sur Instagram.
 
-**Hormozi, plus → mieux → nouveau** : plus (14 déc. au 28 févr. : 3 vidéos par jour, 100 actions par jour, rien d'autre ne
-change) ; mieux (dès le 13 janv., chaque lundi : labo des formats, gagnant repris 3 fois, une amélioration à la fois) ;
+**Hormozi, plus → mieux → nouveau** : plus (4 janv. au 28 févr., 3 vidéos par jour dès février, 100 actions par jour, rien d'autre ne
+change) ; mieux (dès le 5 févr., chaque lundi : labo des formats, gagnant repris 3 fois, une amélioration à la fois) ;
 nouveau (quand ça plafonne : pubs avec les gagnants dès le 1er févr. si un essai coûte moins de 30 $, vidéo YouTube longue
 chaque mois, collab avec une Rose, groupes Facebook de parents, JP Coach).
 

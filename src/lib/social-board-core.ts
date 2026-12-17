@@ -42,7 +42,7 @@ export const CONNECTIONS: ConnectionInfo[] = [
       "Dans Paramètres › Général, copier l'App ID et l'App Secret, puis les coller dans Admin › Création de contenu › Tableau de bord › Branchements (jamais par courriel).",
       "Cliquer « Brancher » et accepter avec le compte qui gère la page : le site garde un jeton de la page, chiffré, qui n'expire pas."
     ],
-    due: "2026-12-14"
+    due: "2027-01-03"
   },
   {
     id: "youtube",
@@ -57,7 +57,7 @@ export const CONNECTIONS: ConnectionInfo[] = [
       `Identifiants › Créer › ID client OAuth › Application Web, adresse de retour : ${callbackUrl("youtube")}`,
       "Coller l'ID client et le code secret dans Branchements, puis « Brancher » avec le compte de la chaîne (Google affichera « application non validée » : c'est la nôtre, continuer)."
     ],
-    due: "2026-12-18"
+    due: "2027-01-03"
   },
   {
     id: "tiktok",
@@ -72,7 +72,7 @@ export const CONNECTIONS: ConnectionInfo[] = [
       "Tant que TikTok n'a pas approuvé l'app : mode Sandbox, ajouter @newvalkyria dans « Target users ».",
       "Coller la Client key et le Client secret dans Branchements, puis « Brancher » avec @newvalkyria."
     ],
-    due: "2026-12-18"
+    due: "2027-01-03"
   }
 ];
 
@@ -443,7 +443,8 @@ export function parseUsernames(input: string): string[] {
 
 /* ── Objectifs d'un an (JP, 10 déc. 2026 : être LA référence du soccer pour filles) ───────────────────────────── */
 
-export const FOLLOWER_GOAL_DEADLINE = "2027-12-10";
+/** Un an après la première publication (refait le 16 déc. 2026 : New Valkyria publie dès le 4 janv. 2027). */
+export const FOLLOWER_GOAL_DEADLINE = "2028-01-04";
 export const FOLLOWER_GOALS: { network: FollowerNetwork; goal: number }[] = [
   { network: "instagram", goal: 10000 },
   { network: "facebook", goal: 5000 },

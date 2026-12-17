@@ -1,6 +1,6 @@
 # Labo des formats : 30 jours pour trouver notre format signature
 
-JP, 10 déc. 2026. Du **lundi 14 déc. 2026 au dimanche 10 janv. 2027**. On teste 10 formats différents en reels d'essai
+JP, 10 déc. 2026 ; **refait le 16 déc. 2026** : du **lundi 4 janv. au mardi 2 févr. 2027**, la première publication de l'académie, 1 reel par jour. On teste 10 formats différents en reels d'essai
 (Instagram les montre seulement aux non-abonnés : un flop ne nuit pas au compte), puis on confirme les meilleurs et on
 garde **un format signature** qui revient chaque semaine. Base : l'analyse de la niche
 `docs/concurrence/reseaux-soccer-feminin-2026-12.md` (12 comptes) et la stratégie
@@ -47,20 +47,30 @@ Tous sans visage de fille (pieds et ballon, de dos ou de loin) ; seul JP montre 
 | F9 | **Le tournoi de fin de pratique** | Célébrations de dos, cris, pointage, « elles adorent ça » | La preuve du plaisir |
 | F10 | **La minuterie** | JP met une minuterie de 10 min : la routine maison en temps réel, accélérée | Mène tout droit à /routine-maison |
 
-## Le calendrier des 4 semaines
+## Le calendrier (refait le 16 déc. 2026)
 
-Pas de pratique du 21 déc. au 3 janv. : **tout se tourne la semaine du 14 déc.** (Will aux pratiques des 14 et 17 déc.,
-JP 1 h face caméra le lundi 14 pour F2, F5, F8, F10 ; défi et minuterie à la maison ou au gymnase). Rien ne sort avant
-le 14 déc. ; chaque reel attend le clic de JP et la case « aucune fille sans autorisation reconnaissable ».
+Aucune vidéo n'était tournée au 16 déc. Les formats de JP se tournent aux **matins des Fêtes** (Club des Recrues, 7 h à 9 h,
+pieds et ballon ou JP face caméra, aucune fille) ; ceux de Will aux pratiques de la rentrée. Les scripts de chaque essai sont
+dans le guide de tournage (section « Tournages des Fêtes »). Chaque reel attend le clic de JP et la case « aucune fille sans
+autorisation reconnaissable ».
+
+| Format | Tourné par | Tourné le |
+|---|---|---|
+| F2 · un détail en 20 s | JP face caméra | lun. 21 déc. |
+| F10 · la minuterie | JP | 21, 24 et 28 déc. |
+| F3 · le geste en 3 étapes | JP (pieds) | 22, 23 et 29 déc. |
+| F4 · le défi de 30 s | JP (pieds) | mer. 23 déc. |
+| F5 · avant 14 ans | JP face caméra | jeu. 24 déc. |
+| F8 · l'erreur de parent | JP face caméra | lun. 28 déc. |
+| F6, F7, F9, F1 | Will | 4, 6, 7 et 11 janv. |
 
 | Semaine | Reels d'essai | Formats |
 |---|---|---|
-| 14 au 20 déc. | 7 | F1, F2, F3, F4, F6, F9, F10 (1er essai de chacun) |
-| 21 au 27 déc. | 8 | F5, F7, F8 (1er essai) ; F1, F2, F3, F4, F10 (2e essai) |
-| 28 déc. au 3 janv. | 8 | F6, F9, F5, F7, F8 (2e essai) ; F1, F2, F3 (3e essai) |
-| 4 au 10 janv. | 7 | F4, F10, F6, F9, F5, F7, F8 (3e essai) |
+| 4 au 17 janv. | 14 | seulement ceux de JP : F2, F10, F3, F4, F5, F8 (2 tours) et F2, F10 |
+| 18 au 31 janv. | 14 | F1, F6, F3, F7, F9, F4, F1, F5, F6, F8, F7, F9, F1, F6 |
+| 1er et 2 févr. | 2 | F7, F9 |
 
-Un format est fini quand ses 3 essais ont 72 h. Verdicts du 1er tour : **mercredi 13 janv. 2027** (72 h après le dernier essai du 10 janv.).
+Un format est fini quand ses 3 essais ont 72 h. Verdicts du 1er tour : **vendredi 5 févr. 2027** (72 h après le dernier essai du 2 févr.).
 
 ## Comment on juge (le tableau de bord du contenu le lit tout seul)
 
@@ -75,22 +85,22 @@ Pour chaque format, la **médiane de ses 3 essais** sur trois mesures, comparée
 - **Abandonné** : en dessous partout.
 - Les inscriptions à /routine-maison et les essais réservés après un reel comptent en bonus (départage).
 
-## Trouver le format signature (janvier)
+## Trouver le format signature (février)
 
-- **13 au 31 janv. : le 2e tour.** Les **3 meilleurs formats** reçoivent 4 essais de plus chacun (12 reels). Celui qui gagne
+- **5 au 28 févr. : le 2e tour.** Les **3 meilleurs formats** reçoivent 4 essais de plus chacun (12 reels). Celui qui gagne
   encore sur la rétention et les partages devient le format signature.
 - Un format signature doit aussi passer 4 conditions :
   1. on peut le refaire **chaque semaine** sans s'épuiser (tourné en 15 min pendant une pratique) ;
   2. il marche **sans visage de fille** ;
   3. il est **à nous** : il montre ce que les autres n'ont pas (progrès chiffré, méthode Valkyria, nos vraies données) ;
   4. il mène à l'essai ou à /routine-maison.
-- **1er févr. 2027** : on lui donne un nom (ex. « Le compteur Valkyria », « Le geste du lundi »), il revient le même jour
+- **Début de mars 2027** : on lui donne un nom (ex. « Le compteur Valkyria », « Le geste du lundi »), il revient le même jour
   chaque semaine, il devient la base des pubs de l'été, et le 2e meilleur devient le format d'appoint.
 - Ensuite, chaque mois : 1 nouveau format testé contre le signature (3 essais), pour ne jamais s'endormir.
 
 ## Qui fait quoi
 
-- **Will** : tourne les plans des formats F1, F3, F4, F6, F9 aux pratiques des 14 et 17 déc. ; monte les 30 reels avant le 20 déc.
-- **JP** : 1 h face caméra le 14 déc. (F2, F5, F8, F10) ; approuve chaque reel ; lit les verdicts le 13 janv.
+- **Will** : tourne les formats F1, F6, F7, F9 aux pratiques du 4 au 11 janv.
+- **JP** : tourne F2, F3, F4, F5, F8 et F10 aux matins des Fêtes, monte les 14 premiers le 2 janv. ; approuve chaque reel ; lit les verdicts le 5 févr.
 - **Scénariste** : écrit les 3 crochets de chaque format ; garde la série `labo-formats` dans le calendrier.
 - **Apprentissage** : lit chaque essai à 72 h et range le format dans son verdict.

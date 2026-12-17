@@ -97,11 +97,11 @@ describe("tableau de bord du contenu", () => {
   });
 
   it("gagnant de la semaine : la rétention si 2 tests l'ont, sinon les vues ; reprises à remplir", () => {
-    expect(mondayOf("2026-12-20")).toBe("2026-12-14");
-    const a = row({ title: "S (version A)", hook: "Crochet A", postGroupId: "ga", publishOn: "2026-12-14" });
-    const b = row({ title: "S (version B, crochet C010)", hook: "Crochet B", postGroupId: "gb", publishOn: "2026-12-14" });
-    const c = row({ title: "S (version C, crochet C011)", hook: "Crochet C", postGroupId: "gc", publishOn: "2026-12-15" });
-    const reuse = row({ title: "Reprise du gagnant : S (version C)", hook: WINNER_HOOK, publishOn: "2026-12-22" });
+    expect(mondayOf("2027-02-14")).toBe("2027-02-08");
+    const a = row({ title: "S (version A)", hook: "Crochet A", postGroupId: "ga", publishOn: "2027-02-08" });
+    const b = row({ title: "S (version B, crochet C010)", hook: "Crochet B", postGroupId: "gb", publishOn: "2027-02-08" });
+    const c = row({ title: "S (version C, crochet C011)", hook: "Crochet C", postGroupId: "gc", publishOn: "2027-02-09" });
+    const reuse = row({ title: "Reprise du gagnant : S (version C)", hook: WINNER_HOOK, publishOn: "2027-02-16" });
     const posts = [
       post({ group_id: "ga", views: 900, retention_pct: 30 }),
       post({ group_id: "gb", views: 400, retention_pct: 55 }),
@@ -111,13 +111,13 @@ describe("tableau de bord du contenu", () => {
     const res = planResults([a, b, c, reuse], posts);
     expect(res[1].views).toBe(500);
     expect(res[1].retention).toBe(55);
-    const w = weekRanking(res, "2026-12-14");
+    const w = weekRanking(res, "2027-02-08");
     expect(w.by).toBe("retention");
     expect(w.ranked.map((r) => r.row.hook)).toEqual(["Crochet B", "Crochet A"]);
-    expect(winnersHistory(res, "2026-12-22")[0].winner.row.hook).toBe("Crochet B");
-    expect(reusesToFill([a, reuse], "2026-12-21").map((r) => r.id)).toEqual([reuse.id]);
+    expect(winnersHistory(res, "2027-02-16")[0].winner.row.hook).toBe("Crochet B");
+    expect(reusesToFill([a, reuse], "2027-02-15").map((r) => r.id)).toEqual([reuse.id]);
     expect(hookIdOf(b.title)).toBe("C010");
-    const next = nextTests([a, b, c], res, "2026-12-14");
+    const next = nextTests([a, b, c], res, "2027-02-08");
     expect(next.upcoming.map((r) => hookIdOf(r.title))).toEqual(["C010", "C011"]);
   });
 
@@ -145,7 +145,7 @@ describe("objectifs d'un an", () => {
   it("rythme par semaine et jamais de faux chiffre", async () => {
     const { followerGoals } = await import("@/lib/social-board-core");
     const sum = (ig: number | null, gained: number | null) => ({ total: ig, gained, from: null, byNetwork: [{ network: "instagram" as const, followers: ig, gained, lastDay: "2026-12-10" }, { network: "facebook" as const, followers: null, gained: null, lastDay: null }, { network: "youtube" as const, followers: null, gained: null, lastDay: null }, { network: "tiktok" as const, followers: null, gained: null, lastDay: null }] });
-    const g = followerGoals(sum(500, null), sum(500, 200), "2026-12-10");
+    const g = followerGoals(sum(500, null), sum(500, 200), "2027-01-04"); // un an à partir de la 1re publication
     const ig = g.find((x) => x.network === "instagram")!;
     expect(ig.missing).toBe(9500);
     expect(ig.perWeekNeeded).toBe(Math.ceil(9500 / 53)); // 365 jours = 53 semaines entamées

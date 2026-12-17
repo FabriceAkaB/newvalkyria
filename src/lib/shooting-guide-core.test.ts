@@ -21,18 +21,17 @@ describe("guide de tournage", () => {
     expect(new Set(PRACTICE_SHOTS.map((p) => p.key)).size).toBe(PRACTICE_SHOTS.length);
   });
 
-  it("a les 5 recettes de format, chacune finit par l'appel à l'action", () => {
-    expect(FORMATS.map((f) => f.id)).toEqual(["reel30", "carrousel", "entrevue", "avant_apres", "lab"]);
-    for (const id of ["reel30", "carrousel", "avant_apres", "lab"] as const) expect(formatOf(id).steps.at(-1)!.what).toContain(CTA);
+  it("a les 4 recettes de format, chacune finit par l'appel à l'action", () => {
+    expect(FORMATS.map((f) => f.id)).toEqual(["reel30", "carrousel", "entrevue", "avant_apres"]);
+    for (const id of ["reel30", "carrousel", "avant_apres"] as const) expect(formatOf(id).steps.at(-1)!.what).toContain(CTA);
   });
 
-  it("la liste du jour : 360° seulement en gymnase, Lab et entrevue seulement s'ils sont prévus", () => {
+  it("la liste du jour : 360° seulement en gymnase, l'entrevue seulement si elle est prévue", () => {
     const base = shotListFor({ gym: false });
     expect(base.some((s) => s.key === "bm-360")).toBe(false);
-    expect(base.some((s) => s.moment === "lab" || s.moment === "entrevue")).toBe(false);
-    const full = shotListFor({ gym: true, labBlocks: 2, interview: true });
+    expect(base.some((s) => s.moment === "entrevue")).toBe(false);
+    const full = shotListFor({ gym: true, interview: true });
     expect(full.some((s) => s.key === "bm-360")).toBe(true);
-    expect(full.some((s) => s.moment === "lab")).toBe(true);
     expect(full.some((s) => s.moment === "entrevue")).toBe(true);
     expect(clipCount(full)).toBeGreaterThan(clipCount(base));
   });
