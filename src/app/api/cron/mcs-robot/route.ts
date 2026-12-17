@@ -62,6 +62,8 @@ export async function GET(request: Request) {
   // 18 h : le résumé du jour aux parents (nouvelle vidéo de progression, bulletin remis, championne), un par famille.
   const hourNow = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/Toronto" }));
   const parentNews = hourNow === 18 ? await import("@/lib/parent-notifications-repo").then((m) => m.runParentNotifications()).then((r) => ({ sent: r.sent, errors: r.errors.length })).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" })) : null;
+  // Anniversaires des filles : à 7 h les messages sont créés ou refaits, de 8 h à 20 h les fêtes du jour partent au parent.
+  const birthdays = await import("@/lib/birthday-messages-repo").then((m) => m.runBirthdays()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
   // Le message de la semaine aux parents : la fonction n'envoie que le jour et à l'heure réglés, une fois par semaine,
   // et seulement s'il est activé dans l'admin (Communications › Message de la semaine).
   const weeklyMessage = await import("@/lib/weekly-parent-message-repo").then((m) => m.runWeeklyParentMessage({ dryRun: false })).then(() => ({ ok: true })).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
@@ -87,5 +89,5 @@ export async function GET(request: Request) {
   const archive = await archiveVideos({ deadline: started + (maxDuration - 20) * 1000 })
     .then((r) => ({ done: r.done.length, progress: r.progress, errors: r.errors.map((e) => e.error) }))
     .catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
-  return NextResponse.json({ ok: true, onboarding, tournaments, trialEve, parentNews, weeklyMessage, emails, mcsPosts, matchInvites, matchReservations, surveyReminders, todayPresences, practiceInvites, progressVideos, contentMachine, exerciseRatings, reportNotices, bounces, synced, robot, members, reminders, tasks, month, attendance, bulletinPresences, matchVideos, veo, archive });
+  return NextResponse.json({ ok: true, onboarding, tournaments, trialEve, parentNews, birthdays, weeklyMessage, emails, mcsPosts, matchInvites, matchReservations, surveyReminders, todayPresences, practiceInvites, progressVideos, contentMachine, exerciseRatings, reportNotices, bounces, synced, robot, members, reminders, tasks, month, attendance, bulletinPresences, matchVideos, veo, archive });
 }

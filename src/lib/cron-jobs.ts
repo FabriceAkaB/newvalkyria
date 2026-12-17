@@ -38,6 +38,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Demandes de vidéos de progression du jour (tâche cochée toute seule)",
     "Rappel aux éducateurs de noter les exercices, avis « rapport fini »",
     "Résumé du jour aux parents à 18 h et message de la semaine (si activé)",
+    "Anniversaires des filles : à 7 h, un message pré-autorisé créé pour chaque nouvelle fille et refait avec ses données du jour ; le jour de sa fête, entre 8 h et 20 h, il part au parent (une fois par année)",
     "Vidéos Veo rangées et copiées dans notre stockage",
     "Machine à contenu : publie les reels d'essai Instagram que JP a approuvés (jamais avant le 14 déc. 2026, seulement si la permission de publier est activée) et prépare une réponse pour chaque nouveau commentaire ou message (rien ne part sans un clic)",
     "Publicateur multi-réseaux : publie aussi sur Facebook (Reels), YouTube (Shorts) et TikTok (brouillon dans l'appli tant que l'app TikTok n'est pas vérifiée) les vidéos que JP a approuvées, seulement sur les réseaux qu'il a activés"

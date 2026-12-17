@@ -216,6 +216,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/communications/programmes", label: "Messages et tâches programmés" },
           { href: "/admin/communications/message-hebdo", label: "Message de la semaine" },
           { href: "/admin/communications/accueil-30-jours", label: "Accueil des nouvelles familles" },
+          { href: "/admin/communications/anniversaires", label: "Anniversaires" },
           { href: "/admin/references", label: "Références & crédits" }
         ]
       },
