@@ -14,6 +14,47 @@ Footie Elite est une école de soccer récréative en petits groupes (6 enfants 
 - **Ce n'est pas le même produit que New Valkyria** : mixte, récréatif, fin de semaine, parents obligés de rester sur place. Toi, tu vends du développement fille compétitif à un prix par heure plus bas (29 – 33 $).
 - **À copier tout de suite** : leur forfait anniversaire, leur essai à 5 $, leur programme de référence « saison gratuite » et leurs pages SEO par ville.
 
+## Mise à jour du 16 déc. 2026 : leur machine d'acquisition
+
+Relevé fait le 16 déc. 2026 sur les pages publiques (site, conditions version 2.4 du 11 nov. 2026, page Carrières, offres d'emploi trouvées par moteur de recherche). Aucune réservation ni aucun paiement. La bibliothèque publicitaire de Meta refuse la lecture sans connexion (erreur 403) : leurs pubs restent **inconnues**.
+
+### Ce qui a changé depuis octobre
+
+- **Ils ont dit d'où vient leur croissance.** Une offre d'emploi « Sales & Registration Coordinator » (trouvée par moteur de recherche, retirée depuis) décrit **plus de 800 joueurs**, un objectif de **plus de 5 000 élèves d'ici la fin de 2028**, une expansion aux États-Unis « déjà en cours », et une croissance venue **entièrement des références et du bouche-à-oreille**. Le pixel Meta est bien là, mais selon eux, ce ne sont pas les pubs qui ont fait leur croissance. Ces 800 joueurs sont plus crédibles que le « 1 000+ » de leur site, sans coller aux 73 places vendues d'octobre : ils comptent probablement les camps et les anciens élèves.
+- **Ottawa, nouvelle région** : inscriptions « bientôt », hiver 2027 à Findlay Creek, Orléans et Barrhaven, samedi et dimanche de 9 h à 13 h, janvier à avril, 3 à 12 ans, **40 $ la séance** (2,50 $ de plus qu'au Québec), listes d'attente par quartier ([page](https://www.footie-elite.com/ottawa)).
+- **12 villes au Québec**, rangées par régions sur la page de réservation : Montréal et Ouest-de-l'Île (Westmount, Pointe-Claire, Vaudreuil-Dorion), **Laval et Rive-Nord (Laval, Terrebonne, L'Assomption, Boisbriand, Mirabel, Saint-Jérôme)**, Delson, Trois-Rivières, Sherbrooke. Toujours en gymnases d'écoles l'hiver.
+- **Camp des Fêtes 2026** : 21 au 23 et 28 au 30 déc., Westmount (Priory School) et Sacred Heart School, 4 à 12 ans, 40 enfants au plus par jour, **75 $ la journée, 225 $ les 3 jours, 450 $ les deux semaines** ([page](https://www.footie-elite.com/winter-camp)). Nous avons écarté un camp des Fêtes en 2026 (5 familles sur 30) ; eux le font à Westmount seulement.
+- **Été 2027** : « dates et prix pas encore annoncés ». Le 295 $ la semaine n'est plus affiché.
+- **Filles** : toujours aucun programme pour les filles ([page filles](https://www.footie-elite.com/youth/girls)). À Ottawa, les groupes de 6 à 12 ans sont même des groupes de garçons cette saison.
+- **Blogue arrêté** : 13 articles du 29 avril au 25 juillet 2026, plus rien depuis.
+
+### Comment ils recrutent des familles
+
+1. **Le parrainage d'abord** : 2 nouvelles familles = 1 saison gratuite. Les conditions (section 22) vérifient chaque nouvelle famille par courriel, téléphone, client Stripe et historique de réservation, avec 14 jours de vérification, et une seule récompense par ménage et par région. Leur moteur est un parrainage **outillé et contrôlé**, pas un bouche-à-oreille laissé au hasard.
+2. **Les avis vidéo de parents** sur la page de réservation (« Ce que les parents ressentent vraiment ») et « 5,0 sur Google, plus de 100 avis » répétés partout.
+3. **Une consultation de 15 minutes** offerte sur l'accueil, en plus de « Réserver une séance ». Le parent qui hésite parle à quelqu'un avant de payer.
+4. **L'essai à 5 $** (non remboursable) et une réservation en quelques clics : âge, région, ville, créneau.
+5. **Les listes d'attente par quartier** avant d'ouvrir une ville (Ottawa) : ils mesurent la demande avant de louer un gymnase.
+6. **Une page par ville** et « Dites-nous votre quartier » pour les villes pas encore ouvertes.
+
+### L'autonomie : ce qui tourne sans les fondateurs
+
+- **Directeur régional**, un poste ouvert pour « faire grandir les programmes dans de nouvelles communautés » ([Carrières](https://www.footie-elite.com/careers)) : une personne par région, comme un gérant de succursale.
+- **Coordonnateur des inscriptions et de l'accueil** : quelqu'un vend et répond aux parents, pas les fondateurs.
+- **Coachs à temps partiel**, contrats de 12 mois, soirs et fins de semaine, 16,10 $ à 30 $ de l'heure selon les offres d'emploi (pages retirées depuis, dates non confirmées).
+- **Un seul prix et un seul format partout** (séance d'une heure, 6 enfants par coach), un seul logiciel de réservation, un assistant IA interne en lecture seule pour le service à la clientèle (section 12 des conditions).
+- Les conditions permettent de changer de coach sans préavis (section 13) : le client achète Footie Elite, pas un coach.
+
+### Partenariats
+
+Aucun partenariat avec des clubs ou des écoles n'est affiché. Les écoles servent seulement de gymnases loués.
+
+### Ce que ça veut dire pour nous
+
+- Leur vraie machine, c'est **le parrainage outillé + les avis + un essai simple**, pas le contenu. Notre parrainage de l'été 2027 (`offre-parrainage-ete-2027.md`) et la carte « Invite une amie à l'essai » vont dans le même sens. Il manque la **preuve vidéo des parents** sur nos pages.
+- Ils ouvrent une ville **après** une liste d'attente. Même règle pour notre 2e site de camp : une page « Avisez-moi » par ville avant de louer.
+- Dans nos villes (Boisbriand, Mirabel, Saint-Jérôme), ils restent mixtes et récréatifs le week-end. **À refaire en janvier** : le relevé de leur réservation dans ces 3 villes pour l'hiver 2027 (places vendues chez les 9-12 ans).
+
 ## Fiche entreprise
 
 Société incorporée, jeune (2023), dirigée par trois cofondateurs anciens joueurs, avec une machine numérique très soignée.
@@ -211,3 +252,4 @@ Prix d'hiver et remplissage relevés directement dans leur [tunnel de réservati
 - [Page Laval](https://www.footie-elite.com/locations/laval)
 - [Offre d'emploi coach, Workopolis](https://www.workopolis.com/jobsearch/viewjob/Pwssgst8ORG7ffv2u1SiEfe-BiC09GJYKpm_2bjc5EDm2BgAk1llkKWR1WXQmfdo)
 - Données New Valkyria : document projet du 24 octobre 2026
+- Mise à jour du 16 déc. 2026 : [réservation](https://www.footie-elite.com/fr/booking), [Ottawa](https://www.footie-elite.com/ottawa), [camp des Fêtes](https://www.footie-elite.com/winter-camp), [villes](https://www.footie-elite.com/locations), [carrières](https://www.footie-elite.com/careers), [page filles](https://www.footie-elite.com/youth/girls), conditions v2.4 du 11 nov. 2026, offres d'emploi [coordonnateur des ventes](https://www.simplyhired.ca/job/4dK25Q4EryrvVcEA19efkyVRBOFmjDLhEAtFuqQNcFFxs0lzShfA1A) et [coach](https://www.simplyhired.ca/job/aQtDkc3DtHEP8Imt6JcO4oCya2a5AkjgZWsSTvvA4W23NPa5LwdOkw) (lues par moteur de recherche, retirées le 16 déc.)
