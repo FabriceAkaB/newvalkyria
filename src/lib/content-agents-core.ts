@@ -7,9 +7,10 @@
  *  4. Gardien de la réserve : 14 jours de vidéos prêtes, sinon alerte et ce que Will filme d'abord.
  *  5. Rapport du lundi : abonnés contre le rythme, gagnant, règle des 100, une décision.
  *  6. Recycleur : les 10 % meilleures vidéos ressorties après 60 jours avec un nouveau crochet.
- *  7. Pubs (dès le 1er févr. 2027) : une pub par gagnant, coût par essai ; JP approuve chaque dollar. */
+ *  7. Pubs (dès le 1er févr. 2027) : une pub par gagnant, coût par essai ; JP approuve chaque dollar.
+ *  3 bis. Veille du matin (JP, 16 déc. 2026) : tendances du contenu court, percées analysées, 3 idées pour le Scénariste. */
 
-import { NO_PUBLISH_BEFORE } from "@/lib/content-machine";
+import { NO_PUBLISH_BEFORE, type CtaId, type FacelessFormat } from "@/lib/content-machine";
 import type { Family, Hook } from "@/lib/content-plan-90";
 import { MAX_TRIAL_REELS_PER_DAY } from "@/lib/labo-formats";
 
@@ -248,7 +249,7 @@ export const WATCH_TRIALS_PER_CONCEPT = 3;
 export const WATCH_RULE = "On garde l'idée, jamais la vidéo, la musique ni le texte : on la refait avec nos images sans visage et notre voix.";
 
 export interface WatchCandidate {
-  network: "instagram" | "youtube";
+  network: "instagram" | "youtube" | "tiktok" | "web";
   country: string;
   account: string;
   externalId: string;
@@ -305,6 +306,315 @@ export function trialsToDrop(planRows: { id: string; version: string | null; tri
   const room = Math.max(0, MAX_TRIAL_REELS_PER_DAY - laboCount);
   const trials = planRows.filter((r) => r.trialReel).sort((a, b) => "BAC".indexOf(a.version ?? "Z") - "BAC".indexOf(b.version ?? "Z"));
   return trials.slice(room).map((r) => r.id);
+}
+
+/* ── 3 bis. La veille du matin (JP, 16 déc. 2026) ─────────────────────── */
+/* Chaque matin à 6 h, la tâche programmée nv-agent-veille de l'app Claude (sur le Mac de JP) lit les tendances du
+ * contenu court (soccer, soccer féminin, autres sports, sources publiques qui suivent les tendances), analyse ce qui
+ * a percé et en tire 3 idées pour New Valkyria ; le Scénariste de 7 h s'en sert. Rien n'est publié ni envoyé. */
+
+export const VEILLE_SETTING = "veille_rapports";
+export const VEILLE_KEEP_DAYS = 30;
+export const VEILLE_IDEAS = 3;
+/** Un rapport plus vieux que ça n'est plus donné au Scénariste (le Mac était fermé quelques jours). */
+export const VEILLE_FRESH_DAYS = 2;
+
+export type VeilleScope = "soccer" | "soccer-feminin" | "autre-sport" | "createurs";
+export const VEILLE_SCOPES: { id: VeilleScope; label: string }[] = [
+  { id: "soccer-feminin", label: "Soccer féminin" },
+  { id: "soccer", label: "Soccer" },
+  { id: "autre-sport", label: "Autre sport" },
+  { id: "createurs", label: "Tendance générale des créateurs" }
+];
+export const veilleScopeLabel = (id: string | null | undefined) => VEILLE_SCOPES.find((s) => s.id === id)?.label ?? "Tendance";
+
+export type VeilleNetwork = "instagram" | "tiktok" | "youtube" | "web";
+export const VEILLE_NETWORKS: { id: VeilleNetwork; label: string }[] = [
+  { id: "instagram", label: "Instagram" },
+  { id: "tiktok", label: "TikTok" },
+  { id: "youtube", label: "YouTube" },
+  { id: "web", label: "Web" }
+];
+export const veilleNetworkLabel = (id: string | null | undefined) => VEILLE_NETWORKS.find((n) => n.id === id)?.label ?? "Web";
+
+/** Les autres sports d'où l'on transpose des concepts au soccer. */
+export const VEILLE_SPORTS = ["basketball", "gymnastique", "tennis", "hockey", "danse", "arts martiaux", "volleyball", "patinage artistique", "athlétisme", "natation"];
+
+/** Les sources publiques qui suivent les tendances (lues sans jamais se connecter à un compte). */
+export const VEILLE_SOURCES: { name: string; url: string; what: string }[] = [
+  { name: "Centre créatif de TikTok", url: TIKTOK_CREATIVE_CENTER, what: "Mots-clics, sons et créateurs qui montent (pages publiques seulement)." },
+  { name: "Later : tendances TikTok de la semaine", url: "https://later.com/blog/tiktok-trends/", what: "Formats et sons de la semaine, expliqués." },
+  { name: "Later : tendances des Reels Instagram", url: "https://later.com/blog/instagram-reels-trends/", what: "Formats de Reels qui montent." },
+  { name: "YouTube Culture et tendances", url: "https://www.youtube.com/trends/", what: "Rapports de YouTube sur ce qui monte." },
+  { name: "Google Trends (Canada)", url: "https://trends.google.com/trending?geo=CA", what: "Ce que les gens cherchent au Canada et au Québec." },
+  { name: "Social Media Today", url: "https://www.socialmediatoday.com/", what: "Nouveautés des réseaux (fonctions, algorithmes)." },
+  { name: "Infolettre Link in Bio (Rachel Karten)", url: "https://www.milkkarten.net/", what: "Ce que les meilleures marques font sur les réseaux." }
+];
+
+export const VEILLE_RULES = [
+  "Lis seulement des pages publiques : jamais de connexion à un compte, jamais de mot de passe, jamais de page derrière une connexion.",
+  "Chaque tendance, percée et idée cite au moins un vrai lien que tu as ouvert ou trouvé aujourd'hui ; jamais un lien inventé.",
+  "Jamais de chiffre inventé : des vues seulement si elles sont écrites sur la page ; « fois la normale » seulement si tu as aussi lu la normale du compte (médiane de ses dernières vidéos), sinon null.",
+  "Une percée = au moins 5 fois la normale du compte quand on peut la mesurer ; sinon dis pourquoi elle compte (reprise partout, son qui monte, article de tendance).",
+  "Pour chaque percée et tendance : le crochet des 3 premières secondes, la façon de filmer (angle, plan, rythme), le format, le son et l'appel à l'action.",
+  "Les 3 idées sont pour le parent d'une fille de 8 à 14 ans dans les Laurentides : concept, crochet, comment la filmer.",
+  "Sans visage pour les filles sans autorisation photo (pieds et ballon, de dos, de loin, cônes, texte à l'écran, voix de JP).",
+  "Jamais les garçons ; jamais de prix ; jamais de nom d'enfant.",
+  "On copie l'idée, jamais la vidéo, la musique ni le texte : crochets réécrits avec nos mots, son libre de droits ou la voix de JP.",
+  "Le Valkyria Lab n'est plus une rubrique de contenu : ne le propose pas comme série."
+];
+
+export interface VeilleAnalysis {
+  /** Le crochet des 3 premières secondes (décrit, jamais recopié mot pour mot). */
+  hook: string;
+  /** La façon de filmer : angle, plan, rythme. */
+  filming: string;
+  format: string;
+  sound: string;
+  cta: string;
+  /** Pourquoi ça a marché, en une ou deux phrases. */
+  why: string;
+}
+
+export interface VeilleExample {
+  url: string;
+  account: string | null;
+  network: VeilleNetwork;
+  views: number | null;
+  normal: number | null;
+  times: number | null;
+}
+
+export interface VeilleTrend {
+  title: string;
+  scope: VeilleScope;
+  sport: string | null;
+  network: VeilleNetwork;
+  analysis: VeilleAnalysis;
+  examples: VeilleExample[];
+}
+
+export interface VeilleBreakout extends VeilleExample {
+  title: string;
+  scope: VeilleScope;
+  sport: string | null;
+  analysis: VeilleAnalysis;
+}
+
+export interface VeilleIdea {
+  title: string;
+  concept: string;
+  hook: string;
+  /** Comment la filmer, plan par plan. */
+  filming: string;
+  format: FacelessFormat;
+  cta: CtaId;
+  /** Les liens d'où vient l'idée. */
+  inspiredBy: string[];
+  /** Pourquoi elle marchera auprès de nos parents. */
+  whyHere: string;
+}
+
+export interface VeilleSource {
+  title: string;
+  url: string;
+}
+
+export interface VeilleReport {
+  day: string;
+  summary: string;
+  trends: VeilleTrend[];
+  breakouts: VeilleBreakout[];
+  ideas: VeilleIdea[];
+  sources: VeilleSource[];
+  by: string;
+  at: string;
+  warnings: string[];
+}
+
+/** La forme attendue du fichier JSON écrit par la tâche programmée (donnée telle quelle dans le contexte). */
+export const VEILLE_SHAPE = {
+  summary: "3 phrases simples : ce qui ressort aujourd'hui",
+  trends: [{ title: "nom court de la tendance", scope: "soccer | soccer-feminin | autre-sport | createurs", sport: "basketball… ou null", network: "instagram | tiktok | youtube | web", analysis: { hook: "le crochet des 3 premières secondes (décrit)", filming: "angle, plan, rythme", format: "format", sound: "son", cta: "appel à l'action", why: "pourquoi ça marche" }, examples: [{ url: "https://…", account: "@compte ou null", network: "tiktok", views: "nombre lu sur la page ou null", normal: "médiane du compte ou null" }] }],
+  breakouts: [{ title: "ce que montre la vidéo", url: "https://…", account: "@compte", network: "tiktok", scope: "autre-sport", sport: "gymnastique", views: "nombre ou null", normal: "nombre ou null", analysis: { hook: "", filming: "", format: "", sound: "", cta: "", why: "" } }],
+  ideas: [{ title: "titre court", concept: "le concept en 2 phrases", hook: "le crochet écrit pour nos parents (≤ 200 caractères)", filming: "comment la filmer, plan par plan, sans visage", format: "pieds-ballon | texte-ecran | titres-animes | voix-off", cta: "essai | ete | dm", inspiredBy: ["https://…"], whyHere: "pourquoi ça parlera au parent d'une fille de 8 à 14 ans des Laurentides" }],
+  sources: [{ title: "nom de la page lue", url: "https://…" }]
+};
+
+const VEILLE_FORMAT_IDS = ["pieds-ballon", "texte-ecran", "titres-animes", "voix-off"] as const;
+const VEILLE_CTA_IDS = ["essai", "ete", "dm"] as const;
+
+const txt = (v: unknown, max: number): string =>
+  typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : typeof v === "number" ? String(v) : "";
+
+export function cleanUrl(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  if (s.length > 600) return null;
+  try {
+    const u = new URL(s);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+const num = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.replace(/[\s ,]/g, "")) : NaN;
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+};
+
+/** « Fois la normale » : seulement si les vues et la normale du compte ont été lues (jamais un chiffre donné seul). */
+export const timesOf = (views: number | null, normal: number | null): number | null =>
+  views !== null && normal !== null && normal > 0 ? Math.round((views / normal) * 10) / 10 : null;
+
+const pick = <T extends string>(v: unknown, ids: readonly T[], fallback: T): T => (typeof v === "string" && (ids as readonly string[]).includes(v.trim()) ? (v.trim() as T) : fallback);
+const scopeOf = (v: unknown) => pick<VeilleScope>(v, ["soccer", "soccer-feminin", "autre-sport", "createurs"], "createurs");
+const networkOf = (v: unknown) => pick<VeilleNetwork>(v, ["instagram", "tiktok", "youtube", "web"], "web");
+
+function analysisOf(v: unknown): VeilleAnalysis {
+  const a = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return { hook: txt(a.hook, 400), filming: txt(a.filming, 400), format: txt(a.format, 200), sound: txt(a.sound, 200), cta: txt(a.cta, 200), why: txt(a.why, 500) };
+}
+
+function exampleOf(v: unknown): VeilleExample | null {
+  const e = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const url = cleanUrl(e.url);
+  if (!url) return null;
+  const views = num(e.views);
+  const normal = num(e.normal);
+  return { url, account: txt(e.account, 80) || null, network: networkOf(e.network), views, normal, times: timesOf(views, normal) };
+}
+
+/** Ce qu'une idée ne peut jamais contenir (règles de l'académie). */
+export function ideaProblems(i: { title: string; concept: string; hook: string; filming: string }): string[] {
+  const all = `${i.title} ${i.concept} ${i.hook} ${i.filming}`;
+  const out: string[] = [];
+  if (/\bgar[cç]ons?\b/i.test(all)) out.push("parle des garçons");
+  if (/\d+\s*\$|\$\s*\d+|\bprix\b/i.test(all)) out.push("parle de prix");
+  return out;
+}
+
+/** Le rapport tel qu'on le range : chaque champ nettoyé, chaque lien vérifié, aucun chiffre deviné. Les erreurs
+ *  empêchent de ranger (moins de 3 idées valables, aucune source) ; les avertissements sont gardés avec le rapport. */
+export function normalizeVeilleReport(raw: unknown, meta: { day: string; by: string; at: string }): { report: VeilleReport | null; errors: string[]; warnings: string[] } {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const arr = (v: unknown) => (Array.isArray(v) ? v : []);
+
+  const trends: VeilleTrend[] = [];
+  for (const t of arr(r.trends).slice(0, 12)) {
+    const o = (t ?? {}) as Record<string, unknown>;
+    const title = txt(o.title, 160);
+    const examples = arr(o.examples).map(exampleOf).filter((e): e is VeilleExample => !!e).slice(0, 6);
+    if (!title || !examples.length) {
+      warnings.push(`Tendance écartée (${title || "sans titre"}) : pas de lien valable.`);
+      continue;
+    }
+    trends.push({ title, scope: scopeOf(o.scope), sport: txt(o.sport, 40) || null, network: networkOf(o.network), analysis: analysisOf(o.analysis), examples });
+  }
+
+  const breakouts: VeilleBreakout[] = [];
+  for (const b of arr(r.breakouts).slice(0, 15)) {
+    const o = (b ?? {}) as Record<string, unknown>;
+    const ex = exampleOf(o);
+    if (!ex) {
+      warnings.push("Percée écartée : lien manquant ou invalide.");
+      continue;
+    }
+    breakouts.push({ ...ex, title: txt(o.title, 200) || ex.account || "Vidéo", scope: scopeOf(o.scope), sport: txt(o.sport, 40) || null, analysis: analysisOf(o.analysis) });
+  }
+
+  const ideas: VeilleIdea[] = [];
+  for (const i of arr(r.ideas)) {
+    const o = (i ?? {}) as Record<string, unknown>;
+    const idea = {
+      title: txt(o.title, 120),
+      concept: txt(o.concept, 600),
+      hook: txt(o.hook, 200),
+      filming: txt(o.filming, 800),
+      format: pick(o.format, VEILLE_FORMAT_IDS, "pieds-ballon") as FacelessFormat,
+      cta: pick(o.cta, VEILLE_CTA_IDS, "essai") as CtaId,
+      inspiredBy: arr(o.inspiredBy).map(cleanUrl).filter((u): u is string => !!u).slice(0, 4),
+      whyHere: txt(o.whyHere, 400)
+    };
+    if (!idea.title || !idea.concept || !idea.hook || !idea.filming) {
+      warnings.push(`Idée écartée (${idea.title || "sans titre"}) : il manque le concept, le crochet ou la façon de filmer.`);
+      continue;
+    }
+    const problems = ideaProblems(idea);
+    if (problems.length) {
+      warnings.push(`Idée écartée (${idea.title}) : ${problems.join(", ")}.`);
+      continue;
+    }
+    if (!idea.inspiredBy.length) warnings.push(`Idée « ${idea.title} » sans lien d'inspiration.`);
+    if (typeof o.format === "string" && !(VEILLE_FORMAT_IDS as readonly string[]).includes(o.format.trim())) warnings.push(`Idée « ${idea.title} » : format remplacé par pieds et ballon (sans visage).`);
+    ideas.push(idea);
+    if (ideas.length === VEILLE_IDEAS) break;
+  }
+  if (ideas.length < VEILLE_IDEAS) errors.push(`Il faut ${VEILLE_IDEAS} idées complètes (${ideas.length} valable${ideas.length > 1 ? "s" : ""}).`);
+
+  const seen = new Set<string>();
+  const sources: VeilleSource[] = [];
+  for (const s of arr(r.sources)) {
+    const o = (s ?? {}) as Record<string, unknown>;
+    const url = cleanUrl(o.url);
+    if (!url || seen.has(url)) continue;
+    seen.add(url);
+    sources.push({ title: txt(o.title, 160) || new URL(url).hostname, url });
+  }
+  // Les liens des tendances et des percées comptent aussi comme sources lues.
+  for (const u of [...trends.flatMap((t) => t.examples.map((e) => e.url)), ...breakouts.map((b) => b.url)])
+    if (!seen.has(u)) {
+      seen.add(u);
+      sources.push({ title: new URL(u).hostname.replace(/^www\./, ""), url: u });
+    }
+  if (!sources.length) errors.push("Aucune source : un rapport de veille cite toujours ses liens.");
+
+  const summary = txt(r.summary, 900);
+  if (!summary) warnings.push("Pas de résumé.");
+  if (errors.length) return { report: null, errors, warnings };
+  return { report: { day: meta.day, summary, trends, breakouts, ideas, sources: sources.slice(0, 40), by: meta.by, at: meta.at, warnings }, errors, warnings };
+}
+
+/** L'historique des rapports : celui du jour remplace l'ancien du même jour, on garde 30 jours, le plus récent d'abord. */
+export function keepVeilleReports(list: VeilleReport[], report: VeilleReport, keepDays = VEILLE_KEEP_DAYS): VeilleReport[] {
+  const oldest = addDaysIso(report.day, -keepDays);
+  return [report, ...list.filter((r) => r.day !== report.day)].filter((r) => r.day > oldest).sort((a, b) => b.day.localeCompare(a.day));
+}
+
+/** Le rapport à donner au Scénariste : celui du jour, sinon le plus récent des 2 derniers jours. */
+export function veilleFor(list: VeilleReport[], today: string, freshDays = VEILLE_FRESH_DAYS): VeilleReport | null {
+  const from = addDaysIso(today, -freshDays);
+  return [...list].filter((r) => r.day <= today && r.day >= from).sort((a, b) => b.day.localeCompare(a.day))[0] ?? null;
+}
+
+/** Ce que le Scénariste reçoit de la veille (court : les 3 idées et les crochets des tendances). */
+export function veilleBrief(r: VeilleReport | null) {
+  if (!r) return null;
+  return {
+    jour: r.day,
+    resume: r.summary,
+    regle: "Au moins un des 3 scripts part d'une idée de la veille : garde le concept et la façon de filmer, réécris le crochet avec nos mots (on copie l'idée, jamais la vidéo, la musique ni le texte).",
+    idees: r.ideas.map((i) => ({ title: i.title, concept: i.concept, hook: i.hook, filming: i.filming, format: i.format, cta: i.cta, inspiredBy: i.inspiredBy })),
+    tendances: r.trends.slice(0, 6).map((t) => ({ title: t.title, ou: t.sport ?? veilleScopeLabel(t.scope), crochet: t.analysis.hook, tournage: t.analysis.filming }))
+  };
+}
+
+/** Les percées mesurées à 5 fois la normale vont aussi dans la vigie (content_watch), où JP peut en faire un
+ *  concept du labo des formats. */
+export function veilleWatchRows(r: VeilleReport, min = WATCH_MIN_TIMES) {
+  return r.breakouts
+    .filter((b) => b.times !== null && b.times >= min)
+    .map((b) => ({ network: b.network, country: "int", account: b.account ?? veilleNetworkLabel(b.network), externalId: b.url, url: b.url, title: b.title, views: b.views, normal: b.normal, times: b.times!, postedAt: null, sport: b.sport ?? (b.scope === "autre-sport" ? null : "soccer"), analysis: b.analysis }));
+}
+
+/** Les idées déjà proposées les derniers jours (pour ne pas les redonner). */
+export function veilleSeen(list: VeilleReport[], today: string, days = 7): { ideas: string[]; urls: string[] } {
+  const from = addDaysIso(today, -days);
+  const recent = list.filter((r) => r.day < today && r.day >= from);
+  return { ideas: recent.flatMap((r) => r.ideas.map((i) => `${r.day} · ${i.title} : ${i.hook}`)), urls: [...new Set(recent.flatMap((r) => [...r.breakouts.map((b) => b.url), ...r.trends.flatMap((t) => t.examples.map((e) => e.url))]))] };
 }
 
 /* ── 4. Le gardien de la réserve ──────────────────────────────────────── */

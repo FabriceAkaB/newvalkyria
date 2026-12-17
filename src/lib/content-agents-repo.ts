@@ -3,6 +3,18 @@ import {
   addDaysIso,
   adBlockers,
   conceptDraft,
+  keepVeilleReports,
+  normalizeVeilleReport,
+  veilleBrief,
+  veilleFor,
+  veilleSeen,
+  veilleWatchRows,
+  VEILLE_RULES,
+  VEILLE_SETTING,
+  VEILLE_SHAPE,
+  VEILLE_SOURCES,
+  VEILLE_SPORTS,
+  type VeilleReport,
   cuesFromSegments,
   cuesFromText,
   defaultPublishAt,
@@ -318,12 +330,16 @@ export interface WatchItem {
   laboFormat: string | null;
   decidedAt: string | null;
   foundAt: string;
+  /** « vigie » (recherche officielle du lundi) ou « veille » (percée mesurée par la veille du matin). */
+  source: string;
+  sport: string | null;
+  analysis: { hook: string; filming: string; format: string; sound: string; cta: string; why: string } | null;
 }
 
 export async function listWatch(): Promise<WatchItem[]> {
   const since = new Date(Date.now() - 60 * 86_400_000).toISOString();
   const { data } = await db().from("content_watch").select("*").eq("club_id", CLUB_ID).gte("found_at", since).order("times", { ascending: false }).limit(200);
-  return ((data ?? []) as any[]).map((r) => ({ id: r.id, network: r.network, country: r.country, account: r.account, url: r.url, title: r.title, views: r.views === null ? null : Number(r.views), normal: r.normal_views === null ? null : Number(r.normal_views), times: r.times === null ? null : Number(r.times), status: r.status, concept: r.concept ?? null, laboFormat: r.labo_format ?? null, decidedAt: r.decided_at ?? null, foundAt: r.found_at }));
+  return ((data ?? []) as any[]).map((r) => ({ id: r.id, network: r.network, country: r.country, account: r.account, url: r.url, title: r.title, views: r.views === null ? null : Number(r.views), normal: r.normal_views === null ? null : Number(r.normal_views), times: r.times === null ? null : Number(r.times), status: r.status, concept: r.concept ?? null, laboFormat: r.labo_format ?? null, decidedAt: r.decided_at ?? null, foundAt: r.found_at, source: r.source ?? "vigie", sport: r.sport ?? null, analysis: r.analysis ?? null }));
 }
 
 /** Garde au plus 2 reels d'essai par jour : sur chaque jour donné, les reels d'essai du calendrier en trop
@@ -397,6 +413,79 @@ export async function retainConcept(id: string, concept: { name: string; what: s
 
 export async function dismissConcept(id: string, by: string): Promise<void> {
   await db().from("content_watch").update({ status: "ecarte", decided_by: by, decided_at: new Date().toISOString() }).eq("club_id", CLUB_ID).eq("id", id).eq("status", "propose");
+}
+
+/* ── 3 bis. La veille du matin (JP, 16 déc. 2026) ─────────────────────── */
+
+export async function getVeilleReports(): Promise<VeilleReport[]> {
+  const list = (await readJson<VeilleReport[]>(VEILLE_SETTING))?.value;
+  return Array.isArray(list) ? list : [];
+}
+
+/** Tout ce que la tâche programmée nv-agent-veille reçoit à 6 h avant de chercher (JSON) : les règles, le client
+ *  idéal, les sources, ce que le site a déjà mesuré (vigie, comptes de référence) et ce qui a déjà été proposé. */
+export async function getVeilleContext(now = new Date()) {
+  const settings = await getMachineSettings();
+  const today = torontoDay(now);
+  if (settings.paused.veille) return { jour: today, enPause: true, message: "La veille du matin est arrêtée dans l'admin : ne cherche rien aujourd'hui." };
+  const [{ consentBrief }, machine, { referenceHits }, reports, watch, refs] = await Promise.all([
+    import("@/lib/content-machine-repo"),
+    import("@/lib/content-machine"),
+    import("@/lib/social-board-core"),
+    getVeilleReports(),
+    listWatch().catch(() => [] as WatchItem[]),
+    readJson<any[]>("reseaux_references_lus")
+  ]);
+  return {
+    jour: today,
+    enPause: false,
+    consigne:
+      "Tu es la veille du matin de New Valkyria (académie de soccer pour filles, Laurentides). Cherche les tendances du contenu court d'aujourd'hui (Reels, TikTok, Shorts) : soccer, soccer féminin, autres sports (voir « sports », pour des concepts transposables au soccer) et les sources publiques qui suivent les tendances (voir « sources »). Repère les publications qui ont percé (5 fois la normale du compte quand tu peux la mesurer) et analyse pourquoi : crochet des 3 premières secondes, façon de filmer (angle, plan, rythme), format, son, appel à l'action. Puis écris 3 idées concrètes pour New Valkyria (concept, crochet, comment la filmer). Respecte « regles » à la lettre. Ne redonne pas les idées de « dejaProposees ». Écris le rapport en français du Québec, simple, sans jargon.",
+    regles: VEILLE_RULES,
+    forme: VEILLE_SHAPE,
+    clientIdeal: machine.ICP,
+    autorisationPhoto: await consentBrief(),
+    formatsSansVisage: machine.FACELESS_FORMATS,
+    appels: machine.CTAS,
+    sports: VEILLE_SPORTS,
+    sources: VEILLE_SOURCES,
+    strategie:
+      "La stratégie de contenu est en révision : New Valkyria recommence à publier le 4 janv. 2027, la marque personnelle JP Coach vers le 11 janv. 2027. L'avant-après (pieds et ballon, semaine 0 puis semaine 10) reste l'arme n° 1. Le Valkyria Lab n'est plus une rubrique de contenu.",
+    mesuresDuSite: {
+      vigie: watch.filter((w) => w.status === "propose").slice(0, 10).map((w) => ({ reseau: w.network, compte: w.account, lien: w.url, vues: w.views, normale: w.normal, fois: w.times, titre: w.title })),
+      comptesDeReference: referenceHits(refs?.value ?? [], 2, 8).map((h) => ({ compte: `@${h.username}`, lien: h.permalink, legende: h.caption?.slice(0, 200) ?? null, fois: h.times })),
+      note: "Mesures lues par les accès officiels (YouTube, Business Discovery d'Instagram) ; vides tant que les réseaux ne sont pas branchés."
+    },
+    dejaProposees: veilleSeen(reports, today)
+  };
+}
+
+/** Range le rapport écrit par la tâche programmée : historique de 30 jours (app_settings « veille_rapports »),
+ *  percées mesurées à 5 fois la normale dans la vigie, passage noté. Ne publie et n'envoie rien. */
+export async function saveVeilleReport(raw: unknown, opts: { by?: string; now?: Date } = {}): Promise<{ saved: boolean; paused?: boolean; errors: string[]; warnings: string[]; report: VeilleReport | null; watchAdded: number }> {
+  const now = opts.now ?? new Date();
+  const settings = await getMachineSettings();
+  if (settings.paused.veille) return { saved: false, paused: true, errors: [], warnings: [], report: null, watchAdded: 0 };
+  const { report, errors, warnings } = normalizeVeilleReport(raw, { day: torontoDay(now), by: opts.by ?? "Veille (tâche programmée)", at: now.toISOString() });
+  if (!report) return { saved: false, errors, warnings, report: null, watchAdded: 0 };
+  await writeJson(VEILLE_SETTING, keepVeilleReports(await getVeilleReports(), report));
+  let watchAdded = 0;
+  for (const w of veilleWatchRows(report)) {
+    const { error } = await db()
+      .from("content_watch")
+      .upsert(
+        { club_id: CLUB_ID, source: "veille", network: w.network, country: w.country, account: w.account, external_id: w.externalId, url: w.url, title: w.title, views: w.views, normal_views: w.normal, times: w.times, sport: w.sport, analysis: w.analysis, concept: conceptDraft({ ...w, normal: w.normal }) },
+        { onConflict: "club_id,network,external_id", ignoreDuplicates: true }
+      );
+    if (!error) watchAdded++;
+  }
+  await recordRun("veille", `${report.trends.length} tendance${report.trends.length > 1 ? "s" : ""}, ${report.breakouts.length} percée${report.breakouts.length > 1 ? "s" : ""} analysée${report.breakouts.length > 1 ? "s" : ""}, 3 idées, ${report.sources.length} sources.`);
+  return { saved: true, errors, warnings, report, watchAdded };
+}
+
+/** La veille donnée au Scénariste de 7 h (celle du jour, sinon la plus récente des 2 derniers jours). */
+export async function getVeilleForScenariste(now = new Date()) {
+  return veilleBrief(veilleFor(await getVeilleReports(), torontoDay(now)));
 }
 
 /* ── 4. Le gardien de la réserve ──────────────────────────────────────── */

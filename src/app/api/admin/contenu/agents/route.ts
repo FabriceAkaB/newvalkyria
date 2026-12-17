@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const id = z.string().uuid();
-const agent = z.enum(["scenariste", "publicateur", "apprentissage", "communaute", "contacts", "monteur", "multi-reseaux", "vigie", "gardien", "rapport", "recycleur", "pubs"]);
+const agent = z.enum(["scenariste", "publicateur", "apprentissage", "communaute", "contacts", "monteur", "multi-reseaux", "vigie", "veille", "gardien", "rapport", "recycleur", "pubs"]);
 const cents = z.number().int().min(0).max(10_000_000);
 const schema = z.discriminatedUnion("action", [
   // Interrupteurs : JP seulement (publier et répondre au nom de l'académie).
