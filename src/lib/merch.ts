@@ -39,7 +39,7 @@ export const MERCH_ITEMS: MerchItem[] = [
     id: "impermeable",
     name: "Imperméable New Valkyria",
     status: "En création",
-    purpose: "Le cadeau de la prochaine saison : chaque fille de l'académie reçoit son imperméable, en plus de son maillot.",
+    purpose: "Le cadeau des 30 premières inscrites de la saison 2027-2028 (comme le sac à dos de cette saison) : leur imperméable pour les journées de pluie, en plus du maillot (JP, 16 déc. 2026).",
     specs: [
       "Veste double couche imperméable (fiche du fournisseur), capuche, fermeture éclair pleine longueur, cordon de serrage au bas",
       "Tissu déperlant, séchage rapide, respirant et extensible (comme le modèle de départ)",
