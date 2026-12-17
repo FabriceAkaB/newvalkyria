@@ -33,23 +33,35 @@ export const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso.sl
 
 /* ── Le client idéal (spécifique plutôt que général) ──────────────────── */
 
+/** Avatar complet, tiré des sondages des parents (16 déc. 2026) : docs/marketing/avatar-client.md. */
 export const ICP = {
-  who: "Le parent (souvent la maman) d'une fille de 8 à 14 ans qui joue au soccer dans les Laurentides",
-  where: "Sainte-Thérèse, Blainville, Prévost, Saint-Jérôme, Terrebonne, Mirabel",
+  who: "La maman d'une fille de 9 à 12 ans qui joue déjà dans un club de ville des Laurentides (FC Boréal, Revolution…) et à qui ce club ne suffit plus",
+  where: "Prévost, Saint-Jérôme, Saint-Colomban, Saint-Hippolyte, Boisbriand, Saint-Eustache, Blainville, Sainte-Thérèse",
   pains: [
-    "elle touche peu le ballon dans son équipe de ligue (souvent mixte ou trop grosse)",
-    "elle manque de confiance, n'ose pas demander le ballon",
-    "la saison s'arrête en août : rien de sérieux l'hiver",
-    "pas de place dans l'équipe compétitive",
-    "elle risque d'arrêter le sport à l'adolescence"
+    "son progrès avec le club est trop lent : trop d'écart de niveau dans l'équipe, elle s'ennuie",
+    "elle manque de confiance : elle se débarrasse du ballon, n'ose pas en match",
+    "elle touche peu le ballon, les pratiques du club ne suffisent pas",
+    "elle a besoin de défis, d'être poussée, sinon elle plafonne",
+    "elle veut monter dans une équipe supérieure (AA, compétitif) sans savoir comment"
   ],
   desires: [
-    "voir sa fille progresser pour vrai, avec des preuves (vidéos, bulletin)",
-    "un milieu juste pour les filles, où elle se sent à sa place",
-    "des coachs qui la connaissent par son nom",
-    "qu'elle soit prête pour le AA ou le compétitif"
+    "une fille confiante qui ose : elle affronte au lieu de se débarrasser du ballon, elle lève la tête",
+    "voir le progrès pour vrai, avec des preuves (vidéos, bulletin, commentaires)",
+    "un milieu sérieux, juste pour les filles, « structuré et sans niaisage », avec des filles de son niveau",
+    "qu'elle adore ça et reprenne goût de pratiquer à la maison",
+    "des coachs qui la connaissent et veulent la faire progresser"
   ],
-  words: ["ta fille", "ton gars ? non : ta fille", "dans les Laurentides", "8 à 14 ans", "l'hiver", "confiance"]
+  objections: [
+    "c'est loin, le trafic sur la 15 (répondre : Prévost et Saint-Jérôme)",
+    "on a déjà les pratiques du club (répondre : en plus du club, une séance par semaine possible)",
+    "l'heure est tard pour son âge",
+    "le groupe est gros, le niveau est mêlé (répondre : groupes par niveau, un ballon par fille)",
+    "c'est un peu cher (répondre : la preuve en vidéo)"
+  ],
+  words: [
+    "ta fille", "confiance", "elle ose", "se débarrasse du ballon", "son club ne suffit plus", "des défis",
+    "un ballon dans les pieds tout le temps", "structuré et sans niaisage", "juste pour les filles", "dans les Laurentides"
+  ]
 } as const;
 
 /* ── Les formats sans visage d'abord ──────────────────────────────────── */
