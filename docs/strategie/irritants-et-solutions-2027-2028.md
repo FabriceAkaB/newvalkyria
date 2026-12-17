@@ -56,7 +56,17 @@ Idées :
 Ce que disent les parents : les filles adorent les matchs ; d'abord jouer localement, avant les tournois à
 l'extérieur.
 
-Idées :
+**Solution de JP (16 déc. 2026), envisagée : des matchs de futsal, organisés par nous.**
+
+| | |
+|---|---|
+| Principe | Être autonomes pour les matchs de l'intermédiaire : on organise nous-mêmes des matchs de **futsal** dans nos gymnases, au lieu d'attendre des plages de soccer et des adversaires de clubs. |
+| Préparation | Former les filles de l'intermédiaire aux règles et au jeu du futsal (ballon, 5 contre 5, rentrées au pied, 4 secondes, fautes cumulées) dans quelques pratiques avant le premier match. |
+| Adversaires | D'autres filles de niveau intermédiaire, venues d'autres villes : nos propres groupes de villes différentes (Prévost, Blainville, Sainte-Thérèse) d'abord, puis des clubs du carnet de Christine. |
+| Pourquoi ça marche | On ne dépend ni des terrains extérieurs ni du calendrier des clubs ; on a déjà les gymnases avec des buts de futsal (Voltige, Chambéry, Falaises) ; c'est aussi une vitrine pour la clinique et les tunnels d'acquisition. |
+| À vérifier | Les heures de gymnase pour les matchs ; un arbitre (module Arbitres) ; une plage « match de futsal » vendable aux clubs dans Vente de matchs ; l'assurance pour des joueuses d'autres clubs. |
+
+Autres idées :
 - Garder des plages de match pour l'intermédiaire chaque mois, avec un club de ville du même niveau (carnet de
   Christine dans Vente de matchs).
 - Matchs à l'interne entre groupes de même niveau (déjà possible : « Joué à l'interne »).
