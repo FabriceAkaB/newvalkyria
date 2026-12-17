@@ -90,8 +90,12 @@ pour voir les pieds et le ballon, pas pour un plan de pub ; pour la pub, le chem
 - **La bande passante** reste faible : les familles ne voient que les vidéos d'étape, et l'interne regarde peu.
 - Calcul dans le code : `seasonStorage` de `src/lib/clip-cutter.ts` (testé).
 
-**À décider par JP (rien n'est effacé tout seul aujourd'hui) :** garder les extraits internes 2 saisons, puis les
-effacer ; garder les vidéos d'étape tant que la fille est à l'académie, plus un an.
+**Décidé par JP le 16 déc. 2026 :** on garde les extraits internes **2 saisons**, et les vidéos d'étape tant que la fille
+est à l'académie, plus un an. Rien n'est encore effacé tout seul. Les meilleurs extraits servent aussi au marketing :
+avant-après impressionnants, pubs, crochets variés.
+**Règle pour le marketing (Loi 25) :** un extrait ne sort de l'interne que **sans visage** (pieds et ballon, comme le
+studio avant-après), ou pour une fille dont `players.image_consent` est vrai. Il passe toujours par la file des reels
+d'essai, avec la case d'autorisation cochée par JP.
 
 ## 4. Le flux, du terrain à la fiche
 
