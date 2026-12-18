@@ -187,6 +187,14 @@ export async function sendDueEmails(now = new Date()): Promise<{ sent: number; f
         continue;
       }
     }
+    // Rappel de paiement d'une place de tournoi (« tournoi-paiement:<réponse> ») : annulé si la place n'est plus offerte (payée, retirée).
+    if (String(e.ref ?? "").startsWith("tournoi-paiement:")) {
+      const { data: tr } = await db().from("tournament_responses").select("offer_status").eq("id", String(e.ref).split(":")[1]).maybeSingle();
+      if ((tr as { offer_status?: string } | null)?.offer_status !== "offerte") {
+        await db().from("scheduled_emails").update({ status: "annule" }).eq("id", e.id).eq("status", "en_attente");
+        continue;
+      }
+    }
     // Promotion d'un programme à dates fixes (« programme-promo:<slug>:<courriel>:<n> », JP 17 déc. 2026) : annulée si
     // la famille s'y est inscrite (ou mise en liste d'attente) entre-temps, ou si le programme est plein.
     if (String(e.ref ?? "").startsWith("programme-promo:")) {
