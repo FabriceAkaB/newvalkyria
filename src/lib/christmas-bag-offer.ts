@@ -8,13 +8,11 @@ export const CHRISTMAS_BAG_OFFER_KEY = "sac-noel" as const;
 /** Libellé posé sur l'article de commande : c'est lui qui sert à compter les sacs vendus au prix de Noël. */
 export const CHRISTMAS_BAG_LABEL = "Prix de Noël";
 
-/** Dimanche 13 déc. 2026, 23 h 59 59 à Montréal (UTC-5). */
-export const CHRISTMAS_BAG_ENDS_AT = new Date("2026-12-14T04:59:59Z");
+/** Dernière chance (JP, 17 déc. 2026) : les 4 sacs qui restent des 10 à 45 $, jusqu'au jeudi 17 déc. 2026, 23 h 59 59
+ *  à Montréal (UTC-5), livrés le lendemain. La 1re ronde finissait le dimanche 13 déc. avec un palier à 55 $, retiré. */
+export const CHRISTMAS_BAG_ENDS_AT = new Date("2026-12-18T04:59:59Z");
 
-export const CHRISTMAS_BAG_TIERS = [
-  { size: 10, priceCents: 4500 },
-  { size: 10, priceCents: 5500 }
-] as const;
+export const CHRISTMAS_BAG_TIERS = [{ size: 10, priceCents: 4500 }] as const;
 
 export const CHRISTMAS_BAG_MAX_QUANTITY = 3;
 
@@ -64,7 +62,7 @@ export function christmasBagStatus(alreadyReserved: number, regularPriceCents: n
     }
   }
   return {
-    open: isChristmasBagOfferOpen(now),
+    open: isChristmasBagOfferOpen(now) && alreadyReserved < total,
     currentPriceCents: christmasBagUnitPrices(alreadyReserved, 1, regularPriceCents)[0],
     leftAtCurrentPrice,
     leftAtChristmasPrice: Math.max(0, total - alreadyReserved),

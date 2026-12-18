@@ -7,6 +7,7 @@ import {
   CHRISTMAS_BAG_HOLD_MINUTES,
   CHRISTMAS_BAG_LABEL,
   CHRISTMAS_BAG_MAX_QUANTITY,
+  CHRISTMAS_BAG_TIERS,
   christmasBagUnitPrices,
   isChristmasBagOfferOpen
 } from "@/lib/christmas-bag-offer";
@@ -100,6 +101,9 @@ export async function POST(request: Request) {
       }
       if (only.quantity > CHRISTMAS_BAG_MAX_QUANTITY) return jsonError(`${CHRISTMAS_BAG_MAX_QUANTITY} sacs au maximum par commande.`, 422);
       const reserved = await countOfferItemsReserved(CHRISTMAS_BAG_LABEL, CHRISTMAS_BAG_HOLD_MINUTES + 5);
+      const left = CHRISTMAS_BAG_TIERS.reduce((sum, t) => sum + t.size, 0) - reserved;
+      if (left <= 0) return jsonError("Les derniers sacs à 45 $ sont tous partis. Merci !", 409);
+      if (only.quantity > left) return jsonError(`Il reste seulement ${left} sac${left > 1 ? "s" : ""} à 45 $.`, 409);
       const prices = christmasBagUnitPrices(reserved, only.quantity, bag.price_cents);
       const byPrice = new Map<number, number>();
       for (const price of prices) byPrice.set(price, (byPrice.get(price) ?? 0) + 1);

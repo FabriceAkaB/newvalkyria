@@ -8,12 +8,12 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Le sac à dos New Valkyria à prix de Noël",
-  description: "Offre réservée aux familles New Valkyria : le sac à dos officiel à prix de Noël, jusqu'au dimanche 13 décembre.",
+  description: "Offre réservée aux familles New Valkyria : le sac à dos officiel à prix de Noël, dernière chance, livré chez vous.",
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   alternates: { canonical: "/prive/sac-noel" },
   openGraph: {
     title: "Le sac à dos New Valkyria à prix de Noël",
-    description: "Seulement 20 sacs au prix de Noël, jusqu'au dimanche 13 décembre.",
+    description: "Seulement 20 sacs au prix de Noël, dernière chance, livré chez vous.",
     url: "/prive/sac-noel",
     type: "website",
     locale: "fr_CA",

@@ -85,7 +85,7 @@ export function ChristmasBagOffer({
             <h1 className="font-display" style={{ fontSize: "1.9rem", lineHeight: 1.15, margin: "0.4rem 0", color: "#fff" }}>
               Le sac à dos officiel à prix de Noël
             </h1>
-            <p style={{ color: "rgba(255,255,255,0.75)", margin: 0 }}>Seulement 20 sacs au prix de Noël, jusqu&apos;au dimanche 13 décembre.</p>
+            <p style={{ color: "rgba(255,255,255,0.75)", margin: 0 }}>Dernière chance : les derniers sacs à 45 $, jusqu&apos;à ce soir 23 h 59. Livré chez vous demain, en journée ou en soirée.</p>
           </div>
 
           {cancelled && available && (
@@ -109,15 +109,11 @@ export function ChristmasBagOffer({
                   const current = !done && reserved >= start;
                   return (
                     <div key={i} className="nv27-pay-row" style={{ opacity: done ? 0.45 : 1, fontWeight: current ? 700 : 400 }}>
-                      <span style={{ textDecoration: done ? "line-through" : "none" }}>{i === 0 ? "Les 10 premiers sacs" : "Les 10 suivants"}</span>
+                      <span style={{ textDecoration: done ? "line-through" : "none" }}>Les derniers sacs</span>
                       <span>{money(tier.priceCents)}</span>
                     </div>
                   );
                 })}
-                <div className="nv27-pay-row" style={{ fontWeight: status.leftAtChristmasPrice === 0 ? 700 : 400 }}>
-                  <span>Ensuite, prix régulier</span>
-                  <span>{money(status.regularPriceCents)}</span>
-                </div>
                 {status.leftAtCurrentPrice > 0 && (
                   <p style={{ margin: "0.4rem 0 0", color: "#f5c96b", fontWeight: 600 }}>
                     Il reste {status.leftAtCurrentPrice} sac{status.leftAtCurrentPrice > 1 ? "s" : ""} à {money(status.currentPriceCents)}.
@@ -126,8 +122,8 @@ export function ChristmasBagOffer({
               </div>
 
               <p style={{ color: "rgba(255,255,255,0.8)", margin: 0 }}>
-                🎁 C&apos;est un cadeau surprise ? Après le paiement, vous choisissez la pratique où récupérer le sac et vous cochez « C&apos;est un
-                cadeau » : l&apos;éducateur vous le remet discrètement, pas devant votre enfant.
+                Livré chez vous demain, en journée ou en soirée : après le paiement, ouvrez le lien reçu par courriel, choisissez « Me le livrer à
+                la maison » et entrez votre adresse. C&apos;est un cadeau surprise ? Cochez « C&apos;est un cadeau » : on le remet discrètement au parent.
               </p>
 
               <div className="nv27-form-fields" style={{ display: "grid", gap: "0.75rem" }}>
