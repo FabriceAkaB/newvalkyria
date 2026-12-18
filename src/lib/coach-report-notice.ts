@@ -41,7 +41,7 @@ export function reportDoneEmail(firstName: string, day: string): { subject: stri
 export async function reportDayStatus(coachId: string, day: string): Promise<{ due: boolean; earned: boolean }> {
   const { data } = await db()
     .from("coach_assignments")
-    .select("id, status, paid, activity:coach_activities!inner(id, activity_date, start_time, category, activity_type, organization, title)")
+    .select("id, status, paid, report_confirmed_at, activity:coach_activities!inner(id, activity_date, start_time, end_time, category, activity_type, organization, title)")
     .eq("coach_id", coachId)
     .eq("activity.activity_date", day);
   const rows = ((data ?? []) as any[]).filter((r) => r.activity);
@@ -54,7 +54,7 @@ export async function reportDayStatus(coachId: string, day: string): Promise<{ d
       coachId,
       date: day,
       start: String(r.activity.start_time).slice(0, 5),
-      ...reportHour({ activityDate: day, status: r.status, role: coach?.role, coachId, report: reports.get(r.activity.id) ?? null })
+      ...reportHour({ activityDate: day, status: r.status, role: coach?.role, coachId, report: reports.get(r.activity.id) ?? null, endTime: String(r.activity.end_time ?? ""), confirmedAt: r.report_confirmed_at ?? new Date().toISOString() })
     }))
   );
   const due = [...daily.values()].find((d) => d.due);

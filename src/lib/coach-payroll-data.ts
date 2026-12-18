@@ -1,5 +1,6 @@
 import { computeAssignment } from "@/lib/coach-payroll";
 import { getActivityReports } from "@/lib/coach-portal-repo";
+import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { activityEndMs, dailyReportHours, hasReportHour, payHold, REPORT_HOUR, REPORT_RULE_START, reportHour, reportMissing, type PayHold } from "@/lib/coach-report";
 import { getAllAssignments, getAllCoachTypeRates, getCoaches, type AssignmentStatus, type CoachActivity, type CoachStatus } from "@/lib/coaches-repo";
 import { formatCAD } from "@/lib/season-2027";
@@ -39,6 +40,10 @@ export interface PayrollRow {
   /** Heure de rapport des coachs (depuis le 19 nov. 2026) : due, gagnée (rapport fini), montant. */
   reportHourDue: boolean;
   reportHourEarned: boolean;
+  /** Limite pour finir les rapports du jour (péremption, JP 18 déc. 2026) ; null = pas de limite. */
+  reportHourDeadlineMs?: number | null;
+  /** L'heure de rapport a disparu : rapports pas finis avant la limite. */
+  reportHourExpired?: boolean;
   reportHourCents: number;
   reminderSentAt: string | null;
   coachHasEmail: boolean;
@@ -114,13 +119,16 @@ export async function getPayrollRows(): Promise<PayrollRow[]> {
   const typeRateMap = new Map(typeRates.map((r) => [`${r.coach_id}:${r.activity_type}`, r.hourly_rate_cents]));
   const activities = new Map(assignments.map((a) => [a.activity_id, a.activity]));
   const reports = await getActivityReports([...activities.values()]).catch(() => new Map());
+  const { data: adminSetting }: { data: any } = await (getSupabaseAdminClient() as any).from("app_settings").select("value").eq("key", "coach_admin_id").maybeSingle();
+  const adminCoachId = adminSetting?.value ? String(adminSetting.value).replace(/"/g, "") : null;
 
   // Heure de rapport des coachs : une seule par jour (JP, 18 nov. 2026), portée par la dernière pratique de la journée.
   const daily = dailyReportHours(
     assignments.map((a) => {
       const granted = Boolean(a.report_hour_granted_at) && a.status === "present";
       // Une séance déjà payée garde son heure de rapport (JP, 27 nov. 2026 : sinon le total versé paraissait plus bas).
-      const r = granted ? { due: true, earned: true } : reportHour({ activityDate: String(a.activity.activity_date).slice(0, 10), status: a.status, role: a.coach.role, coachId: a.coach_id, report: reports.get(a.activity_id) ?? null });
+      // Date de péremption (JP, 18 déc. 2026) ; pas pour JP lui-même (son rapport fait depuis l'admin n'est jamais horodaté).
+      const r = granted ? { due: true, earned: true } : reportHour({ activityDate: String(a.activity.activity_date).slice(0, 10), status: a.status, role: a.coach.role, coachId: a.coach_id, report: reports.get(a.activity_id) ?? null, endTime: a.coach_id === adminCoachId ? null : String(a.activity.end_time ?? ""), confirmedAt: (a as { report_confirmed_at?: string | null }).report_confirmed_at ?? null });
       return { key: a.id, coachId: a.coach_id, date: String(a.activity.activity_date).slice(0, 10), start: String(a.activity.start_time).slice(0, 5), ...r };
     })
   );
@@ -164,6 +172,8 @@ export async function getPayrollRows(): Promise<PayrollRow[]> {
       fieldPayCents: computed.payCents,
       reportHourDue: rh.due,
       reportHourEarned: rh.earned,
+      reportHourDeadlineMs: rh.deadlineMs ?? null,
+      reportHourExpired: Boolean(rh.expired),
       reportHourCents: rh.due ? rhCents : 0,
       paid: a.paid,
       confirmed: a.confirmed,

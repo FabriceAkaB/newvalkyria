@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activityEndMs, checkNote, computeReport, countWords, debriefPoints, feedbackByWeek, isDebriefComplete, isQuickEvaluationComplete, missingForEvaluation, noteSimilarity, dailyReportHours, payHold, reportHour, reportMissing } from "@/lib/coach-report";
+import { REPORT_EXPIRY_HOURS, activityEndMs, checkNote, computeReport, countWords, debriefPoints, feedbackByWeek, isDebriefComplete, isQuickEvaluationComplete, missingForEvaluation, noteSimilarity, dailyReportHours, payHold, reportHour, reportMissing } from "@/lib/coach-report";
 
 const fullRatings = { "Ball mastery": 4, Prestation: 3, Attitude: 5 };
 
@@ -272,5 +272,33 @@ describe("ce qui manque à une évaluation", () => {
   it("brouillon vide ou abîmé, note hors échelle", () => {
     expect(missingForEvaluation({}, ["Weave"]).labels).toEqual(["Ball mastery", "Prestation", "Attitude", "Weave", "25 mots"]);
     expect(missingForEvaluation({ ratings: { "Ball mastery": 3, Prestation: 4, Attitude: 9 }, note }).labels).toEqual(["Attitude"]);
+  });
+});
+
+describe("date de péremption du rapport (JP, 18 déc. 2026)", () => {
+  const report = { required: true, complete: true, strict: true, debriefDone: ["c1"] };
+  const base = { activityDate: "2027-01-04", status: "present", role: "Entraîneur principal", coachId: "c1", endTime: "19:25" };
+  const end = activityEndMs("2027-01-04", "19:25");
+  it("fini dans les 72 h : l'heure compte", () => {
+    expect(reportHour({ ...base, report, confirmedAt: new Date(end + 3_600_000).toISOString(), nowMs: end + 10 * 86_400_000 })).toMatchObject({ due: true, earned: true });
+  });
+  it("pas fini à 72 h : l'heure disparaît", () => {
+    expect(reportHour({ ...base, report: { ...report, complete: false }, nowMs: end + 73 * 3_600_000 })).toMatchObject({ due: false, expired: true });
+    expect(reportHour({ ...base, report, confirmedAt: new Date(end + 80 * 3_600_000).toISOString(), nowMs: end + 90 * 3_600_000 })).toMatchObject({ due: false, expired: true });
+  });
+  it("avant la limite : retenue avec la limite", () => {
+    const r = reportHour({ ...base, report: { ...report, complete: false }, nowMs: end + 3_600_000 });
+    expect(r).toMatchObject({ due: true, earned: false });
+    expect(r.deadlineMs).toBe(end + REPORT_EXPIRY_HOURS * 3_600_000);
+  });
+  it("une pratique du jour périmée : l'heure du jour disparaît", () => {
+    const m = dailyReportHours([
+      { key: "a", coachId: "c1", date: "2027-01-04", start: "18:00", due: false, earned: false, expired: true },
+      { key: "b", coachId: "c1", date: "2027-01-04", start: "19:30", due: true, earned: true }
+    ]);
+    expect(m.get("b")).toMatchObject({ due: false, expired: true });
+  });
+  it("pratiques d'avant le 18 déc. : pas de limite", () => {
+    expect(reportHour({ ...base, activityDate: "2026-12-10", report: { ...report, complete: false }, nowMs: Date.parse("2027-02-01") })).toEqual({ due: true, earned: false });
   });
 });

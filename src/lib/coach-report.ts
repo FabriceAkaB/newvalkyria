@@ -334,33 +334,73 @@ export function payHold(input: {
 
 /** L'heure de rapport d'un coach pour une pratique : due (il y a droit) et gagnée (rapport fini et son retour 2 + 2 ;
  *  du 8 au 18 nov. 2026, gagnée d'office). Une seule par jour : voir `dailyReportHours`. */
+/** Date de péremption du rapport (JP, 18 déc. 2026) : pour les pratiques à partir du 18 déc., un rapport pas fini
+ *  dans les 72 h qui suivent la fin de la pratique fait disparaître l'heure de rapport du jour (elle ne reste pas
+ *  « retenue »). Le rapport fini compte à l'heure de `coach_assignments.report_confirmed_at`. JP peut toujours
+ *  l'accorder à la main (`report_hour_granted_at`). */
+export const REPORT_EXPIRY_FROM = "2026-12-18";
+export const REPORT_EXPIRY_HOURS = 72;
+
+/** Limite pour finir le rapport d'une pratique (ms), ou null si la règle ne s'applique pas (pratique d'avant). */
+export function reportDeadlineMs(activityDate: string, endTime: string | null | undefined): number | null {
+  if (activityDate < REPORT_EXPIRY_FROM || !endTime) return null;
+  return activityEndMs(activityDate, String(endTime).slice(0, 5)) + REPORT_EXPIRY_HOURS * 3_600_000;
+}
+
+/** La limite en mots, heure de Montréal (« lundi 21 déc., 21 h 05 »). */
+export function deadlineLabel(ms: number): string {
+  const d = new Date(ms);
+  const day = d.toLocaleDateString("fr-CA", { timeZone: "America/Toronto", weekday: "long", day: "numeric", month: "short" });
+  const [h, m] = d.toLocaleTimeString("en-GB", { timeZone: "America/Toronto", hour: "2-digit", minute: "2-digit" }).split(":");
+  return `${day}, ${parseInt(h, 10)} h ${m}`;
+}
+
 export function reportHour(input: {
   activityDate: string;
   status: string;
   role: string | null | undefined;
   coachId: string;
   report: (Pick<ReportStatus, "required" | "complete"> & Partial<Pick<ReportStatus, "strict" | "debriefDone">>) | null;
-}): { due: boolean; earned: boolean } {
+  /** Fin de la pratique (« 19:25 ») et moment où le rapport a été fini : pour la date de péremption. */
+  endTime?: string | null;
+  confirmedAt?: string | null;
+  nowMs?: number;
+}): { due: boolean; earned: boolean; expired?: boolean; deadlineMs?: number | null } {
   const due = input.activityDate >= REPORT_GRACE_FROM && input.status === "present" && hasReportHour(input.role) && Boolean(input.report?.required);
   if (!due) return { due: false, earned: false };
   if (input.activityDate < REPORT_RULE_V2_START) return { due: true, earned: true };
-  return { due: true, earned: Boolean(input.report?.complete) && (input.report?.debriefDone ?? []).includes(input.coachId) };
+  const earned = Boolean(input.report?.complete) && (input.report?.debriefDone ?? []).includes(input.coachId);
+  const deadlineMs = reportDeadlineMs(input.activityDate, input.endTime);
+  if (deadlineMs != null) {
+    const doneAt = input.confirmedAt ? Date.parse(input.confirmedAt) : null;
+    const doneInTime = doneAt != null && doneAt <= deadlineMs;
+    const now = input.nowMs ?? Date.now();
+    if (now > deadlineMs && !doneInTime) return { due: false, earned: false, expired: true, deadlineMs };
+  }
+  return deadlineMs != null ? { due: true, earned, deadlineMs } : { due: true, earned };
 }
 
 /** Une heure de rapport par coach et par jour : portée par sa dernière pratique de la journée, gagnée quand le rapport
  *  de chaque pratique de ce jour-là est fini. Les autres pratiques du jour n'ont pas d'heure de rapport. */
-export function dailyReportHours<T extends { key: string; coachId: string; date: string; start: string; due: boolean; earned: boolean }>(items: T[]): Map<string, { due: boolean; earned: boolean }> {
-  const out = new Map<string, { due: boolean; earned: boolean }>();
+export function dailyReportHours<T extends { key: string; coachId: string; date: string; start: string; due: boolean; earned: boolean; expired?: boolean; deadlineMs?: number | null }>(items: T[]): Map<string, { due: boolean; earned: boolean; expired?: boolean; deadlineMs?: number | null }> {
+  const out = new Map<string, { due: boolean; earned: boolean; expired?: boolean; deadlineMs?: number | null }>();
   const days = new Map<string, T[]>();
   for (const it of items) {
     out.set(it.key, { due: false, earned: false });
-    if (!it.due) continue;
+    if (!it.due && !it.expired) continue;
     const k = `${it.coachId}|${it.date}`;
     days.set(k, [...(days.get(k) ?? []), it]);
   }
   for (const list of days.values()) {
     const last = [...list].sort((a, b) => a.start.localeCompare(b.start)).at(-1)!;
-    out.set(last.key, { due: true, earned: list.every((x) => x.earned) });
+    // Un rapport du jour périmé = l'heure de rapport du jour disparaît (JP, 18 déc. 2026).
+    if (list.some((x) => x.expired)) {
+      out.set(last.key, { due: false, earned: false, expired: true });
+      continue;
+    }
+    const deadlines = list.map((x) => x.deadlineMs).filter((x): x is number => typeof x === "number");
+    const earned = list.every((x) => x.earned);
+    out.set(last.key, deadlines.length ? { due: true, earned, deadlineMs: Math.min(...deadlines) } : { due: true, earned });
   }
   return out;
 }

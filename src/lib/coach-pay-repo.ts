@@ -3,7 +3,7 @@ import { parseDeductions, summarizePay, type PayLine, type PaySummary } from "@/
 import { countsInPay, payBank, type PayBank } from "@/lib/coach-pay-core";
 import { computeAssignment } from "@/lib/coach-payroll";
 import { getPayrollRows, type PayrollRow } from "@/lib/coach-payroll-data";
-import { hasReportHour, isBoysActivity, PAY_HOLD_LABEL, REPORT_HOUR, REPORT_REQUIRED_TYPES, REPORT_RULE_V2_START } from "@/lib/coach-report";
+import { deadlineLabel, hasReportHour, isBoysActivity, PAY_HOLD_LABEL, REPORT_HOUR, REPORT_REQUIRED_TYPES, REPORT_RULE_V2_START } from "@/lib/coach-report";
 import { getAllAssignments, getAllCoachTypeRates, type Coach, type CoachActivity, type CoachAssignment } from "@/lib/coaches-repo";
 import { nextPayPeriod, payDateForLine, payPeriodOf, type PayPeriod } from "@/lib/pay-periods";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -12,6 +12,9 @@ import { getSupabaseAdminClient } from "@/lib/supabase-admin";
  *  qui est prévu (assigné, pas encore fait). Les séances où il n'était pas là (absent, annulé) sont enlevées. */
 export function buildPayLines(coachId: string, today: string, rows: PayrollRow[], all: (CoachAssignment & { coach: Coach; activity: CoachActivity })[], rate: Map<string, number>): PayLine[] {
   const lines: PayLine[] = [];
+  // Ce qui manque dans toutes les pratiques du jour (l'heure de rapport est portée par la dernière : sans ça, un oubli
+  // dans la première pratique affichait « Rapport pas fini » sans dire quoi ; Maéva, 3 déc. 2026).
+  const dayMissing = (r: PayrollRow) => [...new Set(rows.filter((x) => x.coachId === coachId && String(x.activityDate).slice(0, 10) === String(r.activityDate).slice(0, 10)).flatMap((x) => x.missingDetail))];
   for (const r of rows) {
     if (r.coachId !== coachId || !countsInPay(r)) continue;
     const base = { activityId: r.activityId, date: String(r.activityDate).slice(0, 10), start: r.activityStart, end: r.activityEnd, label: r.activityLabel, paid: r.paid };
@@ -33,7 +36,7 @@ export function buildPayLines(coachId: string, today: string, rows: PayrollRow[]
         cents: r.reportHourCents,
         state: earned ? "compte" : "retenu",
         earnedAt: earned ? r.reportDoneAt : null,
-        why: earned ? null : r.hold ? PAY_HOLD_LABEL[r.hold] : r.missingDetail.length ? `Rapport pas fini : ${r.missingDetail.join(", ")}` : "Rapport pas fini"
+        why: earned ? null : `${r.hold ? PAY_HOLD_LABEL[r.hold] : dayMissing(r).length ? `Rapport pas fini : ${dayMissing(r).join(", ")}` : "Rapport pas fini"}${r.reportHourDeadlineMs && !r.hold ? ` · à finir avant ${deadlineLabel(r.reportHourDeadlineMs)}, sinon l'heure disparaît` : ""}`
       });
     }
   }
