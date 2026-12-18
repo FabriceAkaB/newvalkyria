@@ -237,11 +237,19 @@ export async function countActiveForTeam(key: string, email: string): Promise<nu
   await expireStale();
   const { data, error } = await db()
     .from("match_slot_bookings")
-    .select("id, org_key, contact_email")
+    .select("id, slot_id, org_key, contact_email")
     .in("status", ["pending", "paid"])
     .or(`org_key.eq.${key},contact_email.ilike.${email.trim()}`);
   if (error) throw new Error(error.message);
-  return (data ?? []).length;
+  // Seuls les matchs à venir comptent : un club qui a déjà joué chez nous peut réserver ses prochains
+  // (déc. 2026 : Atlhetic club Montréal bloqué par ses 2 matchs de novembre).
+  const slotIds = Array.from(new Set((data ?? []).map((b: any) => b.slot_id).filter(Boolean)));
+  if (slotIds.length === 0) return 0;
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: upcoming, error: e2 } = await db().from("match_slots").select("id").in("id", slotIds).gte("slot_date", today);
+  if (e2) throw new Error(e2.message);
+  const live = new Set((upcoming ?? []).map((s: any) => s.id));
+  return (data ?? []).filter((b: any) => live.has(b.slot_id)).length;
 }
 
 export class MatchConflictError extends Error {}
