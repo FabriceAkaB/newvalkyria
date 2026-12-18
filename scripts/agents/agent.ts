@@ -7,6 +7,7 @@
  *                                                                                    réécrits par Claude, sinon sans IA)
  *   npx tsx --conditions=react-server scripts/agents/agent.ts apprentissage      → lit les réseaux et tire la leçon
  *   npx tsx --conditions=react-server scripts/agents/agent.ts contacts            → les 10 contacts du jour
+ *   npx tsx --conditions=react-server scripts/agents/agent.ts avatar              → recalcule l'avatar vivant et affiche ses chiffres (Markdown)
  *   npx tsx --conditions=react-server scripts/agents/agent.ts veille-contexte     → contexte de la veille du matin (JSON)
  *   npx tsx --conditions=react-server scripts/agents/agent.ts veille f.json       → range le rapport de veille du jour
  *   npx tsx --conditions=react-server scripts/agents/agent.ts brief <tâche>        → le brief complet de l'agent (JSON) :
@@ -112,7 +113,7 @@ async function main() {
     const ctx = await m.getScriptContext();
     const out = {
       consigne:
-        "Écris exactement 3 scripts de reels d'essai (JSON : tableau de 3 objets). Chaque idée de référence (5 fois la normale d'abord) est réécrite pour le client idéal, spécifique plutôt que général. Accroche = le texte du crochet C0xx donné (garde son hookId), retouché au besoin. Corps = la pratique du jour (thème, exercices), seconde par seconde, 30 s. Appel = un seul geste (cta : essai, ete ou dm). Toujours sans visage reconnaissable (format : pieds-ballon, texte-ecran, titres-animes, voix-off) : lis « autorisationPhoto », c'est une règle de la Loi 25, pas une préférence. Jamais les garçons, jamais de prix, jamais de chiffre inventé, jamais de nom d'enfant. Français du Québec, tutoiement du parent. Si « veilleDuJour » existe, au moins un des 3 scripts part d'une de ses 3 idées (concept et façon de filmer gardés, crochet réécrit avec nos mots ; dans « angle », nomme l'idée de la veille et son lien).",
+        "Écris exactement 3 scripts de reels d'essai (JSON : tableau de 3 objets). Chaque idée de référence (5 fois la normale d'abord) est réécrite pour le client idéal, spécifique plutôt que général. Accroche = le texte du crochet C0xx donné (garde son hookId), retouché au besoin. Corps = la pratique du jour (thème, exercices), seconde par seconde, 30 s. Appel = un seul geste (cta : essai, ete ou dm). Toujours sans visage reconnaissable (format : pieds-ballon, texte-ecran, titres-animes, voix-off) : lis « autorisationPhoto », c'est une règle de la Loi 25, pas une préférence. Jamais les garçons, jamais de prix, jamais de chiffre inventé, jamais de nom d'enfant. Français du Québec, tutoiement du parent. Si « veilleDuJour » existe, au moins un des 3 scripts part d'une de ses 3 idées (concept et façon de filmer gardés, crochet réécrit avec nos mots ; dans « angle », nomme l'idée de la veille et son lien). Chaque script vise UNE douleur ou UN désir de « clientIdeal » (l'avatar vivant, tiré des sondages, avis et courriels des parents) : « angle » commence par « Vise : <nom du thème> » (par exemple « Vise : La confiance »), et l'accroche ou le corps reprend un des « motsDesParents » de ce thème, sans nom ni détail qui ferait reconnaître une famille.",
       champs: { title: "court", hook: "≤ 200 caractères", hookId: "C0xx", body: "lignes « 0 à 3 s : … »", cta: "essai | ete | dm", format: "pieds-ballon | texte-ecran | titres-animes | voix-off", shots: "liste des plans", angle: "d'où vient l'idée et comment elle est réécrite", caption: "≤ 2 200 caractères, finit par l'appel et 5 mots-clics" },
       autorisationPhoto: await m.consentBrief(),
       // L'avant-après, arme n°1 (JP, 10 déc. 2026) : une fois par semaine au moins, un des 3 scripts annonce ou
@@ -126,7 +127,7 @@ async function main() {
       })(),
       // La veille du matin (6 h, nv-agent-veille) : tendances et 3 idées du jour (JP, 16 déc. 2026).
       veilleDuJour: await (await import("../../src/lib/content-agents-repo")).getVeilleForScenariste().catch(() => null),
-      clientIdeal: core.ICP,
+      clientIdeal: await (await import("../../src/lib/avatar-repo")).getAvatarBrief().catch(() => core.ICP),
       appels: core.CTAS,
       formats: core.FACELESS_FORMATS,
       ...ctx,
@@ -160,6 +161,14 @@ async function main() {
     await pass("nv-agent-contacts-du-jour", "debut", true, `${s.items.length} familles choisies.`);
     return;
   }
+  if (cmd === "avatar") {
+    // L'avatar vivant : recalculé, puis la section « chiffres vivants » du récit (docs/marketing/avatar-client.md).
+    const repo = await import("../../src/lib/avatar-repo");
+    const { avatarMarkdown } = await import("../../src/lib/avatar-core");
+    const stored = await repo.refreshAvatar();
+    console.log(avatarMarkdown(stored.avatar));
+    return;
+  }
   if (cmd === "veille-contexte") {
     const agents = await import("../../src/lib/content-agents-repo");
     // La vigie (YouTube officiel, comptes Instagram par Business Discovery) se relit chaque matin avec la veille.
@@ -186,7 +195,7 @@ async function main() {
     console.log("https://www.newvalkyria.com/admin/contenu/agents/vigie#veille");
     return;
   }
-  console.error("Commande inconnue : brief <tâche> | contexte | scenariste [f.json|-] | apprentissage | contacts | contacts-contexte | contacts-messages <f.json|-> | courriels-contexte | courriels-brouillons <f.json|-> | veille-contexte | veille <f.json|-> | bilan | passage <tâche> ok|erreur \"résumé\"");
+  console.error("Commande inconnue : brief <tâche> | contexte | scenariste [f.json|-] | apprentissage | contacts | contacts-contexte | contacts-messages <f.json|-> | courriels-contexte | courriels-brouillons <f.json|-> | veille-contexte | veille <f.json|-> | avatar | bilan | passage <tâche> ok|erreur \"résumé\"");
   process.exit(2);
 }
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { CopyButton, ReelPrep, RunButton, ScriptStatus } from "@/components/content-agents";
 import { requireAdmin } from "@/lib/admin-auth";
+import { targetOf, themeOf } from "@/lib/avatar-core";
 import { familyOf, funnelLabel } from "@/lib/content-plan-90";
 import { CONSENT_SHOTS, ctaOf, formatLabel, nextGoodSlot, publishBlockers, PUBLISH_STATE_LABEL, type PublishState } from "@/lib/content-machine";
 import { getMachineSettings, getPhotoConsentCount, listScripts, type ScriptRow } from "@/lib/content-machine-repo";
@@ -38,6 +39,8 @@ export default async function ScriptsPage() {
     const blockers = publishBlockers({ now, publishEnabled: settings.publish, metaConnected, videoPath: s.videoPath, caption: s.caption, publishAt: s.publishAt, approvedAt: s.approvedAt, consentCheckedAt: s.consentCheckedAt, state: s.publishState });
     const fam = familyOf(s.family);
     const insp = s.inspiration;
+    // Ce que le script vise dans l'avatar vivant (/admin/acquisition/avatar).
+    const vise = themeOf(insp?.avatar) ?? targetOf([s.angle, s.hook, s.message].filter(Boolean).join("\n"), s.angle);
     const scriptText = [`ACCROCHE : ${s.hook ?? ""}`, "", s.message ?? "", "", `APPEL : ${ctaOf(s.cta).text}`, "", "PLANS :", s.shots ?? ""].join("\n");
     return (
       <article key={s.id} className="sb-card ca-script">
@@ -51,6 +54,16 @@ export default async function ScriptsPage() {
               {s.shootOn ? <span>· à filmer le {longDay(s.shootOn)}</span> : null}
               {insp?.by ? <span>· {insp.by}</span> : null}
             </div>
+            <p className="sb-muted" style={{ marginTop: 4 }}>
+              Vise :{" "}
+              {vise ? (
+                <Link className="sb-link" href={`/admin/acquisition/avatar#theme-${vise.id}`}>
+                  {vise.label}
+                </Link>
+              ) : (
+                "— (aucune douleur de l'avatar reconnue)"
+              )}
+            </p>
           </div>
           {s.publishState ? (
             <span className="sb-status" data-tone={stateTone(s.publishState)}>

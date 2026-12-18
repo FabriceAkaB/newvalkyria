@@ -63,7 +63,9 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("prospect-save"), id: z.string().regex(UUID).nullable().optional(), note: z.string().max(600).nullable().optional(), fiche: prospectFields }),
   z.object({ action: z.literal("prospect-note"), id: z.string().regex(UUID), text: z.string().trim().min(1).max(600) }),
   z.object({ action: z.literal("prospect-link"), id: z.string().regex(UUID), ref: z.string().regex(/^(registrations|boys_trials|sport_etudes_registrations):[0-9a-f-]{36}$/i).nullable() }),
-  z.object({ action: z.literal("prospect-delete"), id: z.string().regex(UUID) })
+  z.object({ action: z.literal("prospect-delete"), id: z.string().regex(UUID) }),
+  // Avatar client vivant (/admin/acquisition/avatar) : recalculé tout de suite plutôt qu'au matin.
+  z.object({ action: z.literal("avatar-refresh") })
 ]);
 
 /** « D'où viennent nos familles ? » (/admin/acquisition) : JP indique la source d'une famille déjà inscrite,
@@ -74,6 +76,10 @@ export async function POST(request: Request) {
   try {
     const b = schema.parse(await request.json());
     const actor = role === "admin" ? "JP" : "Gérante";
+    if (b.action === "avatar-refresh") {
+      const stored = await (await import("@/lib/avatar-repo")).refreshAvatar();
+      return NextResponse.json({ ok: true, voices: stored.avatar.voices, girls: stored.avatar.girls });
+    }
     if (b.action === "trial-step") {
       const row = await recordTrialStep({ ref: b.ref, step: b.step, notes: b.notes ?? null, actor });
       return NextResponse.json({ ok: true, stage: row.stage, stageLabel: stageLabel(row.stage), next: row.next });

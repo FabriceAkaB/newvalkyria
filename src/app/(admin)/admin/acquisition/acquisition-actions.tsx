@@ -201,3 +201,35 @@ export function GoogleReviewsForm({ today, last }: { today: string; last: number
     </form>
   );
 }
+
+/** Recalcule l'avatar client vivant tout de suite (sinon chaque matin à 7 h). */
+export function AvatarRefreshButton() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <span style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+      <button
+        type="button"
+        className="admin-btn-ghost"
+        disabled={busy}
+        style={{ minHeight: 44 }}
+        onClick={async () => {
+          setBusy(true);
+          setErr(null);
+          try {
+            await post({ action: "avatar-refresh" });
+            router.refresh();
+          } catch (error) {
+            setErr(error instanceof Error ? error.message : "Erreur");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? "Recalcul…" : "Recalculer maintenant"}
+      </button>
+      {err ? <span style={{ color: "var(--adm-bad)" }}>{err}</span> : null}
+    </span>
+  );
+}

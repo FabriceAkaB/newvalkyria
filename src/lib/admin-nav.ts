@@ -472,8 +472,11 @@ export const ADMIN_NAV: AdminNavSection[] = [
         key: "marketing",
         label: "D'où viennent nos familles",
         icon: "chart",
-        description: "Les objectifs d'acquisition de la semaine, du mois et du trimestre (prospects, essais, inscriptions, avis, publications, coûts par canal), puis d'où viennent nos familles.",
-        tabs: [{ href: "/admin/acquisition", label: "D'où viennent nos familles" }]
+        description: "Les objectifs d'acquisition de la semaine, du mois et du trimestre (prospects, essais, inscriptions, avis, publications, coûts par canal), d'où viennent nos familles, et notre avatar client : à qui on parle, tenu à jour tout seul par la voix des parents.",
+        tabs: [
+          { href: "/admin/acquisition", label: "D'où viennent nos familles" },
+          { href: "/admin/acquisition/avatar", label: "Notre avatar client" }
+        ]
       }
     ]
   },

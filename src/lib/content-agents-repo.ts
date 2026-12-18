@@ -428,13 +428,14 @@ export async function getVeilleContext(now = new Date()) {
   const settings = await getMachineSettings();
   const today = torontoDay(now);
   if (settings.paused.veille) return { jour: today, enPause: true, message: "La veille du matin est arrêtée dans l'admin : ne cherche rien aujourd'hui." };
-  const [{ consentBrief }, machine, { referenceHits }, reports, watch, refs] = await Promise.all([
+  const [{ consentBrief }, machine, { referenceHits }, reports, watch, refs, avatar] = await Promise.all([
     import("@/lib/content-machine-repo"),
     import("@/lib/content-machine"),
     import("@/lib/social-board-core"),
     getVeilleReports(),
     listWatch().catch(() => [] as WatchItem[]),
-    readJson<any[]>("reseaux_references_lus")
+    readJson<any[]>("reseaux_references_lus"),
+    import("@/lib/avatar-repo").then((m) => m.getAvatarBrief()).catch(() => null)
   ]);
   return {
     jour: today,
@@ -443,7 +444,8 @@ export async function getVeilleContext(now = new Date()) {
       "Tu es la veille du matin de New Valkyria (académie de soccer pour filles, Laurentides). Cherche les tendances du contenu court d'aujourd'hui (Reels, TikTok, Shorts) : soccer, soccer féminin, autres sports (voir « sports », pour des concepts transposables au soccer) et les sources publiques qui suivent les tendances (voir « sources »). Repère les publications qui ont percé (5 fois la normale du compte quand tu peux la mesurer) et analyse pourquoi : crochet des 3 premières secondes, façon de filmer (angle, plan, rythme), format, son, appel à l'action. Puis écris 3 idées concrètes pour New Valkyria (concept, crochet, comment la filmer). Respecte « regles » à la lettre. Ne redonne pas les idées de « dejaProposees ». Écris le rapport en français du Québec, simple, sans jargon.",
     regles: VEILLE_RULES,
     forme: VEILLE_SHAPE,
-    clientIdeal: machine.ICP,
+    // L'avatar vivant : chaque idée vise une de ses douleurs (« Vise : … »), dans les mots des parents.
+    clientIdeal: avatar ?? machine.ICP,
     autorisationPhoto: await consentBrief(),
     formatsSansVisage: machine.FACELESS_FORMATS,
     appels: machine.CTAS,

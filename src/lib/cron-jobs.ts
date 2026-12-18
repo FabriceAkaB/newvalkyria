@@ -59,6 +59,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
   "mcs-sync": ["Relit tout le calendrier de la saison dans MonClubSportif (pratiques données, à venir, annulées)"],
   arbitres: ["Invite les arbitres aux matchs à venir qui n'en ont pas encore"],
   reseaux: [
+    "Recalcule l'avatar client vivant : toutes les voix des parents (sondages, avis, boîte à idées, courriels des familles, problèmes des parents) rangées par douleur, désir et frein, avec leurs mots exacts sans nom d'enfant, et les chiffres des inscriptions (âges, villes, programmes, enfants, d'où elles viennent) ; le Scénariste, la veille, les Contacts du jour et les pubs le lisent (/admin/acquisition/avatar)",
     "Lit Instagram, Facebook, YouTube et TikTok branchés : abonnés du jour, publications, vues, % qui restent, enregistrements et partages",
     "Relie les publications au calendrier 90 jours (le crochet retrouvé dans la légende) pour trouver le crochet gagnant",
     "Relit ce qui cartonne chez les comptes de référence (Instagram)",

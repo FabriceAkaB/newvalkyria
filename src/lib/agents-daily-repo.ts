@@ -122,7 +122,7 @@ export async function getDailyAgentsBoard(now = new Date()): Promise<{ rows: Age
 
 /* ── Le brief de chaque agent ─────────────────────────────────────────── */
 
-/** Les parties de l'avatar client utiles pour écrire (sections 1 à 5 de docs/marketing/avatar-client.md). */
+/** Le récit de l'avatar (sections 1 à 5 de docs/marketing/avatar-client.md) ; les chiffres vivants viennent d'avatar-repo.ts. */
 function avatarText(): string | null {
   try {
     const md = readFileSync(join(process.cwd(), "docs/marketing/avatar-client.md"), "utf8");
@@ -138,10 +138,10 @@ export async function getAgentBrief(taskId: string, now = new Date()) {
   const agent = scheduledAgentOf(taskId);
   if (!agent) throw new Error(`Agent inconnu : ${taskId}. Connus : ${SCHEDULED_AGENTS.map((a) => a.taskId).join(", ")}`);
   const today = localClock(now).day;
-  const [{ getLiveTasks, getKpiValues }, { listPlanRows }, machine, board] = await Promise.all([
+  const [{ getLiveTasks, getKpiValues }, { listPlanRows }, avatarBrief, board] = await Promise.all([
     import("@/lib/mandalart-repo"),
     import("@/lib/social-board-repo"),
-    import("@/lib/content-machine"),
+    import("@/lib/avatar-repo").then((m) => m.getAvatarBrief()),
     getDailyAgentsBoard(now)
   ]);
   const [tasks, kpiValues, planRows] = await Promise.all([getLiveTasks().catch(() => []), getKpiValues().catch(() => []), listPlanRows().catch(() => [])]);
@@ -166,9 +166,11 @@ export async function getAgentBrief(taskId: string, now = new Date()) {
     contrainteN1: c ? { titre: c.title, enUnePhrase: c.statement, reussieQuand: c.doneWhen, jusquAu: c.until, joursRestants: daysLeft, enPause: c.paused } : null,
     prioritesDeJP: JP_PRIORITIES.filter((p) => !p.until || p.until >= today),
     avatar: {
-      enBref: machine.ICP,
+      // L'avatar vivant (avatar-repo.ts), recalculé chaque matin d'après toutes les voix des parents et les inscriptions.
+      vivant: avatarBrief,
+      ouVoirTout: "https://www.newvalkyria.com/admin/acquisition/avatar",
       fiche: "docs/marketing/avatar-client.md",
-      texte: avatarText()
+      recit: avatarText()
     },
     calendrierDuContenu: planRows
       .filter((r) => r.publishOn && r.publishOn >= today)
@@ -197,8 +199,12 @@ export async function getContactsForAgent() {
   const s = (await readJson<{ day: string; items: any[]; done: Record<string, unknown> }>("contacts_du_jour"))?.value;
   if (!s) return { jour: null, contacts: [] };
   const { contactKindLabel, CONTACT_KINDS } = await import("@/lib/content-machine");
+  const avatar = await (await import("@/lib/avatar-repo")).getAvatarBrief().catch(() => null);
   return {
     jour: s.day,
+    // Les mots des parents (avatar vivant) : à reprendre tels quels, sans jamais citer une famille à une autre.
+    motsDesParents: avatar?.words ?? [],
+    freinsAEviter: avatar?.objections ?? [],
     consigne:
       "Relis chaque message et rends-le plus personnel et plus utile pour la famille : prénom du parent et de la fille, ce que tu sais d'elle (« contexte »), au « tu », court comme un texto. Garde le lien d'invitation s'il y en a un. Pour une famille actuelle : demande-lui d'inviter une amie à l'essai (lien) ; pour une ancienne famille : dis-lui en premier que l'été 2027 ouvre en février ; pour un prospect : la prochaine étape. Jamais de prix, de rabais ni de montant. Les familles de l'essai gardent le merci prévu (ne les renvoie pas). Ne change pas un contact déjà fait.",
     sortes: CONTACT_KINDS.map((k) => ({ sorte: k.id, nom: k.label, pourquoi: k.why })),

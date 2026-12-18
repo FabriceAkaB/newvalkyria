@@ -380,3 +380,15 @@ Christine) ; pubs 20 $ par jour dès le 1er févr., jusqu'à 100 $ seulement si 
 5. **Rapport du lundi** : abonnés contre le rythme visé, gagnant, règle des 100, une décision.
 6. **Recycleur** : les 10 % meilleures vidéos ressorties après 60 jours avec un nouveau crochet.
 7. **Pubs** (dès février) : une pub par gagnant, suivi du coût par essai ; JP approuve chaque dollar.
+
+## 17. L'avatar vivant relie tout (18 déc. 2026)
+
+JP : « Les sondages aident pour les unités de contenu et la stratégie réseaux, aident à savoir ce que doit contenir le script, et forgent de plus en plus notre avatar client. Ça doit se faire automatiquement. »
+
+- **Une seule source de vérité : l'avatar vivant** (`/admin/acquisition/avatar`, `src/lib/avatar-core.ts`, `avatar-repo.ts`). Chaque matin à 7 h (cron `reseaux`, avant les scripts), il relit toutes les voix des parents : sondage du bulletin (avant / après, ce qu'ils changeraient), bilan de l'été 2026, sondages d'intérêt et de matchs, avis des parents, boîte à idées, courriels des familles (comptés, jamais cités), problèmes des parents (avec les solutions retenues par JP), et les inscriptions (âges, villes, programmes, enfants, d'où elles viennent).
+- **22 thèmes en 3 groupes** : douleurs et désirs pour sa fille (confiance, progrès, technique, défis, monter de niveau, plaisir, lecture du jeu, mental), ce qu'elle attend de nous (preuve, sérieux, juste pour les filles, coachs, matchs, solo, maison, fierté), ses freins (distance, heure, infos et horaire, prix, groupe, club). Chaque thème garde sa fréquence, sa date, et les mots exacts des parents sans nom d'enfant.
+- **Chaque script dit ce qu'il vise** : « Vise : <thème> » au début de l'angle (Scénariste sans IA et tâche de 7 h), affiché sur chaque script ; le Scénariste prend la douleur de son crochet, sinon la suivante des plus nommées, et glisse un mot de parent dans le corps.
+- **Les piliers servent l'avatar** : avant-après → progrès, preuve, technique ; éducatif → technique, lecture du jeu, maison ; coulisses → sérieux, coachs, juste pour les filles ; histoires → confiance, plaisir, mental ; invitation → distance, prix, club, heure (`PILLAR_THEMES`).
+- **Ce qui manque se voit** : la page montre, pour les 30 prochains jours du calendrier, les scripts récents et la réserve des Fêtes, quels thèmes ont du contenu et lesquels, très nommés par les parents, n'en ont aucun.
+- **Les pubs** (dès le 1er févr.) partent du même avatar : ciblage par les villes et les âges réels, 3 angles tirés des douleurs les plus nommées, freins à lever dans le texte.
+- **Reste à la main** : la question « Comment nous avez-vous connus ? » n'a de réponse que pour environ 1 famille sur 10 : la faire remplir (ou la cocher dans `/admin/acquisition`) rend l'avatar plus juste. Le récit de Mélanie (sections 1 à 6 de `docs/marketing/avatar-client.md`) se relit à chaque saison.

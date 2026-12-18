@@ -4,7 +4,7 @@ Rédigé le 16 déc. 2026 à partir de nos vraies données : 93 filles inscrites
 **On écrit chaque publication, chaque pub et chaque script comme si on parlait à elle, et à personne d'autre.**
 Les mots entre guillemets sont ceux des parents, copiés tels quels : c'est le langage à reprendre dans les pubs.
 
-Le site s'en sert directement : `ICP` dans `src/lib/content-machine.ts`, lu par le Scénariste, la veille du matin et les autres agents du contenu.
+**Depuis le 18 déc. 2026, l'avatar est vivant** : chaque réponse de sondage, avis, idée, courriel de famille et inscription le nourrit tout seul, chaque matin (`src/lib/avatar-core.ts`, `avatar-repo.ts`, page `/admin/acquisition/avatar`). Le Scénariste, la veille, les Contacts du jour, les pubs et le brief de chaque agent lisent cet avatar vivant ; ce récit reste la version écrite, et `ICP` (`src/lib/content-machine.ts`) ne sert plus que de secours tant qu'il y a moins de 10 voix. La section 7 se regénère avec `scripts/agents/run.sh avatar`.
 
 ---
 
@@ -69,6 +69,35 @@ Le site s'en sert directement : `ICP` dans `src/lib/content-machine.ts`, lu par 
 - Les parents de garçons (jamais dans le contenu de l'académie).
 - Les parents qui cherchent une garderie sportive à bas prix, sans intérêt pour le progrès.
 - Les filles de moins de 7 ans : à part pour les camps d'été, ce n'est pas notre message principal.
+
+
+## 7. Les chiffres vivants (recalculés le 18 décembre 2026)
+
+> Le parent d'une fille de 10 ou 11 ans (de 9 à 12 ans pour 8 filles sur 10), qui habite Prévost, Saint-Eustache et Laval, avec 2 enfants dont 2 au soccer, qui nous a connus surtout par bouche-à-oreille. Sa plus grande inquiétude : elle touche peu le ballon, sa technique ne suit pas.
+
+- **Filles inscrites cette saison** : 93 _(Inscriptions payées de la saison active)_
+- **Âge le plus fréquent** : 11 ans (31 filles) _(Date de naissance (89 sur 93))_
+- **La moitié du milieu** : 10 à 11 ans _(Date de naissance)_
+- **Première ville** : Prévost (17 filles, 18 %) _(Ville écrite à l'inscription (orthographes réunies))_
+- **Enfants dans la famille** : 2 le plus souvent (27 familles sur 50) _(Sondage du bulletin (« Combien d'enfants avez-vous ? »))_
+- **Au soccer dans la famille** : 2 le plus souvent (25 familles) _(Sondage du bulletin (« Combien jouent au soccer ? »))_
+- **Comment elles nous ont connus** : Bouche-à-oreille d'abord (4 inscriptions) _(« Comment nous avez-vous connus ? » (9 % des familles ont répondu))_
+- **Voix des parents lues** : 564 _(Sondages d'intérêt (projets, tournois, voyage) : 35 · Autres sondages (matchs) : 9 · Sondage du bulletin : 132 · Été 2026 : bilan des parents (Google Forms, juillet 2026) : 315 · Avis des parents : 20 · Boîte à idées (joueuses) : 9 · Courriels des familles : 44)_
+
+**Ce que les parents nomment le plus** (voix, dont les 30 derniers jours) :
+
+- **La technique et le ballon** (douleurs et désirs pour sa fille) : 92 voix, 36 récentes : « JP a accompli un excellent travail en leur enseignant des exercices de contrôle du ballon dans le gymnase. »
+- **Le progrès** (douleurs et désirs pour sa fille) : 81 voix, 49 récentes : « Très belle équipe de coach, organisation et un super programme pour améliorer le jeu et les techniques. »
+- **La confiance** (douleurs et désirs pour sa fille) : 57 voix, 27 récentes : « Elle a perdu beaucoup de confiance en elle au début car elle trouvait que les filles étaient meilleures et a ressenti le syndromes de l'imposteur. »
+- **Le plaisir** (douleurs et désirs pour sa fille) : 49 voix, 30 récentes : « …l'aviez mis dans cette catégorie, c'est que vous saviez qu'elle avait la capacité et après quelques pratiques et match, on a finalement retrouvé notre fille avec sa passion pour le… »
+- **Plus de matchs** (ce qu'elle attend de nous) : 45 voix, 27 récentes : « …l'aviez mis dans cette catégorie, c'est que vous saviez qu'elle avait la capacité et après quelques pratiques et match, on a finalement retrouvé notre fille avec sa passion pour le… »
+- **Des coachs qui la connaissent** (ce qu'elle attend de nous) : 44 voix, 29 récentes : « JP a accompli un excellent travail en leur enseignant des exercices de contrôle du ballon dans le gymnase. »
+- **Les infos et les changements d'horaire** (ses freins (et ce qu'on répond)) : 36 voix, 13 récentes : « Trop de changements d’horaire »
+- **Les défis** (douleurs et désirs pour sa fille) : 32 voix, 20 récentes : « Un entraînement de grande qualité et de haute intensité, je vois la différence. »
+- **La distance et le trafic** (ses freins (et ce qu'on répond)) : 30 voix, 2 récentes : « Meilleur proximité car les entraînements sont loin pour nous »
+- **Un milieu sérieux** (ce qu'elle attend de nous) : 26 voix, 14 récentes : « Ma fille s’y plaît beaucoup et je sens qu’elle est bien encadrée. »
+
+_Tenu à jour chaque matin par le site (avatar-repo.ts, cron reseaux) ; la page /admin/acquisition/avatar montre tout, avec la source de chaque info._
 
 ---
 

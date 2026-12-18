@@ -171,7 +171,7 @@ export interface ScriptRow {
   postGroupId: string | null;
   family: string | null;
   funnel: string | null;
-  inspiration: ScriptDraft["inspiration"] & { faceless?: string; day?: string; by?: string };
+  inspiration: ScriptDraft["inspiration"] & { faceless?: string; day?: string; by?: string; avatar?: string | null };
   createdAt: string;
   /** Réseaux prévus et état de la publication sur Facebook, YouTube et TikTok (publicateur multi-réseaux). */
   networks: string[];
@@ -264,12 +264,14 @@ export async function consentBrief(): Promise<string> {
 /** Tout ce que le scénariste reçoit le matin (aussi donné en JSON à la tâche programmée de l'app Claude). */
 export async function getScriptContext(now = new Date()): Promise<ScriptContext & { exampleHooks: HookIdea[] }> {
   const day = torontoDay(now);
-  const [rows, refs, practice, learnings, used] = await Promise.all([
+  const [rows, refs, practice, learnings, used, avatar] = await Promise.all([
     listPlanRows(),
     readJson<ReferencePost[]>("reseaux_references_lus"),
     practiceIdea(),
     getLearnings(),
-    listScripts(120).catch(() => [])
+    listScripts(120).catch(() => []),
+    // L'avatar vivant (avatar-repo.ts) : les douleurs les plus nommées par les parents, dans leurs mots.
+    import("@/lib/avatar-repo").then((m) => m.getAvatarBrief()).catch(() => null)
   ]);
   const usedHooks = new Set(used.map((s) => (s.title.match(/crochet (C\d{3})/)?.[1] ?? null)).filter(Boolean));
   const upcoming = rows
@@ -284,7 +286,7 @@ export async function getScriptContext(now = new Date()): Promise<ScriptContext 
     hooks.push({ hookId: id, text: r.hook!, family: r.family, funnel: r.funnel });
   }
   const references: ReferenceIdea[] = referenceHits(refs?.value ?? [], 2, 12).map((h) => ({ username: h.username, permalink: h.permalink, caption: h.caption, mediaType: h.mediaType, times: h.times, metric: h.metric }));
-  return { day, hooks: hooks.slice(0, 3), exampleHooks: hooks.slice(0, 9), references, practice, learnings };
+  return { day, hooks: hooks.slice(0, 3), exampleHooks: hooks.slice(0, 9), references, practice, learnings, avatar: avatar ? { who: avatar.who, targets: avatar.targets } : null };
 }
 
 /** Prochain jour de tournage du calendrier (lundi ou jeudi, SHOOT_DAYS) : aujourd'hui si c'en est un. */
@@ -336,7 +338,7 @@ export async function runScenariste(opts: { drafts?: unknown[]; by?: string; now
     people: "Personne à l'écran (sans visage) ; filles seulement avec l'autorisation de la famille",
     sort_order: i,
     trial_reel: true,
-    inspiration: { ...(s.inspiration ?? {}), faceless: s.format, day: ctx.day, by: opts.by ?? "Scénariste (sans IA)" }
+    inspiration: { ...(s.inspiration ?? {}), faceless: s.format, day: ctx.day, by: opts.by ?? "Scénariste (sans IA)", avatar: s.target }
   }));
   const { error } = await db().from("jp_video_shoots").insert(rows);
   if (error) throw new Error(error.message);

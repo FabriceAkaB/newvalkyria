@@ -10,6 +10,7 @@
  *  - Communauté : une réponse préparée pour chaque commentaire et message privé.
  *  - Contacts du jour : 10 familles à joindre avec un message prêt à copier. */
 
+import { targetOf } from "@/lib/avatar-core";
 import { CTA } from "@/lib/shooting-guide-core";
 import { MAX_TRIAL_REELS_PER_DAY } from "@/lib/labo-formats";
 
@@ -130,12 +131,22 @@ export interface Learnings {
   top: { title: string; hook: string | null; score: number }[];
 }
 
+/** Ce que le script vise dans l'avatar vivant (avatar-core.ts) : une douleur des parents, dans leurs mots. */
+export interface AvatarTarget {
+  id: string;
+  label: string;
+  text: string;
+  mot: string | null;
+}
+
 export interface ScriptContext {
   day: string;
   hooks: HookIdea[];
   references: ReferenceIdea[];
   practice: PracticeIdea | null;
   learnings: Learnings | null;
+  /** L'avatar vivant (getAvatarBrief) ; sans lui, les douleurs de la fiche du 16 déc. (ICP). */
+  avatar?: { who: string; targets: AvatarTarget[] } | null;
 }
 
 export interface ScriptDraft {
@@ -153,6 +164,8 @@ export interface ScriptDraft {
   /** Pourquoi ce script : l'idée de départ et comment elle est réécrite pour notre client idéal. */
   angle: string;
   caption: string;
+  /** Le thème de l'avatar visé (« confiance », « distance »…), écrit aussi dans `angle` (« Vise : … »). */
+  target: string | null;
   inspiration: { kind: "reference" | "pratique" | "banque"; username?: string; permalink?: string | null; times?: number; theme?: string | null; exercise?: string | null } | null;
 }
 
@@ -197,6 +210,10 @@ export function draftScripts(ctx: ScriptContext): ScriptDraft[] {
     ? [ctx.learnings.bestFormat as FacelessFormat, ...ROTATION.filter((f) => f !== ctx.learnings!.bestFormat)]
     : ROTATION;
   const practice = ctx.practice;
+  const who = ctx.avatar?.who ?? ICP.who;
+  const targets: AvatarTarget[] = ctx.avatar?.targets?.length
+    ? ctx.avatar.targets
+    : ICP.pains.map((p) => ({ id: targetOf(p)?.id ?? "progres", label: targetOf(p)?.label ?? "Le progrès", text: p, mot: null }));
   const out: ScriptDraft[] = [];
   for (let i = 0; i < n; i++) {
     const hook = ctx.hooks[i] ?? null;
@@ -206,19 +223,26 @@ export function draftScripts(ctx: ScriptContext): ScriptDraft[] {
     const format = formats[i % formats.length];
     const cta = ctas[i % ctas.length];
     const hookText = hook?.text ?? (theme ? `Ta fille de 10 ans sait-elle faire ça ? (${theme})` : "Ta fille touche le ballon combien de fois dans un match ?");
+    // La douleur visée : celle du crochet s'il en nomme une, sinon la suivante des plus nommées par les parents.
+    const hookTheme = targetOf(hookText);
+    const target = targets.find((t) => t.id === hookTheme?.id) ?? targets[i % targets.length];
+    const painText = target.text.replace(/\s*\(« .*$/, "");
     const bodyLines = [
       `0 à 3 s : l'accroche à l'écran, « ${hookText} »`,
       exercise
         ? `3 à 15 s : l'exercice « ${exercise} »${theme ? ` (thème de la semaine : ${theme})` : ""}, filmé ${format === "titres-animes" ? "en titres animés, sans enfant" : "de près, pieds et ballon seulement"}.`
         : `3 à 15 s : le geste du jour${theme ? ` (${theme})` : ""}, pieds et ballon seulement.`,
-      `15 à 25 s : pourquoi ça compte pour une fille de 8 à 14 ans (souvent, ${ICP.pains[i % ICP.pains.length]}) : chez nous, elle ${["commence chaque pratique par le ball mastery, ballon au pied", "est notée après chaque pratique et reçoit un bulletin", "s'entraîne l'hiver, en gymnase, avec des filles de son âge"][i % 3]}.`,
+      `15 à 25 s : pourquoi ça compte pour une fille de 8 à 14 ans (souvent, ${painText.charAt(0).toLowerCase()}${painText.slice(1)}${target.mot ? ` ; un parent l'a dit : « ${target.mot} »` : ""}) : chez nous, elle ${["commence chaque pratique par le ball mastery, ballon au pied", "est notée après chaque pratique et reçoit un bulletin", "s'entraîne l'hiver, en gymnase, avec des filles de son âge"][i % 3]}.`,
       `25 à 30 s : ${ctaOf(cta).text}`
     ];
-    const angle = ref
-      ? `Idée de @${ref.username} (${ref.times >= 10 ? Math.round(ref.times) : ref.times.toFixed(1)} fois sa normale) : « ${firstLine(ref.caption) || ref.mediaType || "reel"} ». Réécrite pour ${ICP.who.toLowerCase()}.`
-      : theme
-        ? `Tirée de la pratique du jour (${practice?.group ?? "Académie"}, thème ${theme}). Pour ${ICP.who.toLowerCase()}.`
-        : `Crochet de la banque${hook ? ` ${hook.hookId}` : ""}. Pour ${ICP.who.toLowerCase()}.`;
+    const vise = `Vise : ${target.label} (${painText.charAt(0).toLowerCase()}${painText.slice(1)}). `;
+    const angle =
+      vise +
+      (ref
+        ? `Idée de @${ref.username} (${ref.times >= 10 ? Math.round(ref.times) : ref.times.toFixed(1)} fois sa normale) : « ${firstLine(ref.caption) || ref.mediaType || "reel"} ». Réécrite pour ${who.charAt(0).toLowerCase()}${who.slice(1)}`
+        : theme
+          ? `Tirée de la pratique du jour (${practice?.group ?? "Académie"}, thème ${theme}). Pour ${who.charAt(0).toLowerCase()}${who.slice(1)}`
+          : `Crochet de la banque${hook ? ` ${hook.hookId}` : ""}. Pour ${who.charAt(0).toLowerCase()}${who.slice(1)}`);
     const shots = [
       FACELESS_FORMATS.find((f) => f.id === format)!.how,
       exercise ? `Plan 1 : ${exercise}, 3 répétitions de près.` : "Plan 1 : le ballon qui roule sous la semelle, de près.",
@@ -237,6 +261,7 @@ export function draftScripts(ctx: ScriptContext): ScriptDraft[] {
       family: hook?.family ?? null,
       funnel: hook?.funnel ?? null,
       angle,
+      target: target.id,
       caption: captionFor({ hook: hookText, cta, line: theme ? `Cette semaine à l'Académie : ${theme.replace(/[.\s]+$/, "").toLowerCase()}. Pour les parents de filles de 8 à 14 ans dans les Laurentides.` : null }),
       inspiration: ref
         ? { kind: "reference", username: ref.username, permalink: ref.permalink, times: Math.round(ref.times * 10) / 10 }
@@ -269,6 +294,8 @@ export function sanitizeDraft(raw: unknown, fallback: ScriptDraft): ScriptDraft 
     format,
     shots: s(r.shots, 2000, fallback.shots),
     angle: s(r.angle, 600, fallback.angle),
+    // Le script de Claude dit ce qu'il vise (« Vise : … ») ; sinon on le retrouve dans son texte, ou celui du brouillon.
+    target: targetOf(`${String(r.angle ?? "")}\n${hook}\n${String(r.body ?? "")}`, typeof r.angle === "string" ? r.angle : null)?.id ?? fallback.target,
     caption: s(r.caption, CAPTION_MAX, captionFor({ hook, cta }))
   };
 }

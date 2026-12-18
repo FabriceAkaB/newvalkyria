@@ -70,6 +70,27 @@ describe("scénariste", () => {
     expect(s[0].hook).toMatch(/ballon/);
   });
 
+  it("vise une douleur de l'avatar vivant et la nomme dans « angle » (« Vise : … »)", () => {
+    const avatar = {
+      who: "Le parent d'une fille de 10 ou 11 ans, qui habite Prévost",
+      targets: [
+        { id: "confiance", label: "La confiance", text: "Elle manque de confiance : elle n'ose pas", mot: "Elle se débarrasse du ballon dès qu'on la presse." },
+        { id: "technique", label: "La technique et le ballon", text: "Elle touche peu le ballon", mot: null }
+      ]
+    };
+    const s = draftScripts(ctx({ avatar }));
+    expect(s.every((x) => x.angle.startsWith("Vise : "))).toBe(true);
+    expect(s.every((x) => x.target)).toBe(true);
+    // « Pied faible ? » parle de technique : le script prend la douleur qui va avec son crochet.
+    expect(s[2].target).toBe("technique");
+    expect(s[0].body).toContain("Elle se débarrasse du ballon");
+    expect(s[0].angle).toContain("Prévost");
+    // Sans avatar vivant : les douleurs de la fiche du 16 déc.
+    expect(draftScripts(ctx()).every((x) => x.target && x.angle.startsWith("Vise : "))).toBe(true);
+    // Le script de Claude garde ce qu'il dit viser.
+    expect(sanitizeDraft({ angle: "Vise : Le plaisir. Idée de la veille." }, s[0]).target).toBe("plaisir");
+  });
+
   it("nettoie un script écrit par Claude et garde le brouillon pour ce qui manque", () => {
     const base = draftScripts(ctx())[0];
     const s = sanitizeDraft({ hook: "  Nouvelle accroche  ", cta: "nimporte", hookId: "X1", body: "" }, base);
