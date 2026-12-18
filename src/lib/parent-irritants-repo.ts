@@ -3,9 +3,12 @@ import { randomUUID } from "node:crypto";
 import { CLUB_ID } from "@/lib/club";
 import {
   IRRITANTS_KEY,
+  PRACTICES_TASK_DUE,
+  PRACTICES_TASK_REF,
   PARENT_IRRITANTS,
   WHEN_LABEL,
   findSolution,
+  practicesTaskDetails,
   readIrritantState,
   taskDueFor,
   type Choice,
@@ -41,7 +44,10 @@ export async function pickSolution(id: string, choice: Choice | null, when: When
   else delete state.picks[id];
   await save(state);
   const ref = `voix-parents:${id}`;
-  if (choice === "oui") {
+  await syncPracticesTask(state);
+  if (choice === "oui" && state.picks[id].when === "pratiques") {
+    await closeRefTasks(ref, [], "Rangée dans la tâche « Refaire les pratiques du reste de la saison »");
+  } else if (choice === "oui") {
     const w = state.picks[id].when;
     await syncRefTask(ref, {
       title: `Voix des parents (${WHEN_LABEL[w ?? "ete-2027"]}) : ${found.solution.text}`.slice(0, 240),
@@ -73,4 +79,16 @@ export async function removeCustomSolution(id: string): Promise<IrritantState> {
   await save(state);
   await closeRefTasks(`voix-parents:${id}`, [], "Idée retirée");
   return state;
+}
+
+/** Une seule tâche pour tout ce qui va dans les pratiques du reste de la saison (refaites aux Fêtes). */
+export async function syncPracticesTask(state: IrritantState): Promise<void> {
+  const has = Object.values(state.picks).some((p) => p.choice === "oui" && p.when === "pratiques");
+  if (!has) return;
+  await syncRefTask(PRACTICES_TASK_REF, {
+    title: "Aux Fêtes : refaire les pratiques du reste de la saison (jonglerie, psychomotricité, neurocognitif, ball mastery amélioré et solutions des parents)",
+    details: practicesTaskDetails(state),
+    due: PRACTICES_TASK_DUE,
+    skipIfDone: true
+  });
 }

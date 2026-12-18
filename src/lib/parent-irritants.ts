@@ -51,6 +51,7 @@ export const PARENT_IRRITANTS: Irritant[] = [
       { id: "groupes-ecrit", axis: "attente", text: "Écrire à l'inscription : « 12 filles au plus par plage ; au-delà, on ouvre une 2e plage »." },
       { id: "groupes-promesse", axis: "avantage", text: "« Groupes de 12 au maximum » comme promesse de vente, comme le ratio d'une école privée." },
       { id: "groupes-attente", axis: "avantage", text: "Une liste d'attente visible : un programme plein se vend mieux qu'un programme à moitié vide." },
+      { id: "groupes-ball-mastery", axis: "chose", text: "Un ball mastery amélioré : chaque routine en 3 niveaux de difficulté, chaque fille travaille à son niveau dans le même exercice." },
       { id: "groupes-rencontre", axis: "controle", text: "Une rencontre de 10 minutes fille-parent-coach pour expliquer le niveau de sa fille.", already: "Déjà offerte sous le bulletin" },
       { id: "groupes-mot", axis: "controle", text: "Jamais de changement de groupe sans un mot à la famille." }
     ]
@@ -178,6 +179,7 @@ export const PARENT_IRRITANTS: Irritant[] = [
     words: ["toutes les notes sont des 7 ?"],
     solutions: [
       { id: "notes-criteres", axis: "chose", text: "Des critères plus précis et une observation écrite pour chaque note." },
+      { id: "notes-jonglerie", axis: "chose", text: "Un test de jonglerie à chaque mois : le record de chaque fille, noté et montré à la famille. Un vrai chiffre, facile à comprendre." },
       { id: "notes-ete", axis: "chose", text: "L'été : pas de note chiffrée, une vidéo avant-après de chaque fille à la fin." },
       { id: "notes-progression", axis: "perception", text: "Montrer la progression depuis le portrait de départ plutôt qu'un chiffre seul.", already: "Prévu au bulletin de fin de saison" }
     ]
@@ -201,6 +203,7 @@ export const PARENT_IRRITANTS: Irritant[] = [
     words: ["la discipline n'est pas suffisamment appliquée"],
     solutions: [
       { id: "serieux-regle", axis: "chose", text: "Une règle connue de toutes : deux avertissements, puis une pause hors du jeu, appliquée par chaque éducateur." },
+      { id: "serieux-psychomotricite", axis: "chose", text: "Des variantes de psychomotricité dans chaque pratique (coordination, appuis, équilibre, réaction) : toutes actives, moins de temps morts." },
       { id: "serieux-groupes", axis: "chose", text: "Les groupes de travail formés par engagement, pas par amitié." },
       { id: "serieux-reps", axis: "perception", text: "Compter les répétitions et le dire aux filles (« aujourd'hui, 25 touches chacune »)." },
       { id: "serieux-critere", axis: "avantage", text: "Le sérieux devient un critère écrit pour l'avancé et les invitations." }
@@ -213,6 +216,7 @@ export const PARENT_IRRITANTS: Irritant[] = [
     words: ["syndrome de l'imposteur"],
     solutions: [
       { id: "mental-capsule", axis: "chose", text: "Une capsule « mental » de 5 minutes à la causerie : se comparer à soi-même, oser rater." },
+      { id: "mental-neurocognitif", axis: "chose", text: "Du travail neurocognitif à chaque pratique : prise d'information, signaux de couleurs ou de chiffres, décisions rapides sous pression." },
       { id: "mental-invitee", axis: "chose", text: "Une invitée (joueuse plus âgée, athlète) une fois par saison." },
       { id: "mental-leaders", axis: "avantage", text: "Les plus grandes comme leaders : elles animent l'échauffement des plus jeunes et présentent le voyage 2028." },
       { id: "mental-bulletin", axis: "perception", text: "Le bulletin compare la fille à son portrait de départ, jamais aux autres.", already: "Déjà la règle" }
@@ -221,10 +225,14 @@ export const PARENT_IRRITANTS: Irritant[] = [
 ];
 
 export type Choice = "oui" | "plus-tard" | "non";
-export type When = "maintenant" | "ete-2027" | "hiver-2027-2028";
+export type When = "maintenant" | "pratiques" | "ete-2027" | "hiver-2027-2028";
 
 export const CHOICE_LABEL: Record<Choice, string> = { oui: "On le fait", "plus-tard": "Plus tard", non: "Non" };
-export const WHEN_LABEL: Record<When, string> = { maintenant: "Dès maintenant", "ete-2027": "Été 2027", "hiver-2027-2028": "Hiver 2027-2028" };
+export const WHEN_LABEL: Record<When, string> = { maintenant: "Dès maintenant", pratiques: "Pratiques du reste de la saison (refaites aux Fêtes)", "ete-2027": "Été 2027", "hiver-2027-2028": "Hiver 2027-2028" };
+
+/** Tâche unique des Fêtes : refaire les pratiques de janvier à la fin de la saison avec tout ce qui est coché « pratiques ». */
+export const PRACTICES_TASK_REF = "pratiques:refaire-reste-saison-2027";
+export const PRACTICES_TASK_DUE = "2027-01-02";
 
 export interface Pick {
   choice: Choice;
@@ -245,7 +253,7 @@ export interface IrritantState {
 export const IRRITANTS_KEY = "voix_parents_solutions";
 
 const CHOICES: Choice[] = ["oui", "plus-tard", "non"];
-const WHENS: When[] = ["maintenant", "ete-2027", "hiver-2027-2028"];
+const WHENS: When[] = ["maintenant", "pratiques", "ete-2027", "hiver-2027-2028"];
 const AXES = Object.keys(AXIS_LABEL) as SolutionAxis[];
 
 export const isChoice = (v: unknown): v is Choice => CHOICES.includes(v as Choice);
@@ -302,6 +310,7 @@ export function commitments(state: IrritantState): { when: When; items: { irrita
 /** Date de la tâche d'une solution retenue : avant l'ouverture des inscriptions de la période choisie. */
 export function taskDueFor(when: When | undefined, today: string): string {
   if (when === "maintenant") return today;
+  if (when === "pratiques") return PRACTICES_TASK_DUE;
   if (when === "hiver-2027-2028") return "2027-05-01";
   return "2027-01-15";
 }
@@ -313,4 +322,17 @@ export function stats(state: IrritantState): { total: number; oui: number; plusT
   const plusTard = count("plus-tard");
   const non = count("non");
   return { total: all.length, oui, plusTard, non, open: all.length - oui - plusTard - non };
+}
+
+/** Le texte de la tâche des Fêtes : chaque idée à mettre dans les pratiques, avec le problème qu'elle règle. */
+export function practicesTaskDetails(state: IrritantState): string {
+  const items = commitments(state).find((c) => c.when === "pratiques")?.items ?? [];
+  const lines = items.map(({ irritant, solution }) => `- ${solution.text} (règle : ${irritant.title.toLowerCase()})`);
+  return [
+    "Pendant les vacances des Fêtes, refaire les pratiques de janvier jusqu'à la fin de la saison (Bible, planification, diapos) en y mettant chaque élément ci-dessous, à chaque pratique ou selon le rythme indiqué.",
+    "",
+    ...lines,
+    "",
+    "Liste tenue à jour par Voix des familles › Problèmes des parents (/admin/avis/solutions), choix « Pratiques du reste de la saison »."
+  ].join("\n");
 }
