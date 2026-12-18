@@ -77,7 +77,7 @@ describe("garde finale d'un brouillon", () => {
   it("refuse une heure, un lien ou un montant qui ne viennent pas de la base", () => {
     const body = "Bonjour,\n\nLa pratique est le 8 janvier à 17 h, voir https://exemple.com. Ça coûte 20 $.\n\nL'équipe New Valkyria";
     const p = guardDraft({ body, route: "information", sources: [base] }).join(" ");
-    expect(p).toMatch(/argent/);
+    expect(p).toMatch(/20 \$/);
     expect(p).toMatch(/Fait absent/);
     expect(p).toMatch(/Lien/);
   });
@@ -191,5 +191,46 @@ describe("marquer lu après une réponse", () => {
     expect(bareMessageId(" <CAE_jh1+x@mail.gmail.com> ")).toBe("CAE_jh1+x@mail.gmail.com");
     expect(bareMessageId("abc@x")).toBe("abc@x");
     expect(bareMessageId(null)).toBe("");
+  });
+});
+
+describe("thèmes, délai et qui répond seul (JP, 18 déc. 2026)", () => {
+  it("range par type", async () => {
+    const { themeOf } = await import("@/lib/inbox-agent");
+    expect(themeOf({ kind: "famille", subject: "Accès vidéos", fresh: "Je ne vois pas les matchs de ma fille dans mon compte" })).toBe("technique");
+    expect(themeOf({ kind: "famille", subject: "Absence", fresh: "Léa est malade, elle ne sera pas là jeudi" })).toBe("absences");
+    expect(themeOf({ kind: "famille", subject: "Reçu", fresh: "Où trouver le reçu fiscal ?" })).toBe("paiement");
+    expect(themeOf({ kind: "educateur", subject: "Paie", fresh: "Mes heures" })).toBe("educateurs");
+    expect(themeOf({ kind: "partenaire", subject: "Match", fresh: "Bonjour", partnerKind: "club" })).toBe("matchs");
+    expect(themeOf({ kind: "inconnu", status: "ignore", subject: "Offre", fresh: "Nos services" })).toBe("fournisseurs");
+  });
+  it("répond 2 minutes après, tout de suite si la conversation est en cours", async () => {
+    const { replyDueAt } = await import("@/lib/inbox-agent");
+    const at = "2026-12-18T15:00:00Z";
+    expect(replyDueAt(at, null)).toBe(Date.parse(at) + 120_000);
+    expect(replyDueAt(at, "2026-12-18T14:50:00Z")).toBe(Date.parse(at));
+    expect(replyDueAt(at, "2026-12-18T12:00:00Z")).toBe(Date.parse(at) + 120_000);
+  });
+  it("seuls la sécurité, l'annulation et une décision d'argent restent à JP", async () => {
+    const { jpOnlyTopic } = await import("@/lib/inbox-agent");
+    expect(jpOnlyTopic("Plainte", "Je suis déçue de la pratique")).toBeNull();
+    expect(jpOnlyTopic("Reçu", "Où est mon reçu de paiement ?")).toBeNull();
+    expect(jpOnlyTopic("Malade", "Elle a de la fièvre")).toBeNull();
+    expect(jpOnlyTopic("Remboursement", "Je voudrais être remboursée")?.category).toBe("argent");
+    expect(jpOnlyTopic("Paiement", "J'ai été prélevé deux fois")?.category).toBe("argent");
+    expect(jpOnlyTopic(null, "On veut retirer notre fille de l'académie")?.category).toBe("annulation");
+    expect(jpOnlyTopic(null, "Ma fille se fait intimider")?.category).toBe("securite");
+  });
+  it("un partenaire n'est jamais envoyé seul", async () => {
+    const { finalStatus } = await import("@/lib/inbox-agent");
+    const check = { answersQuestion: true, allFactsSupported: true, unsupported: [], verdict: "ok" as const, notes: "", guard: [], by: "t" };
+    expect(finalStatus({ route: "information", certain: true, check, autoSend: true, senderKind: "partenaire" }).status).toBe("a_approuver");
+    expect(finalStatus({ route: "information", certain: true, check, autoSend: true, senderKind: "famille" }).status).toBe("pret");
+  });
+  it("un montant inventé est refusé", async () => {
+    const { guardDraft } = await import("@/lib/inbox-agent");
+    const body = "Bonjour,\n\nLe prochain versement de 120 $ sera prélevé le 1er janvier.\n\nL'équipe New Valkyria";
+    expect(guardDraft({ body, route: "information", sources: ["versement le 1er janvier"] }).join(" ")).toMatch(/120 \$/);
+    expect(guardDraft({ body, route: "information", sources: ["versement de 120,00 $ le 1er janvier"] })).toEqual([]);
   });
 });

@@ -53,3 +53,14 @@ export async function cronGate(request: Request, name: CronName, opts: { adminRo
   if (/vercel-cron/i.test(request.headers.get("user-agent") ?? "")) await recordCronRun(name, "vercel", false, bearer ? "secret différent" : "aucun secret envoyé");
   return { ok: false, response: NextResponse.json({ error: "Non autorisé" }, { status: 401 }) };
 }
+
+/** Porte d'une tâche très fréquente (toutes les 2 minutes, pg_cron) : même secret que les autres, sans trace dans
+ *  `cron_runs` à chaque passage (720 lignes par jour) ni fenêtre de secours. */
+export async function frequentGate(request: Request): Promise<boolean> {
+  const auth = request.headers.get("authorization") ?? "";
+  const bearer = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (bearer && env.cronSecret && bearer === env.cronSecret) return true;
+  const backup = bearer ? await getBackupSecret() : null;
+  if (bearer && backup && bearer === backup) return true;
+  return isAdminRequest({ roles: ["admin"] });
+}

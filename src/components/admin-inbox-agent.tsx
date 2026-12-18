@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { Pill } from "@/components/mandalart/ui";
 import type { KnowledgeSection } from "@/lib/academy-knowledge";
-import { CATEGORY_LABEL, SENDER_LABEL, STATUS_LABEL, type AgentSettings, type KnowledgeEntry } from "@/lib/inbox-agent";
+import { CATEGORY_LABEL, SENDER_LABEL, STATUS_LABEL, THEME_LABEL, type AgentSettings, type KnowledgeEntry } from "@/lib/inbox-agent";
 import type { InboxRow } from "@/lib/inbox-agent-repo";
 
 /** Écran de l'agent des courriels (Communications › Courriels à répondre). Brouillons à approuver d'un clic, courriels
@@ -52,6 +52,7 @@ function MessageCard({ row, isAdmin, open }: { row: InboxRow; isAdmin: boolean; 
           <p style={{ margin: "2px 0 0", color: "var(--adm-text-3)", fontSize: "0.8rem" }}>Reçu {when(row.received_at)}{row.sent_at ? ` · répondu ${when(row.sent_at)} par ${row.sent_by}` : ""}</p>
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end", flexShrink: 0 }}>
+          {row.theme ? <Pill>{THEME_LABEL[row.theme]}</Pill> : null}
           {row.category && row.category !== "information" ? <Pill tone={row.route === "jp" ? "bad" : undefined}>{CATEGORY_LABEL[row.category]}</Pill> : null}
           <Pill tone={TONE[row.status]}>{STATUS_LABEL[row.status]}</Pill>
           <ChevronDown size={16} aria-hidden style={{ color: "var(--adm-text-3)", marginTop: 2 }} />
@@ -135,7 +136,7 @@ export function InboxAgentSettings({ settings, isAdmin, ai, lastRun }: { setting
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const flip = async (patch: { autoSend?: boolean; paused?: boolean }) => {
-    if (patch.autoSend && !window.confirm("Allumer l'envoi automatique ? Les réponses d'information vérifiées partiront seules, de 8 h à 20 h. L'argent, les plaintes, la santé et la sécurité restent toujours pour vous.")) return;
+    if (patch.autoSend && !window.confirm("Allumer l'envoi automatique ? Les réponses vérifiées aux familles, éducateurs et prospects partiront seules, 2 minutes après leur message, de 8 h à 20 h. Les partenaires, la sécurité, les annulations et les remboursements restent toujours pour vous.")) return;
     setBusy(true);
     const r = await post({ action: "settings", ...patch });
     setBusy(false);
@@ -154,18 +155,18 @@ export function InboxAgentSettings({ settings, isAdmin, ai, lastRun }: { setting
     <section className="mda-card" style={{ display: "grid", gap: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
         <div>
-          <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-text)" }}>Envoi automatique des réponses d&apos;information</p>
+          <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-text)" }}>Envoi automatique des réponses</p>
           <p style={{ margin: "2px 0 0", color: "var(--adm-text-3)", fontSize: "0.85rem" }}>
-            {settings.autoSend ? `Allumé${settings.autoSendSince ? ` depuis le ${when(settings.autoSendSince)}` : ""} : les réponses certaines et vérifiées partent seules, de 8 h à 20 h.` : "Éteint (mode assistant) : chaque réponse attend votre clic."}
+            {settings.autoSend ? `Allumé${settings.autoSendSince ? ` depuis le ${when(settings.autoSendSince)}` : ""} : les réponses vérifiées aux familles, éducateurs et prospects partent seules, 2 minutes après leur message (tout de suite si la conversation est en cours), de 8 h à 20 h. Partenaires : votre clic.` : "Éteint (mode assistant) : chaque réponse attend votre clic."}
           </p>
         </div>
         <Switch on={settings.autoSend} label="Envoi automatique" disabled={busy || !isAdmin} onFlip={() => flip({ autoSend: !settings.autoSend })} />
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
         <div>
-          <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-text)" }}>Lecture de la boîte chaque heure</p>
+          <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-text)" }}>Lecture de la boîte toutes les 2 minutes</p>
           <p style={{ margin: "2px 0 0", color: "var(--adm-text-3)", fontSize: "0.85rem" }}>
-            {settings.paused ? "Arrêtée : la boîte n'est plus lue." : `En marche${lastRun ? ` · dernier passage ${when(lastRun.ran_at)}${lastRun.ok ? "" : " (refusé)"}` : ""}.`} Rédaction : {ai ? "Claude (clé dans Vercel), chaque heure." : "la tâche programmée de l'app Claude sur le Mac (la clé ANTHROPIC_API_KEY n'est pas dans Vercel)."}
+            {settings.paused ? "Arrêtée : la boîte n'est plus lue." : `En marche${lastRun ? ` · dernier passage ${when(lastRun.ran_at)}${lastRun.ok ? "" : " (refusé)"}` : ""}.`} Rédaction : {ai ? "Claude (clé dans Vercel), dès que le courriel arrive." : "la tâche programmée de l'app Claude sur le Mac, chaque heure : pour répondre en 2 minutes, il faut la clé ANTHROPIC_API_KEY dans Vercel."}
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -269,6 +270,57 @@ export function KnowledgeBase({ sections, entries }: { sections: KnowledgeSectio
             <div style={{ whiteSpace: "pre-wrap", marginTop: 8, fontSize: "0.85rem", color: "var(--adm-text-2)" }}>{s.text}</div>
           </details>
         ))}
+    </section>
+  );
+}
+
+/** Le rapport de JP (18 déc. 2026 : « fais-moi juste quelque part un rapport de tout ce qui a été répondu ») : chaque
+ *  réponse partie, jour par jour, avec le type, qui l'a envoyée, leur message et notre réponse. */
+export function InboxReport({ rows, isAdmin }: { rows: InboxRow[]; isAdmin: boolean }) {
+  const days = new Map<string, InboxRow[]>();
+  for (const r of rows) {
+    const d = new Date(r.sent_at ?? r.received_at).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Toronto" });
+    days.set(d, [...(days.get(d) ?? []), r]);
+  }
+  const alone = rows.filter((r) => (r.sent_by ?? "").startsWith("Agent")).length;
+  return (
+    <section id="rapport" style={{ display: "grid", gap: 10 }}>
+      <h2 className="mda-h2">
+        Rapport : tout ce qui a été répondu <span style={{ color: "var(--adm-text-3)", fontWeight: 400 }}>({rows.length} en 30 jours)</span>
+      </h2>
+      <p className="mda-muted" style={{ margin: 0 }}>
+        {alone} réponse{alone > 1 ? "s" : ""} partie{alone > 1 ? "s" : ""} seule{alone > 1 ? "s" : ""}, {rows.length - alone} envoyée{rows.length - alone > 1 ? "s" : ""} d&apos;un clic. Ouvrez une ligne pour voir leur message et notre réponse.
+      </p>
+      {rows.length === 0 ? <p className="mda-muted" style={{ margin: 0 }}>Aucune réponse partie depuis 30 jours.</p> : null}
+      {[...days.entries()].map(([day, list]) => (
+        <div key={day} style={{ display: "grid", gap: 8 }}>
+          <p className="mda-label" style={{ margin: "6px 0 0", textTransform: "none" }}>
+            {day.charAt(0).toUpperCase() + day.slice(1)} · {list.length}
+          </p>
+          <InboxList rows={list} isAdmin={isAdmin} />
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Combien de courriels de chaque type (les mêmes que les étiquettes « NV/… » de Gmail). */
+export function ThemeCounts({ rows }: { rows: InboxRow[] }) {
+  const counts = new Map<string, number>();
+  for (const r of rows) if (r.theme) counts.set(r.theme, (counts.get(r.theme) ?? 0) + 1);
+  const list = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  if (!list.length) return null;
+  return (
+    <section className="mda-card" style={{ display: "grid", gap: 8 }}>
+      <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-text)" }}>Types de courriels reçus (30 jours)</p>
+      <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--adm-text-3)" }}>Dans Gmail, chaque courriel porte l&apos;étiquette « NV/… » de son type : cliquez sur l&apos;étiquette pour tout voir d&apos;un coup.</p>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {list.map(([t, n]) => (
+          <Pill key={t}>
+            {THEME_LABEL[t as keyof typeof THEME_LABEL] ?? t} · {n}
+          </Pill>
+        ))}
+      </div>
     </section>
   );
 }

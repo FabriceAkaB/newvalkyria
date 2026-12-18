@@ -1,5 +1,5 @@
 import { AdminTopbar } from "@/components/admin-topbar";
-import { InboxAgentSettings, InboxList, KnowledgeBase } from "@/components/admin-inbox-agent";
+import { InboxAgentSettings, InboxList, InboxReport, KnowledgeBase, ThemeCounts } from "@/components/admin-inbox-agent";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getInboxBoard, type InboxRow } from "@/lib/inbox-agent-repo";
 
@@ -34,11 +34,11 @@ export default async function InboxAgentPage() {
       <div className="admin-content">
         <div className="admin-section mda">
           <header>
-            <p className="mda-eyebrow">Messages aux familles · lu chaque heure</p>
+            <p className="mda-eyebrow">Messages aux familles · lu toutes les 2 minutes</p>
             <h1 className="mda-h1">Courriels à répondre</h1>
             <p className="mda-lead">
-              L&apos;agent lit info@ chaque heure et garde seulement les courriels de nos familles, éducateurs et partenaires qui n&apos;ont pas eu de réponse. Il prépare la réponse avec la base de connaissances de l&apos;académie, puis la
-              relit : répond-elle vraiment à la question, et chaque fait vient-il de la base ? L&apos;argent, les plaintes, la santé, la sécurité et les annulations restent toujours pour JP.
+              L&apos;agent lit info@ toutes les 2 minutes, range chaque courriel par type (étiquette « NV/… » dans Gmail) et garde ceux de nos familles, éducateurs et partenaires qui n&apos;ont pas eu de réponse. Il prépare la réponse avec la base de
+              connaissances, la relit, puis l&apos;envoie seul 2 minutes après le message. Les partenaires attendent votre clic ; la sécurité, les annulations, les remboursements et les rabais restent toujours pour JP.
             </p>
           </header>
 
@@ -63,10 +63,12 @@ export default async function InboxAgentPage() {
             </div>
           </section>
 
-          {block("Attendent JP : argent, plainte, santé, sécurité ou réponse pas certaine", waitingJp, "Rien n'attend JP.", true)}
+          <ThemeCounts rows={board.rows} />
+
+          {block("Attendent JP : sécurité, annulation, remboursement ou réponse pas certaine", waitingJp, "Rien n'attend JP.", true)}
           {block("Réponses à approuver", toApprove, "Aucune réponse à approuver.", true)}
           {inPrep.length ? block("En préparation (brouillon au prochain passage)", inPrep, "") : null}
-          {block("Réponses parties", sent, "Aucune réponse partie depuis 30 jours.")}
+          <InboxReport rows={[...sent].sort((a, b) => String(b.sent_at ?? "").localeCompare(String(a.sent_at ?? "")))} isAdmin={isAdmin} />
           <details>
             <summary className="mda-h2" style={{ cursor: "pointer" }}>
               Courriels lus sans réponse à faire ({read.length})

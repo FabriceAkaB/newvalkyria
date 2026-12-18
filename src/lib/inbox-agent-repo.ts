@@ -26,6 +26,12 @@ import {
   replySubject,
   sendWindowOpen,
   sensitiveTopic,
+  jpOnlyTopic,
+  themeOf,
+  gmailLabel,
+  replyDueAt,
+  FOLLOW_UP_CATEGORIES,
+  type Theme,
   SETTINGS_KEY,
   SIGN_OFF,
   splitQuoted,
@@ -95,6 +101,8 @@ export interface InboxRow {
   sent_at: string | null;
   sent_by: string | null;
   error: string | null;
+  theme?: Theme | null;
+  prev_outbound_at?: string | null;
 }
 
 export interface SenderInfo {
@@ -294,12 +302,39 @@ export interface SyncResult {
   added: number;
   answeredElsewhere: number;
   ignored: number;
+  labeled?: number;
   skipped?: string;
+}
+
+/** Pose l'étiquette Gmail du thème sur les courriels gardés qui ne l'ont pas encore (boîte déjà ouverte). */
+async function labelInGmail(client: any, uidOf: Map<string, number>): Promise<number> {
+  const { data, error } = await db().from("inbox_messages").select("id, message_id, theme, sender_kind, sender, status, subject, body_text").eq("club_id", CLUB_ID).is("labeled_at", null).gte("received_at", new Date(Date.now() - (LOOKBACK_DAYS + 1) * 86_400_000).toISOString()).limit(300);
+  if (error) throw new Error(error.message);
+  const groups = new Map<string, { uids: number[]; ids: string[] }>();
+  for (const r of (data ?? []) as any[]) {
+    const uid = uidOf.get(r.message_id);
+    if (!uid) continue;
+    const theme: Theme = r.theme ?? themeOf({ kind: r.sender_kind, status: r.status, subject: r.subject, fresh: r.body_text ?? "", partnerKind: String(r.sender?.label ?? "").startsWith("Club adverse") || (r.sender?.lines ?? []).some((l: string) => l.startsWith("Club adverse")) ? "club" : "autre" });
+    const label = gmailLabel(theme);
+    const g = groups.get(label) ?? { uids: [], ids: [] };
+    g.uids.push(uid);
+    g.ids.push(r.id);
+    groups.set(label, g);
+    if (!r.theme) await db().from("inbox_messages").update({ theme }).eq("id", r.id);
+  }
+  let n = 0;
+  for (const [label, g] of groups) {
+    const ok = await client.messageFlagsAdd(g.uids, [label], { uid: true, useLabels: true });
+    if (!ok) continue;
+    await db().from("inbox_messages").update({ labeled_at: new Date().toISOString() }).in("id", g.ids);
+    n += g.ids.length;
+  }
+  return n;
 }
 
 /** Relit les 10 derniers jours d'info@ (lecture seule, tous les messages) et range les courriels de personnes. Un
  *  courriel déjà répondu dans Gmail (un message d'info@ plus récent dans le même fil) est noté « déjà répondu ». */
-export async function syncInbox(): Promise<SyncResult> {
+export async function syncInbox(opts: { lookbackDays?: number } = {}): Promise<SyncResult> {
   const cfg = await getMailConfig().catch(() => null);
   if (!cfg?.user || !cfg?.password) return { scanned: 0, automated: 0, added: 0, answeredElsewhere: 0, ignored: 0, skipped: "Boîte info@ non configurée." };
   const { ImapFlow } = await import("imapflow");
@@ -309,12 +344,13 @@ export async function syncInbox(): Promise<SyncResult> {
   const result: SyncResult = { scanned: 0, automated: 0, added: 0, answeredElsewhere: 0, ignored: 0 };
   const inserts: any[] = [];
   const lastOutbound = new Map<string, number>();
+  const outboundTimes = new Map<string, number[]>();
   await client.connect();
   try {
     const all = (await client.list()).find((b: any) => b.specialUse === "\\All")?.path ?? "INBOX";
     const lock = await client.getMailboxLock(all);
     try {
-      const uids = ((await client.search({ since: new Date(Date.now() - LOOKBACK_DAYS * 86_400_000) }, { uid: true })) || []) as number[];
+      const uids = ((await client.search({ since: new Date(Date.now() - (opts.lookbackDays ?? LOOKBACK_DAYS) * 86_400_000) }, { uid: true })) || []) as number[];
       const envs: Envelope[] = [];
       if (uids.length) {
         for await (const msg of client.fetch(uids, { envelope: true, threadId: true, internalDate: true, headers: ["list-unsubscribe", "auto-submitted", "precedence", "x-autoreply", "references"] }, { uid: true })) {
@@ -339,7 +375,10 @@ export async function syncInbox(): Promise<SyncResult> {
       result.scanned = envs.length;
       for (const e of envs) {
         e.references = e.headers.references ?? null;
-        if (ours.has(e.from)) lastOutbound.set(e.threadId, Math.max(lastOutbound.get(e.threadId) ?? 0, e.date.getTime()));
+        if (ours.has(e.from)) {
+          lastOutbound.set(e.threadId, Math.max(lastOutbound.get(e.threadId) ?? 0, e.date.getTime()));
+          outboundTimes.set(e.threadId, [...(outboundTimes.get(e.threadId) ?? []), e.date.getTime()]);
+        }
       }
       const inbound = envs.filter((e) => !ours.has(e.from));
       const humans = inbound.filter((e) => {
@@ -364,7 +403,10 @@ export async function syncInbox(): Promise<SyncResult> {
         const weWrote = lastOutbound.has(h.threadId);
         const scope = scopeOf({ kind: sender.kind, weWrote, addressing: addressingOf(h.to, h.cc, [...ours]), internal: isTeamAddress(h.from), subject: h.subject, fresh: text });
         const kind = scope.kind;
-        const forced = scope.status === "nouveau" ? sensitiveTopic(h.subject, text) : null;
+        const forced = scope.status === "nouveau" ? jpOnlyTopic(h.subject, text) : null;
+        const before = (outboundTimes.get(h.threadId) ?? []).filter((t) => t <= h.date.getTime());
+        const prevOutbound = before.length ? new Date(Math.max(...before)).toISOString() : null;
+        const theme = themeOf({ kind, status: scope.status, subject: h.subject, fresh: text, partnerKind: sender.label.startsWith("Club adverse") || sender.lines.some((l) => l.startsWith("Club adverse")) ? "club" : "autre" });
         const status: InboxStatus = answered ? "repondu_ailleurs" : scope.status;
         if (answered) result.answeredElsewhere++;
         else if (scope.status !== "nouveau") result.ignored++;
@@ -386,19 +428,27 @@ export async function syncInbox(): Promise<SyncResult> {
           category: forced?.category ?? null,
           route: forced ? "jp" : null,
           reason: forced?.reason ?? scope.reason,
-          status
+          status,
+          theme,
+          prev_outbound_at: prevOutbound
         });
       }
+      if (inserts.length) {
+        const { data, error } = await db().from("inbox_messages").upsert(inserts, { onConflict: "club_id,message_id", ignoreDuplicates: true }).select("id");
+        if (error) throw new Error(error.message);
+        result.added = (data ?? []).length;
+      }
+      // Étiquette Gmail « NV/<thème> » sur chaque courriel gardé (JP, 18 déc. 2026). Un échec n'arrête pas l'agent.
+      const uidOf = new Map(envs.map((e) => [e.messageId, e.uid]));
+      result.labeled = await labelInGmail(client, uidOf).catch((e) => {
+        console.error("[inbox-agent] étiquettes", e instanceof Error ? e.message : e);
+        return 0;
+      });
     } finally {
       lock.release();
     }
   } finally {
     await client.logout().catch(() => null);
-  }
-  if (inserts.length) {
-    const { data, error } = await db().from("inbox_messages").upsert(inserts, { onConflict: "club_id,message_id", ignoreDuplicates: true }).select("id");
-    if (error) throw new Error(error.message);
-    result.added = (data ?? []).length;
   }
   // Déjà répondu dans Gmail (par JP ou quelqu'un d'autre) : sorti de la file, tâche cochée.
   const { data: pending } = await db().from("inbox_messages").select("id, message_id, thread_id, received_at").eq("club_id", CLUB_ID).in("status", PENDING);
@@ -430,14 +480,15 @@ async function groupThreads(): Promise<void> {
 
 /* ── Rédaction et relecture ───────────────────────────────── */
 
-const COLS = "id, message_id, thread_id, from_email, from_name, subject, received_at, references_header, body_text, quoted_text, sender_kind, sender, category, route, reason, status, draft_subject, draft_body, draft_facts, draft_check, drafted_by, drafted_at, approved_by, sent_at, sent_by, error";
+const COLS = "id, message_id, thread_id, from_email, from_name, subject, received_at, references_header, body_text, quoted_text, sender_kind, sender, category, route, reason, status, draft_subject, draft_body, draft_facts, draft_check, drafted_by, drafted_at, approved_by, sent_at, sent_by, error, theme, prev_outbound_at";
 
 /** Le dossier d'un courriel donné à l'IA (API ou tâche programmée) : la personne, le courriel reçu, les messages
  *  précédents du même fil encore sans réponse et le mot-clé sensible trouvé. */
-export async function caseFile(row: InboxRow): Promise<{ text: string; sources: string[]; forced: ReturnType<typeof sensitiveTopic> }> {
+export async function caseFile(row: InboxRow): Promise<{ text: string; sources: string[]; forced: ReturnType<typeof jpOnlyTopic> }> {
   const { data: earlier } = row.thread_id ? await db().from("inbox_messages").select("received_at, body_text").eq("club_id", CLUB_ID).eq("thread_id", row.thread_id).eq("status", "remplace").order("received_at") : { data: [] };
   const sender = row.sender ?? { kind: row.sender_kind, label: "—", lines: [], parentName: null, girls: [] };
-  const forced = sensitiveTopic(row.subject, row.body_text ?? "");
+  const forced = jpOnlyTopic(row.subject, row.body_text ?? "");
+  const delicate = forced ? null : sensitiveTopic(row.subject, row.body_text ?? "");
   const previous = ((earlier ?? []) as any[]).map((e) => `(${String(e.received_at).slice(0, 16).replace("T", " ")}) ${e.body_text ?? ""}`);
   const text = [
     "# Qui écrit",
@@ -453,7 +504,8 @@ export async function caseFile(row: InboxRow): Promise<{ text: string; sources: 
     row.body_text?.trim() || "(courriel vide)",
     "",
     ...(row.quoted_text?.trim() ? ["# Texte cité dans le courriel (souvent notre message précédent)", row.quoted_text.slice(0, 3000), ""] : []),
-    forced ? `# Sujet sensible détecté sans IA : ${forced.reason} (route = jp obligatoire)` : ""
+    forced ? `# Sujet réservé à JP détecté sans IA : ${forced.reason} (route = jp obligatoire)` : "",
+    delicate ? `# Sujet délicat (${delicate.reason}) : réponds avec soin d'après la base ; JP recevra une tâche de suivi.` : ""
   ]
     .filter((l) => l !== null)
     .join("\n");
@@ -481,7 +533,7 @@ async function askJson(system: string, user: string, schema: Record<string, unkn
 async function finalize(row: InboxRow, out: WriterOutput, checkRaw: unknown, by: string, sources: string[], knowledge: string, settings: AgentSettings): Promise<InboxStatus> {
   const guard = out.route === "sans_reponse" ? [] : guardDraft({ body: out.body, route: out.route, sources: [knowledge, ...sources] });
   const check: DraftCheck | null = checkRaw ? { ...readCheck(checkRaw, by), guard } : out.route === "sans_reponse" ? null : { answersQuestion: false, allFactsSupported: false, unsupported: [], verdict: "jp", notes: "Pas relu.", guard, by };
-  const decided = finalStatus({ route: out.route, certain: out.certain, check, autoSend: settings.autoSend });
+  const decided = finalStatus({ route: out.route, certain: out.certain, check, autoSend: settings.autoSend, senderKind: row.sender_kind });
   const reason = [out.reason, decided.reason].filter(Boolean).join(" · ") || null;
   const now = new Date().toISOString();
   await db()
@@ -691,18 +743,76 @@ export async function sendReadyReplies(now = new Date()): Promise<{ sent: number
   const settings = await getAgentSettings();
   if (!settings.autoSend) return { sent: 0, held: "Envoi automatique éteint (mode assistant).", errors: [] };
   if (!sendWindowOpen(now)) return { sent: 0, held: "Hors des heures d'envoi (8 h à 20 h).", errors: [] };
-  const { data } = await db().from("inbox_messages").select(COLS).eq("club_id", CLUB_ID).eq("status", "pret").eq("route", "information").order("received_at").limit(15);
+  const { data } = await db().from("inbox_messages").select(COLS).eq("club_id", CLUB_ID).eq("status", "pret").eq("route", "information").neq("sender_kind", "partenaire").order("received_at").limit(15);
   let sent = 0;
   const errors: string[] = [];
   for (const row of (data ?? []) as InboxRow[]) {
+    // 2 minutes après le message (sinon « ça fait trop robot »), tout de suite si la conversation est en cours.
+    if (now.getTime() < replyDueAt(row.received_at, row.prev_outbound_at)) continue;
+    // Réservée avant l'envoi : deux passages en même temps n'envoient jamais deux fois.
+    const { data: claimed } = await db().from("inbox_messages").update({ status: "a_approuver", updated_at: new Date().toISOString() }).eq("id", row.id).eq("status", "pret").select("id");
+    if (!(claimed ?? []).length) continue;
     try {
       await sendRow(row, row.draft_body ?? "", row.draft_subject ?? replySubject(row.subject), "Agent des courriels (envoi automatique)");
       sent++;
+      await followUpTask(row).catch(() => null);
     } catch (e) {
+      await db().from("inbox_messages").update({ status: "pret" }).eq("id", row.id).eq("status", "a_approuver");
       errors.push(e instanceof Error ? e.message : String(e));
     }
   }
   return { sent, held: null, errors };
+}
+
+/** Réponse délicate envoyée seule (plainte, santé, question d'argent) : JP reçoit une tâche pour suivre. */
+async function followUpTask(row: InboxRow): Promise<void> {
+  const delicate = sensitiveTopic(row.subject, row.body_text ?? "");
+  const category = delicate?.category ?? row.category;
+  if (!category || !FOLLOW_UP_CATEGORIES.includes(category)) return;
+  await syncRefTask(`courriel-suivi:${row.message_id}`.slice(0, 300), {
+    title: `Suivi (${CATEGORY_LABEL[category]}) : réponse envoyée à ${row.from_name || row.from_email}`.slice(0, 240),
+    details: `L'agent a répondu seul à « ${row.subject ?? "(sans sujet)"} ». Relire et faire le suivi si besoin : ${ADMIN_URL}#rapport`,
+    due: todayIso()
+  });
+}
+
+/* ── Passage rapide (toutes les 2 minutes) ─────────────────── */
+
+const LOCK_KEY = "agent_courriels_verrou";
+const LOCK_MINUTES = 4;
+
+/** Un seul passage à la fois (le rapide toutes les 2 minutes et l'horaire ne se marchent pas dessus). */
+async function takeLock(): Promise<boolean> {
+  const now = new Date();
+  const stale = new Date(now.getTime() - LOCK_MINUTES * 60_000).toISOString();
+  const { data: row } = await db().from("app_settings").select("value").eq("club_id", CLUB_ID).eq("key", LOCK_KEY).maybeSingle();
+  if (!row) {
+    const { error } = await db().from("app_settings").insert({ club_id: CLUB_ID, key: LOCK_KEY, value: now.toISOString(), updated_at: now.toISOString() });
+    return !error;
+  }
+  const { data } = await db().from("app_settings").update({ value: now.toISOString(), updated_at: now.toISOString() }).eq("club_id", CLUB_ID).eq("key", LOCK_KEY).eq("value", row.value).lt("value", stale).select("key");
+  return (data ?? []).length > 0;
+}
+
+async function releaseLock(): Promise<void> {
+  await db().from("app_settings").update({ value: new Date(0).toISOString() }).eq("club_id", CLUB_ID).eq("key", LOCK_KEY);
+}
+
+/** Toutes les 2 minutes (pg_cron « nv-courriels-rapide ») : les 2 derniers jours d'info@, brouillons, envoi de ce qui
+ *  peut partir (2 minutes après le message). Rien la nuit : le passage horaire relit tout. */
+export async function runInboxQuick(opts: { deadline?: number } = {}) {
+  const settings = await getAgentSettings();
+  if (settings.paused) return { paused: true };
+  if (!(await takeLock())) return { skipped: "Un autre passage est en cours." };
+  try {
+    const sync = await syncInbox({ lookbackDays: 2 }).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+    const drafts = canWriteWithClaude() ? await draftPending({ deadline: opts.deadline, max: 4 }).catch((e) => ({ error: e instanceof Error ? e.message : String(e) })) : { waiting: "tâche programmée" };
+    const sent = await sendReadyReplies().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+    if (!("error" in sent) && sent.sent) await syncApprovalTask();
+    return { sync, drafts, sent };
+  } finally {
+    await releaseLock();
+  }
 }
 
 /** « Rien à répondre » ou « Réglé autrement » : sort le courriel de la file. */
@@ -736,12 +846,23 @@ async function purgeOldBodies(): Promise<void> {
 export async function runInboxAgent(opts: { deadline?: number } = {}) {
   const settings = await getAgentSettings();
   if (settings.paused) return { paused: true };
-  const sync = await syncInbox().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
-  const drafts = await draftPending({ deadline: opts.deadline }).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
-  const sent = await sendReadyReplies().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
-  const toApprove = await syncApprovalTask();
-  await purgeOldBodies().catch(() => null);
-  return { sync, drafts, sent, toApprove, mode: settings.autoSend ? "automatique" : "assistant", ai: canWriteWithClaude() ? "API" : "tâche programmée" };
+  // Le passage rapide peut être en train de rouler : on attend un peu, puis on relit quand même (rien n'est envoyé
+  // deux fois grâce à la réservation de chaque réponse).
+  let locked = await takeLock();
+  for (let i = 0; !locked && i < 6; i++) {
+    await new Promise((r) => setTimeout(r, 10_000));
+    locked = await takeLock();
+  }
+  try {
+    const sync = await syncInbox().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+    const drafts = await draftPending({ deadline: opts.deadline }).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+    const sent = await sendReadyReplies().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+    const toApprove = await syncApprovalTask();
+    await purgeOldBodies().catch(() => null);
+    return { sync, drafts, sent, toApprove, mode: settings.autoSend ? "automatique" : "assistant", ai: canWriteWithClaude() ? "API" : "tâche programmée" };
+  } finally {
+    if (locked) await releaseLock();
+  }
 }
 
 /* ── Écran admin et Aujourd'hui ───────────────────────────── */
@@ -759,8 +880,12 @@ export async function getInboxBoard(days = 30) {
 }
 
 /** Pour Aujourd'hui : les courriels qui attendent JP et les brouillons à approuver. */
-export async function getInboxAlerts(): Promise<{ waitingJp: InboxRow[]; toApprove: number; toWrite: number }> {
-  const { data } = await db().from("inbox_messages").select(COLS).eq("club_id", CLUB_ID).in("status", ["attend_jp", "a_approuver", "a_rediger", "nouveau"]).order("received_at", { ascending: false }).limit(50);
+export async function getInboxAlerts(): Promise<{ waitingJp: InboxRow[]; toApprove: number; toWrite: number; sentAlone24h: number }> {
+  const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
+  const [{ data }, { count }] = await Promise.all([
+    db().from("inbox_messages").select(COLS).eq("club_id", CLUB_ID).in("status", ["attend_jp", "a_approuver", "a_rediger", "nouveau"]).order("received_at", { ascending: false }).limit(50),
+    db().from("inbox_messages").select("id", { count: "exact", head: true }).eq("club_id", CLUB_ID).eq("status", "envoye").gte("sent_at", since).like("sent_by", "Agent%")
+  ]);
   const rows = (data ?? []) as InboxRow[];
-  return { waitingJp: rows.filter((r) => r.status === "attend_jp" || (r.route === "jp" && r.status === "a_rediger")), toApprove: rows.filter((r) => r.status === "a_approuver").length, toWrite: rows.filter((r) => r.status === "a_rediger" || r.status === "nouveau").length };
+  return { waitingJp: rows.filter((r) => r.status === "attend_jp" || (r.route === "jp" && r.status === "a_rediger")), toApprove: rows.filter((r) => r.status === "a_approuver").length, toWrite: rows.filter((r) => r.status === "a_rediger" || r.status === "nouveau").length, sentAlone24h: count ?? 0 };
 }

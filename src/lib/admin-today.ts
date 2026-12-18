@@ -387,7 +387,8 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
           hrefLabel: "Courriels à répondre",
           items: [
             ...inbox.waitingJp.map((r) => ({ title: `${r.from_name || r.from_email} · ${r.subject ?? "(sans sujet)"}`, detail: `${CATEGORY_LABEL[r.category ?? "autre"] ?? "À vérifier"} : brouillon prêt, ${isAdmin ? "à corriger et envoyer" : "JP doit l'approuver"}.`, meta: shortDay(r.received_at), href })),
-            ...(inbox.toApprove ? [{ title: `${inbox.toApprove} réponse${inbox.toApprove > 1 ? "s" : ""} préparée${inbox.toApprove > 1 ? "s" : ""} à approuver d'un clic`, detail: "Relues par l'agent : chaque fait vient de la base de connaissances.", meta: "Mode assistant", href }] : [])
+            ...(inbox.toApprove ? [{ title: `${inbox.toApprove} réponse${inbox.toApprove > 1 ? "s" : ""} préparée${inbox.toApprove > 1 ? "s" : ""} à approuver d'un clic`, detail: "Relues par l'agent : chaque fait vient de la base de connaissances.", meta: "À approuver", href }] : []),
+            ...(inbox.sentAlone24h ? [{ title: `L'agent a répondu seul à ${inbox.sentAlone24h} courriel${inbox.sentAlone24h > 1 ? "s" : ""} depuis 24 h`, detail: "Le rapport montre chaque message et notre réponse.", meta: "Rapport", href: `${href}#rapport` }] : [])
           ]
         })
       );
