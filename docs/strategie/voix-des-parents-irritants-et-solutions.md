@@ -21,14 +21,17 @@ pour que chaque nouvelle saison soit bâtie dessus et que le produit s'améliore
 
 ---
 
-## Saison 2026-2027 : sondage du bulletin de mi-saison (42 parents, déc. 2026)
+## Saison 2026-2027 : sondage du bulletin de mi-saison (50 parents, déc. 2026, relu le 18 déc.)
 
 **Le portrait :**
-- recommandation de 9,5 sur 10, NPS +90 ;
-- satisfaction sur 5 : terrain 34 sur 40, administratif 27 sur 40, organisation 23 sur 40 ;
-- réinscription : **28 oui, 14 peut-être, 0 non**.
+- recommandation de 9,6 sur 10 : 45 parents donnent 9 ou 10, aucun ne donne 6 ou moins (NPS +90) ;
+- satisfaction (parents qui donnent 5 sur 5) : terrain 40 sur 48 (moyenne 4,8), administratif 34 sur 48 (4,6), organisation 27 sur 48 (4,4) ;
+- réinscription : **33 oui, 17 peut-être, 0 non** (54 filles : 36 oui, 18 peut-être ; groupe avancé : 14 oui, 5 peut-être) ;
+- été 2027 : 46 sur 50 veulent jouer (lundi Rosemère 24, mardi Saint-Jérôme 21, dimanche matin Rosemère 16) ; 15 familles amèneraient une amie ;
+- portrait : 42 familles sur 50 ont 2 enfants ou plus, et 29 ont 2 enfants ou plus qui jouent au soccer (offre fratrie) ;
+- avis : 20 parents acceptent que leur avis soit sur le site avec leur prénom.
 
-Le but : faire passer les 14 « peut-être » à « oui » avant la réinscription, et remplir chaque programme avec une liste d'attente.
+Le but : faire passer les 17 « peut-être » à « oui » avant la réinscription, et remplir chaque programme avec une liste d'attente.
 
 **Ce qu'on garde absolument :**
 - le mot « confiance » revient chez presque tous les parents ;
@@ -41,7 +44,7 @@ C'est la promesse à mettre en avant dans les pubs.
 
 ---
 
-### 1. Le groupe avancé est trop gros, et le niveau y est inégal (4 parents)
+### 1. Le groupe avancé est trop gros, et le niveau y est inégal (5 parents)
 
 Leurs mots :
 - « le talent est dilué » ;
@@ -69,7 +72,7 @@ Leurs mots :
 
 Lié : un parent s'est senti « laissé dans l'espoir » d'une montée en avancé, puis on a retiré les assignations sans explication. **Règle à garder : jamais de changement de groupe sans un mot à la famille.**
 
-### 2. La pratique du jeudi à Prévost finit trop tard (5 parents)
+### 2. La pratique du jeudi à Prévost finit trop tard (7 parents)
 
 Leurs mots :
 - « un peu tard pour une fille de 11 ans » ;
@@ -84,7 +87,7 @@ Leurs mots :
 | Avantage | Le jeudi soir devient la plage des plus vieilles (2013-2015), pour qui 20 h 30 n'est pas tard. |
 | Contrôle | Demander l'heure préférée dans le sondage d'intérêt de la prochaine saison, avant de louer les gymnases. |
 
-### 3. Les changements d'horaire sont mal annoncés (3 parents, et organisation à 23 sur 40)
+### 3. Les changements d'horaire sont mal annoncés (5 parents, et organisation à 27 sur 48)
 
 Leurs mots :
 - « difficile d'avoir les informations sur les changements » ;
@@ -170,6 +173,26 @@ Leur mot : « toutes les notes de Katelyn sont des 7 ? »
 ### 12. Les équipes en tournoi : équilibrées ou les meilleures ensemble ? (1 parent)
 
 - **Attente :** écrire la règle avant le tournoi de mars (qui joue, combien de temps, pourquoi). Le comité de parents du voyage 2028 l'a aussi demandé.
+
+### 13. Le manque de sérieux de certaines filles pendant les exercices (2 parents)
+
+Leur mot : avec certaines filles, l'exercice se fait une vingtaine de fois, avec d'autres moins de 10 fois ; « la discipline n'est pas suffisamment appliquée ».
+
+- **Changer la chose :** une règle simple et connue de toutes (deux avertissements, puis une pause hors du jeu), appliquée par chaque éducateur ; les groupes de travail formés par niveau d'engagement, pas par amitié.
+- **Perception :** compter les répétitions dans un exercice et le dire aux filles (« aujourd'hui, 25 touches chacune »).
+- **En faire un avantage :** le sérieux devient un critère de l'avancé et des invitations, écrit dans la règle.
+
+### 14. Le mental : la confiance quand on n'est plus la meilleure (1 parent)
+
+Leur mot : le « syndrome de l'imposteur » d'une fille arrivée de sa ligue où elle était la meilleure.
+
+- **Changer la chose :** une capsule « mental » par mois (5 minutes à la causerie : se comparer à soi-même, oser rater).
+- **Perception :** le bulletin montre la progression de la fille par rapport à son portrait de départ, jamais par rapport aux autres (déjà la règle).
+
+### 15. Se préparer au 9 contre 9 des tournois (1 parent)
+
+- **Changer la chose :** dès février, des matchs et une forme jouée en 9 contre 9 pour les groupes qui vont à l'Easter Cup (format confirmé le 17 déc.).
+- **Attente :** dire aux familles quand et comment l'équipe s'y prépare.
 
 ---
 
