@@ -195,6 +195,17 @@ export async function sendDueEmails(now = new Date()): Promise<{ sent: number; f
         continue;
       }
     }
+    // Relance d'un club pour une plage de match (« match-relance:<plage>:<club>:<n> ») : annulée si la plage est payée
+    // ou n'est plus réservée pour ce club.
+    if (String(e.ref ?? "").startsWith("match-relance:")) {
+      const [, slotId, orgKey] = String(e.ref).split(":");
+      const { data: sl } = await db().from("match_slots").select("planned_org_key").eq("id", slotId).maybeSingle();
+      const { data: paid } = await db().from("match_slot_bookings").select("id").eq("slot_id", slotId).eq("status", "paid").limit(1);
+      if ((sl as { planned_org_key?: string | null } | null)?.planned_org_key !== orgKey || (paid ?? []).length) {
+        await db().from("scheduled_emails").update({ status: "annule" }).eq("id", e.id).eq("status", "en_attente");
+        continue;
+      }
+    }
     // Promotion d'un programme à dates fixes (« programme-promo:<slug>:<courriel>:<n> », JP 17 déc. 2026) : annulée si
     // la famille s'y est inscrite (ou mise en liste d'attente) entre-temps, ou si le programme est plein.
     if (String(e.ref ?? "").startsWith("programme-promo:")) {
