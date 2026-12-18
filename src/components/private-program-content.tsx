@@ -48,6 +48,8 @@ export interface PrivateProgramView {
   capacity: number;
   minCapacity: number | null;
   remaining: number;
+  /** Places affichées quand JP en a réglé le nombre (presentation.shownPlaces), sinon null. */
+  shownRemaining?: number | null;
   isFull: boolean;
   practices: number;
   matches: number;
@@ -353,7 +355,9 @@ export function PrivateProgramContent({ program, initialRef }: { program: Privat
           <p style={{ fontSize: "0.85rem", color: program.isFull ? "#ffb464" : "#8fce9f", fontWeight: 700, marginBottom: "1.25rem" }}>
             {program.isFull
               ? "Programme complet — vous pouvez vous inscrire sur la liste d'attente."
-              : `${program.remaining} place${program.remaining !== 1 ? "s" : ""} restante${program.remaining !== 1 ? "s" : ""} sur ${program.capacity}`}
+              : program.shownRemaining != null
+                ? `Il reste ${program.shownRemaining} place${program.shownRemaining !== 1 ? "s" : ""}`
+                : `${program.remaining} place${program.remaining !== 1 ? "s" : ""} restante${program.remaining !== 1 ? "s" : ""} sur ${program.capacity}`}
           </p>
 
           {program.earlyPriceUntil && program.regularPriceCents && program.regularPriceCents > program.priceCents && (

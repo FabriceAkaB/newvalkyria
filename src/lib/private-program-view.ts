@@ -22,6 +22,16 @@ export function isTrialOnly(program: Pick<PrivateProgram, "presentation">): bool
   return Boolean((program.presentation as { trialOnly?: boolean } | null)?.trialOnly);
 }
 
+/** Places affichées (JP, 17 déc. 2026, garçons 2018-2019) : presentation.shownPlaces = { left, baseHeld } affiche
+ *  « left » places au moment du réglage, une de moins à chaque nouvelle inscription, jamais moins de 1 tant qu'il reste
+ *  une vraie place, jamais plus que les vraies places ; les inscriptions restent ouvertes jusqu'à max_capacity. */
+export function shownRemaining(presentation: unknown, remaining: number, held: number): number | null {
+  const sp = (presentation as { shownPlaces?: { left?: number; baseHeld?: number } } | null)?.shownPlaces;
+  if (!sp || typeof sp.left !== "number") return null;
+  if (remaining <= 0) return 0;
+  return Math.min(remaining, Math.max(1, sp.left - Math.max(0, held - Number(sp.baseHeld ?? held))));
+}
+
 export async function buildPrivateProgramView(program: PrivateProgram, live: boolean): Promise<PrivateProgramView> {
   const [dates, held] = await Promise.all([getProgramDates(program.slug as never), countHeldPlaces(program.slug)]);
   const remaining = Math.max(0, program.max_capacity - held);
@@ -47,6 +57,7 @@ export async function buildPrivateProgramView(program: PrivateProgram, live: boo
     capacity: program.max_capacity,
     minCapacity: program.min_capacity,
     remaining,
+    shownRemaining: shownRemaining(program.presentation, remaining, held),
     isFull: waitlistOnly || remaining <= 0,
     practices: program.practices_count ?? 16,
     matches: program.matches_count ?? 3,

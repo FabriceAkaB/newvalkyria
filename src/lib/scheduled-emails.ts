@@ -187,6 +187,18 @@ export async function sendDueEmails(now = new Date()): Promise<{ sent: number; f
         continue;
       }
     }
+    // Promotion d'un programme à dates fixes (« programme-promo:<slug>:<courriel>:<n> », JP 17 déc. 2026) : annulée si
+    // la famille s'y est inscrite (ou mise en liste d'attente) entre-temps, ou si le programme est plein.
+    if (String(e.ref ?? "").startsWith("programme-promo:")) {
+      const [, slug, email] = String(e.ref).split(":");
+      const { data: reg } = await db().from("session_program_registrations").select("id").eq("program_slug", slug).ilike("parent_email", exactEmail(email ?? "")).in("status", ["paid", "confirmed", "waitlist", "pending"]).limit(1);
+      const { data: prog } = await db().from("session_programs").select("max_capacity").eq("slug", slug).maybeSingle();
+      const held = prog ? await import("@/lib/private-programs-repo").then((m) => m.countHeldPlaces(slug)).catch(() => 0) : 0;
+      if (reg?.length || (prog && held >= Number((prog as { max_capacity: number }).max_capacity))) {
+        await db().from("scheduled_emails").update({ status: "annule" }).eq("id", e.id).eq("status", "en_attente");
+        continue;
+      }
+    }
     // Réservé avant l'envoi : un deuxième passage en même temps ne l'enverra pas deux fois.
     const { data: claimed } = await db().from("scheduled_emails").update({ status: "envoye", sent_at: new Date().toISOString() }).eq("id", e.id).eq("status", "en_attente").select("id");
     if (!claimed?.length) continue;
