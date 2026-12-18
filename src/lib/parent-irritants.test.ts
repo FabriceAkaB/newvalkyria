@@ -1,12 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { PARENT_IRRITANTS, commitments, readIrritantState, stats, taskDueFor } from "@/lib/parent-irritants";
+import { PARENT_IRRITANTS, SOLUTION_COSTS, bangForBuck, commitments, isGrandSlam, readIrritantState, stats, taskDueFor } from "@/lib/parent-irritants";
 
 describe("problèmes des parents", () => {
   it("chaque solution a un identifiant unique", () => {
     const ids = PARENT_IRRITANTS.flatMap((i) => i.solutions.map((s) => s.id));
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(PARENT_IRRITANTS.map((i) => i.id)).size).toBe(PARENT_IRRITANTS.length);
+  });
+
+  it("chaque solution de la fiche a son coût, et une idée « 1 M$ » par problème", () => {
+    const all = PARENT_IRRITANTS.flatMap((i) => i.solutions);
+    expect(all.filter((x) => !SOLUTION_COSTS[x.id]).map((x) => x.id)).toEqual([]);
+    expect(Object.keys(SOLUTION_COSTS).filter((id) => !all.some((x) => x.id === id))).toEqual([]);
+    expect(PARENT_IRRITANTS.filter((i) => i.parents >= 3).every((i) => i.solutions.some((x) => x.axis === "million"))).toBe(true);
+    const sol = (id: string) => all.find((x) => x.id === id)!;
+    expect(isGrandSlam(sol("groupes-mauve-noir"))).toBe(true);
+    expect(isGrandSlam(sol("groupes-12"))).toBe(false);
+    expect(bangForBuck(sol("groupes-ball-mastery"))).toBeGreaterThan(bangForBuck(sol("distance-million")));
   });
 
   it("lit l'état en ignorant ce qui est mal formé", () => {

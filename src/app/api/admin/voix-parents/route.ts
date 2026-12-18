@@ -19,7 +19,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, state });
     }
     if (b?.action === "add" && typeof b.irritantId === "string" && isAxis(b.axis) && typeof b.text === "string") {
-      return NextResponse.json({ ok: true, state: await addCustomSolution(b.irritantId, b.axis, b.text) });
+      const c = b.cost as Record<string, unknown> | undefined;
+      const costInfo =
+        c && ["faible", "moyen", "eleve"].includes(String(c.cost))
+          ? { cost: c.cost as "faible" | "moyen" | "eleve", kind: (c.kind === "unique" ? "unique" : "recurrent") as "unique" | "recurrent", value: ([1, 2, 3].includes(Number(c.value)) ? Number(c.value) : 2) as 1 | 2 | 3 }
+          : undefined;
+      return NextResponse.json({ ok: true, state: await addCustomSolution(b.irritantId, b.axis, b.text, costInfo) });
     }
     if (b?.action === "remove" && typeof b.id === "string") {
       return NextResponse.json({ ok: true, state: await removeCustomSolution(b.id) });

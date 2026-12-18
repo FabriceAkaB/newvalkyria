@@ -12,6 +12,7 @@ import {
   readIrritantState,
   taskDueFor,
   type Choice,
+  type CostInfo,
   type IrritantState,
   type SolutionAxis,
   type When
@@ -62,12 +63,12 @@ export async function pickSolution(id: string, choice: Choice | null, when: When
 }
 
 /** Une idée de plus pour un problème, écrite par JP ou la gérante. */
-export async function addCustomSolution(irritantId: string, axis: SolutionAxis, text: string): Promise<IrritantState> {
+export async function addCustomSolution(irritantId: string, axis: SolutionAxis, text: string, costInfo?: CostInfo): Promise<IrritantState> {
   if (!PARENT_IRRITANTS.some((i) => i.id === irritantId)) throw new Error("Problème inconnu");
   const clean = text.trim().slice(0, 400);
   if (!clean) throw new Error("Écrivez l'idée");
   const state = await getIrritantState();
-  state.custom.push({ id: `perso-${randomUUID().slice(0, 8)}`, irritantId, axis, text: clean });
+  state.custom.push({ id: `perso-${randomUUID().slice(0, 8)}`, irritantId, axis, text: clean, costInfo });
   await save(state);
   return state;
 }

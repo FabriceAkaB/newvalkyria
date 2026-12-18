@@ -1,18 +1,26 @@
 "use client";
 
-import { Check, Clock, Plus, Trash2, X } from "lucide-react";
+import { Check, Clock, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useState } from "react";
 
 import {
   AXIS_HELP,
   AXIS_LABEL,
   CHOICE_LABEL,
+  COST_KIND_LABEL,
+  COST_LABEL,
   PARENT_IRRITANTS,
   WHEN_LABEL,
+  bangForBuck,
   commitments,
+  costOf,
+  isGrandSlam,
   solutionsOf,
   stats,
   type Choice,
+  type Cost,
+  type CostInfo,
+  type CostKind,
   type IrritantState,
   type Solution,
   type SolutionAxis,
@@ -37,8 +45,12 @@ export function ParentIrritants({ initial }: { initial: IrritantState }) {
   const [state, setState] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<"fiche" | "rapport">("fiche");
   const s = stats(state);
   const commit = commitments(state);
+  const retained = commit.flatMap((c) => c.items.map((i) => i.solution));
+  const heavy = retained.filter((x) => costOf(x)?.cost === "eleve" && costOf(x)?.kind === "recurrent").length;
+  const slams = retained.filter(isGrandSlam).length;
 
   const run = async (key: string, body: Record<string, unknown>) => {
     setBusy(key);
@@ -80,6 +92,15 @@ export function ParentIrritants({ initial }: { initial: IrritantState }) {
                   </ul>
                 </div>
               ))}
+            <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--adm-text-2)" }}>
+              Dans ce que vous avez retenu : <strong style={{ color: "var(--adm-text)" }}>{slams}</strong> à grand impact et petit coût
+              {heavy ? (
+                <>
+                  , et <strong style={{ color: "var(--adm-bad)" }}>{heavy}</strong> à coût élevé à payer chaque saison (à chiffrer dans la fiche du projet)
+                </>
+              ) : null}
+              .
+            </p>
             <p className="mda-muted" style={{ margin: 0, fontSize: "0.8125rem" }}>Chaque solution retenue devient une tâche dans Mes tâches, due avant l&apos;ouverture des inscriptions de sa saison.</p>
           </div>
         ) : (
@@ -93,9 +114,34 @@ export function ParentIrritants({ initial }: { initial: IrritantState }) {
         </p>
       ) : null}
 
-      <div style={{ display: "grid", gap: 16, marginTop: 24 }}>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 24 }}>
+        <span className="mda-muted" style={{ fontSize: "0.8125rem" }}>Ordre des idées :</span>
+        {(
+          [
+            ["fiche", "Comme dans la fiche"],
+            ["rapport", "Grand impact, petit coût d'abord"]
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={sortBy === k}
+            onClick={() => setSortBy(k)}
+            className={sortBy === k ? "admin-btn-primary" : "admin-btn-ghost"}
+            style={{ minHeight: 36 }}
+          >
+            {label}
+          </button>
+        ))}
+        <span className="mda-muted" style={{ fontSize: "0.8125rem" }}>
+          Payé une fois puis réutilisé à l&apos;infini (une vidéo, une routine, une page) vaut souvent mieux qu&apos;un coût à chaque séance.
+        </span>
+      </div>
+
+      <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
         {PARENT_IRRITANTS.map((irritant, n) => {
-          const list = solutionsOf(irritant, state);
+          const base = solutionsOf(irritant, state);
+          const list = sortBy === "rapport" ? [...base].sort((a, b) => bangForBuck(b) - bangForBuck(a)) : base;
           const decided = list.filter((x) => state.picks[x.id]).length;
           return (
             <section key={irritant.id} id={irritant.id} className="mda-card" style={{ display: "grid", gap: 12 }}>
@@ -123,7 +169,7 @@ export function ParentIrritants({ initial }: { initial: IrritantState }) {
                   />
                 ))}
               </ul>
-              <AddIdea busy={busy === `add-${irritant.id}`} onAdd={(axis, text) => run(`add-${irritant.id}`, { action: "add", irritantId: irritant.id, axis, text })} />
+              <AddIdea busy={busy === `add-${irritant.id}`} onAdd={(axis, text, cost) => run(`add-${irritant.id}`, { action: "add", irritantId: irritant.id, axis, text, cost })} />
             </section>
           );
         })}
@@ -166,6 +212,7 @@ function SolutionRow({
           {sol.already ? ` · ${sol.already}` : ""}
         </p>
         <p style={{ margin: "2px 0 0", fontSize: "0.9375rem", color: "var(--adm-text)", lineHeight: 1.5 }}>{sol.text}</p>
+        <CostLine sol={sol} />
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
         {(["oui", "plus-tard", "non"] as Choice[]).map((c) => {
@@ -225,10 +272,13 @@ function SolutionRow({
   );
 }
 
-function AddIdea({ busy, onAdd }: { busy: boolean; onAdd: (axis: SolutionAxis, text: string) => void }) {
+function AddIdea({ busy, onAdd }: { busy: boolean; onAdd: (axis: SolutionAxis, text: string, cost: CostInfo) => void }) {
   const [open, setOpen] = useState(false);
   const [axis, setAxis] = useState<SolutionAxis>("chose");
   const [text, setText] = useState("");
+  const [cost, setCost] = useState<Cost>("faible");
+  const [kind, setKind] = useState<CostKind>("unique");
+  const [value, setValue] = useState<1 | 2 | 3>(2);
   if (!open)
     return (
       <button type="button" className="admin-btn-ghost" onClick={() => setOpen(true)} style={{ justifySelf: "start", display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -241,7 +291,7 @@ function AddIdea({ busy, onAdd }: { busy: boolean; onAdd: (axis: SolutionAxis, t
       onSubmit={(e) => {
         e.preventDefault();
         if (!text.trim()) return;
-        onAdd(axis, text);
+        onAdd(axis, text, { cost, kind, value });
         setText("");
         setOpen(false);
       }}
@@ -254,6 +304,24 @@ function AddIdea({ busy, onAdd }: { busy: boolean; onAdd: (axis: SolutionAxis, t
         ))}
       </select>
       <textarea className="admin-input" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Votre idée en une phrase" />
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <select className="admin-input" value={cost} onChange={(e) => setCost(e.target.value as Cost)} aria-label="Coût" style={{ width: "auto" }}>
+          {(Object.keys(COST_LABEL) as Cost[]).map((c) => (
+            <option key={c} value={c}>
+              {COST_LABEL[c]}
+            </option>
+          ))}
+        </select>
+        <select className="admin-input" value={kind} onChange={(e) => setKind(e.target.value as CostKind)} aria-label="Payé comment" style={{ width: "auto" }}>
+          <option value="unique">Payé une fois</option>
+          <option value="recurrent">À chaque séance ou saison</option>
+        </select>
+        <select className="admin-input" value={value} onChange={(e) => setValue(Number(e.target.value) as 1 | 2 | 3)} aria-label="Valeur pour les parents" style={{ width: "auto" }}>
+          <option value={3}>Valeur forte</option>
+          <option value={2}>Valeur moyenne</option>
+          <option value={1}>Un petit plus</option>
+        </select>
+      </div>
       <div style={{ display: "flex", gap: 8 }}>
         <button type="submit" className="admin-btn-primary" disabled={busy || !text.trim()}>
           Ajouter
@@ -263,5 +331,26 @@ function AddIdea({ busy, onAdd }: { busy: boolean; onAdd: (axis: SolutionAxis, t
         </button>
       </div>
     </form>
+  );
+}
+
+const COST_COLOR: Record<Cost, string> = { faible: "var(--adm-good)", moyen: "var(--adm-warn)", eleve: "var(--adm-bad)" };
+
+function CostLine({ sol }: { sol: Solution }) {
+  const c = costOf(sol);
+  if (!c) return <p style={{ margin: "4px 0 0", fontSize: "0.75rem", color: "var(--adm-text-3)" }}>Coût pas encore estimé</p>;
+  return (
+    <p style={{ margin: "4px 0 0", fontSize: "0.75rem", color: "var(--adm-text-2)", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      {isGrandSlam(sol) ? (
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontWeight: 600, color: "var(--adm-accent)" }}>
+          <Sparkles size={12} aria-hidden /> Grand impact, petit coût
+        </span>
+      ) : null}
+      <span>
+        <strong style={{ color: COST_COLOR[c.cost] }}>{COST_LABEL[c.cost]}</strong>, {COST_KIND_LABEL[c.kind]}
+      </span>
+      <span>· Valeur pour les parents : {"●".repeat(c.value)}{"○".repeat(3 - c.value)}</span>
+      {c.note ? <span style={{ color: "var(--adm-text-3)" }}>· {c.note}</span> : null}
+    </p>
   );
 }
