@@ -55,7 +55,9 @@ export const acquisitionField = {
       businessName: z.string().max(300).optional()
     })
     .optional()
-    .catch(undefined)
+    .catch(undefined),
+  /** Lien d'une académie partenaire (?club=CODE) : vérifié par `attachPartner` (club-partners-repo.ts). */
+  partnerCode: z.string().max(12).optional().catch(undefined)
 };
 
 /** Enregistre la réponse du parent sur la ligne qui vient d'être créée. Ne lance jamais d'erreur :

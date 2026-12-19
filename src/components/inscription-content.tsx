@@ -8,6 +8,7 @@ import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "rea
 import { Container } from "@/components/container";
 import { InscriptionForm, type InscriptionFormData } from "@/components/inscription-form";
 import { EMPTY_ACQUISITION, toAcquisitionPayload } from "@/lib/acquisition-core";
+import { currentPartnerCode } from "@/lib/partner-link";
 import { parseRefCode, parseSourceParam } from "@/lib/trial-invite";
 import { getInstallmentPlan } from "@/lib/payment-plan";
 import ctaTeamImg from "@/content/image/photos/inscription-cta-547.jpg";
@@ -224,7 +225,8 @@ async function submitTrial(data: InscriptionFormData, trialSlotId?: string): Pro
         playerDob: data.plDob || undefined,
         playerLevel: data.plLevel || undefined,
         trialSlotId,
-        acquisition: toAcquisitionPayload(data.acquisition)
+        acquisition: toAcquisitionPayload(data.acquisition),
+        partnerCode: currentPartnerCode() ?? undefined
       })
     });
     if (!res.ok) {
@@ -258,7 +260,8 @@ async function submitWaitlist(input: {
         programCode: input.programCode,
         year: input.year,
         variant: input.variant,
-        acquisition: toAcquisitionPayload(input.data.acquisition)
+        acquisition: toAcquisitionPayload(input.data.acquisition),
+        partnerCode: currentPartnerCode() ?? undefined
       })
     });
     if (!res.ok) {
@@ -301,7 +304,8 @@ async function submitCheckout(input: {
         uniformBundle: input.uniformBundle ?? undefined,
         paymentPlan: input.paymentPlan,
         imageConsent: input.data.photoConsent === "yes" ? true : input.data.photoConsent === "no" ? false : undefined,
-        acquisition: toAcquisitionPayload(input.data.acquisition)
+        acquisition: toAcquisitionPayload(input.data.acquisition),
+        partnerCode: currentPartnerCode() ?? undefined
       })
     });
     const body = await res.json().catch(() => null);
@@ -341,11 +345,15 @@ function TrialFlow() {
   // Lien d'un compte de réseau (?source=instagram, JP 9 déc. 2026) : le réseau déjà coché ; le parrainage passe avant.
   const sourceKey = useSyncExternalStore(noSubscribe, () => new URLSearchParams(window.location.search).get("source"), () => null);
   const fromSource = refCode ? null : parseSourceParam(sourceKey);
+  // Lien d'une académie partenaire (JP, 18 déc. 2026) : « Club partenaire » déjà coché ; le serveur vérifie le code.
+  const partnerCode = useSyncExternalStore(noSubscribe, currentPartnerCode, () => null);
   const trialInitial = refCode
     ? { ...initialData, acquisition: { ...EMPTY_ACQUISITION, ...initialData?.acquisition, source: "parrainage" as const, detail: refCode } }
     : fromSource
       ? { ...initialData, acquisition: { ...EMPTY_ACQUISITION, ...initialData?.acquisition, source: fromSource.source, detail: fromSource.detail } }
-      : initialData;
+      : partnerCode
+        ? { ...initialData, acquisition: { ...EMPTY_ACQUISITION, ...initialData?.acquisition, source: "club_partenaire" as const, detail: "" } }
+        : initialData;
 
   // La date d'essai n'est plus choisie par la famille — un représentant la
   // fixe ensuite selon l'âge et le niveau indiqués ici (question conservée
@@ -394,7 +402,7 @@ function TrialFlow() {
               {showPicker && account ? (
                 <ChildQuickPick account={account} onPick={handlePick} onSkip={handleSkip} />
               ) : (
-                <InscriptionForm key={refCode ?? fromSource?.detail ?? fromSource?.source ?? "sans-code"} onComplete={handleComplete} finalLabel={submit === "loading" ? "..." : "Envoyer ma demande →"} initialData={trialInitial} />
+                <InscriptionForm key={refCode ?? fromSource?.detail ?? fromSource?.source ?? partnerCode ?? "sans-code"} onComplete={handleComplete} finalLabel={submit === "loading" ? "..." : "Envoyer ma demande →"} initialData={trialInitial} />
               )}
             </div>
           )}

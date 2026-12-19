@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+
+import { addMonths, codeBase, familyMessage, needsFollowUp, newPartner, normalizePartner, normalizeTerms, parsePartnerCode, partnerResults, pitchEmail, shareSentence, withStatus, type Partner, type PartnerRow } from "@/lib/club-partners";
+import { clubsToFollowUp, mergeClubBook } from "@/lib/match-opponents";
+
+const partner = (o: Partial<Partner> = {}): Partner => ({ ...newPartner(false), status: "accepte", ...o });
+const row = (o: Partial<PartnerRow>): PartnerRow => ({ id: Math.random().toString(36), girl: "lea|roy", firstName: "Léa", lastName: "Roy", dob: null, partnerCode: null, createdAt: "2027-01-05T15:00:00Z", isTrial: false, status: "paid", program: "Team Valkyria", excluded: false, receipts: [], ...o });
+
+describe("académies partenaires", () => {
+  it("compte la part après 30 jours, et retire ce qui est déjà versé", () => {
+    const rows = [row({ partnerCode: "PRIMO27", receipts: [{ cents: 60000, on: "2027-01-10" }] })];
+    const early = partnerResults("PRIMO27", partner(), rows, "2027-02-08");
+    expect(early).toMatchObject({ sent: 1, registered: 1, receivedCents: 60000, shareCents: 30000, dueCents: 0, waitingCents: 30000 });
+    const late = partnerResults("PRIMO27", partner(), rows, "2027-02-09");
+    expect(late).toMatchObject({ dueCents: 30000, waitingCents: 0, netCents: 60000 - 30000 - 1770 });
+    const paid = partner({ payouts: [{ id: "1", on: "2027-02-10", cents: 30000, note: null, by: "JP" }] });
+    expect(partnerResults("PRIMO27", paid, rows, "2027-02-11").dueCents).toBe(0);
+  });
+
+  it("suit la fille dans ses autres programmes pendant un an, pas après", () => {
+    const rows = [
+      row({ partnerCode: "PRIMO27", receipts: [{ cents: 40000, on: "2027-01-10" }] }),
+      row({ createdAt: "2027-04-01", program: "Été", receipts: [{ cents: 50000, on: "2027-04-01" }] }),
+      row({ createdAt: "2028-01-10", program: "Hiver", receipts: [{ cents: 90000, on: "2028-01-10" }] })
+    ];
+    const r = partnerResults("PRIMO27", partner({ terms: normalizeTerms({ rateFirst: 0.5, rateNext: 0.25 }) }), rows, "2028-06-01");
+    expect(r.shareCents).toBe(20000 + 12500);
+    expect(r.girls[0].programs).toEqual(["Team Valkyria", "Été"]);
+  });
+
+  it("applique le maximum par programme, même en versements", () => {
+    const rows = [row({ partnerCode: "PRIMO27", receipts: [{ cents: 75000, on: "2027-01-10" }, { cents: 70495, on: "2027-02-10" }] })];
+    expect(partnerResults("PRIMO27", partner(), rows, "2027-05-01")).toMatchObject({ shareCents: 47500, dueCents: 47500 });
+  });
+
+  it("donne un meilleur taux et un plafond plus haut en crédit", () => {
+    const r = (cents: number) => partnerResults("PRIMO27", partner({ reward: "credit" }), [row({ partnerCode: "PRIMO27", receipts: [{ cents, on: "2027-01-10" }] })], "2027-05-01").shareCents;
+    expect(r(50000)).toBe(30000);
+    expect(r(145495)).toBe(57000);
+  });
+
+  it("ne compte pas une fille déjà connue, un essai, un tournoi ni un remboursement", () => {
+    const known = [row({ createdAt: "2026-09-01", receipts: [{ cents: 50000, on: "2026-09-01" }] }), row({ partnerCode: "PRIMO27", receipts: [{ cents: 50000, on: "2027-01-10" }] })];
+    expect(partnerResults("PRIMO27", partner(), known, "2027-05-01")).toMatchObject({ sent: 0, shareCents: 0 });
+    expect(partnerResults("PRIMO27", partner(), [row({ partnerCode: "PRIMO27", isTrial: true, status: "pending" })], "2027-05-01")).toMatchObject({ sent: 1, registered: 0 });
+    const others = [row({ partnerCode: "PRIMO27", status: "cancelled", receipts: [{ cents: 50000, on: "2027-01-10" }] }), row({ excluded: true, receipts: [{ cents: 7500, on: "2027-02-10" }] })];
+    expect(partnerResults("PRIMO27", partner(), others, "2027-05-01")).toMatchObject({ sent: 1, registered: 0, shareCents: 0 });
+  });
+
+  it("donne la fille à la première académie, et sépare deux filles du même nom", () => {
+    const two = [row({ partnerCode: "PRIMO27", isTrial: true, status: "pending" }), row({ partnerCode: "ESM12", createdAt: "2027-02-01", receipts: [{ cents: 50000, on: "2027-02-01" }] })];
+    expect(partnerResults("PRIMO27", partner(), two, "2027-05-01").shareCents).toBe(25000);
+    expect(partnerResults("ESM12", partner(), two, "2027-05-01").shareCents).toBe(0);
+    const homonym = [row({ dob: "2015-03-01", createdAt: "2026-09-01", receipts: [{ cents: 50000, on: "2026-09-01" }] }), row({ dob: "2017-06-01", partnerCode: "PRIMO27", receipts: [{ cents: 40000, on: "2027-01-10" }] })];
+    expect(partnerResults("PRIMO27", partner(), homonym, "2027-05-01")).toMatchObject({ sent: 1, receivedCents: 40000 });
+  });
+
+  it("fait un code lisible et refuse les mauvais", () => {
+    expect(codeBase("Académie sportive Primo")).toBe("PRIMO");
+    expect(codeBase("Académie E.S.M. Canada")).toBe("ESM");
+    expect(codeBase("FC Laval")).toBe("LAVAL");
+    expect(parsePartnerCode(" primo27 ")).toBe("PRIMO27");
+    expect(parsePartnerCode("<script>")).toBeNull();
+  });
+
+  it("garde les dates de l'entente et relance après 4 jours", () => {
+    const sent = withStatus(newPartner(true), "propose", "2027-01-05");
+    expect(needsFollowUp(sent, "2027-01-08")).toBe(false);
+    expect(needsFollowUp(sent, "2027-01-09")).toBe(true);
+    const yes = withStatus(sent, "accepte", "2027-01-10");
+    expect(yes).toMatchObject({ proposedOn: "2027-01-05", answeredOn: "2027-01-10" });
+    expect(needsFollowUp(yes, "2027-02-01")).toBe(false);
+    expect(addMonths("2027-01-31", 1)).toBe("2027-02-28");
+    expect(normalizePartner(null)).toBeNull();
+    expect(normalizeTerms({ rateFirst: 5, capCents: "" })).toMatchObject({ rateFirst: 0.6, capCents: 47500 });
+  });
+
+  it("dit la part clairement, et que l'académie est partenaire", () => {
+    expect(shareSentence(normalizeTerms({}))).toBe("50 % de ses inscriptions pendant un an");
+    expect(shareSentence(normalizeTerms({ rateNext: 0.25 }))).toContain("puis 25 % des suivants");
+    expect(familyMessage("Primo", "https://x/avec/PRIMO27")).toContain("reçoit une part de l'inscription");
+    expect(pitchEmail("Primo", "Marc Roy", normalizeTerms({}), "https://x").body).toContain("Bonjour Marc,");
+  });
+
+  it("ne propose pas de relancer pour un match une académie ajoutée seulement pour le partenariat", () => {
+    const base = { org_name: "Primo", contact_name: null, contact_email: null, contact_phone: null, website: null, status: null, notes: [], created_at: "2027-01-01" };
+    const clubs = mergeClubBook([], [{ ...base, org_key: "a", partner: { partnerOnly: true }, logo_url: "https://x/l.png" }, { ...base, org_key: "b" }]);
+    expect(clubsToFollowUp(clubs, "2027-02-01").map((f) => f.club.key)).toEqual(["b"]);
+    expect(clubs.find((c) => c.key === "a")?.logo).toBe("https://x/l.png");
+  });
+});

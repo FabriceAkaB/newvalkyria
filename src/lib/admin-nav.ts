@@ -316,11 +316,12 @@ export const ADMIN_NAV: AdminNavSection[] = [
         label: "Vente de matchs",
         icon: "calendar",
         // Simplifié pour Christine (JP, 16 déc. 2026) : on entre par « À faire aujourd'hui », le reste suit.
-        description: "Vendre nos plages de match aux autres clubs : ce qu'il faut faire aujourd'hui, les plages et les paiements, le carnet des clubs adversaires (contacts et notes des échanges), les arbitres, les tournois et les vidéos des matchs.",
+        description: "Vendre nos plages de match aux autres clubs : ce qu'il faut faire aujourd'hui, les plages et les paiements, le carnet des clubs adversaires (contacts et notes des échanges), les académies qui nous réfèrent des filles, les arbitres, les tournois et les vidéos des matchs.",
         tabs: [
           { href: "/admin/matchs", label: "À faire aujourd'hui" },
           { href: "/admin/matchs/plages", label: "Plages et réservations" },
           { href: "/admin/matchs/adversaires", label: "Carnet des clubs" },
+          { href: "/admin/matchs/partenaires", label: "Académies partenaires" },
           { href: "/admin/arbitres", label: "Arbitres" },
           { href: "/admin/tournois", label: "Tournois" },
           { href: "/admin/matchs/videos", label: "Vidéos des matchs" }

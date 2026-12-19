@@ -195,6 +195,10 @@ export interface ClubBookRow {
   status: ClubStatus | null;
   notes: ClubNote[] | null;
   created_at: string;
+  /** Logo du club noté au carnet (une fiche d'équipe peut aussi en avoir un). */
+  logo_url?: string | null;
+  /** Entente « académie partenaire » (club-partners.ts). */
+  partner?: { status?: string; partnerOnly?: boolean } | null;
 }
 
 export interface ClubContact {
@@ -218,6 +222,8 @@ export interface Club extends Opponent {
   inBook: boolean;
   /** Le club a rempli sa fiche (au moins une équipe venue du formulaire). */
   filledForm: boolean;
+  /** Ajouté pour nous référer des filles, pas pour un match : jamais dans les clubs à relancer pour un match. */
+  partnerOnly: boolean;
 }
 
 const blank = (v: string | null | undefined) => !String(v ?? "").trim();
@@ -266,13 +272,15 @@ function toClub(o: Opponent, r: ClubBookRow | null): Club {
     ...o,
     // Le nom écrit au carnet passe d'abord (c'est celui que Christine utilise).
     name: String(r?.org_name ?? "").trim() || o.name,
+    logo: o.logo ?? r?.logo_url ?? null,
     contacts,
     contact,
     status: clubStatus(r?.status ?? null, Boolean(o.lastMatch)),
     statusSet: r?.status ?? null,
     notes: sortNotes(r?.notes),
     inBook: Boolean(r),
-    filledForm: o.teams.some((t) => t.source !== "manuel")
+    filledForm: o.teams.some((t) => t.source !== "manuel"),
+    partnerOnly: r?.partner?.partnerOnly === true && o.teams.length === 0
   };
 }
 
@@ -291,7 +299,7 @@ export interface FollowUp {
 export function clubsToFollowUp(clubs: Club[], today: string, days = 7): FollowUp[] {
   const out: FollowUp[] = [];
   for (const c of clubs) {
-    if (c.archived || c.status !== "discussion" || c.nextMatch || c.name.startsWith("DÉMO")) continue;
+    if (c.archived || c.partnerOnly || c.status !== "discussion" || c.nextMatch || c.name.startsWith("DÉMO")) continue;
     const lastOn = c.notes[0]?.on ?? null;
     if (lastOn && daysBetween(lastOn, today) < days) continue;
     const reason = lastOn

@@ -42,10 +42,12 @@ export async function GET(request: Request) {
   // Maillot de la saison (JP, 4 déc. 2026) : 45 jours avant la date limite, la tâche « Commander les maillots » de la
   // saison (couleur, quantité, coût) arrive dans la journée de JP ; cochée, elle n'est jamais recréée.
   const jerseys = await import("@/lib/season-jersey-repo").then((m) => m.syncJerseyOrderTasks()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
+  // Académies partenaires (JP, 18 déc. 2026) : part à verser et offre sans réponse depuis 4 jours = une tâche pour JP.
+  const partners = await import("@/lib/club-partners-repo").then((m) => m.syncPartnerTasks()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
   const practices = mergeSameSlot(await listPractices());
   const red = practices.filter((p) => p.readiness === "rouge");
   const yellow = practices.filter((p) => p.readiness === "jaune");
-  if (!red.length || !isEmailConfigured()) return NextResponse.json({ ok: true, red: red.length, emailed: false, staffing, points, eve, journey, teams, jerseys });
+  if (!red.length || !isEmailConfigured()) return NextResponse.json({ ok: true, red: red.length, emailed: false, staffing, points, eve, journey, teams, jerseys, partners });
   const li = (p: (typeof red)[number]) => `<li><strong>${p.date} ${p.start}</strong> — ${p.group}${p.organization ? ` (${p.organization})` : ""} · ${p.daysLeft === 0 ? "aujourd'hui" : `dans ${p.daysLeft} jour(s)`}</li>`;
   await getResendClient().emails.send({
     from: env.resendFrom,
@@ -60,5 +62,5 @@ export async function GET(request: Request) {
         <p style="color:#666;font-size:13px">Objectif : chaque pratique prête 2 semaines d'avance.</p>
       </div>`
   });
-  return NextResponse.json({ ok: true, red: red.length, emailed: true, staffing, points, eve, journey, teams, jerseys });
+  return NextResponse.json({ ok: true, red: red.length, emailed: true, staffing, points, eve, journey, teams, jerseys, partners });
 }

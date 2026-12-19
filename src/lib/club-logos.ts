@@ -34,18 +34,25 @@ export function logoProblem(file: { type: string; size: number }): string | null
 
 /** Enregistre le logo du club de cette équipe ; toutes les équipes du même club le reçoivent. */
 export async function setClubLogo(profileId: string, file: File): Promise<string> {
-  const problem = logoProblem(file);
-  if (problem) throw new Error(problem);
   const { data: profile } = await db().from("match_team_profiles").select("id, org_key").eq("id", profileId).maybeSingle();
   if (!profile) throw new Error("Équipe introuvable.");
+  return setClubLogoByKey(String(profile.org_key), file);
+}
+
+/** Le logo d'un club d'après sa clé, même s'il n'a encore aucune équipe (carnet des clubs, académies partenaires). */
+export async function setClubLogoByKey(key: string, file: File): Promise<string> {
+  const problem = logoProblem(file);
+  if (problem) throw new Error(problem);
   await ensureBucket();
   const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-  const path = `${String(profile.org_key).replace(/[^a-z0-9-]/g, "-").slice(0, 60) || "club"}-${Date.now()}.${ext}`;
+  const path = `${key.replace(/[^a-z0-9-]/g, "-").slice(0, 60) || "club"}-${Date.now()}.${ext}`;
   const { error } = await db().storage.from(BUCKET).upload(path, file, { contentType: file.type, upsert: true });
   if (error) throw new Error(error.message);
   const url = db().storage.from(BUCKET).getPublicUrl(path).data.publicUrl as string;
-  const { error: upErr } = await db().from("match_team_profiles").update({ logo_url: url }).eq("org_key", profile.org_key);
-  if (upErr) throw new Error(upErr.message);
+  for (const table of ["match_team_profiles", "match_clubs"]) {
+    const { error: upErr } = await db().from(table).update({ logo_url: url }).eq("org_key", key);
+    if (upErr) throw new Error(upErr.message);
+  }
   return url;
 }
 
@@ -53,17 +60,21 @@ export async function clearClubLogo(profileId: string): Promise<void> {
   const { data: profile } = await db().from("match_team_profiles").select("org_key").eq("id", profileId).maybeSingle();
   if (!profile) throw new Error("Équipe introuvable.");
   await db().from("match_team_profiles").update({ logo_url: null }).eq("org_key", profile.org_key);
+  await db().from("match_clubs").update({ logo_url: null }).eq("org_key", profile.org_key);
 }
 
 /** Le logo de chaque club, par org_key. */
 export async function getClubLogos(): Promise<Map<string, string>> {
-  const { data } = await db().from("match_team_profiles").select("org_key, logo_url").not("logo_url", "is", null);
-  return new Map(((data ?? []) as any[]).map((r) => [r.org_key, r.logo_url]));
+  const [{ data: book }, { data }] = await Promise.all([
+    db().from("match_clubs").select("org_key, logo_url").not("logo_url", "is", null),
+    db().from("match_team_profiles").select("org_key, logo_url").not("logo_url", "is", null)
+  ]);
+  return new Map([...((book ?? []) as any[]), ...((data ?? []) as any[])].map((r) => [r.org_key, r.logo_url]));
 }
 
 /** Le logo d'un club d'après son nom, où qu'il soit écrit (MonClubSportif, fiche du match, réservation). */
 export async function getLogoFinder(): Promise<(name: string | null | undefined) => string | null> {
-  const { data } = await db().from("match_team_profiles").select("org_key, logo_url");
-  const clubs = ((data ?? []) as any[]).map((r) => ({ key: String(r.org_key ?? ""), logo: (r.logo_url as string | null) ?? null }));
+  const [{ data }, { data: book }] = await Promise.all([db().from("match_team_profiles").select("org_key, logo_url"), db().from("match_clubs").select("org_key, logo_url").not("logo_url", "is", null)]);
+  const clubs = [...((data ?? []) as any[]), ...((book ?? []) as any[])].map((r) => ({ key: String(r.org_key ?? ""), logo: (r.logo_url as string | null) ?? null }));
   return (name) => (isUnknownOpponent(name) ? null : findLogo(orgKey(clubPart(name)), clubs));
 }

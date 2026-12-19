@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 
 import { acquisitionField, saveAcquisition } from "@/lib/acquisition";
+import { attachPartner } from "@/lib/club-partners-repo";
 import { jsonError } from "@/lib/http";
 import { setRegistrationImageConsent } from "@/lib/players-repo";
 import { getRequestOrigin } from "@/lib/request-origin";
@@ -139,6 +140,7 @@ export async function POST(request: Request) {
     if (typeof payload.imageConsent === "boolean") await setRegistrationImageConsent("registrations", registrationId, payload.imageConsent);
     // Jamais bloquant : une erreur ici est seulement journalisée.
     await saveAcquisition("registrations", registrationId, payload.acquisition);
+    await attachPartner(registrationId, payload.partnerCode);
 
     let paymentPlanId: string | null = null;
     if (installmentPlan) {

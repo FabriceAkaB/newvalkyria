@@ -52,7 +52,8 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Équipes et capitaines préparés 3 jours d'avance",
     "Points Valkyria : rappel 21 jours avant la fin de saison, cadeau par défaut après",
     "Accueil des familles : appel du 7e jour et sondage des 30 jours (tâches)",
-    "Commande des maillots de la saison (tâche 45 jours avant)"
+    "Commande des maillots de la saison (tâche 45 jours avant)",
+    "Académies partenaires : une tâche à JP quand une part est à verser, ou quand une offre est sans réponse depuis 4 jours"
   ],
   "presences-educateurs": ["Rappel aux éducateurs d'entrer les présences de leurs pratiques"],
   "mandalart-report": ["Reporte au lendemain les tâches Mandalart pas faites (sauf celles à date fixe)"],

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 
 import { acquisitionField, saveAcquisition } from "@/lib/acquisition";
+import { attachPartner } from "@/lib/club-partners-repo";
 import { sendLeadNotificationEmail, sendWaitlistConfirmationEmail } from "@/lib/email";
 import { jsonError } from "@/lib/http";
 import { createWaitlistRegistration, getSeasonPrograms } from "@/lib/season-admin-repo";
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
       isTrial: false
     });
     await saveAcquisition("registrations", id, payload.acquisition);
+    await attachPartner(id, payload.partnerCode);
 
     void sendLeadNotificationEmail({
       parent_name: payload.parentName,
