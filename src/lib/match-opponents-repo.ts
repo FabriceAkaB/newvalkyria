@@ -1,3 +1,4 @@
+import { cityByName, nearestCity } from "@/lib/club-map-core";
 import { randomBytes, randomUUID } from "node:crypto";
 
 import {
@@ -236,6 +237,16 @@ async function upsertRow(key: string, fields: Record<string, unknown>, actor: st
   if (!name) throw new Error("Club introuvable.");
   const { error } = await db().from("match_clubs").insert({ org_key: key, org_name: name, notes: [], created_by: actor, ...fields });
   if (error) throw new Error(error.message);
+}
+
+/** Place le club sur la carte : une ville de la liste donne sa position ; un endroit touché sur la carte prend le nom de
+ *  la ville la plus proche. Une ville inconnue est gardée en mots, et le club attend dans « À placer ». */
+export async function setClubPlace(key: string, place: { city: string; lat: number | null; lng: number | null }, actor: string): Promise<void> {
+  const touched = place.lat !== null && place.lng !== null;
+  const found = touched ? null : cityByName(place.city);
+  const city = place.city.trim() || (touched ? nearestCity({ lat: place.lat!, lng: place.lng! })?.name ?? null : null);
+  if (!city && !touched) throw new Error("Choisissez une ville ou touchez la carte.");
+  await upsertRow(key, { city: found?.name ?? city, lat: touched ? place.lat : found?.lat ?? null, lng: touched ? place.lng : found?.lng ?? null, updated_at: new Date().toISOString() }, actor);
 }
 
 /** Le statut du lien avec le club (null = calculé : « a déjà joué » s'il a joué, sinon en discussion). */

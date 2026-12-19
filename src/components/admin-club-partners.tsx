@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, Copy, ExternalLink, ImagePlus, Plus, Trash2 } from "lucide-react";
 
+import { CityInput } from "@/components/city-input";
 import { ANSWERS, dollars, DOWNSELLS, familyLink, familyMessage, followUpText, offerLink, PARTNER_STATUS_LABEL, PARTNER_STATUSES, pct, pitchEmail, shareSentence, type PartnerStatus } from "@/lib/club-partners";
 import type { PartnerClub } from "@/lib/club-partners-repo";
 
@@ -57,7 +58,7 @@ function CopyButton({ text, label, primary }: { text: string; label: string; pri
 }
 
 function AddForm({ known, onDone, onCancel }: { known: Known[]; onDone: (text: string) => void; onCancel: () => void }) {
-  const [d, setD] = useState({ orgName: "", contactName: "", contactEmail: "", contactPhone: "" });
+  const [d, setD] = useState({ orgName: "", contactName: "", contactEmail: "", contactPhone: "", city: "" });
   const [logo, setLogo] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -99,11 +100,12 @@ function AddForm({ known, onDone, onCancel }: { known: Known[]; onDone: (text: s
             placeholder="Du carnet, ou une nouvelle"
             onChange={(e) => {
               const k = known.find((c) => c.name === e.target.value);
-              setD(k ? { orgName: k.name, contactName: k.contactName, contactEmail: k.contactEmail, contactPhone: k.contactPhone } : { ...d, orgName: e.target.value });
+              setD(k ? { ...d, orgName: k.name, contactName: k.contactName, contactEmail: k.contactEmail, contactPhone: k.contactPhone } : { ...d, orgName: e.target.value });
             }}
           />
           <datalist id="nv-known-clubs">{known.map((c) => <option key={c.name} value={c.name} />)}</datalist>
         </label>
+        <label style={field}>Ville (pour la carte)<CityInput value={d.city} onChange={(city) => setD({ ...d, city })} /></label>
         <label style={field}>Responsable<input className="admin-input" value={d.contactName} onChange={(e) => setD({ ...d, contactName: e.target.value })} /></label>
         <label style={field}>Courriel<input className="admin-input" type="email" value={d.contactEmail} onChange={(e) => setD({ ...d, contactEmail: e.target.value })} /></label>
         <label style={field}>Téléphone<input className="admin-input" type="tel" value={d.contactPhone} onChange={(e) => setD({ ...d, contactPhone: e.target.value })} /></label>

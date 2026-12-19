@@ -199,6 +199,10 @@ export interface ClubBookRow {
   logo_url?: string | null;
   /** Entente « académie partenaire » (club-partners.ts). */
   partner?: { status?: string; partnerOnly?: boolean } | null;
+  /** Place sur la carte des clubs (club-map-core.ts). */
+  city?: string | null;
+  lat?: number | null;
+  lng?: number | null;
 }
 
 export interface ClubContact {

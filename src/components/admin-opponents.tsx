@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Archive, ArchiveRestore, Globe, ImagePlus, Info, Link2, Mail, MessageSquarePlus, Pencil, Phone, Plus, Search, Trash2, X } from "lucide-react";
 
+import { CityInput } from "@/components/city-input";
 import { categoryChips, categoryLabel, CLUB_STATUS_LABEL, CLUB_STATUSES, GENDER_WORD, type CategoryChip, type Club, type ClubStatus } from "@/lib/match-opponents";
 
 /** Carnet des clubs (anciennement « Adversaires », JP 27 nov. 2026 ; carnet : Christine, 16 déc. 2026) : chaque club
@@ -208,7 +209,7 @@ const label = { display: "grid", gap: 4, fontSize: "0.8125rem", color: "var(--ad
 
 /** Ajouter un club au carnet : nom, contact, statut et la première note. Un club déjà connu n'est jamais créé en double. */
 function ClubForm({ onDone, onCancel }: { onDone: (text: string, key: string) => void; onCancel: () => void }) {
-  const [d, setD] = useState({ orgName: "", contactName: "", contactEmail: "", contactPhone: "", website: "", status: "discussion", note: "" });
+  const [d, setD] = useState({ orgName: "", contactName: "", contactEmail: "", contactPhone: "", website: "", city: "", status: "discussion", note: "" });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const set = (k: keyof typeof d) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }));
@@ -235,6 +236,10 @@ function ClubForm({ onDone, onCancel }: { onDone: (text: string, key: string) =>
         <label style={label}>
           Club *
           <input className="admin-input" required value={d.orgName} onChange={set("orgName")} placeholder="Ex. ESM, VC Soccer" />
+        </label>
+        <label style={label}>
+          Ville (pour la carte)
+          <CityInput value={d.city} onChange={(city) => setD((x) => ({ ...x, city }))} />
         </label>
         <label style={label}>
           Responsable
