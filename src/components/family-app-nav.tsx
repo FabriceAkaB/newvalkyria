@@ -2,8 +2,10 @@
 
 import { CalendarClock, ClipboardList, FlaskConical, Globe, Handshake, LifeBuoy, Settings, MessageSquareQuote, House, LogOut, Menu, MessageSquareHeart, Receipt, Star, TrendingUp, Trophy, Users, Video, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
+
+import { openFamilyPage } from "@/lib/open-family-page";
 
 /** Navigation de l'app famille (JP, 17 nov. 2026) : comme une application, une barre d'onglets en bas sur
  *  téléphone (Accueil, Horaire, Progression, Matchs, Plus) et les mêmes onglets en haut sur ordinateur, « Plus » rangé par groupes. Mêmes adresses
@@ -42,7 +44,6 @@ function isActive(path: string, href: string) {
  *  10 onglets à chaque visite multipliait la charge et a ralenti Supabase quand 80 familles sont arrivées en même temps). */
 export function FamilyAppNav() {
   const path = usePathname() ?? "";
-  const router = useRouter();
   // Le menu « Plus » se referme tout seul quand on change de page.
   const [moreAt, setMoreAt] = useState<string | null>(null);
   const more = moreAt === path;
@@ -51,8 +52,7 @@ export function FamilyAppNav() {
 
   const logout = async () => {
     await fetch("/api/compte/connexion", { method: "DELETE" }).catch(() => null);
-    router.push("/compte");
-    router.refresh();
+    openFamilyPage("/compte");
   };
 
   return (

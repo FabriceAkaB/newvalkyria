@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { openFamilyPage } from "@/lib/open-family-page";
+
 /** Mot de passe oublié, choisir ou changer son mot de passe, nom, autorisation photo (espace famille). */
 
 const post = async (url: string, body: unknown): Promise<string | null> => {
@@ -54,7 +56,6 @@ export function ForgotPasswordForm() {
 }
 
 export function NewPasswordForm({ token }: { token: string }) {
-  const router = useRouter();
   const [pw, setPw] = useState("");
   const [again, setAgain] = useState("");
   const [busy, setBusy] = useState(false);
@@ -72,8 +73,7 @@ export function NewPasswordForm({ token }: { token: string }) {
           setBusy(false);
           return;
         }
-        router.push("/compte/espace");
-        router.refresh();
+        openFamilyPage("/compte/espace");
       }}
     >
       <Field label="Nouveau mot de passe" type="password" value={pw} onChange={setPw} autoComplete="new-password" help="Au moins 8 caractères, avec une lettre et un chiffre." />

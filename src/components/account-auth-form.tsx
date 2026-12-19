@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+
+import { openFamilyPage } from "@/lib/open-family-page";
 
 type Mode = "signin" | "signup";
 
 export function AccountAuthForm({ initialMode = "signin" }: { initialMode?: Mode } = {}) {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -35,8 +35,7 @@ export function AccountAuthForm({ initialMode = "signin" }: { initialMode?: Mode
         setLoading(false);
         return;
       }
-      router.push("/compte/espace");
-      router.refresh();
+      openFamilyPage("/compte/espace");
     } catch {
       setError("Une erreur réseau est survenue. Veuillez réessayer.");
       setLoading(false);
