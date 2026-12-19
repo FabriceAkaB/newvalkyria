@@ -90,12 +90,12 @@ export const KNOWN_PLACES: Record<string, City> = {
 
 /** Clubs et écoles de soccer autour de nous, pas encore dans notre carnet (Wikipédia, sites des clubs, carte de JP). */
 export const NEARBY_CLUBS: { name: string; city: string; at?: Point }[] = [
-  { name: "FC Boréal", city: "Sainte-Adèle" },
+  { name: "FC Boréal", city: "Prévost", at: { lat: 45.829, lng: -74.0458 } },
   { name: "Ambassadeurs de Saint-Jérôme", city: "Saint-Jérôme" },
   { name: "FC Challenger", city: "Mirabel" },
   { name: "AS Blainville", city: "Blainville" },
   { name: "Titans", city: "Bois-des-Filion" },
-  { name: "FC Loro (Lorraine-Rosemère)", city: "Lorraine" },
+  { name: "CS Lorraine-Rosemère", city: "Lorraine" },
   { name: "CS Sainte-Thérèse", city: "Sainte-Thérèse" },
   { name: "CS Sainte-Anne-des-Plaines", city: "Sainte-Anne-des-Plaines" },
   { name: "Revolution FC", city: "Saint-Eustache" },
