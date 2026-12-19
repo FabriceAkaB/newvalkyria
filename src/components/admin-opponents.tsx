@@ -474,7 +474,7 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
                       {o.nextMatch ? ` · prochain match le ${day(o.nextMatch)}` : o.lastMatch ? ` · dernier match le ${day(o.lastMatch)}` : ""}
                     </p>
                   </div>
-                  {o.partnerOnly ? null : <span className="mda-pill" data-tone={o.status === "discussion" && o.nextMatch ? "accent" : STATUS_TONE[o.status]} style={{ flexShrink: 0 }}>{o.status === "discussion" && o.nextMatch ? "Match prévu" : CLUB_STATUS_LABEL[o.status]}</span>}
+                  {o.partnerOnly ? null : o.federationOnly ? <span className="mda-pill" style={{ flexShrink: 0 }}>Club de la fédération</span> : <span className="mda-pill" data-tone={o.status === "discussion" && o.nextMatch ? "accent" : STATUS_TONE[o.status]} style={{ flexShrink: 0 }}>{o.status === "discussion" && o.nextMatch ? "Match prévu" : CLUB_STATUS_LABEL[o.status]}</span>}
                 </div>
 
                 {o.partnerStatus ? <Link href={`/admin/matchs/partenaires#partenaire-${o.key}`} style={{ ...iconLink, fontSize: "0.875rem" }}><Handshake size={15} aria-hidden style={{ color: "var(--adm-accent)", flexShrink: 0 }} />Partenariat : {(PARTNER_STATUS_LABEL[o.partnerStatus as PartnerStatus] ?? o.partnerStatus).toLowerCase()}</Link> : null}

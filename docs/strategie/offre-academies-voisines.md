@@ -15,7 +15,7 @@ Idée de JP (18 déc. 2026), refaite le même jour d'après *$100M Offers*, *$10
 | On vend « 50 % de l'inscription » | On vend **« votre programme filles, clé en main »** ; l'argent vient en plus | On vend le résultat rêvé, pas le mécanisme |
 | Toutes les académies du coin | **Celles qui ont des garçons et quelques filles**, pas celles qui ont déjà une équipe de filles | Une foule affamée vaut mieux qu'un bon discours |
 | On remplit les groupes de cette saison | On remplit **l'été 2027** | Il reste 14 places cette saison, éparpillées dans 7 groupes |
-| 50 % de tout pendant un an | **50 % du premier programme, 20 % du reste de l'année** (à trancher par JP) | Au moins 3 $ gagnés pour 1 $ d'acquisition |
+| 50 % de tout pendant un an | **50 % du premier programme, 20 % du reste de l'année** (décidé) | Au moins 3 $ gagnés pour 1 $ d'acquisition |
 | Un oui = c'est gagné | Un oui ne vaut rien tant que le message n'est pas parti | L'activation est le vrai travail avec un affilié |
 
 ---
@@ -61,7 +61,7 @@ pour les filles ? »
 | Levier | Ce qu'on fait |
 |---|---|
 | **Le résultat rêvé** : plus gros | Il a un programme de filles à annoncer, ses filles ne partent plus, et ça lui rapporte |
-| **La certitude** : plus forte | Sa page montre le nombre de filles et sa part, à jour ; note des parents chez nous : 9,6 sur 10 |
+| **La certitude** : plus forte | Sa page montre le nombre de filles et sa part, à jour ; note des parents chez nous : 9,5 sur 10 (55 réponses au sondage du bulletin, déc. 2026) |
 | **L'attente** : plus courte | Essai gratuit dans les jours qui suivent ; part versée 30 jours après chaque paiement |
 | **L'effort** : presque nul | Un seul message, déjà écrit. On fait l'essai, les questions, l'inscription, le suivi |
 
@@ -113,7 +113,7 @@ Exemple : une fille fait Valkyria Été (595 $) puis le groupe avancé l'hiver (
 | **1. Trouver** | Jusqu'au 6 janvier | 20 académies sur la carte, avec « Ont-ils des filles ? » noté. Le 3 janvier, poser la question à Mathieu de Studio Soccer, en personne | 20 noms, 10 avec un nombre de filles |
 | **2. Offrir** | 18 au 31 janvier (l'été est confirmé le 15) | JP appelle, puis envoie la page de l'offre pendant l'appel | 20 appels, 10 vraies conversations |
 | **3. Qualifier** | Pendant l'appel | Le directeur dit combien de filles il a, choisit la date de son message et vient voir une pratique | 3 ou 4 oui **avec une date** |
-| **4. Payer** | Avant le oui | Conditions écrites dans sa page, les mêmes pour tous | Il clique « Oui, on essaie » |
+| **4. Payer** | Avant le oui | Conditions écrites dans sa page, les mêmes pour tous | Il clique « Oui, je veux mon programme filles » |
 | **5. Activer** | 1er au 15 février | Son message part le 1er février, jour de l'ouverture. Rappel à 3 jours, dernier rappel le 12. Journée filles s'il a 6 noms | 3 messages partis, 20 essais |
 | **6. Garder** | Dès mars | Un appel par mois : « Voici vos filles, voici votre part. » La Journée filles revient à chaque saison | Il renvoie des filles pour l'hiver |
 
@@ -175,10 +175,12 @@ ce temps sur le parrainage des familles.
 - Une académie qui amène un groupe complet à elle seule, c'est une autre entente : un prix de groupe, sans part.
 - À valider avec le comptable : taxes sur la part versée, et traitement du crédit.
 
-## 9. À trancher par JP
-- [ ] La part : **50 % puis 20 %** (recommandé) ou 50 % de tout pendant un an (réglage actuel du site).
-- [ ] La Journée filles gratuite et la garantie de 60 jours.
-- [ ] Les 5 places gardées par académie jusqu'au 15 février.
-- [ ] Le droit d'annoncer « programme filles avec New Valkyria », avec les deux logos.
+## 9. Décidé par JP (18 déc. 2026)
+« Avec les 2 logos, et pour le reste garde ce que tu penses qui convertira le mieux. » C'est dans le site :
+- [x] La part : **50 % du premier programme, puis 20 % des suivants** pendant un an (en crédit : 60 %, puis 24 %).
+- [x] La Journée filles gratuite (dès 6 filles confirmées) et la garantie de 60 jours.
+- [x] 5 places d'été gardées par académie jusqu'au 15 février 2027.
+- [x] Le droit d'annoncer « programme filles avec New Valkyria », avec les deux logos, pendant l'entente. Image prête à envoyer sur sa page.
 
-Une fois tranché : mettre à jour les conditions, la page de l'académie et le courriel (`src/lib/club-partners.ts`).
+Le suivi est automatique : elle choisit la date de son message en acceptant, JP a une tâche si le message n'est pas parti,
+et une autre si la garantie est due. Conditions et textes : `src/lib/club-partners.ts`.

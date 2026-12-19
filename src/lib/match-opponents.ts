@@ -2,7 +2,7 @@
  *  calibre, combien d'équipes de cette catégorie), ses matchs et ce qu'il a payé ; actif ou archivé. Une équipe vient du
  *  formulaire du club (/prive/matchs) ou est ajoutée à la main par JP. Règles pures, testées (match-opponents.test.ts). */
 
-import { KNOWN_PLACES, type GirlsLevel, type MapClubInput } from "@/lib/club-map-core";
+import { KNOWN_PLACES, type ClubKind, type GirlsLevel, type MapClubInput } from "@/lib/club-map-core";
 
 export interface OpponentTeamRow {
   id: string;
@@ -208,6 +208,8 @@ export interface ClubBookRow {
   /** A-t-il des filles ? Et ce qu'il est bon de savoir de lui (jamais un nom d'enfant). */
   girls?: GirlsLevel | null;
   info?: string | null;
+  /** Académie privée (vide) ou club de la fédération. */
+  kind?: ClubKind | null;
 }
 
 export interface ClubContact {
@@ -241,6 +243,8 @@ export interface Club extends Opponent {
   lng: number | null;
   girls: GirlsLevel | null;
   info: string | null;
+  /** Club de la fédération noté seulement pour la carte : ni match, ni discussion, ni partenariat. */
+  federationOnly: boolean;
 }
 
 const blank = (v: string | null | undefined) => !String(v ?? "").trim();
@@ -305,7 +309,8 @@ function toClub(o: Opponent, r: ClubBookRow | null): Club {
     lat: r?.lat ?? known?.lat ?? null,
     lng: r?.lng ?? known?.lng ?? null,
     girls: r?.girls ?? null,
-    info: String(r?.info ?? "").trim() || null
+    info: String(r?.info ?? "").trim() || null,
+    federationOnly: r?.kind === "federation" && !r.status && !r.partner && !o.teams.some((t) => t.source !== "manuel") && !o.matchesPaid && !o.nextMatch && !o.lastMatch
   };
 }
 
@@ -320,6 +325,7 @@ export function toMapInput(c: Club): MapClubInput {
     blocked: c.status === "ne-plus-inviter",
     partnerStatus: c.partnerStatus,
     partnerOnly: c.partnerOnly,
+    federationOnly: c.federationOnly,
     lastMatch: c.lastMatch,
     nextMatch: c.nextMatch,
     city: c.city,
@@ -350,7 +356,7 @@ export interface FollowUp {
 export function clubsToFollowUp(clubs: Club[], today: string, days = 7): FollowUp[] {
   const out: FollowUp[] = [];
   for (const c of clubs) {
-    if (c.archived || c.partnerOnly || c.status !== "discussion" || c.nextMatch || c.name.startsWith("DÉMO")) continue;
+    if (c.archived || c.partnerOnly || c.federationOnly || c.status !== "discussion" || c.nextMatch || c.name.startsWith("DÉMO")) continue;
     const lastOn = c.notes[0]?.on ?? null;
     if (lastOn && daysBetween(lastOn, today) < days) continue;
     const reason = lastOn

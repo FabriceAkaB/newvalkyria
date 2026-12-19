@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { buildMap, cityByName, groupOf, filterYears, HOME_PLACES, initials, kmBetween, KNOWN_PLACES, mapIndex, NEARBY_CLUBS, nearestCity, NO_FILTER, type MapClubInput } from "@/lib/club-map-core";
+import { buildMap, cityByName, groupOf, filterYears, HOME_PLACES, initials, kmBetween, KNOWN_PLACES, mapIndex, FEDERATION_CLUBS, nearestCity, NO_FILTER, type MapClubInput } from "@/lib/club-map-core";
 
-const club = (o: Partial<MapClubInput>): MapClubInput => ({ key: "x", name: "Club X", logo: null, played: false, blocked: false, partnerStatus: null, partnerOnly: false, lastMatch: null, nextMatch: null, city: null, lat: null, lng: null, teams: [], chips: [], girls: null, info: null, lastNote: null, ...o });
+const club = (o: Partial<MapClubInput>): MapClubInput => ({ key: "x", name: "Club X", logo: null, played: false, blocked: false, partnerStatus: null, partnerOnly: false, federationOnly: false, lastMatch: null, nextMatch: null, city: null, lat: null, lng: null, teams: [], chips: [], girls: null, info: null, lastNote: null, ...o });
 
 describe("carte des clubs", () => {
   it("retrouve une ville, même écrite autrement", () => {
@@ -14,8 +14,8 @@ describe("carte des clubs", () => {
     expect(nearestCity({ lat: 47.6, lng: -74.5 })).toBeNull();
   });
 
-  it("place tous les voisins et tous nos lieux au Québec", () => {
-    for (const n of NEARBY_CLUBS) expect(cityByName(n.city), n.name).not.toBeNull();
+  it("place tous les clubs de la fédération et tous nos lieux au Québec", () => {
+    for (const n of FEDERATION_CLUBS) expect(cityByName(n.city), n.name).not.toBeNull();
     expect(HOME_PLACES.map((h) => h.name)).toEqual(["Rosemère", "Terrebonne", "Prévost"]);
     for (const p of [...HOME_PLACES, ...Object.values(KNOWN_PLACES)]) expect(p.lat > 45 && p.lat < 47.5 && p.lng > -76 && p.lng < -71).toBe(true);
     expect(Math.round(kmBetween(HOME_PLACES[0], HOME_PLACES[2]))).toBeGreaterThan(25);
@@ -24,6 +24,8 @@ describe("carte des clubs", () => {
   it("donne une seule couleur à chaque club", () => {
     expect(groupOf(club({ played: true }))).toBe("joue");
     expect(groupOf(club({}))).toBe("discussion");
+    expect(groupOf(club({ federationOnly: true }))).toBe("federation");
+    expect(groupOf(club({ federationOnly: true, partnerStatus: "propose" }))).toBe("potentiel");
     expect(groupOf(club({ played: true, partnerStatus: "propose" }))).toBe("potentiel");
     expect(groupOf(club({ partnerStatus: "accepte" }))).toBe("partenaire");
     expect(groupOf(club({ partnerOnly: true, partnerStatus: "refuse" }))).toBe("ferme");
@@ -66,7 +68,7 @@ describe("carte des clubs", () => {
     expect(r.unknown).toBeGreaterThanOrEqual(2);
   });
 
-  it("retire un voisin dès qu'il est au carnet, et écarte deux clubs au même endroit", () => {
+  it("retire un club de la fédération dès qu'il est au carnet, et écarte deux clubs au même endroit", () => {
     const before = buildMap([]);
     const after = buildMap([club({ key: "b", name: "A.S. Blainville", lat: 45.6793, lng: -73.8762, city: "Blainville" })]);
     expect(after.filter((c) => c.name.includes("Blainville"))).toHaveLength(1);
@@ -78,7 +80,7 @@ describe("carte des clubs", () => {
   it("cherche par nom ou par ville, le plus proche d'abord", () => {
     const { groups } = mapIndex(buildMap([]), { ...NO_FILTER, query: "saint-jerome" });
     expect(groups.map((g) => g.clubs.map((c) => c.name))).toEqual([["Ambassadeurs de Saint-Jérôme"]]);
-    const km = mapIndex(buildMap([]), NO_FILTER).groups.find((g) => g.id === "voisin")!.clubs.map((c) => c.km!);
+    const km = mapIndex(buildMap([]), NO_FILTER).groups.find((g) => g.id === "federation")!.clubs.map((c) => c.km!);
     expect(km).toEqual([...km].sort((a, b) => a - b));
     expect(initials("École D.H. Soccer Élite")).toBe("ÉDH");
   });

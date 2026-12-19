@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { cityByName, nearestCity, type GirlsLevel } from "@/lib/club-map-core";
+import { cityByName, nearestCity, type ClubKind, type GirlsLevel } from "@/lib/club-map-core";
 import {
   awayMatches,
   cleanWebsite,
@@ -254,6 +254,11 @@ export async function setClubPlace(key: string, place: { city: string; lat: numb
 /** A-t-il des filles, et ce qu'il est bon de savoir : la même info au carnet, sur la carte et chez les partenaires. */
 export async function setClubInfo(key: string, input: { girls: GirlsLevel | null; info: string }, actor: string): Promise<void> {
   await upsertRow(key, { girls: input.girls, info: input.info.trim().slice(0, 500) || null, updated_at: new Date().toISOString() }, actor);
+}
+
+/** Académie privée ou club de la fédération. */
+export async function setClubKind(key: string, kind: ClubKind, actor: string): Promise<void> {
+  await upsertRow(key, { kind, updated_at: new Date().toISOString() }, actor);
 }
 
 /** Le statut du lien avec le club (null = calculé : « a déjà joué » s'il a joué, sinon en discussion). */

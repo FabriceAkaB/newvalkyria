@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 
-import { CopyBlock, PartnerAnswer } from "@/components/club-partner-offer";
-import { dollars, familyLink, familyMessage, pct, PROMISES, rules, shareOf, shareSentence } from "@/lib/club-partners";
+import { CopyBlock, MessageSent, PartnerAnswer } from "@/components/club-partner-offer";
+import { TwoLogos } from "@/components/two-logos";
+import { creditTerms, defaultMessageDay, dollars, effectiveTerms, familyLink, familyMessage, GUARANTEE, GUARANTEE_DAYS, heldSentence, longDay, pct, PROMISES, rules, shareOf, shareSentence } from "@/lib/club-partners";
 import { getExamplePrices, getPartnerByToken, getPartnerResults } from "@/lib/club-partners-repo";
 import { env } from "@/lib/env";
 
@@ -15,16 +16,22 @@ const list: React.CSSProperties = { margin: 0, paddingLeft: 20, listStyle: "disc
 function Head({ name, logo, title, children }: { name: string; logo: string | null; title: string; children: React.ReactNode }) {
   return (
     <header style={{ display: "grid", gap: 10 }}>
-      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-        {logo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={logo} alt={`Logo de ${name}`} style={{ width: 56, height: 56, objectFit: "contain" }} />
-        ) : null}
-        <p style={{ margin: 0, fontWeight: 700, color: "#5b2a86" }}>{name} et New Valkyria</p>
-      </div>
+      <TwoLogos name={name} logo={logo} />
+      <p style={{ margin: 0, fontWeight: 700, color: "#5b2a86" }}>{name} et New Valkyria</p>
       <h1 style={{ fontSize: "1.8rem", lineHeight: 1.2, margin: 0 }}>{title}</h1>
       <p style={{ margin: 0, fontSize: "1.05rem", lineHeight: 1.55 }}>{children}</p>
     </header>
+  );
+}
+
+function ShareImage({ token, name }: { token: string; name: string }) {
+  const src = `/api/partenaire-club/${token}/image`;
+  return (
+    <div style={{ display: "grid", gap: 10, justifyItems: "start" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={`Programme filles : ${name} avec New Valkyria, essai gratuit`} width={320} height={320} style={{ width: "min(100%, 320px)", height: "auto", borderRadius: 12 }} />
+      <a href={src} download="programme-filles.png" style={{ color: "#5b2a86", fontWeight: 600, padding: "8px 0" }}>Télécharger l&apos;image</a>
+    </div>
   );
 }
 
@@ -41,6 +48,8 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
     );
   }
   const t = p.partner.terms;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const held = heldSentence(t, today);
   const credit = p.partner.reward === "credit";
   const wrap: React.CSSProperties = { display: "grid", gap: 16 };
 
@@ -64,7 +73,10 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
         {open ? (
           <section style={card}>
             <h2 style={h2}>Le message pour vos familles</h2>
+            <p style={{ margin: 0, lineHeight: 1.5 }}>{p.partner.messageSentOn ? `Parti le ${longDay(p.partner.messageSentOn)}.` : `${p.partner.messageOn ? `Prévu le ${longDay(p.partner.messageOn)}. ` : ""}Envoyez-le par courriel, par texto ou dans votre groupe de parents, avec l'image.`}{held ? ` ${held}` : ""}</p>
             <CopyBlock text={familyMessage(p.name, familyLink(env.publicSiteUrl, p.code))} label="Copier le message" />
+            <ShareImage token={token} name={p.name} />
+            <MessageSent token={token} sentOn={p.partner.messageSentOn} today={today} />
           </section>
         ) : null}
         <section style={card}>
@@ -81,8 +93,8 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
         </section>
         <section style={card}>
           <h2 style={h2}>Notre entente</h2>
-          <p style={{ margin: 0 }}>{credit ? `${pct(t.creditRate)} des inscriptions de chaque fille, en crédit chez nous` : shareSentence(t).replace("ses inscriptions", "ses inscriptions, pour chaque fille,")}.</p>
-          <ul style={list}>{[...PROMISES, ...p.partner.extras, ...rules(t)].map((x) => <li key={x}>{x}</li>)}</ul>
+          <p style={{ margin: 0 }}>Pour chaque fille : {shareSentence(effectiveTerms(p.partner))}{credit ? ", en crédit chez nous" : ""}.</p>
+          <ul style={list}>{[...PROMISES, GUARANTEE, ...p.partner.extras, ...rules(effectiveTerms(p.partner))].map((x) => <li key={x}>{x}</li>)}</ul>
         </section>
       </div>
     );
@@ -93,21 +105,26 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
   const share = top ? shareOf(top.cents, t.rateFirst, t.capCents) : 0;
   return (
     <div style={wrap}>
-      <Head name={p.name} logo={p.logo} title={"Vous avez des filles, mais pas assez pour leur faire un groupe\u00a0?"}>
-        Offrez-leur-en un dès maintenant, sans le bâtir. Elles s&apos;entraînent avec des filles de leur âge chez New Valkyria, une école de soccer 100 % filles. Pour chaque fille inscrite, {p.name} garde {shareSentence(t)}.
+      <Head name={p.name} logo={p.logo} title={"Votre programme filles, clé en\u00a0main."}>
+        Vous avez des filles, mais pas assez pour leur faire un groupe ? {p.name} peut leur offrir un vrai programme dès maintenant, sans embaucher, sans louer de terrain et sans rien payer. Elles s&apos;entraînent avec des filles de leur âge chez New Valkyria, une école de soccer 100 % filles, et elles restent vos joueuses.
       </Head>
-      {top ? (
-        <section style={{ ...card, background: "#f5effc", borderColor: "#dccdf0" }}>
-          <p style={{ margin: 0, lineHeight: 1.5 }}><strong>Un exemple.</strong> Une fille s&apos;inscrit à {top.name} ({dollars(top.cents)} la saison) : {dollars(share)} pour vous. Cinq filles : <strong>{dollars(share * 5)}</strong>.</p>
-        </section>
-      ) : null}
+      <section style={{ ...card, background: "#f5effc", borderColor: "#dccdf0" }}>
+        <h2 style={h2}>Et vous gardez la moitié de leur première inscription</h2>
+        <p style={{ margin: 0, lineHeight: 1.5 }}>Pour chaque fille inscrite : {shareSentence(t)}.</p>
+        {top ? <p style={{ margin: 0, lineHeight: 1.5 }}><strong>Un exemple.</strong> Une fille s&apos;inscrit à {top.name} ({dollars(top.cents)} la saison) : {dollars(share)} pour vous. Cinq filles : <strong>{dollars(share * 5)}</strong>.</p> : null}
+      </section>
+      <section style={card}>
+        <h2 style={h2}>Votre seule tâche : un message</h2>
+        <p style={{ margin: 0, lineHeight: 1.5 }}>Il est déjà écrit, avec votre lien et cette image. Chaque fille vient d&apos;abord à un essai gratuit. Nous répondons aux parents, nous faisons l&apos;essai et l&apos;inscription, et vous voyez vos chiffres sur cette page.</p>
+        <ShareImage token={token} name={p.name} />
+      </section>
       <section style={card}>
         <h2 style={h2}>Vous ne perdez rien</h2>
         <ul style={list}>{PROMISES.map((x) => <li key={x}>{x}</li>)}</ul>
       </section>
-      <section style={card}>
-        <h2 style={h2}>Ce que vous avez à faire</h2>
-        <p style={{ margin: 0, lineHeight: 1.5 }}>Un seul message à vos familles, déjà écrit, avec votre lien. Chaque fille vient d&apos;abord à un essai gratuit. Nous nous occupons de tout le reste, et vous voyez vos chiffres sur cette page.</p>
+      <section style={{ ...card, borderColor: "#5b2a86" }}>
+        <h2 style={h2}>Notre garantie de {GUARANTEE_DAYS} jours</h2>
+        <p style={{ margin: 0, lineHeight: 1.5 }}>{GUARANTEE}</p>
       </section>
       {p.partner.extras.length ? (
         <section style={card}>
@@ -121,7 +138,8 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
       </details>
       <section style={card}>
         <h2 style={h2}>Votre réponse</h2>
-        <PartnerAnswer token={token} club={p.name} cash={`En argent : ${shareSentence(t).replace("ses inscriptions", "ses inscriptions, pour chaque fille,")}.`} credit={`En crédit chez nous : ${pct(t.creditRate)} au lieu de ${pct(t.rateFirst)}, pour des matchs ou du terrain.`} />
+        {held ? <p style={{ margin: 0, fontWeight: 600, color: "#5b2a86" }}>{held}</p> : null}
+        <PartnerAnswer token={token} club={p.name} messageDay={defaultMessageDay(today)} today={today} cash={`En argent : ${shareSentence(t)}.`} credit={`En crédit, pour nos plages de match et de terrain libres : ${pct(creditTerms(t).rateFirst)} puis ${pct(creditTerms(t).rateNext)}.`} />
       </section>
     </div>
   );

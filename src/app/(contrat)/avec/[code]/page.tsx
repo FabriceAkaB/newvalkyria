@@ -2,10 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { TwoLogos } from "@/components/two-logos";
 import { PartnerRemember } from "@/components/partner-remember";
 import { getPartnerByCode } from "@/lib/club-partners-repo";
+import { env } from "@/lib/env";
 
-export const metadata: Metadata = { title: "Un groupe 100 % filles | New Valkyria", description: "Essai gratuit de soccer dans un groupe 100 % filles.", robots: { index: false, follow: false } };
+export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
+  const p = await getPartnerByCode((await params).code);
+  const title = p ? `Programme filles : ${p.name} avec New Valkyria` : "Un groupe 100 % filles | New Valkyria";
+  const description = "Essai gratuit de soccer dans un groupe 100 % filles.";
+  const images = p ? [{ url: `${env.publicSiteUrl}/api/avec/${p.code}/image`, width: 1200, height: 630 }] : undefined;
+  return { title, description, robots: { index: false, follow: false }, openGraph: { title, description, images }, twitter: { card: "summary_large_image", title, description, images } };
+}
 export const dynamic = "force-dynamic";
 
 /** La page que voient les familles d'une académie partenaire (JP, 18 déc. 2026). Lien inconnu ou entente fermée :
@@ -17,13 +25,8 @@ export default async function PartnerFamilyPage({ params }: { params: Promise<{ 
   return (
     <section style={{ background: "#fff", borderRadius: 14, padding: "26px 22px", border: "1px solid #e6e0ee", display: "grid", gap: 18 }}>
       <PartnerRemember code={p.code} />
-      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-        {p.logo ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={p.logo} alt={`Logo de ${p.name}`} style={{ width: 60, height: 60, objectFit: "contain" }} />
-        ) : null}
-        <p style={{ margin: 0, fontWeight: 700, color: "#5b2a86" }}>Pour les filles de {p.name}</p>
-      </div>
+      <TwoLogos name={p.name} logo={p.logo} />
+      <p style={{ margin: 0, fontWeight: 700, color: "#5b2a86" }}>Le programme filles de {p.name}, avec New Valkyria</p>
       <h1 style={{ fontSize: "1.9rem", lineHeight: 1.2, margin: 0 }}>Votre fille dans un groupe 100 % filles.</h1>
       <ul style={{ margin: 0, paddingLeft: 20, listStyle: "disc", display: "grid", gap: 8, lineHeight: 1.5 }}>{points.map((x) => <li key={x}>{x}</li>)}</ul>
       <div style={{ display: "grid", gap: 10, justifyItems: "start" }}>

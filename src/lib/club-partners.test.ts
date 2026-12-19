@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addMonths, codeBase, familyMessage, needsFollowUp, newPartner, normalizePartner, normalizeTerms, parsePartnerCode, partnerResults, pitchEmail, shareSentence, withStatus, type Partner, type PartnerRow } from "@/lib/club-partners";
+import { addMonths, codeBase, creditTerms, defaultMessageDay, familyMessage, guaranteeDue, heldSentence, messageLate, needsFollowUp, newPartner, normalizePartner, normalizeTerms, parsePartnerCode, partnerResults, pitchEmail, shareSentence, withStatus, type Partner, type PartnerRow } from "@/lib/club-partners";
 import { clubsToFollowUp, mergeClubBook, toMapInput } from "@/lib/match-opponents";
 
 const partner = (o: Partial<Partner> = {}): Partner => ({ ...newPartner(false), status: "accepte", ...o });
@@ -76,10 +76,39 @@ describe("académies partenaires", () => {
   });
 
   it("dit la part clairement, et que l'académie est partenaire", () => {
-    expect(shareSentence(normalizeTerms({}))).toBe("50 % de ses inscriptions pendant un an");
-    expect(shareSentence(normalizeTerms({ rateNext: 0.25 }))).toContain("puis 25 % des suivants");
+    expect(shareSentence(normalizeTerms({}))).toBe("50 % de son premier programme, puis 20 % des suivants, pendant un an");
+    expect(shareSentence(normalizeTerms({ rateNext: 0.5 }))).toBe("50 % de ses inscriptions pendant un an");
     expect(familyMessage("Primo", "https://x/avec/PRIMO27")).toContain("reçoit une part de l'inscription");
-    expect(pitchEmail("Primo", "Marc Roy", normalizeTerms({}), "https://x").body).toContain("Bonjour Marc,");
+    expect(pitchEmail("Primo", "Marc Roy", normalizeTerms({}), "https://x", "2027-01-05").body).toContain("Bonjour Marc,");
+  });
+
+  it("en crédit, le reste de l'année monte dans la même proportion, pas à 60 %", () => {
+    expect(creditTerms(normalizeTerms({}))).toMatchObject({ rateFirst: 0.6, rateNext: 0.24, capCents: 57000 });
+    const rows = [row({ partnerCode: "PRIMO27", receipts: [{ cents: 50000, on: "2027-01-10" }] }), row({ createdAt: "2027-04-01", program: "Été", receipts: [{ cents: 50000, on: "2027-04-01" }] })];
+    expect(partnerResults("PRIMO27", partner({ reward: "credit" }), rows, "2027-06-01").shareCents).toBe(30000 + 12000);
+    expect(partnerResults("PRIMO27", partner(), rows, "2027-06-01").shareCents).toBe(25000 + 10000);
+  });
+
+  it("n'annonce les places gardées que jusqu'à leur date", () => {
+    const t = normalizeTerms({});
+    expect(heldSentence(t, "2027-02-15")).toBe("5 places de l'été 2027 sont gardées pour vos filles jusqu'au 15 février 2027.");
+    expect(heldSentence(t, "2027-02-16")).toBeNull();
+    expect(heldSentence({ ...t, heldPlaces: 0 }, "2027-01-05")).toBeNull();
+    expect(pitchEmail("Primo", null, t, "https://x", "2027-03-01").body).not.toContain("gardées");
+  });
+
+  it("suit le message aux familles, puis la garantie de 60 jours", () => {
+    expect(defaultMessageDay("2027-01-05")).toBe("2027-02-01");
+    expect(defaultMessageDay("2027-02-10")).toBe("2027-02-11");
+    const yes = partner({ answeredOn: "2027-01-10", messageOn: "2027-02-01" });
+    expect(messageLate(yes, "2027-01-31")).toBe(false);
+    expect(messageLate(yes, "2027-02-01")).toBe(true);
+    expect(messageLate(partner({ answeredOn: "2027-01-10" }), "2027-01-13")).toBe(true);
+    const sent = { ...yes, messageSentOn: "2027-02-01" };
+    expect(messageLate(sent, "2027-03-01")).toBe(false);
+    expect(guaranteeDue(sent, 0, "2027-04-01")).toBe(false);
+    expect(guaranteeDue(sent, 0, "2027-04-02")).toBe(true);
+    expect(guaranteeDue(sent, 1, "2027-04-02")).toBe(false);
   });
 
   it("ne propose pas de relancer pour un match une académie ajoutée seulement pour le partenariat", () => {
@@ -87,6 +116,10 @@ describe("académies partenaires", () => {
     const clubs = mergeClubBook([], [{ ...base, org_key: "a", partner: { partnerOnly: true }, logo_url: "https://x/l.png" }, { ...base, org_key: "b" }]);
     expect(clubsToFollowUp(clubs, "2027-02-01").map((f) => f.club.key)).toEqual(["b"]);
     expect(clubs.find((c) => c.key === "a")?.logo).toBe("https://x/l.png");
+    // Un club de la fédération noté pour la carte n'est pas en discussion non plus ; dès qu'on lui parle, oui.
+    const fed = (status: "discussion" | null) => mergeClubBook([], [{ ...base, status, org_key: "f", kind: "federation" }]);
+    expect([fed(null)[0].federationOnly, clubsToFollowUp(fed(null), "2027-02-01").length]).toEqual([true, 0]);
+    expect([fed("discussion")[0].federationOnly, clubsToFollowUp(fed("discussion"), "2027-02-01").length]).toEqual([false, 1]);
   });
 
   it("noter ses catégories à la main n'en fait pas un adversaire, remplir la fiche de match oui ; sa place connue suit", () => {

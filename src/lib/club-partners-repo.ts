@@ -6,6 +6,10 @@ import { cache } from "react";
 import {
   codeBase,
   dollars,
+  GUARANTEE_DAYS,
+  guaranteeDue,
+  heldSentence,
+  messageLate,
   needsFollowUp,
   newPartner,
   normalizePartner,
@@ -280,22 +284,32 @@ export async function markPartnerViewed(key: string): Promise<void> {
 }
 
 /** L'académie répond sur sa page : oui (argent ou crédit) ou non, avec un mot. JP reçoit une tâche. */
-export async function answerOffer(token: string, input: { accept: boolean; reward: Reward; name: string; note: string }): Promise<void> {
+export async function answerOffer(token: string, input: { accept: boolean; reward: Reward; name: string; note: string; messageOn: string | null }): Promise<void> {
   const p = await getPartnerByToken(token);
   if (!p) throw new Error("Cette offre n'existe plus.");
   if (p.partner.status !== "propose" && p.partner.status !== "a-proposer") throw new Error("Vous avez déjà répondu. Écrivez-nous à info@newvalkyria.com pour changer votre réponse.");
-  const next = normalizePartner({ ...withStatus(p.partner, input.accept ? "accepte" : "refuse", todayIso()), reward: input.accept ? input.reward : p.partner.reward, answeredBy: input.name, answerNote: input.note })!;
+  const next = normalizePartner({ ...withStatus(p.partner, input.accept ? "accepte" : "refuse", todayIso()), reward: input.accept ? input.reward : p.partner.reward, answeredBy: input.name, answerNote: input.note, messageOn: input.accept ? input.messageOn : null })!;
   await save(p.key, next);
   await logAudit({ actorRole: "system", actorLabel: `${input.name} (${p.name})`, action: "partner_answer", entityType: "match_clubs", entityId: p.key, after: { status: next.status, terms: next.terms, reward: next.reward } } as any).catch(() => null);
   await syncRefTask(`partenariat-reponse:${p.key}`, {
     title: input.accept ? `${p.name} a accepté de nous référer ses filles : l'appeler` : `${p.name} a refusé le partenariat : proposer plus petit`,
-    details: `Réponse de ${input.name}.${input.note ? ` « ${input.note} »` : ""} ${input.accept ? "Son lien est ouvert. Demande combien de filles elle a, leur âge, et quand le message part à ses familles." : "Une journée filles commune ou un match amical garde le contact."} Tout est dans /admin/matchs/partenaires.`,
+    details: `Réponse de ${input.name}.${input.note ? ` « ${input.note} »` : ""} ${input.accept ? `Son lien est ouvert.${next.messageOn ? ` Son message part aux familles le ${next.messageOn}.` : ""} Demande combien de filles elle a et leur âge.${heldSentence(next.terms, todayIso()) ? ` Garde-lui ${next.terms.heldPlaces} places de l'été jusqu'au ${next.terms.heldUntil}.` : ""}` : "Une Journée filles gratuite ou un match amical garde le contact."} Tout est dans /admin/matchs/partenaires.`,
     due: todayIso()
   }).catch(() => null);
   await syncPartnerTasks().catch(() => null);
 }
 
-/** Les suites pour JP : une part à verser, une offre sans réponse depuis 4 jours. Fermées toutes seules. */
+/** Le message est parti aux familles : c'est ce jour qui compte (la garantie de 60 jours commence ici). */
+export async function markMessageSent(key: string, on: string, actor: string): Promise<void> {
+  const { partner } = await load(key);
+  if (partner.status !== "accepte") throw new Error("L'entente n'est pas en cours.");
+  if (on > todayIso()) throw new Error("Cette date n'est pas encore passée.");
+  await save(key, { ...partner, messageSentOn: on });
+  await logAudit({ actorRole: "system", actorLabel: actor, action: "partner_message_sent", entityType: "match_clubs", entityId: key, before: { on: partner.messageSentOn }, after: { on } } as any).catch(() => null);
+  await syncPartnerTasks().catch(() => null);
+}
+
+/** Les suites pour JP : une part à verser, une offre sans réponse depuis 4 jours, un message pas parti, la garantie due. Fermées toutes seules. */
 export async function syncPartnerTasks(): Promise<{ due: number; followUp: number }> {
   const list = await getPartners();
   const today = todayIso();
@@ -318,6 +332,19 @@ export async function syncPartnerTasks(): Promise<{ due: number; followUp: numbe
       details: `Offre envoyée le ${p.partner.proposedOn}, pas de réponse${p.partner.viewedAt ? ", mais la page a été ouverte" : ""}. Le texto est prêt dans /admin/matchs/partenaires.`,
       due: today,
       done: !chase,
+      skipIfDone: true
+    });
+    await syncRefTask(`partenariat-message:${p.key}`, {
+      title: `${p.name} : son message est-il parti aux familles ?`,
+      details: `${p.partner.messageOn ? `Il devait partir le ${p.partner.messageOn}. ` : ""}Sans ce message, aucune fille ne vient. Appelle, puis note la date dans /admin/matchs/partenaires.`,
+      due: today,
+      done: !messageLate(p.partner, today)
+    });
+    await syncRefTask(`partenariat-garantie:${p.key}`, {
+      title: `Offrir une Journée filles gratuite à ${p.name} (garantie)`,
+      details: `Son message est parti le ${p.partner.messageSentOn} et aucune fille n'est venue en ${GUARANTEE_DAYS} jours. C'est promis dans l'entente : une heure avec notre équipe, gratuite.`,
+      due: today,
+      done: !guaranteeDue(p.partner, p.results.sent, today),
       skipIfDone: true
     });
   }

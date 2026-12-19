@@ -53,7 +53,7 @@ export function ClubMap({ clubs, focus }: { clubs: MapClub[]; focus: string | nu
   const [f, setF] = useState<MapFilter>(NO_FILTER);
   const filtering = isFiltered(f);
   const [open, setOpen] = useState<Set<string>>(new Set(["nous", "joue", "a-placer"]));
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [hidden, setHidden] = useState<Set<string>>(new Set(["federation"]));
   const [selected, setSelected] = useState<string | null>(() => (clubs.some((c) => c.id === focus) ? focus : null));
   const [placing, setPlacing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -62,7 +62,7 @@ export function ClubMap({ clubs, focus }: { clubs: MapClub[]; focus: string | nu
 
   const { groups, unplaced, unknown } = useMemo(() => mapIndex(clubs, f), [clubs, f]);
   const years = useMemo(() => filterYears(clubs), [clubs]);
-  const shown = useMemo(() => groups.flatMap((g) => (hidden.has(g.id) ? [] : g.clubs.filter((c) => !hidden.has(c.id)))), [groups, hidden]);
+  const shown = useMemo(() => groups.flatMap((g) => g.clubs.filter((c) => c.id === selected || (!hidden.has(g.id) && !hidden.has(c.id)))), [groups, hidden, selected]);
   const current = clubs.find((c) => c.id === selected) ?? null;
   const toPlace = clubs.find((c) => c.id === placing) ?? null;
 
@@ -148,7 +148,7 @@ export function ClubMap({ clubs, focus }: { clubs: MapClub[]; focus: string | nu
     setSelected(c.id);
     setMsg(null);
     if (c.at) {
-      setHidden((h) => new Set([...h].filter((x) => x !== c.id && x !== c.group)));
+      setHidden((h) => new Set([...h].filter((x) => x !== c.id && (x !== c.group || c.group === "federation"))));
       map.current?.flyTo([c.at.lat, c.at.lng], Math.max(map.current.getZoom(), 11), { duration: 0.6 });
     }
   };
@@ -195,7 +195,7 @@ export function ClubMap({ clubs, focus }: { clubs: MapClub[]; focus: string | nu
       <header style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "end" }}>
         <div style={{ minWidth: 0 }}>
           <h1 className="mda-h1" style={{ margin: 0 }}>Qui est où ?</h1>
-          <p className="mda-lead" style={{ margin: "4px 0 0" }}>Nous, nos adversaires, nos partenaires et les clubs voisins. Touche un club pour voir où vous en êtes.</p>
+          <p className="mda-lead" style={{ margin: "4px 0 0" }}>Nous et les académies privées. Les clubs de la fédération sont à part, cachés : ouvre leur œil pour les voir.</p>
         </div>
         <button type="button" className="admin-btn-primary" onClick={() => setAdding((a) => !a)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Plus size={16} aria-hidden /> Ajouter un club</button>
       </header>
@@ -206,7 +206,7 @@ export function ClubMap({ clubs, focus }: { clubs: MapClub[]; focus: string | nu
           onCancel={() => setAdding(false)}
           onAdd={(d) =>
             run(async () => {
-              const r = d.kind === "partenaire" ? await post(PARTNERS, { action: "create", orgName: d.name, city: d.city }) : await post(OPPONENTS, { action: "club_add", orgName: d.name, city: d.city, status: "discussion" });
+              const r = d.kind === "partenaire" ? await post(PARTNERS, { action: "create", orgName: d.name, city: d.city }) : await post(OPPONENTS, { action: "club_add", orgName: d.name, city: d.city, ...(d.kind === "federation" ? { kind: "federation" } : { status: "discussion" }) });
               if (d.girls || d.info.trim()) await saveClubInfo(r.key, d.girls, d.info);
               setAdding(false);
               setF(NO_FILTER);
@@ -302,7 +302,7 @@ function ClubCard({ c, busy, run, onClose, onPlace, onAdded }: { c: MapClub; bus
       ) : null}
       {c.info ? <p style={{ ...small, color: "var(--adm-text)", whiteSpace: "pre-line" }}>{c.info}</p> : null}
       {c.lastNote ? <p style={small}><strong style={{ color: "var(--adm-text)" }}>Dernier échange</strong> {c.lastNote}</p> : null}
-      {c.group === "voisin" ? (
+      {c.group === "federation" ? (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button type="button" className="admin-btn-primary" disabled={busy} onClick={() => add("partenaire")}>Partenaire potentiel</button>
           <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => add("adversaire")}>Adversaire</button>
@@ -315,7 +315,7 @@ function ClubCard({ c, busy, run, onClose, onPlace, onAdded }: { c: MapClub; bus
             {!moving ? <button type="button" className="admin-btn-ghost" onClick={() => setMoving(true)}>Changer sa place</button> : null}
             <button type="button" className="admin-btn-ghost" onClick={() => setEditing(editing === "info" ? null : "info")}>{c.girls || c.info ? "Modifier les infos" : "Noter une info"}</button>
             <button type="button" className="admin-btn-ghost" onClick={() => setEditing(editing === "team" ? null : "team")}>Ajouter une catégorie</button>
-            {!c.hasPartner && c.group !== "ferme" ? <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => add("partenaire")}>Partenaire potentiel</button> : null}
+            {!c.hasPartner && c.group !== "ferme" && c.group !== "federation" ? <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => add("partenaire")}>Partenaire potentiel</button> : null}
             <label className="admin-btn-ghost" style={{ cursor: "pointer" }}>
               {c.logo ? "Changer le logo" : "Ajouter le logo"}
               <input
@@ -383,10 +383,12 @@ function TeamQuickForm({ busy, onAdd, onCancel }: { busy: boolean; onAdd: (t: { 
   );
 }
 
-function AddClub({ busy, onAdd, onCancel }: { busy: boolean; onAdd: (d: { name: string; city: string; kind: "adversaire" | "partenaire"; girls: GirlsLevel | null; info: string }) => void; onCancel: () => void }) {
+type AddKind = "adversaire" | "partenaire" | "federation";
+
+function AddClub({ busy, onAdd, onCancel }: { busy: boolean; onAdd: (d: { name: string; city: string; kind: AddKind; girls: GirlsLevel | null; info: string }) => void; onCancel: () => void }) {
   const [name, setName] = useState("");
   const [city, setCity] = useState("");
-  const [kind, setKind] = useState<"adversaire" | "partenaire">("adversaire");
+  const [kind, setKind] = useState<AddKind>("adversaire");
   const [more, setMore] = useState<{ girls: GirlsLevel | null; info: string }>({ girls: null, info: "" });
   const field = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4, fontSize: "0.8125rem", color: "var(--adm-text-2)" } as const;
   return (
@@ -395,9 +397,10 @@ function AddClub({ busy, onAdd, onCancel }: { busy: boolean; onAdd: (d: { name: 
       <label style={field}>Ville<CityInput value={city} onChange={setCity} /></label>
       <label style={field}>
         C&apos;est un
-        <select className="admin-input" value={kind} onChange={(e) => setKind(e.target.value as "adversaire" | "partenaire")}>
+        <select className="admin-input" value={kind} onChange={(e) => setKind(e.target.value as AddKind)}>
           <option value="adversaire">Adversaire</option>
           <option value="partenaire">Partenaire potentiel</option>
+          <option value="federation">Club de la fédération</option>
         </select>
       </label>
       <ClubInfoFields girls={more.girls} info={more.info} onChange={setMore} />

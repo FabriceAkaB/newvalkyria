@@ -90,8 +90,9 @@ export const KNOWN_PLACES: Record<string, City> = {
   saintlouisarsenal: { name: "Québec", lat: 46.8137, lng: -71.2084 }
 };
 
-/** Clubs et écoles de soccer autour de nous, pas encore dans notre carnet (Wikipédia, sites des clubs, carte de JP). */
-export const NEARBY_CLUBS: { name: string; city: string; at?: Point }[] = [
+/** Clubs de la fédération autour de nous, pas dans notre carnet (Wikipédia, sites des clubs, carte de JP). JP, 18 déc.
+ *  2026 : à part des académies privées, qui sont comme nous ; cachés sur la carte tant qu'on n'ouvre pas leur œil. */
+export const FEDERATION_CLUBS: { name: string; city: string; at?: Point }[] = [
   { name: "FC Boréal", city: "Prévost", at: { lat: 45.829, lng: -74.0458 } },
   { name: "Ambassadeurs de Saint-Jérôme", city: "Saint-Jérôme" },
   { name: "FC Challenger", city: "Mirabel" },
@@ -111,16 +112,18 @@ export const NEARBY_CLUBS: { name: string; city: string; at?: Point }[] = [
   { name: "CS Longueuil", city: "Longueuil" }
 ];
 
-export type MapGroup = "nous" | "joue" | "discussion" | "partenaire" | "potentiel" | "voisin" | "ferme";
+export type MapGroup = "nous" | "joue" | "discussion" | "partenaire" | "potentiel" | "ferme" | "federation";
 export const MAP_GROUPS: { id: MapGroup; label: string; hint: string; color: string }[] = [
   { id: "nous", label: "Nous", hint: "Nos terrains", color: "#6d28d9" },
   { id: "joue", label: "Ont joué contre nous", hint: "Adversaires", color: "#c2410c" },
   { id: "discussion", label: "Match prévu ou en discussion", hint: "Pas encore joué contre nous", color: "#b7791f" },
   { id: "partenaire", label: "Partenaires", hint: "Ils nous réfèrent leurs filles", color: "#15803d" },
   { id: "potentiel", label: "Partenaires potentiels", hint: "Offre à faire ou envoyée", color: "#1d6fd1" },
-  { id: "voisin", label: "Clubs voisins", hint: "Pas encore contactés", color: "#64748b" },
-  { id: "ferme", label: "Ont refusé", hint: "Ou à ne plus inviter", color: "#475569" }
+  { id: "ferme", label: "Ont refusé", hint: "Ou à ne plus inviter", color: "#475569" },
+  { id: "federation", label: "Clubs de la fédération", hint: "Pas des académies privées", color: "#64748b" }
 ];
+
+export type ClubKind = "academie" | "federation";
 
 /** A-t-il des filles ? (JP, 18 déc. 2026 : « mettre des infos, genre ont quelques filles »). « Quelques filles » = pas
  *  assez pour un groupe : le meilleur candidat au partenariat. */
@@ -179,6 +182,8 @@ export interface MapClubInput extends MapFacts {
   blocked: boolean;
   partnerStatus: string | null;
   partnerOnly: boolean;
+  /** Club de la fédération avec qui on n'a encore rien commencé (ni match, ni discussion). */
+  federationOnly: boolean;
   lastMatch: string | null;
   nextMatch: string | null;
   city: string | null;
@@ -213,12 +218,13 @@ export const nearestCity = (at: Point): City | null => {
 };
 
 /** Une seule couleur par club. Le partenariat passe avant : c'est ce que JP cherche sur la carte. */
-export function groupOf(c: Pick<MapClubInput, "played" | "blocked" | "partnerStatus" | "partnerOnly">): MapGroup {
+export function groupOf(c: Pick<MapClubInput, "played" | "blocked" | "partnerStatus" | "partnerOnly" | "federationOnly">): MapGroup {
   if (c.blocked) return "ferme";
   if (c.partnerStatus === "accepte") return "partenaire";
   if (c.partnerStatus === "a-proposer" || c.partnerStatus === "propose") return "potentiel";
   if (c.partnerOnly) return "ferme";
-  return c.played ? "joue" : "discussion";
+  if (c.played) return "joue";
+  return c.federationOnly ? "federation" : "discussion";
 }
 
 const day = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" });
@@ -249,7 +255,7 @@ export function spread<T extends { at: Point | null }>(list: T[]): T[] {
   return out;
 }
 
-/** Tout ce que la carte montre : nous, les clubs du carnet, puis les voisins qui n'y sont pas encore (`known` : toutes
+/** Tout ce que la carte montre : nous, les clubs du carnet, puis les clubs de la fédération qui n'y sont pas encore (`known` : toutes
  *  les clés déjà connues, archives comprises, pour ne jamais montrer un club deux fois). */
 export function buildMap(clubs: MapClubInput[], known: string[] = []): MapClub[] {
   const withDistance = (c: Omit<MapClub, "km" | "near">): MapClub => {
@@ -264,9 +270,9 @@ export function buildMap(clubs: MapClubInput[], known: string[] = []): MapClub[]
   });
   const keys = new Set([...known, ...clubs.map((c) => c.key)]);
   const names = new Set(clubs.map((c) => plain(c.name)));
-  const around = NEARBY_CLUBS.filter((n) => !keys.has(orgKey(n.name)) && !names.has(plain(n.name))).map((n) => {
+  const around = FEDERATION_CLUBS.filter((n) => !keys.has(orgKey(n.name)) && !names.has(plain(n.name))).map((n) => {
     const city = cityByName(n.city)!;
-    return withDistance({ id: `voisin-${plain(n.name)}`, key: null, name: n.name, group: "voisin", city: n.city, at: n.at ?? { lat: city.lat, lng: city.lng }, logo: null, line: "Pas encore dans notre carnet", hasPartner: false, ...NO_FACTS });
+    return withDistance({ id: `federation-${plain(n.name)}`, key: null, name: n.name, group: "federation", city: n.city, at: n.at ?? { lat: city.lat, lng: city.lng }, logo: null, line: "Pas encore dans notre carnet", hasPartner: false, ...NO_FACTS });
   });
   return [...us, ...spread([...book, ...around])];
 }

@@ -7,7 +7,7 @@ import { Check, Copy, ExternalLink, ImagePlus, Plus, Trash2 } from "lucide-react
 
 import { CityInput } from "@/components/city-input";
 import { girlsLabel } from "@/lib/club-map-core";
-import { ANSWERS, dollars, DOWNSELLS, familyLink, familyMessage, followUpText, offerLink, PARTNER_STATUS_LABEL, PARTNER_STATUSES, pct, pitchEmail, shareSentence, type PartnerStatus } from "@/lib/club-partners";
+import { ANSWERS, CALL_SCRIPT, dollars, effectiveTerms, DOWNSELLS, familyLink, familyMessage, followUpText, offerLink, PARTNER_STATUS_LABEL, PARTNER_STATUSES, pitchEmail, shareSentence, type PartnerStatus } from "@/lib/club-partners";
 import type { PartnerClub } from "@/lib/club-partners-repo";
 
 /** Académies partenaires (JP, 18 déc. 2026) : l'offre à chaque académie voisine, sa réponse, les filles arrivées par son
@@ -124,7 +124,7 @@ function AddForm({ known, onDone, onCancel }: { known: Known[]; onDone: (text: s
 
 function TermsForm({ p, run }: { p: PartnerView; run: (body: Record<string, unknown>, done: string) => Promise<void> }) {
   const t = p.partner.terms;
-  const [d, setD] = useState({ rateFirst: String(Math.round(t.rateFirst * 100)), rateNext: String(Math.round(t.rateNext * 100)), months: String(t.months), cap: String(t.capCents / 100), creditRate: String(Math.round(t.creditRate * 100)), extras: p.partner.extras.join("\n") });
+  const [d, setD] = useState({ rateFirst: String(Math.round(t.rateFirst * 100)), rateNext: String(Math.round(t.rateNext * 100)), months: String(t.months), cap: String(t.capCents / 100), creditRate: String(Math.round(t.creditRate * 100)), heldPlaces: String(t.heldPlaces), heldUntil: t.heldUntil, extras: p.partner.extras.join("\n") });
   const n = (v: string) => Number(v.replace(",", ".")) || 0;
   const input = (k: keyof typeof d, label: string) => (
     <label style={field}>{label}<input className="admin-input" inputMode="decimal" value={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.value })} /></label>
@@ -135,7 +135,7 @@ function TermsForm({ p, run }: { p: PartnerView; run: (body: Record<string, unkn
       onSubmit={(e) => {
         e.preventDefault();
         void run(
-          { action: "terms", key: p.key, reward: p.partner.reward, terms: { rateFirst: n(d.rateFirst) / 100, rateNext: n(d.rateNext) / 100, months: Math.round(n(d.months)), capCents: Math.round(n(d.cap) * 100), creditRate: n(d.creditRate) / 100 }, extras: d.extras.split("\n").map((x) => x.trim()).filter(Boolean) },
+          { action: "terms", key: p.key, reward: p.partner.reward, terms: { rateFirst: n(d.rateFirst) / 100, rateNext: n(d.rateNext) / 100, months: Math.round(n(d.months)), capCents: Math.round(n(d.cap) * 100), creditRate: n(d.creditRate) / 100, heldPlaces: Math.round(n(d.heldPlaces)), heldUntil: d.heldUntil }, extras: d.extras.split("\n").map((x) => x.trim()).filter(Boolean) },
           "Conditions enregistrées : la page de l'académie est à jour."
         );
       }}
@@ -145,7 +145,9 @@ function TermsForm({ p, run }: { p: PartnerView; run: (body: Record<string, unkn
         {input("rateNext", "Programmes suivants (%)")}
         {input("months", "Durée (mois)")}
         {input("cap", "Maximum par programme ($)")}
-        {input("creditRate", "Si c'est en crédit (%)")}
+        {input("creditRate", "En crédit, 1er programme (%)")}
+        {input("heldPlaces", "Places d'été gardées")}
+        <label style={field}>Gardées jusqu&apos;au<input className="admin-input" type="date" required value={d.heldUntil} onChange={(e) => setD({ ...d, heldUntil: e.target.value })} /></label>
       </div>
       <label style={field}>En plus, une ligne par avantage<textarea className="admin-input" rows={4} value={d.extras} onChange={(e) => setD({ ...d, extras: e.target.value })} /></label>
       <div style={row}><button className="admin-btn-ghost">Enregistrer les conditions</button></div>
@@ -178,7 +180,7 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
   const { partner, results: r } = p;
   const offer = offerLink(origin, p.token);
   const link = familyLink(origin, p.code);
-  const mail = pitchEmail(p.name, p.contactName || null, partner.terms, offer);
+  const mail = pitchEmail(p.name, p.contactName || null, partner.terms, offer, today);
 
   const run = async (body: Record<string, unknown>, done: string) => {
     setBusy(true);
@@ -231,12 +233,20 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
       </div>
 
       <p style={small}>
-        Pour chaque fille : {shareSentence(partner.terms)}
-        {partner.status === "accepte" ? (partner.reward === "credit" ? `, en crédit chez nous (${pct(partner.terms.creditRate)})` : ", en argent") : ""}.
+        Pour chaque fille : {shareSentence(partner.status === "accepte" ? effectiveTerms(partner) : partner.terms)}
+        {partner.status === "accepte" ? (partner.reward === "credit" ? ", en crédit chez nous" : ", en argent") : ""}.
         {partner.proposedOn ? ` Proposé le ${day(partner.proposedOn)}.` : ""}
         {partner.status === "propose" ? (partner.viewedAt ? ` Page ouverte le ${day(partner.viewedAt)}.` : " Page pas encore ouverte.") : ""}
         {partner.answeredOn ? ` Réponse le ${day(partner.answeredOn)}${partner.answeredBy ? ` par ${partner.answeredBy}` : ""}.` : ""}
       </p>
+      {partner.status === "accepte" ? (
+        <div style={{ ...row, padding: "10px 12px", borderRadius: 10, background: partner.messageSentOn ? "var(--adm-good-soft)" : "var(--adm-warn-soft)" }}>
+          <span style={{ ...small, color: "var(--adm-text)", flex: "1 1 200px" }}>
+            {partner.messageSentOn ? `Son message est parti aux familles le ${day(partner.messageSentOn)}.` : `Son message n'est pas encore parti${partner.messageOn ? ` : prévu le ${day(partner.messageOn)}` : ""}. Sans lui, aucune fille ne vient.`}
+          </span>
+          {partner.messageSentOn ? null : <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => run({ action: "message_sent", key: p.key, on: today }, "Noté : message parti aujourd'hui. La garantie de 60 jours commence.")}>Il est parti aujourd&apos;hui</button>}
+        </div>
+      ) : null}
       {partner.answerNote ? <p style={{ ...small, color: "var(--adm-text)" }}>« {partner.answerNote} »</p> : null}
 
       {partner.status === "accepte" || partner.status === "termine" || r.sent ? (
@@ -384,9 +394,9 @@ export function AdminClubPartners({ partners, known, origin, isAdmin, today }: {
       )}
 
       <details className="mda-card">
-        <summary style={{ cursor: "pointer", fontWeight: 600, color: "var(--adm-text)" }}>Au téléphone : quoi répondre s&apos;ils hésitent</summary>
+        <summary style={{ cursor: "pointer", fontWeight: 600, color: "var(--adm-text)" }}>Au téléphone : quoi dire, et quoi répondre s&apos;ils hésitent</summary>
         <dl style={{ display: "grid", gap: 12, margin: "12px 0 0" }}>
-          {ANSWERS.map((a) => (
+          {[...CALL_SCRIPT.map((c) => ({ no: c.step, say: c.say })), ...ANSWERS].map((a) => (
             <div key={a.no}>
               <dt style={{ fontWeight: 600, color: "var(--adm-text)", fontSize: "0.875rem" }}>{a.no}</dt>
               <dd style={{ ...small, margin: "2px 0 0" }}>{a.say}</dd>

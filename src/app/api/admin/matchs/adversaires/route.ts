@@ -3,7 +3,7 @@ import { z, ZodError } from "zod";
 
 import { getCurrentAdminRole } from "@/lib/admin-auth";
 import { jsonError } from "@/lib/http";
-import { addClub, addClubNote, addManualTeam, removeClubNote, removeManualTeam, setClubInfo, setClubPlace, setClubStatus, setOpponentArchived, updateClubContact, updateTeam } from "@/lib/match-opponents-repo";
+import { addClub, addClubNote, addManualTeam, removeClubNote, removeManualTeam, setClubInfo, setClubKind, setClubPlace, setClubStatus, setOpponentArchived, updateClubContact, updateTeam } from "@/lib/match-opponents-repo";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +39,7 @@ const schema = z.discriminatedUnion("action", [
     website: z.string().trim().max(200).default(""),
     city: z.string().trim().max(80).default(""),
     status: status.nullable().default(null),
+    kind: z.enum(["academie", "federation"]).nullable().default(null),
     note: z.string().trim().max(2000).default("")
   }),
   z.object({ action: z.literal("club_contact"), key: z.string().min(1).max(120), contactName: z.string().trim().max(120), contactEmail: z.string().trim().max(160), contactPhone: z.string().trim().max(40), website: z.string().trim().max(200) }),
@@ -61,6 +62,7 @@ export async function POST(request: Request) {
     if (b.action === "club_add") {
       const r = await addClub({ ...b, actor });
       if (b.city) await setClubPlace(r.key, { city: b.city, lat: null, lng: null }, actor);
+      if (b.kind) await setClubKind(r.key, b.kind, actor);
       return NextResponse.json({ ok: true, ...r });
     }
     if (b.action === "club_contact") await updateClubContact(b.key, b, actor);

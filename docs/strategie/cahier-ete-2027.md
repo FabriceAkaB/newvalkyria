@@ -178,6 +178,7 @@ C'est aussi une réponse à l'irritant 9 (l'équipe livre sans JP) et à l'irrit
 - [ ] Ce qui est inclus : maillot d'été, vidéo avant-après, matchs, tournoi en option.
 - [ ] Les règles écrites : discipline, temps de jeu en tournoi, changements d'horaire, blessures.
 - [ ] L'offre de partenariat aux académies, envoyée à Eagles et Perfo Soccer.
+- [ ] 5 places gardées par académie qui accepte (3 académies au plus), jusqu'au 15 février ; ensuite, elles vont au public.
 - [ ] La fiche du projet « Valkyria Été 2027 » dans `/admin/lancement` mise à jour avec tout ça (coûts, prix, verdict).
 
 ---

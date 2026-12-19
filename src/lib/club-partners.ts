@@ -24,12 +24,22 @@ export interface PartnerTerms {
   months: number;
   /** Maximum par programme : 50 % d'un programme avec des solos coûterait plus que ce qu'il rapporte. */
   capCents: number;
-  /** Part si l'académie préfère un crédit chez nous (matchs, terrains) plutôt que de l'argent. */
+  /** Part du premier programme si l'académie préfère un crédit chez nous (matchs, terrains) plutôt que de l'argent. */
   creditRate: number;
+  /** Places d'été gardées pour ses filles, jusqu'à cette date (0 = aucune). */
+  heldPlaces: number;
+  heldUntil: string;
 }
 
-/** L'offre de JP : 50 % de l'inscription sur un an. Le plafond et le crédit sont des propositions, modifiables par club. */
-export const DEFAULT_TERMS: PartnerTerms = { rateFirst: 0.5, rateNext: 0.5, months: 12, capCents: 47500, creditRate: 0.6 };
+/** L'offre de JP (18 déc. 2026) : 50 % du premier programme, puis 20 % des suivants pendant un an (environ 3 $ gagnés
+ *  pour 1 $ donné, docs/strategie/offre-academies-voisines.md). Modifiable par club tant qu'elle n'a pas accepté. */
+export const DEFAULT_TERMS: PartnerTerms = { rateFirst: 0.5, rateNext: 0.2, months: 12, capCents: 47500, creditRate: 0.6, heldPlaces: 5, heldUntil: "2027-02-15" };
+
+/** L'ouverture des inscriptions de l'été : le jour proposé pour envoyer le message aux familles. */
+export const SUMMER_OPENS = "2027-02-01";
+/** Garantie : message envoyé et aucune fille venue après ce délai = une Journée filles gratuite. */
+export const GUARANTEE_DAYS = 60;
+export const GUARANTEE = `Envoyez le message à vos familles. Si aucune fille ne vient essayer dans les ${GUARANTEE_DAYS} jours, nous vous donnons quand même une Journée filles gratuite : une heure 100 % filles, avec notre équipe.`;
 
 /** Un paiement ne donne droit à la part qu'après ce délai : la famille a pu changer d'idée et être remboursée. */
 export const HOLD_DAYS = 30;
@@ -39,7 +49,7 @@ export const FOLLOW_UP_DAYS = 4;
 export const LINK_DAYS = 60;
 
 export const DEFAULT_EXTRAS = [
-  "Dès votre 3e fille inscrite : une séance découverte 100 % filles d'une heure, donnée chez vous par notre équipe, gratuite.",
+  "Dès que 6 de vos filles sont confirmées : une Journée filles gratuite, une heure avec notre équipe, chez vous ou chez nous. Chacune peut amener une amie.",
   "Les garçons qui nous écrivent et pour qui nous n'avons pas de groupe : nous leur donnons votre nom."
 ];
 
@@ -64,6 +74,9 @@ export interface Partner {
   /** Qui a répondu, et son mot. */
   answeredBy: string | null;
   answerNote: string | null;
+  /** Jour où son message part aux familles : choisi en acceptant, confirmé quand c'est vraiment parti. */
+  messageOn: string | null;
+  messageSentOn: string | null;
   payouts: Payout[];
   /** Académie ajoutée pour le partenariat, pas pour un match. */
   partnerOnly: boolean;
@@ -83,7 +96,9 @@ export function normalizeTerms(raw: any): PartnerTerms {
     rateNext: num(raw?.rateNext, 0, 0.6, d.rateNext),
     months: Math.round(num(raw?.months, 1, 24, d.months)),
     capCents: Math.round(num(raw?.capCents, 0, 200000, d.capCents)),
-    creditRate: num(raw?.creditRate, 0, 0.8, d.creditRate)
+    creditRate: num(raw?.creditRate, 0, 0.8, d.creditRate),
+    heldPlaces: Math.round(num(raw?.heldPlaces, 0, 30, d.heldPlaces)),
+    heldUntil: dayOrNull(raw?.heldUntil) ?? d.heldUntil
   };
 }
 
@@ -99,6 +114,8 @@ export function normalizePartner(raw: any): Partner | null {
     answeredOn: dayOrNull(raw.answeredOn),
     answeredBy: text(raw.answeredBy, 120),
     answerNote: text(raw.answerNote, 1000),
+    messageOn: dayOrNull(raw.messageOn),
+    messageSentOn: dayOrNull(raw.messageSentOn),
     payouts: (Array.isArray(raw.payouts) ? raw.payouts : [])
       .filter((p: any) => p && Number(p.cents) > 0 && dayOrNull(p.on))
       .map((p: any) => ({ id: String(p.id), on: dayOrNull(p.on)!, cents: Math.round(Number(p.cents)), note: text(p.note, 200), by: String(p.by ?? "JP") })),
@@ -111,8 +128,8 @@ export const newPartner = (partnerOnly: boolean): Partner => normalizePartner({ 
 /** Le passage d'un statut à l'autre garde les bonnes dates. */
 export function withStatus(p: Partner, status: PartnerStatus, today: string): Partner {
   if (status === p.status) return p;
-  if (status === "a-proposer") return { ...p, status, proposedOn: null, answeredOn: null, answeredBy: null, answerNote: null };
-  if (status === "propose") return { ...p, status, proposedOn: today, answeredOn: null, answeredBy: null, answerNote: null };
+  if (status === "a-proposer") return { ...p, status, proposedOn: null, answeredOn: null, answeredBy: null, answerNote: null, messageOn: null, messageSentOn: null };
+  if (status === "propose") return { ...p, status, proposedOn: today, answeredOn: null, answeredBy: null, answerNote: null, messageOn: null, messageSentOn: null };
   return { ...p, status, proposedOn: p.proposedOn ?? today, answeredOn: status === "termine" ? p.answeredOn : today };
 }
 
@@ -201,9 +218,15 @@ export function addMonths(day: string, n: number): string {
 export const shareOf = (cents: number, rate: number, cap: number) => Math.min(cap > 0 ? cap : Infinity, Math.round(cents * rate));
 const stripeFee = (cents: number) => (cents > 0 ? Math.round(cents * 0.029) + 30 : 0);
 
+/** Les conditions en crédit : tout monte dans la même proportion que le premier programme (50 → 60 %, 20 → 24 %). */
+export function creditTerms(t: PartnerTerms): PartnerTerms {
+  const k = t.rateFirst > 0 ? t.creditRate / t.rateFirst : 1;
+  return { ...t, rateFirst: t.creditRate, rateNext: Math.round(t.rateNext * k * 100) / 100, capCents: Math.round(t.capCents * k) };
+}
+export const effectiveTerms = (p: Partner): PartnerTerms => (p.reward === "credit" ? creditTerms(p.terms) : p.terms);
+
 export function partnerResults(code: string, partner: Partner, rows: PartnerRow[], today: string): PartnerResults {
-  const t = partner.terms;
-  const credit = partner.reward === "credit";
+  const t = effectiveTerms(partner);
   const byGirl = new Map<string, PartnerRow[]>();
   for (const r of rows) byGirl.set(r.girl, [...(byGirl.get(r.girl) ?? []), r]);
 
@@ -228,8 +251,8 @@ export function partnerResults(code: string, partner: Partner, rows: PartnerRow[
       paid.forEach((r, i) => {
         const inYear = r.receipts.filter((x) => x.on < until);
         if (!inYear.length) return;
-        const rate = credit ? t.creditRate : i === 0 ? t.rateFirst : t.rateNext;
-        const cap = credit && t.rateFirst > 0 ? Math.round((t.capCents * t.creditRate) / t.rateFirst) : t.capCents;
+        const rate = i === 0 ? t.rateFirst : t.rateNext;
+        const cap = t.capCents;
         const sum = (xs: { cents: number }[]) => xs.reduce((s, x) => s + x.cents, 0);
         const share = shareOf(sum(inYear), rate, cap);
         g.programs.push(r.program);
@@ -271,6 +294,21 @@ export function shareSentence(t: PartnerTerms): string {
     : `${pct(t.rateFirst)} de son premier programme, puis ${pct(t.rateNext)} des suivants, pendant ${months(t.months)}`;
 }
 
+export const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(/^1 /, "1er ");
+
+/** « 5 places de l'été sont gardées… » ; null s'il n'y en a pas ou si la date est passée : jamais une fausse urgence. */
+export function heldSentence(t: PartnerTerms, today: string): string | null {
+  return t.heldPlaces > 0 && today <= t.heldUntil ? `${t.heldPlaces} place${t.heldPlaces > 1 ? "s" : ""} de l'été 2027 ${t.heldPlaces > 1 ? "sont gardées" : "est gardée"} pour vos filles jusqu'au ${longDay(t.heldUntil)}.` : null;
+}
+
+/** Date proposée pour son message : l'ouverture de l'été, ou demain si elle est passée. */
+export const defaultMessageDay = (today: string) => (today < SUMMER_OPENS ? SUMMER_OPENS : addDays(today, 1));
+
+/** Le message devait partir et n'est pas confirmé. */
+export const messageLate = (p: Partner, today: string) => p.status === "accepte" && !p.messageSentOn && today >= (p.messageOn ?? addDays(p.answeredOn ?? today, 3));
+/** La garantie est due : message parti depuis 60 jours et aucune fille venue par le lien. */
+export const guaranteeDue = (p: Partner, sent: number, today: string) => p.status === "accepte" && Boolean(p.messageSentOn) && sent === 0 && addDays(p.messageSentOn!, GUARANTEE_DAYS) <= today;
+
 /** Les règles écrites, les mêmes pour l'académie et pour nous. */
 export function rules(t: PartnerTerms): string[] {
   return [
@@ -280,6 +318,8 @@ export function rules(t: PartnerTerms): string[] {
     "Elle est versée à l'académie, jamais à une personne, et les familles savent que nous sommes partenaires.",
     "Nous prenons les filles tant qu'il reste de la place dans leur groupe. Sinon, elles passent en premier sur la liste d'attente.",
     "Vous ne nous envoyez aucune liste de noms : les familles s'inscrivent elles-mêmes. Vous voyez le nombre de filles, jamais leur dossier.",
+    "Le crédit sert sur nos plages de match et de terrain encore libres. Il ne s'échange pas contre de l'argent.",
+    "Vous pouvez annoncer « programme filles avec New Valkyria », avec nos deux logos, tant que l'entente est en cours.",
     "Vous pouvez arrêter quand vous voulez, sans frais. Ce qui est gagné vous reste dû."
   ];
 }
@@ -293,19 +333,22 @@ export const PROMISES = [
 
 const hello = (contact: string | null | undefined) => `Bonjour${contact?.trim() ? ` ${contact.trim().split(/\s+/)[0]}` : ""},`;
 
-/** Courriel à copier pour l'académie : court, une seule demande. */
-export function pitchEmail(club: string, contact: string | null, t: PartnerTerms, url: string): { subject: string; body: string } {
+/** Courriel à copier pour l'académie : court, une seule question. */
+export function pitchEmail(club: string, contact: string | null, t: PartnerTerms, url: string, today: string): { subject: string; body: string } {
+  const held = heldSentence(t, today);
   return {
-    subject: `Les filles de ${club}`,
+    subject: `Un programme filles pour ${club}`,
     body: `${hello(contact)}
 
-Est-ce que vous avez des filles chez ${club}, mais pas assez pour leur faire un groupe ?
+Combien de filles avez-vous chez ${club} en ce moment ?
 
-C'est notre spécialité : New Valkyria est une école de soccer 100 % filles. Je vous propose ceci : vous leur partagez votre lien, elles viennent essayer gratuitement, et si une fille s'inscrit, ${club} garde ${shareSentence(t)}.
+Si vous en avez, mais pas assez pour leur faire un groupe, je vous propose d'offrir votre programme filles dès maintenant : sans embaucher, sans louer de terrain, sans rien payer. New Valkyria est une école de soccer 100 % filles. Vous envoyez un message déjà écrit à vos familles, avec nos deux logos, et nous faisons tout le reste.
 
-Elle reste votre joueuse. Vous n'avez rien à gérer, rien à payer, et nous ne sollicitons pas vos garçons.
+- Vos filles restent vos joueuses.
+- Pour chaque fille inscrite, ${club} garde ${shareSentence(t)}.
+- Si aucune fille ne vient essayer dans les ${GUARANTEE_DAYS} jours après votre message, nous vous donnons quand même une Journée filles gratuite.${held ? `\n- ${held}` : ""}
 
-Tout est écrit ici, avec la réponse en un clic :
+Tout est écrit ici, et vous répondez en un clic :
 ${url}
 
 Si ce n'est pas pour vous, dites-le-moi simplement, aucun problème.
@@ -316,14 +359,23 @@ New Valkyria`
 }
 
 export function followUpText(club: string, contact: string | null, url: string): string {
-  return `${hello(contact)} c'est Jean-Paul de New Valkyria. Avez-vous pu regarder ma proposition pour les filles de ${club} ? Combien en avez-vous en ce moment : deux, cinq, dix ? Je peux vous dire tout de suite s'il y a de la place pour elles. ${url}`;
+  return `${hello(contact)} c'est Jean-Paul de New Valkyria. Combien de filles avez-vous chez ${club} en ce moment : deux, cinq, dix ? Je peux vous dire tout de suite s'il y a de la place pour elles. Votre programme filles est prêt ici : ${url}`;
 }
 
 /** Ce que l'académie envoie à ses familles. La dernière phrase dit qu'elle est partenaire : le parent doit le savoir. */
 export function familyMessage(club: string, url: string): string {
-  return `Bonjour ! Votre fille aime le soccer ? En plus de ses pratiques avec nous, elle peut maintenant s'entraîner dans un groupe 100 % filles, avec des joueuses de son âge, chez New Valkyria (Sainte-Thérèse, Prévost, Terrebonne). L'essai est gratuit et sans engagement. Elle reste une joueuse de ${club}. Pour réserver son essai : ${url}
+  return `Bonjour ! ${club} offre maintenant un programme filles, avec New Valkyria, une école de soccer 100 % filles. Votre fille peut s'entraîner avec des joueuses de son âge, en plus de ses pratiques avec nous. Elle reste une joueuse de ${club}. L'essai est gratuit et sans engagement (Sainte-Thérèse, Prévost, Terrebonne). Pour réserver son essai : ${url}
 (${club} est partenaire de New Valkyria et reçoit une part de l'inscription.)`;
 }
+
+/** L'appel de JP, dans l'ordre. Une question d'abord, l'offre ensuite, une date à la fin. */
+export const CALL_SCRIPT: { step: string; say: string }[] = [
+  { step: "1. Ouvrir, puis se taire", say: "« Salut, c'est Jean-Paul de New Valkyria. Question rapide : combien de filles as-tu dans tes groupes en ce moment ? »" },
+  { step: "2. Le problème", say: "« Et qu'est-ce qui leur arrive, d'habitude, quand elles sont deux ou trois dans un groupe de gars ? »" },
+  { step: "3. L'offre", say: "« Nous, on fait juste ça, des filles. Je te propose d'avoir ton programme filles dès cet été. Tu envoies un message que j'ai déjà écrit, on s'occupe du reste, elles restent tes joueuses, et tu gardes la moitié de leur première inscription. »" },
+  { step: "4. Fixer la date", say: "« Je te garde 5 places jusqu'au 15 février. Ton message aux parents, il partirait le 1er ou le 2 ? »" },
+  { step: "S'il hésite", say: "« On commence petit : une Journée filles gratuite. Si tes parents n'aiment pas ça, on arrête là. »" }
+];
 
 /** Les réponses aux « non » les plus probables, de la plus douce à la plus simple. */
 export const ANSWERS: { no: string; say: string }[] = [
@@ -331,15 +383,15 @@ export const ANSWERS: { no: string; say: string }[] = [
   { no: "« Vous allez prendre nos garçons. »", say: "Non, c'est écrit dans l'entente : on ne sollicite ni vos garçons, ni vos éducateurs. Et les garçons pour qui on n'a pas de groupe, on leur donne votre nom." },
   { no: "« On n'a pas le temps. »", say: "C'est un seul message à envoyer, il est déjà écrit. On s'occupe de l'essai, de l'inscription et des questions des parents." },
   { no: "« Je veux être sûr d'être payé. »", say: "Vous avez votre page : le nombre de filles et votre part, à jour. C'est versé 30 jours après chaque paiement." },
-  { no: "« On est un club, on ne peut pas prendre d'argent. »", say: "Alors prenez-le en crédit : des matchs ou du terrain chez nous, et à un meilleur taux." },
+  { no: "« On est un club, on ne peut pas prendre d'argent. »", say: "Alors prenez-le en crédit : nos plages de match et de terrain libres, et à un meilleur taux." },
   { no: "« Je dois y penser. »", say: "Parfait. On essaie avec une seule fille : elle vient à un essai gratuit, vous me dites ce que ses parents en pensent, et on décide après." }
 ];
 
 /** Si c'est non : on ne baisse pas l'offre, on en propose une plus petite. Dans l'ordre. */
 export const DOWNSELLS = [
-  "Le crédit au lieu de l'argent : matchs et terrains chez nous.",
-  "Une journée filles commune : leurs filles et les nôtres, une heure, gratuite, sans entente.",
-  "Un match amical ou une plage de match vendue : on garde le contact pour l'an prochain."
+  "Le crédit au lieu de l'argent, sur nos plages de match et de terrain libres.",
+  "La Journée filles : leurs filles et les nôtres, une heure, gratuite, sans entente.",
+  "Un match amical. On les rappelle en mai pour l'hiver."
 ];
 
 /** Qui relancer : offre envoyée, pas de réponse depuis 4 jours. */
