@@ -1,6 +1,6 @@
-import { cityByName, nearestCity } from "@/lib/club-map-core";
 import { randomBytes, randomUUID } from "node:crypto";
 
+import { cityByName, nearestCity, type GirlsLevel } from "@/lib/club-map-core";
 import {
   awayMatches,
   cleanWebsite,
@@ -207,6 +207,8 @@ export async function addClub(input: ClubInput): Promise<{ key: string; name: st
     const patch: Record<string, unknown> = { updated_at: now };
     for (const [k, v] of Object.entries(fresh)) if (v && !String((row as any)[k] ?? "").trim()) patch[k] = v;
     if (input.status && !row.status) patch.status = input.status;
+    // Une académie connue pour le partenariat qu'on ajoute aussi comme adversaire : on peut maintenant l'inviter.
+    if (input.status && row.partner?.partnerOnly) patch.partner = { ...row.partner, partnerOnly: false };
     if (note) patch.notes = [...(row.notes ?? []), note];
     const { error } = await db().from("match_clubs").update(patch).eq("org_key", key);
     if (error) throw new Error(error.message);
@@ -247,6 +249,11 @@ export async function setClubPlace(key: string, place: { city: string; lat: numb
   const city = place.city.trim() || (touched ? nearestCity({ lat: place.lat!, lng: place.lng! })?.name ?? null : null);
   if (!city && !touched) throw new Error("Choisissez une ville ou touchez la carte.");
   await upsertRow(key, { city: found?.name ?? city, lat: touched ? place.lat : found?.lat ?? null, lng: touched ? place.lng : found?.lng ?? null, updated_at: new Date().toISOString() }, actor);
+}
+
+/** A-t-il des filles, et ce qu'il est bon de savoir : la même info au carnet, sur la carte et chez les partenaires. */
+export async function setClubInfo(key: string, input: { girls: GirlsLevel | null; info: string }, actor: string): Promise<void> {
+  await upsertRow(key, { girls: input.girls, info: input.info.trim().slice(0, 500) || null, updated_at: new Date().toISOString() }, actor);
 }
 
 /** Le statut du lien avec le club (null = calculé : « a déjà joué » s'il a joué, sinon en discussion). */

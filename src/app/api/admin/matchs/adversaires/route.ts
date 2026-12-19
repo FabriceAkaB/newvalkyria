@@ -3,12 +3,13 @@ import { z, ZodError } from "zod";
 
 import { getCurrentAdminRole } from "@/lib/admin-auth";
 import { jsonError } from "@/lib/http";
-import { addClub, addClubNote, addManualTeam, removeClubNote, removeManualTeam, setClubPlace, setClubStatus, setOpponentArchived, updateClubContact, updateTeam } from "@/lib/match-opponents-repo";
+import { addClub, addClubNote, addManualTeam, removeClubNote, removeManualTeam, setClubInfo, setClubPlace, setClubStatus, setOpponentArchived, updateClubContact, updateTeam } from "@/lib/match-opponents-repo";
 
 export const dynamic = "force-dynamic";
 
 const year = z.number().int().min(2000).max(2030);
 const status = z.enum(["discussion", "a-joue", "ne-plus-inviter"]);
+const girls = z.enum(["groupe", "quelques", "aucune"]);
 const schema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("add"),
@@ -44,6 +45,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("club_status"), key: z.string().min(1).max(120), status: status.nullable() }),
   // Carte des clubs (JP, 18 déc. 2026) : une ville, ou l'endroit touché sur la carte.
   z.object({ action: z.literal("club_place"), key: z.string().min(1).max(120), city: z.string().trim().max(80).default(""), lat: z.number().min(40).max(63).nullable().default(null), lng: z.number().min(-85).max(-56).nullable().default(null) }),
+  z.object({ action: z.literal("club_info"), key: z.string().min(1).max(120), girls: girls.nullable(), info: z.string().trim().max(500) }),
   z.object({ action: z.literal("club_note"), key: z.string().min(1).max(120), on: z.string().max(10).optional(), withWho: z.string().trim().max(80).optional(), text: z.string().trim().min(1).max(2000) }),
   z.object({ action: z.literal("club_note_remove"), key: z.string().min(1).max(120), id: z.string().min(1).max(60) })
 ]);
@@ -63,6 +65,7 @@ export async function POST(request: Request) {
     }
     if (b.action === "club_contact") await updateClubContact(b.key, b, actor);
     else if (b.action === "club_place") await setClubPlace(b.key, b, actor);
+    else if (b.action === "club_info") await setClubInfo(b.key, b, actor);
     else if (b.action === "club_status") await setClubStatus(b.key, b.status, actor);
     else if (b.action === "club_note") await addClubNote(b.key, b, actor);
     else if (b.action === "club_note_remove") await removeClubNote(b.key, b.id);

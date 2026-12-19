@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Archive, ArchiveRestore, Globe, ImagePlus, Info, Link2, Mail, MessageSquarePlus, Pencil, Phone, Plus, Search, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, Globe, Handshake, ImagePlus, Info, Link2, Mail, MapPin, MessageSquarePlus, Pencil, Phone, Plus, Search, Trash2, X } from "lucide-react";
 
 import { CityInput } from "@/components/city-input";
+import { ClubInfoForm } from "@/components/club-info-form";
+import { girlsLabel } from "@/lib/club-map-core";
+import { PARTNER_STATUS_LABEL, type PartnerStatus } from "@/lib/club-partners";
 import { categoryChips, categoryLabel, CLUB_STATUS_LABEL, CLUB_STATUSES, GENDER_WORD, type CategoryChip, type Club, type ClubStatus } from "@/lib/match-opponents";
 
 /** Carnet des clubs (anciennement « Adversaires », JP 27 nov. 2026 ; carnet : Christine, 16 déc. 2026) : chaque club
@@ -360,6 +363,7 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
   const [addTo, setAddTo] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [noting, setNoting] = useState<string | null>(null);
+  const [infoOf, setInfoOf] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -370,7 +374,7 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
   const archived = clubs.filter((o) => o.archived);
   const base = archives ? archived : active;
   const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-  const list = base.filter((o) => (filter === "tous" || o.status === filter) && (!q.trim() || fold(`${o.name} ${o.contact.name} ${o.contact.email}`).includes(fold(q.trim()))));
+  const list = base.filter((o) => (filter === "tous" || o.status === filter) && (!q.trim() || fold([o.name, o.contact.name, o.contact.email, o.city, o.info, girlsLabel(o.girls), ...categoryChips(o.teams).map((c) => `${c.gender ? GENDER_WORD[c.gender] : ""} ${c.label}`)].filter(Boolean).join(" ")).includes(fold(q.trim()))));
 
   // Un lien « Noter l'échange » (#club-<clé>) ouvre la fiche du club et sa note.
   useEffect(() => {
@@ -435,7 +439,7 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <label style={{ position: "relative", flex: "1 1 220px", maxWidth: 360 }}>
           <Search size={15} aria-hidden style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--adm-text-3)" }} />
-          <input className="admin-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un club ou un responsable" aria-label="Chercher un club" style={{ paddingLeft: 32, width: "100%" }} />
+          <input className="admin-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Club, responsable, ville, catégorie" aria-label="Chercher un club" style={{ paddingLeft: 32, width: "100%" }} />
         </label>
         <select className="admin-input" value={filter} onChange={(e) => setFilter(e.target.value as ClubStatus | "tous")} aria-label="Filtrer par statut" style={{ flex: "0 0 auto" }}>
           <option value="tous">Tous les statuts</option>
@@ -470,10 +474,22 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
                       {o.nextMatch ? ` · prochain match le ${day(o.nextMatch)}` : o.lastMatch ? ` · dernier match le ${day(o.lastMatch)}` : ""}
                     </p>
                   </div>
-                  <span className="mda-pill" data-tone={o.status === "discussion" && o.nextMatch ? "accent" : STATUS_TONE[o.status]} style={{ flexShrink: 0 }}>{o.status === "discussion" && o.nextMatch ? "Match prévu" : CLUB_STATUS_LABEL[o.status]}</span>
+                  {o.partnerOnly ? null : <span className="mda-pill" data-tone={o.status === "discussion" && o.nextMatch ? "accent" : STATUS_TONE[o.status]} style={{ flexShrink: 0 }}>{o.status === "discussion" && o.nextMatch ? "Match prévu" : CLUB_STATUS_LABEL[o.status]}</span>}
                 </div>
 
+                {o.partnerStatus ? <Link href={`/admin/matchs/partenaires#partenaire-${o.key}`} style={{ ...iconLink, fontSize: "0.875rem" }}><Handshake size={15} aria-hidden style={{ color: "var(--adm-accent)", flexShrink: 0 }} />Partenariat : {(PARTNER_STATUS_LABEL[o.partnerStatus as PartnerStatus] ?? o.partnerStatus).toLowerCase()}</Link> : null}
+
                 <Chips chips={categoryChips(o.teams)} />
+
+                {/* Même place et mêmes infos que la carte des clubs (JP, 18 déc. 2026). */}
+                {infoOf === o.key ? (
+                  <ClubInfoForm clubKey={o.key} girls={o.girls} info={o.info} onCancel={() => setInfoOf(null)} onDone={() => { setInfoOf(null); router.refresh(); }} />
+                ) : (
+                  <div style={{ display: "grid", gap: 6, fontSize: "0.875rem" }}>
+                    {!archives ? <Link href={`/admin/matchs/carte?club=${encodeURIComponent(o.key)}`} style={iconLink}><MapPin size={15} aria-hidden style={{ color: "var(--adm-text-3)", flexShrink: 0 }} />{o.lat !== null ? `${o.city ?? "Placé"} · voir sur la carte` : "Placer sur la carte"}</Link> : null}
+                    {o.girls || o.info ? <span style={{ color: "var(--adm-text)", whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{o.girls ? <strong>{girlsLabel(o.girls)}</strong> : null}{o.girls && o.info ? " · " : ""}{o.info}</span> : null}
+                  </div>
+                )}
 
                 {editing === o.key ? (
                   <ContactForm club={o} onCancel={() => setEditing(null)} onDone={() => { setEditing(null); router.refresh(); }} />
@@ -498,6 +514,7 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
                       <MessageSquarePlus size={15} aria-hidden style={{ color: "var(--adm-accent)" }} /> Noter un échange
                     </button>
                   ) : null}
+                  {!archives && infoOf !== o.key ? <button type="button" className="admin-btn-ghost" onClick={() => setInfoOf(o.key)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Info size={15} aria-hidden /> {o.girls || o.info ? "Modifier les infos" : "Noter une info"}</button> : null}
                   {editing !== o.key ? (
                     <button type="button" className="admin-btn-ghost" onClick={() => setEditing(o.key)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                       <Pencil size={15} aria-hidden /> {o.contact.email || o.contact.name ? "Modifier le contact" : "Ajouter le contact"}
@@ -551,7 +568,7 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
                           <Plus size={15} aria-hidden /> Ajouter une équipe
                         </button>
                       ) : null}
-                      {o.teams[0] ? (
+                      {o.inBook || o.teams[0] ? (
                         <label className="admin-btn-ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
                           <ImagePlus size={15} aria-hidden /> {o.logo ? "Changer le logo" : "Ajouter le logo"}
                           <input
@@ -565,7 +582,7 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
                               setBusy(o.key);
                               setError(null);
                               const fd = new FormData();
-                              fd.append("profileId", o.teams[0].id);
+                              fd.append("orgKey", o.key);
                               fd.append("file", file);
                               const res = await fetch("/api/admin/matchs/logo", { method: "POST", body: fd });
                               const json = await res.json().catch(() => null);
@@ -583,8 +600,6 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
                         </button>
                       ) : null}
                     </div>
-                    {!o.teams.length ? <p style={{ margin: 0, color: "var(--adm-text-3)", fontSize: "0.8125rem" }}>Le logo s&apos;ajoute quand le club a une équipe (sa fiche, ou « Ajouter une équipe »).</p> : null}
-
                     {o.contacts.length > 1 ? (
                       <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>
                         Autres contacts des fiches :{" "}

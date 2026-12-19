@@ -2,6 +2,8 @@
  *  calibre, combien d'équipes de cette catégorie), ses matchs et ce qu'il a payé ; actif ou archivé. Une équipe vient du
  *  formulaire du club (/prive/matchs) ou est ajoutée à la main par JP. Règles pures, testées (match-opponents.test.ts). */
 
+import { KNOWN_PLACES, type GirlsLevel, type MapClubInput } from "@/lib/club-map-core";
+
 export interface OpponentTeamRow {
   id: string;
   org_name: string;
@@ -203,6 +205,9 @@ export interface ClubBookRow {
   city?: string | null;
   lat?: number | null;
   lng?: number | null;
+  /** A-t-il des filles ? Et ce qu'il est bon de savoir de lui (jamais un nom d'enfant). */
+  girls?: GirlsLevel | null;
+  info?: string | null;
 }
 
 export interface ClubContact {
@@ -228,6 +233,14 @@ export interface Club extends Opponent {
   filledForm: boolean;
   /** Ajouté pour nous référer des filles, pas pour un match : jamais dans les clubs à relancer pour un match. */
   partnerOnly: boolean;
+  /** Où en est l'offre de partenariat (club-partners.ts) ; null = aucune. */
+  partnerStatus: string | null;
+  /** Sa place : choisie par nous, sinon connue par son site (KNOWN_PLACES). Sans lat/lng = pas encore sur la carte. */
+  city: string | null;
+  lat: number | null;
+  lng: number | null;
+  girls: GirlsLevel | null;
+  info: string | null;
 }
 
 const blank = (v: string | null | undefined) => !String(v ?? "").trim();
@@ -271,6 +284,7 @@ function toClub(o: Opponent, r: ClubBookRow | null): Club {
     website: String(r?.website ?? "").trim()
   };
   const contacts = [...o.contacts];
+  const known = r?.city || typeof r?.lat === "number" ? null : KNOWN_PLACES[o.key] ?? null;
   if (contact.email && !contacts.some((c) => c.email.toLowerCase() === contact.email.toLowerCase())) contacts.unshift({ name: contact.name, email: contact.email, phone: contact.phone });
   return {
     ...o,
@@ -284,7 +298,40 @@ function toClub(o: Opponent, r: ClubBookRow | null): Club {
     notes: sortNotes(r?.notes),
     inBook: Boolean(r),
     filledForm: o.teams.some((t) => t.source !== "manuel"),
-    partnerOnly: r?.partner?.partnerOnly === true && o.teams.length === 0
+    // Noter ses catégories à la main n'en fait pas un adversaire ; remplir la fiche de match ou jouer, oui.
+    partnerOnly: r?.partner?.partnerOnly === true && !o.teams.some((t) => t.source !== "manuel") && !o.matchesPaid && !o.nextMatch,
+    partnerStatus: r?.partner ? r.partner.status ?? "a-proposer" : null,
+    city: r?.city ?? known?.name ?? null,
+    lat: r?.lat ?? known?.lat ?? null,
+    lng: r?.lng ?? known?.lng ?? null,
+    girls: r?.girls ?? null,
+    info: String(r?.info ?? "").trim() || null
+  };
+}
+
+/** Le club tel que la carte le montre : la même fiche que le carnet, rien de recopié. */
+export function toMapInput(c: Club): MapClubInput {
+  const note = c.notes[0];
+  return {
+    key: c.key,
+    name: c.name,
+    logo: c.logo,
+    played: c.status === "a-joue",
+    blocked: c.status === "ne-plus-inviter",
+    partnerStatus: c.partnerStatus,
+    partnerOnly: c.partnerOnly,
+    lastMatch: c.lastMatch,
+    nextMatch: c.nextMatch,
+    city: c.city,
+    lat: c.lat,
+    lng: c.lng,
+    teams: c.teams
+      .filter((t) => !t.archived_at)
+      .map((t) => ({ gender: t.team_gender === "filles" || t.team_gender === "garcons" || t.team_gender === "mixte" ? t.team_gender : null, from: t.team_birth_year, to: t.team_birth_year_to, tier: tierOf(t.team_level) })),
+    chips: categoryChips(c.teams.filter((t) => !t.archived_at)).map((x) => `${x.gender ? `${GENDER_WORD[x.gender]} · ` : ""}${x.label}${x.count > 1 ? ` × ${x.count}` : ""}`),
+    girls: c.girls,
+    info: c.info,
+    lastNote: note ? `${note.on.split("-").reverse().join("/")}, ${note.by} : ${note.text}` : null
   };
 }
 

@@ -1,7 +1,9 @@
 import { resolveClubKey } from "@/lib/match-faces-core";
-import { canPaySlots, checkEligibility, expandDoubles, reservationLabel, reservationReminderDue, reservedFor, type CategoryRule, type SlotGender, type TeamGender } from "@/lib/match-slots-core";
+import { canPaySlots, checkEligibility, expandDoubles, orgKey, reservationLabel, reservationReminderDue, reservedFor, type CategoryRule, type SlotGender, type TeamGender } from "@/lib/match-slots-core";
 import { getSlotConflicts } from "@/lib/mcs-teams-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+
+export { orgKey };
 
 function db() {
   return getSupabaseAdminClient() as any;
@@ -188,15 +190,6 @@ export async function getAllTeamProfiles(): Promise<MatchTeamProfile[]> {
   const { data, error } = await db().from("match_team_profiles").select("*").order("created_at", { ascending: false });
   if (error) throw new Error(error.message);
   return (data ?? []) as MatchTeamProfile[];
-}
-
-export function orgKey(name: string): string {
-  return name
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/\b(academie|academy|club|soccer|football|fc|de|du|des|la|le|les|u\d+)\b/g, " ")
-    .replace(/[^a-z0-9]/g, "");
 }
 
 /** Libère les réservations dont le délai de paiement est dépassé. */

@@ -289,3 +289,13 @@ export function reservationLabel(clubName: string, until: string | null | undefi
   const d = new Date(`${String(until).slice(0, 10)}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", timeZone: "UTC" }).replace(/^1 /, "1er ");
   return `Réservée pour ${clubName} jusqu'au ${d}`;
 }
+
+/** Clé d'un club d'après son nom (« FC Laval » et « Académie de soccer Laval » = « laval »). */
+export function orgKey(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/\b(academie|academy|club|soccer|football|fc|de|du|des|la|le|les|u\d+)\b/g, " ")
+    .replace(/[^a-z0-9]/g, "");
+}

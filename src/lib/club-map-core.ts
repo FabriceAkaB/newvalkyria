@@ -2,6 +2,8 @@
  *  partenaires, une belle vue d'ensemble »). Fichier PUR (testé) : les villes, nos lieux, les clubs voisins et le
  *  classement de chaque club en une seule couleur. Positions des villes : OpenStreetMap. Aucune adresse de personne. */
 
+import { orgKey } from "@/lib/match-slots-core";
+
 export interface Point {
   lat: number;
   lng: number;
@@ -104,7 +106,6 @@ export const NEARBY_CLUBS: { name: string; city: string; at?: Point }[] = [
   { name: "Union Lanaudière Sud", city: "Repentigny", at: { lat: 45.7567, lng: -73.4525 } },
   { name: "CS Lanaudière-Nord", city: "Joliette" },
   { name: "AS Stars", city: "Rawdon" },
-  { name: "AS Laval", city: "Laval" },
   { name: "École D.H. Soccer Élite", city: "Laval", at: { lat: 45.5616, lng: -73.7228 } },
   { name: "Express de Boucherville", city: "Boucherville" },
   { name: "CS Longueuil", city: "Longueuil" }
@@ -121,7 +122,37 @@ export const MAP_GROUPS: { id: MapGroup; label: string; hint: string; color: str
   { id: "ferme", label: "Ont refusé", hint: "Ou à ne plus inviter", color: "#475569" }
 ];
 
-export interface MapClub {
+/** A-t-il des filles ? (JP, 18 déc. 2026 : « mettre des infos, genre ont quelques filles »). « Quelques filles » = pas
+ *  assez pour un groupe : le meilleur candidat au partenariat. */
+export type GirlsLevel = "groupe" | "quelques" | "aucune";
+export const GIRLS_LEVELS: { id: GirlsLevel; label: string }[] = [
+  { id: "quelques", label: "Quelques filles" },
+  { id: "groupe", label: "Assez pour un groupe" },
+  { id: "aucune", label: "Aucune fille" }
+];
+export const girlsLabel = (g: GirlsLevel | null | undefined) => GIRLS_LEVELS.find((x) => x.id === g)?.label ?? null;
+
+/** Une équipe du club, ramenée à ce qui se filtre. */
+export interface MapTeam {
+  gender: "filles" | "garcons" | "mixte" | null;
+  from: number | null;
+  to: number | null;
+  /** AV, INT, REC, ou le calibre tel quel. */
+  tier: string | null;
+}
+
+/** Ce que la fiche du club dit de lui : la carte et le carnet montrent exactement la même chose. */
+export interface MapFacts {
+  teams: MapTeam[];
+  /** « Filles · 2015 AV », « Garçons · 2015 AV × 2 ». */
+  chips: string[];
+  girls: GirlsLevel | null;
+  info: string | null;
+  lastNote: string | null;
+}
+const NO_FACTS: MapFacts = { teams: [], chips: [], girls: null, info: null, lastNote: null };
+
+export interface MapClub extends MapFacts {
   id: string;
   /** Clé du carnet ; null = nous, ou un club voisin pas encore ajouté. */
   key: string | null;
@@ -132,13 +163,15 @@ export interface MapClub {
   logo: string | null;
   /** Une ligne sur ce club. */
   line: string;
+  /** Une offre de partenariat existe déjà pour lui. */
+  hasPartner: boolean;
   /** Distance à vol d'oiseau jusqu'à notre lieu le plus proche. */
   km: number | null;
   near: string | null;
 }
 
 /** Ce qu'il faut savoir d'un club du carnet pour le placer. */
-export interface MapClubInput {
+export interface MapClubInput extends MapFacts {
   key: string;
   name: string;
   logo: string | null;
@@ -216,33 +249,80 @@ export function spread<T extends { at: Point | null }>(list: T[]): T[] {
   return out;
 }
 
-/** Tout ce que la carte montre : nous, les clubs du carnet, puis les voisins qui n'y sont pas encore. */
-export function buildMap(clubs: MapClubInput[]): MapClub[] {
+/** Tout ce que la carte montre : nous, les clubs du carnet, puis les voisins qui n'y sont pas encore (`known` : toutes
+ *  les clés déjà connues, archives comprises, pour ne jamais montrer un club deux fois). */
+export function buildMap(clubs: MapClubInput[], known: string[] = []): MapClub[] {
   const withDistance = (c: Omit<MapClub, "km" | "near">): MapClub => {
     if (!c.at || c.group === "nous") return { ...c, km: null, near: null };
     const home = closest(HOME_PLACES, c.at);
     return { ...c, km: Math.round(kmBetween(home, c.at)), near: home.name };
   };
-  const us = HOME_PLACES.map((h) => withDistance({ id: `nous-${plain(h.name)}`, key: null, name: `New Valkyria, ${h.name}`, group: "nous", city: h.name, at: { lat: h.lat, lng: h.lng }, logo: "/logo-carre.png", line: h.venue }));
+  const us = HOME_PLACES.map((h) => withDistance({ id: `nous-${plain(h.name)}`, key: null, name: `New Valkyria, ${h.name}`, group: "nous", city: h.name, at: { lat: h.lat, lng: h.lng }, logo: "/logo-carre.png", line: h.venue, hasPartner: false, ...NO_FACTS }));
   const book = clubs.map((c) => {
-    const placed = c.lat !== null && c.lng !== null;
-    const known = placed || c.city ? null : KNOWN_PLACES[c.key] ?? null;
-    return withDistance({ id: c.key, key: c.key, name: c.name, group: groupOf(c), city: c.city ?? known?.name ?? null, at: placed ? { lat: c.lat!, lng: c.lng! } : known ? { lat: known.lat, lng: known.lng } : null, logo: c.logo, line: lineOf(c) });
+    const at = c.lat !== null && c.lng !== null ? { lat: c.lat, lng: c.lng } : null;
+    return withDistance({ id: c.key, key: c.key, name: c.name, group: groupOf(c), city: c.city, at, logo: c.logo, line: lineOf(c), hasPartner: Boolean(c.partnerStatus), teams: c.teams, chips: c.chips, girls: c.girls, info: c.info, lastNote: c.lastNote });
   });
+  const keys = new Set([...known, ...clubs.map((c) => c.key)]);
   const names = new Set(clubs.map((c) => plain(c.name)));
-  const around = NEARBY_CLUBS.filter((n) => !names.has(plain(n.name))).map((n) => {
+  const around = NEARBY_CLUBS.filter((n) => !keys.has(orgKey(n.name)) && !names.has(plain(n.name))).map((n) => {
     const city = cityByName(n.city)!;
-    return withDistance({ id: `voisin-${plain(n.name)}`, key: null, name: n.name, group: "voisin", city: n.city, at: n.at ?? { lat: city.lat, lng: city.lng }, logo: null, line: "Pas encore dans notre carnet" });
+    return withDistance({ id: `voisin-${plain(n.name)}`, key: null, name: n.name, group: "voisin", city: n.city, at: n.at ?? { lat: city.lat, lng: city.lng }, logo: null, line: "Pas encore dans notre carnet", hasPartner: false, ...NO_FACTS });
   });
   return [...us, ...spread([...book, ...around])];
 }
 
-/** L'index : chaque groupe, le plus proche d'abord ; les clubs sans place sont à part. */
-export function mapIndex(list: MapClub[], query: string): { groups: { id: MapGroup; clubs: MapClub[] }[]; unplaced: MapClub[] } {
-  const q = plain(query);
-  const found = list.filter((c) => !q || plain(`${c.name} ${c.city ?? ""}`).includes(q));
+export interface MapFilter {
+  /** Mots cherchés : nom, ville, catégorie (« filles 2015 »), info notée. */
+  query: string;
+  gender: "filles" | "garcons" | null;
+  year: number | null;
+  tier: string | null;
+  /** « inconnu » : on ne sait pas encore s'il a des filles. */
+  girls: GirlsLevel | "inconnu" | null;
+}
+export const NO_FILTER: MapFilter = { query: "", gender: null, year: null, tier: null, girls: null };
+const byTeam = (f: MapFilter) => Boolean(f.gender || f.year || f.tier);
+export const isFiltered = (f: MapFilter) => byTeam(f) || Boolean(f.girls);
+
+const TIER_WORD: Record<string, string> = { AV: "AV avancé", INT: "INT intermédiaire", REC: "REC récréatif" };
+function yearsOf(t: MapTeam): number[] {
+  if (!t.from) return [];
+  const a = Math.min(t.from, t.to ?? t.from);
+  return Array.from({ length: Math.max(t.from, t.to ?? t.from) - a + 1 }, (_, i) => a + i);
+}
+
+/** Chaque mot cherché doit se trouver dans la fiche du club. */
+function hasWords(c: MapClub, query: string): boolean {
+  const teams = c.teams.map((t) => `${t.gender ?? ""} ${yearsOf(t).join(" ")} ${t.tier ? TIER_WORD[t.tier] ?? t.tier : ""}`);
+  const text = [c.name, c.city, c.info, girlsLabel(c.girls), ...c.chips, ...teams].filter(Boolean).join(" ");
+  const hay = [plain(c.name), ...text.split(/\s+/).map(plain)].join("|");
+  return query.split(/\s+/).map(plain).filter(Boolean).every((w) => hay.includes(w));
+}
+
+/** Une même équipe doit répondre au genre, à l'année et au calibre demandés. Une équipe mixte compte des deux côtés. */
+function hasTeam(c: MapClub, f: MapFilter): boolean {
+  if (!byTeam(f)) return true;
+  if (f.gender === "filles" && !f.year && !f.tier && (c.girls === "groupe" || c.girls === "quelques")) return true;
+  return c.teams.some((t) => (!f.gender || t.gender === f.gender || t.gender === "mixte") && (!f.year || yearsOf(t).includes(f.year)) && (!f.tier || t.tier === f.tier));
+}
+
+function hasGirls(c: MapClub, f: MapFilter): boolean {
+  if (!f.girls) return true;
+  if (f.girls === "inconnu") return !c.girls && !c.teams.some((t) => t.gender === "filles" || t.gender === "mixte");
+  return c.girls === f.girls;
+}
+
+/** Les années qu'on peut choisir : celles des équipes notées, de la plus jeune à la plus vieille. */
+export const filterYears = (list: MapClub[]): number[] => [...new Set(list.flatMap((c) => c.teams.flatMap(yearsOf)))].sort((a, b) => b - a);
+
+/** L'index : chaque groupe, le plus proche d'abord ; les clubs sans place sont à part. Les filtres ne cachent jamais nos
+ *  propres lieux, pour garder le repère. `unknown` : clubs cachés seulement parce que leur catégorie n'est pas notée. */
+export function mapIndex(list: MapClub[], f: MapFilter): { groups: { id: MapGroup; clubs: MapClub[] }[]; unplaced: MapClub[]; unknown: number } {
+  const named = list.filter((c) => hasWords(c, f.query));
+  const found = named.filter((c) => c.group === "nous" || (hasTeam(c, f) && hasGirls(c, f)));
+  const unknown = byTeam(f) ? named.filter((c) => c.group !== "nous" && !hasTeam(c, f) && !c.teams.some((t) => t.from)).length : 0;
   const groups = MAP_GROUPS.map((g) => ({ id: g.id, clubs: found.filter((c) => c.group === g.id && c.at).sort((a, b) => (a.km ?? 0) - (b.km ?? 0) || a.name.localeCompare(b.name, "fr")) })).filter((g) => g.clubs.length);
-  return { groups, unplaced: found.filter((c) => !c.at) };
+  return { groups, unplaced: found.filter((c) => !c.at), unknown };
 }
 
 export const initials = (name: string) =>

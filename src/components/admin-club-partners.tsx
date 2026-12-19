@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, Copy, ExternalLink, ImagePlus, Plus, Trash2 } from "lucide-react";
 
 import { CityInput } from "@/components/city-input";
+import { girlsLabel } from "@/lib/club-map-core";
 import { ANSWERS, dollars, DOWNSELLS, familyLink, familyMessage, followUpText, offerLink, PARTNER_STATUS_LABEL, PARTNER_STATUSES, pct, pitchEmail, shareSentence, type PartnerStatus } from "@/lib/club-partners";
 import type { PartnerClub } from "@/lib/club-partners-repo";
 
@@ -223,6 +225,7 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
         <div style={{ minWidth: 0, flex: 1 }}>
           <h2 className="mda-h2" style={{ margin: 0, overflowWrap: "anywhere" }}>{p.name}</h2>
           <p style={small}>{[p.contactName, p.contactEmail, p.contactPhone].filter(Boolean).join(" · ") || "Aucun contact : ajoute-le dans le carnet des clubs"}</p>
+          <p style={small}>{[p.city, girlsLabel(p.girls), p.info].filter(Boolean).join(" · ")} <Link href={`/admin/matchs/carte?club=${encodeURIComponent(p.key)}`} style={{ color: "var(--adm-accent)" }}>{p.city ? "Voir sur la carte" : "Placer sur la carte"}</Link></p>
         </div>
         <span className="mda-pill" data-tone={TONE[partner.status]} style={{ flexShrink: 0 }}>{PARTNER_STATUS_LABEL[partner.status]}</span>
       </div>

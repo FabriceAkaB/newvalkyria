@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { addMonths, codeBase, familyMessage, needsFollowUp, newPartner, normalizePartner, normalizeTerms, parsePartnerCode, partnerResults, pitchEmail, shareSentence, withStatus, type Partner, type PartnerRow } from "@/lib/club-partners";
-import { clubsToFollowUp, mergeClubBook } from "@/lib/match-opponents";
+import { clubsToFollowUp, mergeClubBook, toMapInput } from "@/lib/match-opponents";
 
 const partner = (o: Partial<Partner> = {}): Partner => ({ ...newPartner(false), status: "accepte", ...o });
 const row = (o: Partial<PartnerRow>): PartnerRow => ({ id: Math.random().toString(36), girl: "lea|roy", firstName: "Léa", lastName: "Roy", dob: null, partnerCode: null, createdAt: "2027-01-05T15:00:00Z", isTrial: false, status: "paid", program: "Team Valkyria", excluded: false, receipts: [], ...o });
@@ -87,5 +87,14 @@ describe("académies partenaires", () => {
     const clubs = mergeClubBook([], [{ ...base, org_key: "a", partner: { partnerOnly: true }, logo_url: "https://x/l.png" }, { ...base, org_key: "b" }]);
     expect(clubsToFollowUp(clubs, "2027-02-01").map((f) => f.club.key)).toEqual(["b"]);
     expect(clubs.find((c) => c.key === "a")?.logo).toBe("https://x/l.png");
+  });
+
+  it("noter ses catégories à la main n'en fait pas un adversaire, remplir la fiche de match oui ; sa place connue suit", () => {
+    const base = { org_name: "Studio Soccer", contact_name: null, contact_email: null, contact_phone: null, website: null, status: null, notes: [], created_at: "2027-01-01", org_key: "studio", partner: { status: "propose", partnerOnly: true } };
+    const opp = (source: string) => ({ key: "studio", name: "Studio Soccer", logo: null, archived: false, teams: [{ source, team_gender: "filles", team_birth_year: 2015, team_level: "AA" } as any], teamTotal: 1, contacts: [], matchesPaid: 0, paidCents: 0, lastMatch: null, nextMatch: null });
+    const manual = mergeClubBook([opp("manuel")], [base])[0];
+    expect(manual).toMatchObject({ partnerOnly: true, partnerStatus: "propose", city: "Pierrefonds" });
+    expect(toMapInput(manual)).toMatchObject({ chips: ["Filles · 2015 AV"], teams: [{ gender: "filles", from: 2015, tier: "AV" }] });
+    expect(mergeClubBook([opp("formulaire")], [base])[0].partnerOnly).toBe(false);
   });
 });

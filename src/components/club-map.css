@@ -1,5 +1,5 @@
 /* Carte des clubs (JP, 18 déc. 2026). Jetons --adm-* ; les couleurs des groupes viennent de club-map-core.ts. */
-.cmap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 0; border: 1px solid var(--adm-line); border-radius: 12px; overflow: hidden; background: var(--adm-surface); height: min(760px, calc(100vh - 150px)); min-height: 520px; }
+.cmap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 0; border: 1px solid var(--adm-line); border-radius: 12px; overflow: hidden; background: var(--adm-surface); height: max(560px, min(820px, calc(100vh - 130px))); }
 .cmap-view { position: relative; isolation: isolate; min-width: 0; min-height: 0; }
 .cmap-canvas { position: absolute; inset: 0; background: var(--adm-surface-2); }
 .cmap-view.is-placing .leaflet-container { cursor: crosshair; }
@@ -15,6 +15,9 @@
 .cmap-banner { position: absolute; z-index: 1000; top: 12px; left: 56px; right: 12px; display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 10px; background: var(--adm-surface); color: var(--adm-text); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); font-size: 0.875rem; }
 .cmap-side { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-left: 1px solid var(--adm-line); }
 .cmap-tools { display: grid; gap: 8px; padding: 12px; border-bottom: 1px solid var(--adm-line); }
+.cmap-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.cmap-filters select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.cmap-note { margin: 0; font-size: 0.8125rem; color: var(--adm-text-2); }
 .cmap-list { overflow-y: auto; flex: 1; min-height: 0; }
 .cmap-group { border-bottom: 1px solid var(--adm-line); }
 .cmap-head, .cmap-item { display: flex; align-items: center; min-width: 0; border-left: 5px solid var(--c); }

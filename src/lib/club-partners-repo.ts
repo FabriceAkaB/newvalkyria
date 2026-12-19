@@ -1,3 +1,4 @@
+import type { GirlsLevel } from "@/lib/club-map-core";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 
 import { cache } from "react";
@@ -48,6 +49,10 @@ export interface PartnerClub {
   contactName: string;
   contactEmail: string;
   contactPhone: string;
+  /** Même fiche que le carnet et la carte des clubs. */
+  city: string | null;
+  girls: GirlsLevel | null;
+  info: string | null;
   code: string;
   token: string;
   partner: Partner;
@@ -180,7 +185,7 @@ export async function getPartners(): Promise<PartnerClub[]> {
     .map((r) => {
       const partner = normalizePartner(r.partner)!;
       const c = clubs.find((x) => x.key === r.org_key);
-      return { key: r.org_key, name: r.org_name, logo: c?.logo ?? r.logo_url ?? null, contactName: c?.contact.name ?? "", contactEmail: c?.contact.email ?? "", contactPhone: c?.contact.phone ?? "", code: r.partner_code, token: r.partner_token, partner, results: partnerResults(r.partner_code, partner, data, today) } as PartnerClub;
+      return { key: r.org_key, name: r.org_name, logo: c?.logo ?? r.logo_url ?? null, contactName: c?.contact.name ?? "", contactEmail: c?.contact.email ?? "", contactPhone: c?.contact.phone ?? "", city: c?.city ?? null, girls: c?.girls ?? null, info: c?.info ?? null, code: r.partner_code, token: r.partner_token, partner, results: partnerResults(r.partner_code, partner, data, today) } as PartnerClub;
     })
     .sort((a, b) => b.results.netCents - a.results.netCents || b.results.sent - a.results.sent || a.name.localeCompare(b.name, "fr"));
 }
