@@ -66,6 +66,7 @@ export default async function AdminBoysProgramPage({ params }: { params: Promise
         brand,
         waitlistOnly: isWaitlistOnly(program),
         priceCents: program.price_cents,
+        eligibleYears: (program.eligible_birth_years ?? []).map(Number).filter((n) => Number.isInteger(n)),
         installmentFeeCents: program.installment_fee_cents,
         capacity: program.max_capacity,
         practices: program.practices_count ?? dates.length,

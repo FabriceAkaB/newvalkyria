@@ -370,3 +370,38 @@ export async function getInstallmentsNeedingReminder(): Promise<ReminderInstallm
 export async function markInstallmentReminderSent(id: string): Promise<void> {
   await db().from("session_program_payment_plan_installments").update({ reminder_sent_at: new Date().toISOString() }).eq("id", id);
 }
+
+/** Inscription payée hors ligne (comptant, virement…), ajoutée à la main par l'admin : statut « payée » tout de suite,
+ *  aucun Stripe, aucune case de conditions cochée au nom du parent. */
+export async function createManualPaidRegistration(
+  slug: string,
+  input: { playerFirstName: string; playerLastName: string; birthYear: number | null; parentName: string; parentEmail: string; parentPhone: string; city: string | null; amountCents: number; listPriceCents: number; comments: string }
+): Promise<string> {
+  const { data, error } = await db()
+    .from("session_program_registrations")
+    .insert({
+      program_slug: slug,
+      player_id: null,
+      player_first_name: input.playerFirstName,
+      player_last_name: input.playerLastName,
+      player_dob: null,
+      birth_year: input.birthYear,
+      parent_name: input.parentName,
+      parent_email: input.parentEmail,
+      parent_phone: input.parentPhone,
+      city: input.city,
+      comments: input.comments,
+      terms_accepted: false,
+      status: "paid",
+      payment_option: "full",
+      list_price_cents: input.listPriceCents,
+      total_due_cents: input.amountCents,
+      price_cents: input.amountCents,
+      package: "complet",
+      reservation_expires_at: null
+    })
+    .select("id")
+    .single();
+  if (error) throw new Error(error.message);
+  return data.id as string;
+}

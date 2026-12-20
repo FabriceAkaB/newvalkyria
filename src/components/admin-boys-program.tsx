@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { BoysRegistrationsTable } from "@/components/admin-boys-registrations";
+import { ManualRegistrationForm } from "@/components/admin-manual-registration";
 import { AdminTopbar } from "@/components/admin-topbar";
 import type { BoysRegistrationRow } from "@/lib/boys-registrations";
 import { formatMoney } from "@/lib/private-programs";
@@ -31,7 +32,7 @@ export function AdminBoysProgram({
   rows,
   dates
 }: {
-  program: { slug: string; name: string; brand: "nv" | "atlantic"; waitlistOnly: boolean; priceCents: number; installmentFeeCents: number; capacity: number; practices: number; matches: number; firstDate: string | null; lastDate: string | null };
+  program: { slug: string; name: string; brand: "nv" | "atlantic"; waitlistOnly: boolean; priceCents: number; eligibleYears: number[]; installmentFeeCents: number; capacity: number; practices: number; matches: number; firstDate: string | null; lastDate: string | null };
   stats: { held: number; paid: number; waitlist: number; collectedCents: number };
   link: string;
   comparison: ProgramComparison[];
@@ -111,6 +112,8 @@ export function AdminBoysProgram({
               </div>
             </>
           )}
+
+          {!program.waitlistOnly && <ManualRegistrationForm slug={program.slug} priceCents={program.priceCents} eligibleYears={program.eligibleYears} remaining={remaining} />}
 
           <BoysRegistrationsTable initialRows={rows} initialProgram={program.slug} lockProgram title="Inscriptions" />
         </div>
