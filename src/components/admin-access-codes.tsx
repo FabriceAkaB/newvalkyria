@@ -56,3 +56,28 @@ export function AccessCodeForm() {
     </form>
   );
 }
+
+/** Envoie à Christine un lien pour choisir elle-même son mot de passe (elle l'a demandé le 20 déc. 2026). */
+export function GeranteLinkButton() {
+  const [busy, setBusy] = useState(false);
+  const [state, setState] = useState<{ ok: boolean; msg: string } | null>(null);
+  return (
+    <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
+      <button
+        type="button"
+        className="admin-btn-ghost"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          const res = await fetch("/api/admin/code/lien", { method: "POST" }).catch(() => null);
+          const json = res ? await res.json().catch(() => null) : null;
+          setState(res?.ok ? { ok: true, msg: `Lien envoyé à ${json.to}.` } : { ok: false, msg: json?.error ?? "Pas envoyé. Réessaie." });
+          setBusy(false);
+        }}
+      >
+        {busy ? "Envoi…" : "Envoyer le lien à Christine"}
+      </button>
+      {state && <p role={state.ok ? "status" : "alert"} style={{ margin: 0, color: state.ok ? "var(--adm-good)" : "var(--adm-bad)" }}>{state.msg}</p>}
+    </div>
+  );
+}

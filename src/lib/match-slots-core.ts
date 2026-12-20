@@ -10,6 +10,15 @@ export function placeName(location: string | null | undefined): string {
   return first.replace(/\s*\((?:CMR)\)\s*$/, "").trim() || "Lieu à confirmer";
 }
 
+/** Notre équipe, en court : « New Valkyria — Équipe 2015 avancé (filles) » → « Filles 2015 avancé » (Christine, 20 déc. 2026). */
+export function ourTeamShort(opponent: string | null | undefined): string {
+  const t = String(opponent ?? "").replace(/^\s*new valkyria\s*[—–-]\s*/i, "").trim();
+  if (!t) return "Équipe à préciser";
+  const gender = /gar[çc]ons/i.test(t) ? "Garçons" : /filles/i.test(t) ? "Filles" : null;
+  const rest = t.replace(/\([^)]*\)/g, " ").replace(/équipe|gar[çc]ons|filles/gi, " ").replace(/\s+/g, " ").trim();
+  return [gender, rest].filter(Boolean).join(" ") || t;
+}
+
 export type SlotGender = "tous" | "filles" | "garcons";
 export type TeamGender = "filles" | "garcons" | "mixte";
 

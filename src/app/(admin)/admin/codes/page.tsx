@@ -1,4 +1,4 @@
-import { AccessCodeForm } from "@/components/admin-access-codes";
+import { AccessCodeForm, GeranteLinkButton } from "@/components/admin-access-codes";
 import { AdminTopbar } from "@/components/admin-topbar";
 import { requireAdmin } from "@/lib/admin-auth";
 
@@ -20,6 +20,11 @@ export default async function AccessCodesPage() {
           </header>
           <section className="mda-card-flush">
             <AccessCodeForm />
+          </section>
+          <section className="mda-card">
+            <h2 className="mda-h2" style={{ margin: 0 }}>Laisser Christine choisir le sien</h2>
+            <p className="mda-sub" style={{ margin: "2px 0 12px" }}>Elle reçoit un courriel avec un lien valide 24 heures, pour une seule utilisation.</p>
+            <GeranteLinkButton />
           </section>
         </div>
       </div>

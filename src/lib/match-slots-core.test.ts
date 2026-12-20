@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { areConsecutive, canPaySlots, checkEligibility, expandDoubles, NV_OPPONENT_PRESETS, parseTeamYears, reservationDeadline, reservationLabel, reservationReminderDue, reservedFor, restrictionLabel, teamYearsLabel, totalsFor, type SlotRules } from "./match-slots-core";
+import { areConsecutive, canPaySlots, checkEligibility, expandDoubles, NV_OPPONENT_PRESETS, ourTeamShort, parseTeamYears, reservationDeadline, reservationLabel, reservationReminderDue, reservedFor, restrictionLabel, teamYearsLabel, totalsFor, type SlotRules } from "./match-slots-core";
 
 const open: SlotRules = { allowed_gender: "tous", birth_year_min: null, birth_year_max: null, restriction_note: null };
 
@@ -211,5 +211,14 @@ describe("plage réservée pour un club (JP, 16 déc. 2026)", () => {
     expect(reservationLabel("ESM", "2026-12-20")).toBe("Réservée pour ESM jusqu'au 20 décembre");
     expect(reservationLabel("ESM", null)).toBe("Réservée pour ESM");
     expect(reservationLabel("ESM", "2027-03-01")).toBe("Réservée pour ESM jusqu'au 1er mars");
+  });
+});
+
+describe("notre équipe en court (Christine, 20 déc. 2026)", () => {
+  it("dit la catégorie de chaque plage", () => {
+    expect(ourTeamShort("New Valkyria — Équipe 2015 avancé (filles)")).toBe("Filles 2015 avancé");
+    expect(ourTeamShort("New Valkyria — Équipe 2016-2017 intermédiaire (filles)")).toBe("Filles 2016-2017 intermédiaire");
+    expect(ourTeamShort("New Valkyria — Garçons 2015 (Programme intensif)")).toBe("Garçons 2015");
+    expect(ourTeamShort(null)).toBe("Équipe à préciser");
   });
 });

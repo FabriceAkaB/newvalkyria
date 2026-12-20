@@ -34,18 +34,24 @@ function db() {
   return getSupabaseAdminClient() as any;
 }
 
+type Hashes = Partial<Record<AdminRole, string>> & { gerante_env_off?: boolean };
+
+async function readHashes(): Promise<Hashes> {
+  const { data } = await db().from("app_settings").select("value").eq("key", "admin_password_hashes").maybeSingle();
+  try {
+    return (typeof data?.value === "string" ? JSON.parse(data.value) : data?.value) ?? {};
+  } catch {
+    return {};
+  }
+}
+
 /** Retourne le rôle associé au mot de passe saisi, ou null s'il est invalide (comparaisons en temps constant). */
 export async function checkAdminPassword(password: string): Promise<AdminRole | null> {
   if (!password) return null;
   if (ADMIN_PASSWORD && sameSecret(password, ADMIN_PASSWORD)) return "admin";
-  if (GERANTE_PASSWORD && sameSecret(password, GERANTE_PASSWORD)) return "gerante";
-  const { data } = await db().from("app_settings").select("value").eq("key", "admin_password_hashes").maybeSingle();
-  let hashes: Partial<Record<AdminRole, string>> = {};
-  try {
-    hashes = typeof data?.value === "string" ? JSON.parse(data.value) : (data?.value ?? {});
-  } catch {
-    hashes = {};
-  }
+  const hashes = await readHashes();
+  // Dès que la gérante a un mot de passe choisi dans l'admin ou par son lien, l'ancien de Vercel ne marche plus.
+  if (GERANTE_PASSWORD && !hashes.gerante_env_off && sameSecret(password, GERANTE_PASSWORD)) return "gerante";
   if (hashes.admin && verifyPassword(password, hashes.admin)) return "admin";
   if (hashes.gerante && verifyPassword(password, hashes.gerante)) return "gerante";
   if (hashes.borne && verifyPassword(password, hashes.borne)) return "borne";
@@ -137,24 +143,26 @@ export async function isAdminRequest(options?: { roles?: AdminRole[] }): Promise
  *  hachage est gardé dans app_settings « admin_password_hashes ». Pour le code administrateur, le code actuel est
  *  demandé. 8 caractères au moins (6 chiffres pour la borne). */
 export async function changeAccessCode(input: { target: AdminRole; current: string; next: string }): Promise<void> {
-  const { hashPassword } = await import("@/lib/password");
   const next = input.next.trim();
   const min = input.target === "borne" ? 6 : 8;
   if (next.length < min) throw new Error(`Le nouveau code doit avoir au moins ${min} caractères.`);
   if ((await checkAdminPassword(input.current)) !== "admin") throw new Error("Ton code administrateur actuel n'est pas le bon.");
   const other = await checkAdminPassword(next);
   if (other && other !== input.target) throw new Error("Ce code est déjà utilisé par un autre accès : choisis-en un autre.");
-  const { data } = await db().from("app_settings").select("value").eq("key", "admin_password_hashes").maybeSingle();
-  let hashes: Partial<Record<AdminRole, string>> = {};
-  try {
-    hashes = typeof data?.value === "string" ? JSON.parse(data.value) : (data?.value ?? {});
-  } catch {
-    hashes = {};
-  }
-  hashes[input.target] = hashPassword(next);
+  await storeAccessCode(input.target, next);
+}
+
+/** Garde le hachage du nouveau code. À appeler seulement après avoir vérifié qui le change (code actuel, ou lien reçu). */
+export async function storeAccessCode(target: AdminRole, next: string): Promise<void> {
+  const { hashPassword } = await import("@/lib/password");
+  // Une lecture ratée ne doit jamais effacer les autres codes : on relit avec l'erreur sous les yeux.
+  const { data, error: readError } = await db().from("app_settings").select("value").eq("key", "admin_password_hashes").maybeSingle();
+  if (readError) throw new Error(readError.message);
+  const hashes: Hashes = data?.value ? (typeof data.value === "string" ? JSON.parse(data.value) : data.value) : {};
+  hashes[target] = hashPassword(next);
+  if (target === "gerante") hashes.gerante_env_off = true;
   const { CLUB_ID } = await import("@/lib/club");
   const row = { key: "admin_password_hashes", value: JSON.stringify(hashes), updated_at: new Date().toISOString() };
-  const { data: existing } = await db().from("app_settings").select("key").eq("key", "admin_password_hashes").maybeSingle();
-  const { error } = existing ? await db().from("app_settings").update(row).eq("key", "admin_password_hashes") : await db().from("app_settings").insert({ club_id: CLUB_ID, ...row });
+  const { error } = data ? await db().from("app_settings").update(row).eq("key", "admin_password_hashes") : await db().from("app_settings").insert({ club_id: CLUB_ID, ...row });
   if (error) throw new Error(error.message);
 }

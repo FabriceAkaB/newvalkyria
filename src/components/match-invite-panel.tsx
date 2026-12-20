@@ -4,14 +4,14 @@ import { useMemo, useState } from "react";
 
 import { categoryChips } from "@/lib/match-opponents";
 import { REMINDER_HOURS, STATUS_LABEL, type InviteRow } from "@/lib/match-invites";
-import { reservationDeadline, reservationLabel, reservedFor } from "@/lib/match-slots-core";
+import { ourTeamShort, placeName, reservationDeadline, reservationLabel, reservedFor } from "@/lib/match-slots-core";
 
 /** Invitations directes des clubs pour une plage (JP, 8 déc. 2026) et suivi « le mois en cours et le suivant vendus
  *  au complet ». Règles : match-invites.ts ; cycle automatique : runMatchInvites (cron horaire). */
 
 type Profile = { org_key: string; org_name: string; contact_email: string; logo_url?: string | null; archived_at?: string | null; team_gender: string | null; team_birth_year: number | null; team_birth_year_to: number | null; team_level: string; team_count?: number | null };
-type SlotLite = { id: string; slot_date: string; start_time: string; end_time: string; double_group: string | null; active: boolean; on_hold?: boolean; hold_note?: string | null; planned_org_key?: string | null; reserved_at?: string | null; reserved_until?: string | null; allowed_gender?: string | null; birth_year_min?: number | null; birth_year_max?: number | null; opponent?: string | null };
-type BookingLite = { slot_id: string; org_key: string; status: string; slot?: { slot_date?: string } | null };
+type SlotLite = { id: string; slot_date: string; start_time: string; end_time: string; double_group: string | null; active: boolean; on_hold?: boolean; hold_note?: string | null; planned_org_key?: string | null; reserved_at?: string | null; reserved_until?: string | null; allowed_gender?: string | null; birth_year_min?: number | null; birth_year_max?: number | null; opponent?: string | null; location?: string | null };
+type BookingLite = { slot_id: string; org_key: string; org_name?: string; status: string; slot?: { slot_date?: string } | null };
 type Call = (body: Record<string, unknown>, ok: string) => Promise<boolean>;
 
 const TZ = "America/Toronto";
@@ -56,86 +56,85 @@ export function clubNameOf(key: string, profiles: { org_key: string; org_name: s
   return book.find((r) => r.org_key === key)?.org_name ?? profiles.find((p) => p.org_key === key)?.org_name ?? key;
 }
 
-/** Haut de « Vente de matchs » : le mois en cours et le suivant doivent être vendus au complet (JP, 8 déc. 2026). */
+/** Les équipes de New Valkyria qui jouent sur la plage (les deux pour une double cédule) : « Filles 2015 avancé ». */
+export function slotTeams(slot: SlotLite, slots: SlotLite[]): string {
+  const block = slot.double_group ? slots.filter((x) => x.double_group === slot.double_group).sort((a, b) => a.start_time.localeCompare(b.start_time)) : [slot];
+  return [...new Set((block.length ? block : [slot]).map((x) => ourTeamShort(x.opponent)))].join(" puis ");
+}
+
+const STATE_LABEL = { vendue: "Vendue", paiement: "Paiement en cours", reservee: "Réservée", invitation: "Invitation en cours", attente: "En attente", libre: "À offrir" } as const;
+const STATE_TONE = { vendue: "var(--adm-good)", paiement: "var(--adm-good)", reservee: "var(--adm-accent-strong)", invitation: "var(--adm-accent)", attente: "var(--adm-warn)", libre: "var(--adm-warn)" } as const;
+
+/** Haut de « Vente de matchs » : toutes les plages à venir, mois par mois, avec la catégorie (Christine, 20 déc. 2026 :
+ *  « je vois juste janvier, et je ne vois plus lesquels sont pour quelles catégories »). La priorité reste le mois en
+ *  cours et le suivant, vendus au complet (JP, 8 déc. 2026). */
 export function MonthCoverage({ slots, bookings, invites, onInvite, primary = false, nameOf = (k) => k }: { slots: SlotLite[]; bookings: BookingLite[]; invites: Record<string, InviteRow[]>; onInvite: (slotId: string) => void; primary?: boolean; nameOf?: (key: string) => string }) {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: TZ });
   const cur = monthOf(today);
   const nextD = new Date(`${cur}-15T12:00:00Z`);
   nextD.setUTCMonth(nextD.getUTCMonth() + 1);
-  const months = [cur, nextD.toISOString().slice(0, 7)];
+  const priority = [cur, nextD.toISOString().slice(0, 7)];
+  // Une double cédule compte une fois (elle se vend en bloc).
+  const seen = new Set<string>();
+  const all = slots
+    .filter((s) => s.active && s.slot_date >= today)
+    .sort((a, b) => (a.slot_date + a.start_time).localeCompare(b.slot_date + b.start_time))
+    .filter((s) => (s.double_group ? (seen.has(s.double_group) ? false : (seen.add(s.double_group), true)) : true))
+    .map((s) => ({ s, state: slotSaleState(s, bookings, invites[s.id]) }));
+  const months = [...new Set(all.map((x) => monthOf(x.s.slot_date)))];
   // Une seule action principale à l'écran : la plage libre la plus proche (les autres en boutons discrets).
-  const seenFirst = new Set<string>();
-  const firstTodo = primary
-    ? slots
-        .filter((s) => s.active && s.slot_date >= today && months.includes(monthOf(s.slot_date)))
-        .sort((a, b) => (a.slot_date + a.start_time).localeCompare(b.slot_date + b.start_time))
-        .filter((s) => (s.double_group ? (seenFirst.has(s.double_group) ? false : (seenFirst.add(s.double_group), true)) : true))
-        .find((s) => ["libre", "attente"].includes(slotSaleState(s, bookings, invites[s.id])))?.id ?? null
-    : null;
+  const firstTodo = primary ? all.find((x) => x.state === "libre" || x.state === "attente")?.s.id ?? null : null;
+  if (!all.length) return <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--adm-text-2)" }}>Aucune plage de match à venir.</p>;
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: 12, margin: "0 0 1rem", alignItems: "start" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: 12, margin: "0 0 1rem", alignItems: "start" }}>
       {months.map((m) => {
-        // Une double cédule compte une fois (elle se vend en bloc).
-        const seen = new Set<string>();
-        const list = slots
-          .filter((s) => monthOf(s.slot_date) === m && s.slot_date >= today && s.active)
-          .sort((a, b) => (a.slot_date + a.start_time).localeCompare(b.slot_date + b.start_time))
-          .filter((s) => (s.double_group ? (seen.has(s.double_group) ? false : (seen.add(s.double_group), true)) : true));
-        const st = list.map((s) => ({ s, state: slotSaleState(s, bookings, invites[s.id]) }));
+        const st = all.filter((x) => monthOf(x.s.slot_date) === m);
         const sold = st.filter((x) => x.state === "vendue" || x.state === "paiement").length;
         const inviting = st.filter((x) => x.state === "invitation").length;
-        const reserved = st.filter((x) => x.state === "reservee");
-        const todo = st.filter((x) => x.state === "libre" || x.state === "attente");
-        const full = list.length > 0 && sold === list.length;
+        const reserved = st.filter((x) => x.state === "reservee").length;
+        const todo = st.filter((x) => x.state === "libre" || x.state === "attente").length;
+        const full = sold === st.length;
         return (
           <section key={m} className="admin-card" style={{ padding: "14px 16px", display: "grid", gap: 8, borderRadius: 12, border: "1px solid var(--adm-line)", background: "var(--adm-surface)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-              <strong style={{ color: "var(--adm-text)", textTransform: "capitalize" }}>{MONTH(m)}</strong>
-              <span style={{ fontSize: "0.8rem", fontWeight: 700, color: full ? "var(--adm-good)" : todo.length ? "var(--adm-warn)" : "var(--adm-accent)" }}>{list.length ? (full ? "Vendu au complet" : `${sold} sur ${list.length} vendues`) : "Aucune plage"}</span>
+              <strong style={{ color: "var(--adm-text)" }}>
+                <span style={{ textTransform: "capitalize" }}>{MONTH(m)}</span>
+                {priority.includes(m) ? <span style={{ marginLeft: 8, fontSize: "0.75rem", fontWeight: 600, color: "var(--adm-accent-strong)" }}>Priorité</span> : null}
+              </strong>
+              <span style={{ fontSize: "0.8rem", fontWeight: 700, color: full ? "var(--adm-good)" : todo ? "var(--adm-warn)" : "var(--adm-accent)" }}>{full ? "Vendu au complet" : `${sold} sur ${st.length} vendue${sold > 1 ? "s" : ""}`}</span>
             </div>
-            {list.length ? (
-              <div aria-hidden style={{ display: "flex", height: 8, borderRadius: 999, overflow: "hidden", background: "var(--adm-surface-2)", gap: 2 }}>
-                <span style={{ flex: sold, background: "var(--adm-good)" }} />
-                <span style={{ flex: reserved.length, background: "var(--adm-accent-strong)" }} />
-                <span style={{ flex: inviting, background: "var(--adm-accent)" }} />
-                <span style={{ flex: todo.length, background: "var(--adm-warn-soft)" }} />
-              </div>
-            ) : null}
-            <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--adm-text-2)" }}>
-              {sold} vendue{sold > 1 ? "s" : ""}{reserved.length ? ` · ${reserved.length} réservée${reserved.length > 1 ? "s" : ""}` : ""} · {inviting} en invitation · {todo.length} sans club
-            </p>
-            {todo.length ? (
-              <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 4 }}>
-                {todo.map(({ s, state }) => (
-                  <li key={s.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", fontSize: "0.8rem" }}>
-                    <span style={{ color: "var(--adm-text)" }}>
-                      {dayShort(s.slot_date)} · {s.start_time}
-                      {s.double_group ? " (double)" : ""}
-                      {state === "attente" ? <span style={{ color: "var(--adm-text-3)" }}> · en attente</span> : null}
+            <div aria-hidden style={{ display: "flex", height: 8, borderRadius: 999, overflow: "hidden", background: "var(--adm-surface-2)", gap: 2 }}>
+              <span style={{ flex: sold, background: "var(--adm-good)" }} />
+              <span style={{ flex: reserved, background: "var(--adm-accent-strong)" }} />
+              <span style={{ flex: inviting, background: "var(--adm-accent)" }} />
+              <span style={{ flex: todo, background: "var(--adm-warn-soft)" }} />
+            </div>
+            <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid" }}>
+              {st.map(({ s, state }, i) => {
+                const booked = bookings.find((b) => b.slot_id === s.id && b.status !== "cancelled");
+                const invited = (invites[s.id] ?? []).find((x) => x.status === "envoyee") ?? (invites[s.id] ?? []).find((x) => x.status === "en-attente");
+                const who = state === "reservee" ? reservationLabel(nameOf(reservedOf(s)!), s.reserved_until) : [STATE_LABEL[state], booked?.org_name ?? (state === "invitation" ? invited?.org_name : null)].filter(Boolean).join(" : ");
+                const offer = state === "libre" || state === "attente";
+                return (
+                  <li key={s.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center", padding: "10px 0", borderTop: i ? "1px solid var(--adm-line)" : "none" }}>
+                    <span style={{ minWidth: 0, display: "grid", gap: 1 }}>
+                      <strong style={{ color: "var(--adm-text)", fontSize: "0.875rem" }}>{slotTeams(s, slots)}</strong>
+                      <span style={{ color: "var(--adm-text-2)", fontSize: "0.8125rem" }}>
+                        {dayShort(s.slot_date)} · {s.start_time}
+                        {s.double_group ? " (double)" : ""}
+                        {s.location ? ` · ${placeName(s.location)}` : ""}
+                      </span>
+                      <span style={{ color: STATE_TONE[state], fontSize: "0.8125rem", fontWeight: 600 }}>{who}</span>
                     </span>
-                    <button type="button" className={s.id === firstTodo ? "admin-btn-primary" : "admin-btn-ghost"} style={{ fontSize: "0.75rem", flexShrink: 0 }} onClick={() => onInvite(s.id)}>
-                      Inviter des clubs
-                    </button>
+                    {state === "vendue" || state === "paiement" ? null : (
+                      <button type="button" className={s.id === firstTodo ? "admin-btn-primary" : "admin-btn-ghost"} style={{ fontSize: "0.8125rem", flexShrink: 0 }} onClick={() => onInvite(s.id)}>
+                        {offer ? "Inviter des clubs" : "Voir"}
+                      </button>
+                    )}
                   </li>
-                ))}
-              </ul>
-            ) : null}
-            {reserved.length ? (
-              <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 4 }}>
-                {reserved.map(({ s }) => (
-                  <li key={s.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", fontSize: "0.8rem" }}>
-                    <span style={{ color: "var(--adm-text)" }}>
-                      {dayShort(s.slot_date)} · {s.start_time}
-                      {s.double_group ? " (double)" : ""}
-                      <span style={{ color: "var(--adm-accent-strong)", fontWeight: 600 }}> · {reservationLabel(nameOf(reservedOf(s)!), s.reserved_until)}</span>
-                    </span>
-                    <button type="button" className="admin-btn-ghost" style={{ fontSize: "0.75rem", flexShrink: 0 }} onClick={() => onInvite(s.id)}>
-                      Voir
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+                );
+              })}
+            </ul>
           </section>
         );
       })}

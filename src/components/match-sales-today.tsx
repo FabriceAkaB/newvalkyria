@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BookOpen, Check, Link2, Mail, Phone, Send, X } from "lucide-react";
 
 import { AdminTopbar } from "@/components/admin-topbar";
-import { clubNameOf, InvitePanel, MonthCoverage, slotSaleState } from "@/components/match-invite-panel";
+import { clubNameOf, InvitePanel, MonthCoverage, slotSaleState, slotTeams } from "@/components/match-invite-panel";
 import { REMINDER_HOURS, type InviteRow } from "@/lib/match-invites";
 import type { ClubBookRow, ClubContact } from "@/lib/match-opponents";
 import type { MatchBooking, MatchSlot, MatchSlotRequest, MatchTeamProfile } from "@/lib/match-slots-repo";
@@ -115,17 +115,15 @@ export function MatchSalesToday({ initial, followUps, today, origin }: { initial
   };
 
   const upcoming = useMemo(() => data.slots.filter((s) => s.slot_date >= today), [data.slots, today]);
-  const twoMonths = useMemo(() => {
-    const end = new Date(`${today.slice(0, 7)}-15T12:00:00Z`);
-    end.setUTCMonth(end.getUTCMonth() + 2);
-    const until = `${end.toISOString().slice(0, 7)}-01`;
+  // Toutes les plages à venir, comme dans la liste (une double cédule compte une fois).
+  const offered = useMemo(() => {
     const seen = new Set<string>();
     return upcoming
-      .filter((s) => s.active && s.slot_date < until)
+      .filter((s) => s.active)
       .sort((a, b) => (a.slot_date + a.start_time).localeCompare(b.slot_date + b.start_time))
       .filter((s) => (s.double_group ? (seen.has(s.double_group) ? false : (seen.add(s.double_group), true)) : true));
-  }, [upcoming, today]);
-  const toInvite = twoMonths.filter((s) => ["libre", "attente"].includes(slotSaleState(s, data.bookings, data.invites[s.id])));
+  }, [upcoming]);
+  const toInvite = offered.filter((s) => ["libre", "attente"].includes(slotSaleState(s, data.bookings, data.invites[s.id])));
   const pending = data.requests.filter((r) => r.status === "pending" && r.slot.slot_date >= today);
   const running = Object.values(data.invites)
     .flat()
@@ -206,7 +204,7 @@ export function MatchSalesToday({ initial, followUps, today, origin }: { initial
                     <X size={16} aria-hidden />
                   </button>
                 </div>
-                {invSlot.opponent ? <span style={{ fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Notre équipe : {invSlot.opponent}</span> : null}
+                <span style={{ fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Notre équipe : {slotTeams(invSlot, data.slots)}</span>
                 <InvitePanel slot={invSlot} profiles={data.profiles as never} bookings={data.bookings as never} invites={data.invites[invSlot.id] ?? []} call={call} busy={busy} book={data.book} />
                 <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--adm-text-3)" }}>
                   Un club manque ? Ajoutez-le d&apos;abord au <Link href="/admin/matchs/adversaires" style={{ color: "var(--adm-accent)" }}>carnet des clubs</Link> avec son courriel.
@@ -225,7 +223,7 @@ export function MatchSalesToday({ initial, followUps, today, origin }: { initial
                       <span style={{ minWidth: 0 }}>
                         <strong style={{ color: "var(--adm-text)" }}>{r.profile.org_name}</strong> · {r.profile.team_label}
                         <span style={{ display: "block", color: "var(--adm-text-2)", fontSize: "0.8125rem" }}>
-                          {dayShort(r.slot.slot_date)} à {hour(r.slot.start_time)}
+                          {slotTeams(r.slot, data.slots)} · {dayShort(r.slot.slot_date)} à {hour(r.slot.start_time)}
                           {r.message ? ` · « ${r.message} »` : ""}
                         </span>
                       </span>
@@ -250,7 +248,7 @@ export function MatchSalesToday({ initial, followUps, today, origin }: { initial
                       <span style={{ minWidth: 0 }}>
                         <strong style={{ color: "var(--adm-text)" }}>{i.org_name}</strong> · {dayShort(slot.slot_date)} à {hour(slot.start_time)}
                         <span style={{ display: "block", color: "var(--adm-text-2)", fontSize: "0.8125rem" }}>
-                          Invité {when(i.sent_at)} · {i.reminders_sent} relance{i.reminders_sent > 1 ? "s" : ""} sur {REMINDER_HOURS.length} · retenue jusqu&apos;au {when(i.expires_at)}
+                          {slotTeams(slot, data.slots)} · invité {when(i.sent_at)} · {i.reminders_sent} relance{i.reminders_sent > 1 ? "s" : ""} sur {REMINDER_HOURS.length} · retenue jusqu&apos;au {when(i.expires_at)}
                         </span>
                       </span>
                     </span>
