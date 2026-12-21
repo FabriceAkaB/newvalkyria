@@ -4,12 +4,23 @@ JP, 21 déc. 2026, d'après la première image sortie. Gardé : le chandail et l
 
 **À ne pas faire :** donner la photo d'une vraie joueuse à un générateur d'images pour changer son uniforme. Pour la vraie Léa, voir la fin.
 
+## L'ordre à suivre
+Une seule conversation, une étape à la fois. Ne passer à la suivante que lorsque l'image est bonne, parce que chaque étape se sert de la précédente.
+
+1. **L'uniforme.** Tout le reste en dépend.
+2. **L'affiche**, avec l'uniforme de l'étape 1.
+3. **La boîte et ses deux sections**, avec les images 1 et 2.
+4. **Le rendu final**, avec les images 1, 2 et 3.
+5. **Le commanditaire**, seulement quand il est signé.
+
+Pour corriger, une seule demande à la fois : « garde tout pareil, change seulement… ».
+
 ## Étape 1 : l'uniforme complet
 Joindre : la première image, l'écusson, la charte des numéros.
 
 > Garde exactement le design du chandail et du short de l'image jointe : noir, col et bordures lavande #B090C8, motif anguleux lavande sur le côté. Présente l'uniforme complet en photo de catalogue, à plat, sans aucune personne : le chandail de face, le chandail de dos avec « LÉA » et « 10 » en blanc, le short, et une paire de bas BLANCS avec une bande lavande en haut.
 >
-> Utilise les chiffres de la charte jointe sans les redessiner. Le seul logo permis est l'écusson New Valkyria joint, sur le cœur. Enlève tout autre logo, tout écusson d'un autre club et toute pastille de ligue. Fond gris très foncé, lumière douce de studio, tissu technique réaliste.
+> Utilise les chiffres de la charte jointe sans les redessiner. Sur le devant du chandail : l'écusson New Valkyria joint, petit, sur le cœur (côté gauche de celle qui le porte), et rien d'autre. Laisse tout le centre de la poitrine VIDE et uni : pas de numéro, pas de texte, pas de motif. Cette grande place servira au logo d'un commanditaire. Le numéro 10 et le prénom sont seulement dans le dos. C'est le seul logo permis. Enlève tout autre logo, tout écusson d'un autre club et toute pastille de ligue. Fond gris très foncé, lumière douce de studio, tissu technique réaliste.
 
 ## Étape 2 : l'affiche
 Joindre : l'image de l'étape 1, l'écusson, les lettres.
@@ -35,6 +46,11 @@ Joindre : les images des étapes 1 et 2, l'écusson.
 Joindre : les trois images obtenues.
 
 > Fusionne ces images en une seule photo finale, réaliste, comme si la boîte venait d'être ouverte par la joueuse. Reprends exactement la boîte de l'image 3, l'affiche de l'image 2 et l'uniforme de l'image 1, sans rien redessiner. Vérifie que l'écusson, « LÉA », « 10 » et « BIENVENUE DANS L'ÉQUIPE » sont identiques aux images jointes et sans faute. Même lumière et mêmes ombres partout. N'ajoute aucun objet, texte ou logo.
+
+## Étape 5 : le commanditaire (plus tard)
+Joindre : l'image de l'étape 1 et le logo du commanditaire.
+
+> Garde l'image exactement pareille. Ajoute seulement le logo joint au centre de la poitrine, sur le devant du chandail, en blanc uni, sans le redessiner. Il est plus large que l'écusson, bien centré, à hauteur de poitrine. Ne change rien d'autre.
 
 ## Avec Midjourney
 Coller ce texte pour l'ambiance de la boîte, puis finir le logo et les lettres avec l'étape 4 dans ChatGPT.
