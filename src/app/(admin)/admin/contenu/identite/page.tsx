@@ -24,7 +24,7 @@ export default async function IdentitePage() {
   await requireAdmin();
   return (
     <div className="admin-content">
-      <div className="admin-section mda" style={{ maxWidth: 1100, display: "grid", gap: 24 }}>
+      <div className="admin-section mda" style={{ maxWidth: 1100, display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 24 }}>
         <header>
           <p className="mda-eyebrow">Tout ce qui fait qu&apos;on reconnaît New Valkyria</p>
           <h1 className="mda-h1">Identité visuelle</h1>

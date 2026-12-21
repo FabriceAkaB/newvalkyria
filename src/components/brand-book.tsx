@@ -56,7 +56,7 @@ const fmtRatio = (r: number) => r.toFixed(1).replace(".", ",");
 
 function Section({ n, title, lead, children }: { n: string; title: string; lead?: string; children: React.ReactNode }) {
   return (
-    <section className={card} style={{ display: "grid", gap: 16 }}>
+    <section className={card} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
       <div>
         <p style={lbl}>{n}</p>
         <h2 className="mda-h2" style={{ marginTop: 4 }}>
