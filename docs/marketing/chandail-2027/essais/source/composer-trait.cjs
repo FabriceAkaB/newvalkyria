@@ -1,0 +1,12 @@
+// La valkyrie d'Arbo (1869, domaine public) en fines lignes. node lignes.cjs -> cavaliere.png, casque.png
+const R="/Users/jean-paulaka/Downloads/code/newvalkyria/",sharp=require(R+"node_modules/sharp");
+(async()=>{const W=1400;const base=sharp("../art/arbo.jpg").resize({width:W}).greyscale().normalise();const {info}=await base.clone().raw().toBuffer({resolveWithObject:true});const H=info.height;
+// ombres relevées pour voir le cheval noir
+const lift=await base.clone().clahe({width:200,height:200,maxSlope:4}).median(7).toColourspace("b-w").raw().toBuffer();
+const G=async s=>sharp(lift,{raw:{width:W,height:H,channels:1}}).blur(s).toColourspace("b-w").raw().toBuffer();
+const s=1400/1700;const poly=[[372,628],[1000,30],[1005,60],[790,262],[1000,255],[1350,320],[1360,440],[1290,520],[1360,575],[1300,680],[1260,730],[1700,650],[1690,720],[1230,945],[1300,1050],[1340,1220],[1395,1165],[1425,1230],[1420,1360],[1560,1450],[1545,1510],[1470,1500],[1400,1400],[1375,1310],[1260,1350],[1240,1390],[1190,1390],[1100,1370],[1135,1420],[1110,1480],[1040,1440],[1005,1400],[880,1500],[750,1450],[700,1560],[710,1700],[600,1710],[575,1660],[640,1560],[660,1450],[400,1530],[280,1610],[240,1720],[110,1720],[100,1660],[240,1590],[370,1430],[550,1350],[535,1200],[570,1050],[440,1000],[415,800],[450,650],[560,570],[680,560],[600,440],[610,370]].map(([x,y])=>[x*s,y*s]);
+const mask=await sharp(Buffer.from(`<svg width="${W}" height="${H}"><polygon points="${poly.map(p=>p.join()).join(" ")}" fill="#fff"/></svg>`)).blur(2).extractChannel(3).raw().toBuffer();
+for(const [n,sig,tau,eps] of [["fin",2.4,.965,3],["moyen",3.1,.96,3.4],["gros",3.8,.96,4]]){const a=await G(sig),b=await G(sig*1.6);const o=Buffer.alloc(W*H*4,255);for(let i=0;i<W*H;i++){const d=b[i]-a[i];const v=Math.max(0,Math.min(1,(d-eps*.45)/(eps*.9)));o[i*4+3]=v*mask[i]}
+await sharp(o,{raw:{width:W,height:H,channels:4}}).trim().png().toFile(`cavaliere-${n}.png`)}
+const f=[];for(const n of ["moyen","gros"]){f.push(await sharp(`cavaliere-${n}.png`).flatten({background:"#0a0c0a"}).resize({height:900}).toBuffer());f.push(await sharp(`cavaliere-${n}.png`).flatten({background:"#0a0c0a"}).resize({height:380}).toBuffer())}
+await sharp({create:{width:1500,height:1820,channels:3,background:"#0a0c0a"}}).composite([{input:f[0],left:0,top:0},{input:f[1],left:1020,top:0},{input:f[2],left:0,top:910},{input:f[3],left:1020,top:910}]).png().toFile("dd.png")})()
