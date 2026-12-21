@@ -44,6 +44,8 @@ export async function GET(request: Request) {
   const jerseys = await import("@/lib/season-jersey-repo").then((m) => m.syncJerseyOrderTasks()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
   // Académies partenaires (JP, 18 déc. 2026) : part à verser et offre sans réponse depuis 4 jours = une tâche pour JP.
   const partners = await import("@/lib/club-partners-repo").then((m) => m.syncPartnerTasks()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
+  // Vœux des Fêtes et de la nouvelle année : la tâche de JP (relire et valider) arrive d'avance.
+  const wishes = await import("@/lib/courtesy-repo").then((m) => m.syncWishTasks().then(() => "ok")).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
   const practices = mergeSameSlot(await listPractices());
   const red = practices.filter((p) => p.readiness === "rouge");
   const yellow = practices.filter((p) => p.readiness === "jaune");
@@ -62,5 +64,5 @@ export async function GET(request: Request) {
         <p style="color:#666;font-size:13px">Objectif : chaque pratique prête 2 semaines d'avance.</p>
       </div>`
   });
-  return NextResponse.json({ ok: true, red: red.length, emailed: true, staffing, points, eve, journey, teams, jerseys, partners });
+  return NextResponse.json({ ok: true, red: red.length, emailed: true, staffing, points, eve, journey, teams, jerseys, partners, wishes });
 }

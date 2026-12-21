@@ -119,10 +119,10 @@ export const ADMIN_NAV: AdminNavSection[] = [
       },
       {
         key: "parcours-client",
-        label: "Parcours client",
+        label: "Expériences client",
         icon: "list",
-        description: "Le parcours d'une famille étape par étape (découverte, essai, inscription, programme, accueil, saison, suite) : ce qu'elle fait, ce à quoi elle a droit, ce que l'académie fait. À bonifier au fur et à mesure.",
-        tabs: [{ href: "/admin/parcours-client", label: "Parcours client" }]
+        description: "Ce que vit chaque personne qui touche à l'académie (parent, enfant, coach, partenaire, commanditaire, adversaire, terrain, arbitre, ancienne famille), étape par étape, et les points à améliorer chaque saison.",
+        tabs: [{ href: "/admin/parcours-client", label: "Expériences client" }]
       },
       {
         key: "uniformes",
@@ -135,6 +135,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/uniformes/aujourdhui", label: "Distribution du jour" },
           { href: "/admin/uniformes/problemes", label: "Problèmes" },
           { href: "/admin/uniformes/kit-inscription", label: "Kit d'inscription" },
+          { href: "/admin/uniformes/boites", label: "Boîtes à livrer" },
           { href: "/admin/boutique/commandes", label: "Commandes boutique" },
           { href: "/admin/boutique", label: "Produits" }
         ]
@@ -234,6 +235,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/communications/message-hebdo", label: "Message de la semaine" },
           { href: "/admin/communications/accueil-30-jours", label: "Accueil des nouvelles familles" },
           { href: "/admin/communications/anniversaires", label: "Anniversaires" },
+          { href: "/admin/communications/collaborateurs", label: "Collaborateurs et vœux" },
           { href: "/admin/references", label: "Références & crédits" }
         ]
       },
@@ -309,9 +311,10 @@ export const ADMIN_NAV: AdminNavSection[] = [
         key: "equipe",
         label: "Équipe",
         icon: "users",
-        description: "Les éducateurs côté employeur : fiches, paie, contrats d'embauche et statistiques. Le terrain est dans l'espace Coaching.",
+        description: "Les éducateurs côté employeur : fiches, tout leur argent (paie et bonus), contrats d'embauche et statistiques. Le terrain est dans l'espace Coaching.",
         tabs: [
           { href: "/admin/entraineurs", label: "Entraîneurs", adminOnly: true },
+          { href: "/admin/entraineurs/argent", label: "Argent des employés", adminOnly: true },
           { href: "/admin/entraineurs/paie", label: "Paie", adminOnly: true },
           { href: "/admin/contrats", label: "Contrats", adminOnly: true },
           { href: "/admin/entraineurs/statistiques", label: "Statistiques", adminOnly: true },
@@ -431,6 +434,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "Ce que les évaluations après chaque pratique disent de chaque fille : moyennes, évolution, note des pratiques et fatigue.",
         tabs: [
           { href: "/admin/coaching/joueuses", label: "Progression" },
+          { href: "/admin/coaching/prise-en-charge", label: "Prises en charge" },
           { href: "/admin/coaching/tests", label: "Tests et passeport" },
           { href: "/admin/coaching/points", label: "Points et récompenses" },
           { href: "/admin/coaching/capitaines", label: "Capitaines et leadership" },

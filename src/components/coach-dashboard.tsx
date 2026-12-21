@@ -2,7 +2,9 @@ import { MatchBubbles } from "@/components/match-bubbles";
 import Link from "next/link";
 
 import { EntityDocuments } from "@/components/admin-entity-documents";
+import { BirthdayCorner } from "@/components/birthday-corner";
 import { CoachTopbar } from "@/components/coach-topbar";
+import type { PartyPerson } from "@/lib/birthday-party";
 import { computeHours, formatHoursMinutes } from "@/lib/coach-payroll";
 
 export interface DashboardActivity {
@@ -53,6 +55,8 @@ interface Props {
   /** Faux pour un assistant : pas de rapport à remplir, seulement sa présence. */
   reportsRequired?: boolean;
   /** Matchs de l'Académie des 30 derniers jours : finir son évaluation après le match, en regardant la vidéo. */
+  /** Anniversaires d'aujourd'hui et des 10 prochains jours (jamais le sien). */
+  parties?: PartyPerson[];
   matchesToEvaluate?: { id: string; date: string; start: string; title: string; opponent: string | null; opponentLogo?: string | null; done: number; total: number }[];
 }
 
@@ -135,7 +139,7 @@ function TodayCard({ p }: { p: NonNullable<Props["teamToday"]>[number] }) {
   );
 }
 
-export function CoachDashboard({ coachName, today, upcoming, toComplete, lastFeedback, coachId, teamToday = [], reportsRequired = true, matchesToEvaluate = [] }: Props) {
+export function CoachDashboard({ coachName, today, upcoming, toComplete, lastFeedback, coachId, teamToday = [], reportsRequired = true, matchesToEvaluate = [], parties = [] }: Props) {
   const next = upcoming[0];
   // Aujourd'hui : les pratiques de l'Académie (toute l'équipe) et mes autres activités du jour.
   const cards = [
@@ -152,6 +156,12 @@ export function CoachDashboard({ coachName, today, upcoming, toComplete, lastFee
             <p className="coach-eyebrow">{dayLabel(date)}</p>
             <h1 className="coach-title coach-title--xl">Bonjour {coachName.split(" ")[0]}</h1>
           </header>
+
+          {parties.length ? (
+            <div style={{ marginTop: 20 }}>
+              <BirthdayCorner people={parties} today={date} />
+            </div>
+          ) : null}
 
           <section style={{ marginTop: 28 }}>
             <h2 className="coach-h2">Pratiques du jour</h2>

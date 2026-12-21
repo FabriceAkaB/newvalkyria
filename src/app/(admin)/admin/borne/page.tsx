@@ -1,6 +1,8 @@
 import { MatchBubbles } from "@/components/match-bubbles";
 import { AdminTopbar } from "@/components/admin-topbar";
+import { BirthdayCorner } from "@/components/birthday-corner";
 import { requireAdmin } from "@/lib/admin-auth";
+import { getPartyBoard } from "@/lib/birthday-party-repo";
 import { getKioskPractices } from "@/lib/kiosk-practice-repo";
 import { getKioskMatches } from "@/lib/match-game-repo";
 import { kioskPath } from "@/lib/survey-kiosk";
@@ -15,7 +17,7 @@ const openHref = (p: { key: string; activityId: string | null }, vue: "pratique"
  *  pratique avec du réseau ; ensuite elle reste lisible hors réseau tant que la page reste ouverte. */
 export default async function KioskHome() {
   await requireAdmin({ roles: ["admin", "gerante", "borne"] });
-  const [practices, matches] = await Promise.all([getKioskPractices(), getKioskMatches().catch(() => [])]);
+  const [practices, matches, parties] = await Promise.all([getKioskPractices(), getKioskMatches().catch(() => []), getPartyBoard({ horizon: 10 }).catch(() => null)]);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const longDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long" });
   const tomorrow = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
@@ -34,6 +36,7 @@ export default async function KioskHome() {
             <h1 className="mda-h1">{matches.length > 0 && (later || practices.length === 0) ? "Match du jour" : "Pratiques du jour"}</h1>
             <p className="mda-lead">Ouvre la pratique pendant que tu as du réseau. Ensuite, le plan, les diapos, le sondage des filles et le tournoi restent dans la page, même hors réseau : ne la ferme pas.</p>
           </header>
+          {parties ? <BirthdayCorner people={parties.people} today={parties.today} /> : null}
           {matches.length > 0 && (
             <div style={{ display: "grid", gap: 12, marginBottom: 20 }}>
               <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 600, color: "var(--adm-text)" }}>Match du jour</h2>

@@ -1,8 +1,10 @@
 import Link from "next/link";
 
+import { CoachBonusSection } from "@/components/coach-bonus-section";
 import { CoachTopbar } from "@/components/coach-topbar";
 import { PayBankTiles } from "@/components/pay-bank";
 import { requireCoach } from "@/lib/coach-auth";
+import { getBonusBoard } from "@/lib/coach-bonus-repo";
 import { getCoachPay } from "@/lib/coach-pay-repo";
 import { getCoach } from "@/lib/coaches-repo";
 import { DEBRIEF_POINT_MIN_WORDS, NOTE_MIN_WORDS } from "@/lib/coach-report";
@@ -26,7 +28,9 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
   const coachId = await requireCoach();
   const offset = Math.min(Math.max(Number((await searchParams).avant ?? 0) || 0, 0), 12);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
-  const [coach, { period, lines, summary: s, bank }] = await Promise.all([getCoach(coachId), getCoachPay(coachId, today, offset)]);
+  const [coach, { period, lines, summary: s, bank }, bonus] = await Promise.all([getCoach(coachId), getCoachPay(coachId, today, offset), getBonusBoard(today).catch(() => null)]);
+  // Chacun ne voit que son bonus ; JP et les comptes de démonstration n'en ont pas.
+  const myBonus = bonus?.coaches.find((b) => b.coachId === coachId) ?? null;
   const days = [...new Set(lines.map((l) => l.date))];
   return (
     <>
@@ -48,6 +52,11 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
           </p>
 
           {!offset ? <PayBankTiles bank={bank} /> : null}
+          {myBonus ? (
+            <p className="coach-sub" style={{ marginTop: 12 }}>
+              <a href="#bonus">Mon bonus de saison : {myBonus.count} fois aidé, voir plus bas ↓</a>
+            </p>
+          ) : null}
 
           {/* Ordinateur : le détail de la paie à gauche, comment elle se calcule à droite. */}
           <div className="coach-aside-layout coach-aside-layout--static" style={{ marginTop: 20 }}>
@@ -135,6 +144,8 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
           </div>
           </div>
           </div>
+
+          {bonus && myBonus ? <CoachBonusSection me={myBonus} tiers={bonus.settings.tiers} from={bonus.from} endsOn={bonus.endsOn} payDate={bonus.payDate} seasonLabel={bonus.seasonLabel} /> : null}
         </div>
       </div>
     </>

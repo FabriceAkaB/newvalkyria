@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { CareSummary } from "@/components/coach-care";
 import { CoachTopbar } from "@/components/coach-topbar";
 import { PlayerDossierView } from "@/components/player-dossier";
 import { requireCoach } from "@/lib/coach-auth";
@@ -7,6 +8,7 @@ import { coachCanSeePlayer } from "@/lib/coach-portal-repo";
 import { hasReportHour } from "@/lib/coach-report";
 import { getCoach } from "@/lib/coaches-repo";
 import { getExercises } from "@/lib/exercises-repo";
+import { getCareFor } from "@/lib/player-care-repo";
 import { getPlayerDossier } from "@/lib/player-dossier-repo";
 
 export const metadata = { title: "Dossier de la joueuse — Espace Technique" };
@@ -19,7 +21,7 @@ export default async function CoachJoueurDetailPage({ params }: { params: Promis
   const { id } = await params;
   if (!(await coachCanSeePlayer(coachId, id))) notFound();
 
-  const [coach, dossier, exercises] = await Promise.all([getCoach(coachId), getPlayerDossier(id), getExercises().catch(() => [])]);
+  const [coach, dossier, exercises, care] = await Promise.all([getCoach(coachId), getPlayerDossier(id), getExercises().catch(() => []), getCareFor(id).catch(() => null)]);
   if (!dossier) notFound();
 
   return (
@@ -27,6 +29,12 @@ export default async function CoachJoueurDetailPage({ params }: { params: Promis
       <CoachTopbar coachName={coach ? `${coach.first_name} ${coach.last_name}` : "Entraîneur"} />
       <div className="admin-content">
         <div className="admin-section coach-page coach-page--wide">
+          {care ? (
+            <div className="coach-card" style={{ marginBottom: 16 }}>
+              <p className="coach-card__label">Coach de référence : {care.coachName}</p>
+              <CareSummary entry={care} />
+            </div>
+          ) : null}
           <PlayerDossierView
             d={dossier}
             canEdit={hasReportHour(coach?.role)}

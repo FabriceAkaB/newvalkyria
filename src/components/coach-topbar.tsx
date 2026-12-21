@@ -25,6 +25,7 @@ import {
   Shield,
   UserRound,
   Users,
+  HeartHandshake,
   Video,
   Wallet,
   X,
@@ -57,6 +58,7 @@ const GROUPS: { label: string; links: NavLink[] }[] = [
       { href: "/entraineur/sondage", label: "Sondage des jeunes", short: "Sondage", icon: MessageSquareHeart },
       { href: "/entraineur/causeries", label: "Causeries", icon: MessagesSquare },
       { href: "/entraineur/joueuses", label: "Joueuses", icon: Users },
+      { href: "/entraineur/prise-en-charge", label: "Mes joueuses à suivre", icon: HeartHandshake },
       { href: "/entraineur/videos", label: "Vidéos", icon: Video },
       { href: "/entraineur/videos-joueuses", label: "Vidéos des joueuses", icon: Camera, videographer: true },
       { href: "/entraineur/guide-tournage", label: "Guide de tournage", icon: Clapperboard, videographer: true }

@@ -1,8 +1,11 @@
 import { Cake } from "lucide-react";
 
 import { BirthdayCard } from "@/components/admin-birthday-card";
+import { CoachBirthdayField, PartyChecks, PartySettingsForm } from "@/components/admin-birthday-party";
 import { requireAdmin } from "@/lib/admin-auth";
 import { collectGirls, getBirthdayOverview, torontoDay } from "@/lib/birthday-messages-repo";
+import { whenLabel } from "@/lib/birthday-party";
+import { getParties, getPartySettings, listCoachBirthdays } from "@/lib/birthday-party-repo";
 
 export const metadata = { title: "Anniversaires — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -19,7 +22,8 @@ const stat = (label: string, value: number) => (
 export default async function BirthdaysPage() {
   await requireAdmin({ roles: ["admin", "gerante"] });
   const today = torontoDay();
-  const [o, { missingDob }] = await Promise.all([getBirthdayOverview(today), collectGirls(today)]);
+  const [o, { missingDob }, parties, party, coaches] = await Promise.all([getBirthdayOverview(today), collectGirls(today), getParties({ today, horizon: 30 }), getPartySettings(), listCoachBirthdays()]);
+  const cakesYear = o.byRelation.membre;
   const in30 = new Date(Date.parse(`${today}T12:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
   const soon = o.list.filter((r) => r.next <= in30);
   const later = o.list.filter((r) => r.next > in30);
@@ -29,7 +33,7 @@ export default async function BirthdaysPage() {
       <div className="admin-section mda">
         <header>
           <p className="mda-eyebrow">Communications · familles</p>
-          <h1 className="mda-h1">Anniversaires des filles</h1>
+          <h1 className="mda-h1">Anniversaires</h1>
           <p className="mda-lead">
             Chaque fille qu&apos;on connaît (inscrite, venue à l&apos;essai, ancienne) a son message de bonne fête déjà écrit et autorisé. Il part tout seul au parent le matin de sa fête, entre 8 h et 20 h, une fois par année. Il est refait chaque matin avec ce qu&apos;on sait d&apos;elle (groupe, séances, titres de championne, matchs), sauf si vous l&apos;avez modifié. Jamais d&apos;offre ni de prix.
           </p>
@@ -50,7 +54,45 @@ export default async function BirthdaysPage() {
           {stat("Personnalisés avec ses données", o.personalized)}
         </div>
 
-        <h2 className="mda-h" style={{ marginTop: 28 }}>Les 30 prochains jours</h2>
+        <h2 className="mda-h" style={{ marginTop: 28 }}>À fêter en vrai, dans les 30 prochains jours</h2>
+        <p className="mda-muted" style={{ marginTop: 0 }}>Chaque fille inscrite est fêtée à la pratique la plus proche de sa fête. La borne et le portail des coachs le rappellent, avec un message qui surgit 3 jours avant.</p>
+        {parties.length ? (
+          <ul className="mda-card" style={{ listStyle: "none", margin: 0 }}>
+            {parties.map((p, i) => (
+              <li key={p.key} style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "10px 0", borderTop: i ? "1px solid var(--adm-line)" : undefined }}>
+                <span style={{ minWidth: 0 }}>
+                  <strong>{p.name}</strong>{p.ageOnDay ? `, ${p.ageOnDay} ans` : ""} : {whenLabel(p.birthday, today)}
+                  <span className="mda-muted" style={{ display: "block", fontSize: "0.85rem" }}>
+                    {p.party ? `À souligner ${whenLabel(p.party.date, today)}, ${p.party.start.replace(":", " h ")} (${p.party.label})` : p.kind === "coach" ? "Le mot de l'académie part le matin de sa fête" : "Aucune pratique prévue près de sa fête : le message suffit"}
+                    {p.noticeSent ? " · parent prévenu" : ""}
+                  </span>
+                </span>
+                {p.kind === "fille" ? <PartyChecks id={p.id} cakeOn={party.cakeOn} cakeOrdered={p.cakeOrdered} celebrated={p.celebrated} /> : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mda-muted">Aucune fête dans les 30 prochains jours.</p>
+        )}
+
+        <div className="mda-cols-2" style={{ marginTop: 16 }}>
+          <section className="mda-card">
+            <h2 className="mda-h" style={{ marginTop: 0 }}>Gâteau et avis au parent</h2>
+            <PartySettingsForm settings={party} />
+            <p className="mda-muted" style={{ marginBottom: 0 }}>
+              {cakesYear} filles inscrites, donc environ {cakesYear} gâteaux par année{party.unitCents !== null ? `, soit ${Math.round((cakesYear * party.unitCents) / 100).toLocaleString("fr-CA")} $` : " (coût : à calculer dès que le prix est connu)"}.
+            </p>
+          </section>
+          <section className="mda-card">
+            <h2 className="mda-h" style={{ marginTop: 0 }}>Anniversaires des coachs</h2>
+            <p className="mda-muted" style={{ marginTop: 0 }}>Un mot de l&apos;académie part tout seul le matin de leur fête, et l&apos;équipe est prévenue.</p>
+            {coaches.map((c) => (
+              <CoachBirthdayField key={c.id} id={c.id} name={c.name} birthday={c.birthday} />
+            ))}
+          </section>
+        </div>
+
+        <h2 className="mda-h" style={{ marginTop: 28 }}>Les messages des 30 prochains jours</h2>
         {soon.length ? (
           <div style={{ display: "grid", gap: 12 }}>
             {soon.map((r) => <BirthdayCard key={r.id} row={r} today={today} />)}

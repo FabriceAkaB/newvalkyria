@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { FinanceRequirement } from "@/components/finance-requirement";
-import { PromisedRevenueCard, TournamentMoneyCard } from "@/components/promised-revenue";
+import { CoachBonusMoneyCard, PromisedRevenueCard, TournamentMoneyCard } from "@/components/promised-revenue";
 import { ProjectActions } from "@/components/project-actions";
 import { requireAdmin } from "@/lib/admin-auth";
 import { SMALL_SUPPLIER_CENTS, promisedTotals, requirementsDone } from "@/lib/finance-officer";
@@ -158,6 +158,7 @@ export default async function FinanceOfficerPage() {
         <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
           <PromisedRevenueCard rows={f.promised} />
           <TournamentMoneyCard rows={f.tournaments} today={f.today} />
+          <CoachBonusMoneyCard bonus={f.coachBonus} />
           {tournamentsToPay.length ? (
             <p className="mda-muted" style={{ margin: 0, fontSize: "0.8125rem" }}>
               {tournamentsToPay.length} inscription{tournamentsToPay.length > 1 ? "s" : ""} d&apos;équipe à payer à l&apos;organisateur : elles sont aussi dans « À payer d&apos;ici 60 jours » dès que le tournoi approche.

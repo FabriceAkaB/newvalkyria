@@ -1,3 +1,5 @@
+import { CLUB_ID } from "@/lib/club";
+import { normalizeBoxCosts, type BoxCosts, type BoxInfo } from "@/lib/jersey-box";
 import { getAllLeads } from "@/lib/repositories";
 import { ETE_SEASON_KEY, ETE_SEASON_LABEL } from "@/lib/revenue-calc";
 import { getSeasonRegistrations, getSeasons } from "@/lib/season-admin-repo";
@@ -30,7 +32,22 @@ export interface UniformKitRow {
   deliveredAt: string | null;
   deliveredBy: string | null;
   registeredAt: string;
+  /** La boîte livrée à la maison : mesures, nom, numéro, tournée. */
+  box: BoxInfo;
 }
+
+const boxOf = (k: any): BoxInfo => ({
+  shirtSize: k?.shirt_size ?? "",
+  shortSize: k?.short_size ?? "",
+  sockSize: k?.sock_size ?? "",
+  shirtName: k?.shirt_name ?? "",
+  shirtNumber: k?.shirt_number === null || k?.shirt_number === undefined ? "" : String(k.shirt_number),
+  address: k?.address ?? "",
+  note: k?.box_note ?? "",
+  ready: Boolean(k?.box_ready_at),
+  deliverOn: k?.deliver_on ? String(k.deliver_on).slice(0, 10) : null,
+  videoReceived: Boolean(k?.video_received_at)
+});
 
 function childNameFromGoal(goal: string): string {
   const match = goal.match(/Joueuse:\s*([^·]+)/);
@@ -79,7 +96,8 @@ export async function getBaseUniformList(filterSeasonKey?: string): Promise<Unif
         delivered: Boolean(kit?.delivered),
         deliveredAt: kit?.delivered_at ?? null,
         deliveredBy: kit?.delivered_by ?? null,
-        registeredAt: lead.created_at
+        registeredAt: lead.created_at,
+        box: boxOf(kit)
       });
     }
   }
@@ -106,7 +124,8 @@ export async function getBaseUniformList(filterSeasonKey?: string): Promise<Unif
         delivered: Boolean(kit?.delivered),
         deliveredAt: kit?.delivered_at ?? null,
         deliveredBy: kit?.delivered_by ?? null,
-        registeredAt: r.created_at
+        registeredAt: r.created_at,
+        box: boxOf(kit)
       });
     });
   }
@@ -134,5 +153,50 @@ export async function setUniformKitDelivered(
     },
     { onConflict: "season_key,source_type,source_id" }
   );
+  if (error) throw new Error(error.message);
+}
+
+/** Enregistre la boîte d'une fille (mesures, nom, numéro, adresse, boîte prête, tournée, vidéo reçue) sans toucher à la remise. */
+export async function saveBox(seasonKey: string, sourceType: UniformKitSourceType, sourceId: string, b: BoxInfo): Promise<void> {
+  const { data: before, error: e1 } = await db().from("registration_uniform_kits").select("box_ready_at, video_received_at").eq("season_key", seasonKey).eq("source_type", sourceType).eq("source_id", sourceId).maybeSingle();
+  if (e1) throw new Error(e1.message);
+  const now = new Date().toISOString();
+  const text = (v: string) => v.trim() || null;
+  const { error } = await db().from("registration_uniform_kits").upsert(
+    {
+      season_key: seasonKey,
+      source_type: sourceType,
+      source_id: sourceId,
+      shirt_size: text(b.shirtSize),
+      short_size: text(b.shortSize),
+      sock_size: text(b.sockSize),
+      shirt_name: text(b.shirtName),
+      shirt_number: text(b.shirtNumber),
+      address: text(b.address),
+      box_note: text(b.note),
+      box_ready_at: b.ready ? (before?.box_ready_at ?? now) : null,
+      deliver_on: b.deliverOn || null,
+      video_received_at: b.videoReceived ? (before?.video_received_at ?? now) : null,
+      updated_at: now
+    },
+    { onConflict: "season_key,source_type,source_id" }
+  );
+  if (error) throw new Error(error.message);
+}
+
+const COSTS_KEY = "boite_chandail_couts";
+
+export async function getBoxCosts(): Promise<BoxCosts> {
+  const { data, error } = await db().from("app_settings").select("value").eq("club_id", CLUB_ID).eq("key", COSTS_KEY).maybeSingle();
+  if (error) throw new Error(error.message);
+  try {
+    return normalizeBoxCosts(typeof data?.value === "string" ? JSON.parse(data.value) : data?.value);
+  } catch {
+    return normalizeBoxCosts(null);
+  }
+}
+
+export async function saveBoxCosts(input: unknown): Promise<void> {
+  const { error } = await db().from("app_settings").upsert({ club_id: CLUB_ID, key: COSTS_KEY, value: JSON.stringify(normalizeBoxCosts(input)), updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
   if (error) throw new Error(error.message);
 }

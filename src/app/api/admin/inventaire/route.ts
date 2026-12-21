@@ -65,6 +65,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("jersey-settings"),
     colors: z.object({ ete: jerseyColor, hiver: jerseyColor }),
+    coachColors: z.object({ ete: jerseyColor, hiver: jerseyColor }).optional(),
     unitCostCents: cents.nullable(),
     orderBy: z.object({ ete: monthDay, hiver: monthDay })
   }),

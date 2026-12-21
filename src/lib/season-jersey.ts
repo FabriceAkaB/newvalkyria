@@ -16,6 +16,8 @@ export const JERSEY_SEASONS: { kind: JerseySeason; label: string; name: string }
 export interface JerseySettings {
   /** Couleur du maillot de chaque saison (« bleu royal », « noir ») ; vide = à choisir. */
   colors: Record<JerseySeason, string>;
+  /** Couleur des vêtements des coachs chaque saison (JP, 20 déc. 2026) ; vide = à choisir. */
+  coachColors: Record<JerseySeason, string>;
   /** Coût d'un maillot pour l'académie (null = à préciser). */
   unitCostCents: number | null;
   /** Date limite pour commander chaque année, « MM-JJ » (ex. « 04-15 » = 15 avril). */
@@ -25,6 +27,7 @@ export interface JerseySettings {
 /** L'été commence en mai-juin, l'automne en septembre : de quoi recevoir des maillots faits sur mesure. */
 export const DEFAULT_JERSEY_SETTINGS: JerseySettings = {
   colors: { ete: "", hiver: "" },
+  coachColors: { ete: "", hiver: "" },
   unitCostCents: null,
   orderBy: { ete: "04-15", hiver: "07-15" }
 };
@@ -48,10 +51,12 @@ const cleanColor = (v: unknown) => (typeof v === "string" ? v.trim().replace(/\s
 export function normalizeJerseySettings(raw: unknown): JerseySettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
   const colors = (r.colors && typeof r.colors === "object" ? r.colors : {}) as Record<string, unknown>;
+  const coach = (r.coachColors && typeof r.coachColors === "object" ? r.coachColors : {}) as Record<string, unknown>;
   const orderBy = (r.orderBy && typeof r.orderBy === "object" ? r.orderBy : {}) as Record<string, unknown>;
   const cost = typeof r.unitCostCents === "number" && Number.isFinite(r.unitCostCents) && r.unitCostCents >= 0 ? Math.round(r.unitCostCents) : null;
   return {
     colors: { ete: cleanColor(colors.ete), hiver: cleanColor(colors.hiver) },
+    coachColors: { ete: cleanColor(coach.ete), hiver: cleanColor(coach.hiver) },
     unitCostCents: cost,
     orderBy: {
       ete: isMonthDay(orderBy.ete) ? orderBy.ete : DEFAULT_JERSEY_SETTINGS.orderBy.ete,

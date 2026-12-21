@@ -369,6 +369,34 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
     }
   }
 
+  // ── Anniversaires : qui on fête aujourd'hui et cette semaine (JP, 20 déc. 2026) ──
+  {
+    const { getPartyBoard } = await import("@/lib/birthday-party-repo");
+    const { splitPeople, whenLabel } = await import("@/lib/birthday-party");
+    const board = await getPartyBoard({ horizon: 7 }).catch(() => null);
+    if (board) {
+      const { now: fete, soon } = splitPeople(board.people, board.today);
+      const href = "/admin/communications/anniversaires";
+      sections.push(
+        section({
+          key: "anniversaires",
+          title: fete.length ? "On fête aujourd'hui" : "Bientôt leur fête",
+          level: fete.length ? "orange" : "info",
+          count: fete.length,
+          emptyText: "Aucune fête dans les 7 prochains jours.",
+          href,
+          hrefLabel: "Anniversaires",
+          items: [...fete, ...soon].map((p) => ({
+            title: p.name,
+            detail: p.party ? `À souligner à la pratique : ${whenLabel(p.party.date, board.today)}, ${p.party.start.replace(":", " h ")}.` : p.kind === "coach" ? "Un mot part tout seul le matin de sa fête." : null,
+            meta: whenLabel(p.birthday, board.today),
+            href
+          }))
+        })
+      );
+    }
+  }
+
   // ── Agent des courriels (JP, 16 déc. 2026) : courriels de familles qui attendent JP et réponses préparées à approuver ──
   {
     const { getInboxAlerts } = await import("@/lib/inbox-agent-repo");

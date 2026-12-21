@@ -3,6 +3,7 @@
  *  (une branche). Le point de départ reprend le parcours Valkyria (parcours-valkyria.ts) et ce que chaque programme
  *  inclut (season-2027.ts) ; ensuite tout se bonifie dans l'admin (table customer_journey_nodes). */
 
+import { PARENT_IDEAS, type AudienceInfo } from "@/lib/experience-seeds";
 import { PARCOURS_FAMILLE, type ItemStatus } from "@/lib/parcours-valkyria";
 import { PROGRAMS } from "@/lib/season-2027";
 
@@ -16,6 +17,8 @@ export const NODE_KINDS: { id: NodeKind; label: string; icon: string }[] = [
   { id: "choix", label: "Choix / branche", icon: "🔀" }
 ];
 export const kindOf = (k: string) => NODE_KINDS.find((x) => x.id === k) ?? NODE_KINDS[0];
+/** Les mots changent selon le public : « La famille fait » devient « Le coach fait », « Le club fait »… */
+export const kindLabel = (k: NodeKind, who?: Pick<AudienceInfo, "does" | "gets">) => (who && k === "famille" ? who.does : who && k === "droit" ? who.gets : kindOf(k).label);
 export const STATUSES: { id: ItemStatus; label: string }[] = [
   { id: "en-place", label: "En place" },
   { id: "en-cours", label: "En cours" },
@@ -31,6 +34,8 @@ export interface JourneyNode {
   detail: string | null;
   status: ItemStatus;
   where_ref: string | null;
+  /** La saison pour laquelle on veut améliorer ce point ; null = rien de prévu. */
+  improve_for?: string | null;
 }
 export interface JourneyTree extends JourneyNode {
   children: JourneyTree[];
@@ -65,6 +70,7 @@ export interface SeedNode {
   detail?: string;
   status?: ItemStatus;
   where?: string;
+  improveFor?: string;
   children?: SeedNode[];
 }
 
@@ -154,5 +160,6 @@ export const JOURNEY_SEED: SeedNode[] = [
       { kind: "droit", title: "Valkyria Lab : la routine maison du mois", status: "en-cours", where: "/admin/valkyria-lab" }
     ]
   },
-  { kind: "etape", title: "6. Fin de saison et suite", detail: "Garder la famille pour l'été et la saison suivante.", children: fromParcours(4) }
+  { kind: "etape", title: "6. Fin de saison et suite", detail: "Garder la famille pour l'été et la saison suivante.", children: fromParcours(4) },
+  PARENT_IDEAS
 ];

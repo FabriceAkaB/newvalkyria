@@ -6,11 +6,14 @@ import { CoachTopbar } from "@/components/coach-topbar";
 import { isMethodOpen, opensOn } from "@/lib/coach-access-core";
 
 import { CoachActiviteDetail } from "@/components/coach-activite-detail";
+import { CarePracticeCard } from "@/components/coach-care";
 import { CoachPickupCard } from "@/components/coach-pickup-card";
 import { getComponents } from "@/lib/coaching-method-repo";
 import { requireCoach } from "@/lib/coach-auth";
 import { cleanCategory, getActivityAttendance, getActivityEvaluations, getActivityRoster, getBriefing, getCoachActivityAccess, getPracticeReadItems } from "@/lib/coach-portal-repo";
 import { defaultStepFor } from "@/lib/coach-report";
+import { careForPractice } from "@/lib/player-care";
+import { getCareBoard } from "@/lib/player-care-repo";
 import { getCoach } from "@/lib/coaches-repo";
 import { getActivityChampions, getRules } from "@/lib/player-points-repo";
 import { getExercisesForPlanning } from "@/lib/exercises-repo";
@@ -80,7 +83,7 @@ export default async function CoachActiviteDetailPage({ params, searchParams }: 
     isMatch ? getMatchEvaluations(id) : Promise.resolve([])
   ]);
 
-  const [briefing, champions, pointsRules, components, videos, readItems, helped, pickups] = await Promise.all([
+  const [briefing, champions, pointsRules, components, videos, readItems, helped, pickups, care] = await Promise.all([
     getBriefing(entry.activity, roster).catch(() => []),
     getActivityChampions(id).catch(() => []),
     getRules(),
@@ -89,7 +92,9 @@ export default async function CoachActiviteDetailPage({ params, searchParams }: 
     getPracticeReadItems([id]).then((m) => m.get(id) ?? []).catch(() => []),
     getGirlsHelpedByCoach(coachId, activityDate).catch(() => []),
     // Colis de la boutique : seulement pour les éducateurs assignés (le responsable sur le terrain).
-    entry.assignment ? getPickupsForActivity(entry.activity).catch(() => []) : Promise.resolve([])
+    entry.assignment ? getPickupsForActivity(entry.activity).catch(() => []) : Promise.resolve([]),
+    // Coach de référence : seulement les pratiques de l'Académie.
+    entry.activity.organization || isMatch ? Promise.resolve(null) : getCareBoard(today).catch(() => null)
   ]);
 
   // Accès limité : la présence de l'éducateur sans son taux ni les champs de paiement.
@@ -142,7 +147,12 @@ export default async function CoachActiviteDetailPage({ params, searchParams }: 
       initialReadSeen={(assignment?.practice_read_items ?? []) as string[]}
       initialReadAt={assignment?.practice_read_at ?? null}
       helped={helped}
-      pickupCard={<CoachPickupCard key="colis" activityId={id} pickups={pickups} isToday={activityDate === today} />}
+      pickupCard={
+        <>
+          <CoachPickupCard key="colis" activityId={id} pickups={pickups} isToday={activityDate === today} />
+          {care ? <CarePracticeCard key="suivi" {...careForPractice(roster.filter((g) => !g.isTrial).map((g) => ({ registrationId: g.registrationId, name: `${g.firstName} ${g.lastName}`.trim() })), care.entries, coachId)} open={care.window.open} /> : null}
+        </>
+      }
       view={view}
     />
   );

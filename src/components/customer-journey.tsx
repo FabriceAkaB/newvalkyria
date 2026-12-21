@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { kindOf, NODE_KINDS, STATUSES, type JourneyTree, type NodeKind } from "@/lib/customer-journey-core";
+import { kindLabel, kindOf, NODE_KINDS, STATUSES, type JourneyTree, type NodeKind } from "@/lib/customer-journey-core";
+import { audienceOf, IMPROVE_SEASONS, type Audience } from "@/lib/experience-seeds";
 
 /** Le parcours client en arbre : chaque étape se déplie ; chaque élément se modifie, se déplace, s'ajoute. */
 
@@ -15,8 +16,8 @@ async function post(body: Record<string, unknown>) {
 
 const TONE: Record<string, string> = { "en-place": "var(--adm-good)", "en-cours": "var(--adm-warn)", prevu: "var(--adm-text-3)" };
 
-function NodeForm({ initial, onSave, onCancel }: { initial?: Partial<JourneyTree>; onSave: (n: Record<string, unknown>) => Promise<void>; onCancel: () => void }) {
-  const [f, setF] = useState({ kind: (initial?.kind ?? "famille") as NodeKind, title: initial?.title ?? "", detail: initial?.detail ?? "", status: initial?.status ?? "en-place", whereRef: initial?.where_ref ?? "" });
+function NodeForm({ initial, audience, onSave, onCancel }: { initial?: Partial<JourneyTree>; audience: Audience; onSave: (n: Record<string, unknown>) => Promise<void>; onCancel: () => void }) {
+  const [f, setF] = useState({ kind: (initial?.kind ?? "famille") as NodeKind, title: initial?.title ?? "", detail: initial?.detail ?? "", status: initial?.status ?? "en-place", whereRef: initial?.where_ref ?? "", improveFor: initial?.improve_for ?? "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   return (
@@ -25,7 +26,15 @@ function NodeForm({ initial, onSave, onCancel }: { initial?: Partial<JourneyTree
         <select className="admin-input" style={{ width: "auto" }} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as NodeKind })}>
           {NODE_KINDS.map((k) => (
             <option key={k.id} value={k.id}>
-              {k.icon} {k.label}
+              {k.icon} {kindLabel(k.id, audienceOf(audience))}
+            </option>
+          ))}
+        </select>
+        <select className="admin-input" aria-label="À améliorer pour" style={{ width: "auto" }} value={f.improveFor} onChange={(e) => setF({ ...f, improveFor: e.target.value })}>
+          <option value="">Rien à améliorer</option>
+          {[...new Set([...IMPROVE_SEASONS, ...(f.improveFor ? [f.improveFor] : [])])].map((s) => (
+            <option key={s} value={s}>
+              À améliorer : {s}
             </option>
           ))}
         </select>
@@ -49,7 +58,7 @@ function NodeForm({ initial, onSave, onCancel }: { initial?: Partial<JourneyTree
             setBusy(true);
             setErr(null);
             try {
-              await onSave({ kind: f.kind, title: f.title, detail: f.detail || null, status: f.status, whereRef: f.whereRef || null });
+              await onSave({ kind: f.kind, title: f.title, detail: f.detail || null, status: f.status, whereRef: f.whereRef || null, improveFor: f.improveFor || null });
             } catch (e) {
               setErr(e instanceof Error ? e.message : "Erreur");
             } finally {
@@ -68,7 +77,7 @@ function NodeForm({ initial, onSave, onCancel }: { initial?: Partial<JourneyTree
   );
 }
 
-function Node({ n, depth, editable }: { n: JourneyTree; depth: number; editable: boolean }) {
+function Node({ n, depth, editable, audience }: { n: JourneyTree; depth: number; editable: boolean; audience: Audience }) {
   const router = useRouter();
   const [mode, setMode] = useState<"view" | "edit" | "add">("view");
   const k = kindOf(n.kind);
@@ -82,6 +91,7 @@ function Node({ n, depth, editable }: { n: JourneyTree; depth: number; editable:
       <span aria-hidden>{k.icon}</span>
       <span style={{ fontWeight: n.kind === "etape" ? 700 : n.kind === "choix" ? 600 : 400, fontSize: n.kind === "etape" ? "1.02rem" : "0.9rem", color: "var(--adm-text)" }}>{n.title}</span>
       {n.kind !== "etape" && n.kind !== "choix" ? <span style={{ fontSize: "0.72rem", color: TONE[n.status] }}>● {STATUSES.find((s) => s.id === n.status)?.label}</span> : null}
+      {n.improve_for ? <span style={{ fontSize: "0.72rem", color: "var(--adm-accent)" }}>· à améliorer : {n.improve_for}</span> : null}
       {n.where_ref ? <span style={{ fontSize: "0.72rem", color: "var(--adm-text-3)" }}>· {n.where_ref}</span> : null}
     </span>
   );
@@ -113,12 +123,12 @@ function Node({ n, depth, editable }: { n: JourneyTree; depth: number; editable:
   const body = (
     <>
       {n.detail ? <p style={{ margin: "2px 0 4px 26px", fontSize: "0.82rem", color: "var(--adm-text-2)" }}>{n.detail}</p> : null}
-      {mode === "edit" ? <NodeForm initial={n} onSave={(node) => run({ action: "update", id: n.id, node })} onCancel={() => setMode("view")} /> : null}
-      {mode === "add" ? <NodeForm onSave={(node) => run({ action: "add", parentId: n.id, node })} onCancel={() => setMode("view")} /> : null}
+      {mode === "edit" ? <NodeForm audience={audience} initial={n} onSave={(node) => run({ action: "update", id: n.id, node })} onCancel={() => setMode("view")} /> : null}
+      {mode === "add" ? <NodeForm audience={audience} onSave={(node) => run({ action: "add", parentId: n.id, node })} onCancel={() => setMode("view")} /> : null}
       {n.children.length ? (
         <div style={{ marginLeft: 12, paddingLeft: 14, borderLeft: `2px solid ${n.kind === "choix" ? "rgba(240,200,120,0.5)" : "var(--adm-line)"}`, display: "grid", gap: 4 }}>
           {n.children.map((c) => (
-            <Node key={c.id} n={c} depth={depth + 1} editable={editable} />
+            <Node key={c.id} n={c} depth={depth + 1} editable={editable} audience={audience} />
           ))}
         </div>
       ) : null}
@@ -146,20 +156,21 @@ function Node({ n, depth, editable }: { n: JourneyTree; depth: number; editable:
   );
 }
 
-export function CustomerJourney({ tree, editable }: { tree: JourneyTree[]; editable: boolean }) {
+export function CustomerJourney({ tree, editable, audience = "parent" }: { tree: JourneyTree[]; editable: boolean; audience?: Audience }) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   return (
     <div style={{ display: "grid", gap: 10 }}>
       {tree.map((n) => (
-        <Node key={n.id} n={n} depth={0} editable={editable} />
+        <Node key={n.id} n={n} depth={0} editable={editable} audience={audience} />
       ))}
       {editable ? (
         adding ? (
           <NodeForm
+            audience={audience}
             initial={{ kind: "etape" }}
             onSave={async (node) => {
-              await post({ action: "add", parentId: null, node });
+              await post({ action: "add", parentId: null, audience, node });
               setAdding(false);
               router.refresh();
             }}

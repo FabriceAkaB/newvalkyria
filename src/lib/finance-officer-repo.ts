@@ -10,6 +10,7 @@ import {
   type TaxThreshold,
   type TournamentMoney
 } from "@/lib/finance-officer";
+import { getBonusBoard, type BonusBoard } from "@/lib/coach-bonus-repo";
 import { getDemandOverview } from "@/lib/return-intents-repo";
 import { readFollowup } from "@/lib/tournament-followup";
 import { listTournaments } from "@/lib/tournaments-repo";
@@ -42,6 +43,8 @@ export interface FinanceOfficer {
   promised: PromisedRow[] | null;
   /** Tournois : encaissé, attendu, à payer à l'organisateur et au coach ; null si la lecture a échoué. */
   tournaments: TournamentMoney[] | null;
+  /** Bonus de saison des coachs (JP, 20 déc. 2026) : gagné à ce jour, prévu, maximum ; null si la lecture a échoué. */
+  coachBonus: Pick<BonusBoard, "cost" | "payDate" | "endsOn" | "coaches" | "settings"> | null;
 }
 
 /** Revenu promis par projet, d'après les réponses des sondages des parents (`return-intents`). */
@@ -95,7 +98,7 @@ const FINANCE_REFS = ["azimut:%", "compta:%", "subventions:%", "projet:%", "fina
 export async function getFinanceOfficer(): Promise<FinanceOfficer> {
   const today = torontoToday();
   const db = getSupabaseAdminClient() as any;
-  const [dashboard, movements, board, summary, settings, { data: tasks }, promised, tournaments] = await Promise.all([
+  const [dashboard, movements, board, summary, settings, { data: tasks }, promised, tournaments, coachBonus] = await Promise.all([
     computeFinancialDashboard(),
     getUpcomingMovements(),
     getProjectBoard(),
@@ -109,7 +112,8 @@ export async function getFinanceOfficer(): Promise<FinanceOfficer> {
       .or([...FINANCE_REFS.map((r) => `ref.like.${r}`), "mandalart_code.like.P7.%"].join(","))
       .order("due", { ascending: true, nullsFirst: false }),
     getPromisedRevenue(),
-    getTournamentMoney()
+    getTournamentMoney(),
+    getBonusBoard(today).catch(() => null)
   ]);
   const in60 = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
   // Ce qui reste à payer pour les tournois (organisateur pas encore payé, coach) s'ajoute aux sorties à venir, à la date du tournoi.
@@ -117,10 +121,14 @@ export async function getFinanceOfficer(): Promise<FinanceOfficer> {
     ...(t.organizerCents !== null && !t.organizerPaid ? [{ date: t.firstDate ?? today, amountCents: t.organizerCents, description: `${t.name} : inscription de l'équipe à l'organisateur` }] : []),
     ...(t.coachCents !== null && (!t.firstDate || t.firstDate >= today) ? [{ date: t.firstDate ?? today, amountCents: t.coachCents, description: `${t.name} : salaire du coach (par la paie)` }] : [])
   ]);
+  // Le bonus des coachs sort à la paie qui suit la fin de la saison : la prévision au rythme actuel, sinon ce qui est déjà gagné.
+  const bonusCents = coachBonus ? (coachBonus.cost.projected ?? coachBonus.cost.earned) : null;
+  const bonusBills = coachBonus && bonusCents ? [{ date: coachBonus.payDate, amountCents: bonusCents, description: "Bonus de saison des coachs (prévision, par la paie)" }] : [];
   return {
     today,
     dashboard,
-    billsSoon: [...movements.outgoing, ...tournamentBills].filter((m) => m.date <= in60).sort((a, b) => a.date.localeCompare(b.date)),
+    coachBonus,
+    billsSoon: [...movements.outgoing, ...tournamentBills, ...bonusBills].filter((m) => m.date <= in60).sort((a, b) => a.date.localeCompare(b.date)),
     tax: {
       rate: settings.revenue_tax_rate,
       from: settings.revenue_tax_from,

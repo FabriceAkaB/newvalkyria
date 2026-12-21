@@ -39,6 +39,8 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Rappel aux éducateurs de noter les exercices, avis « rapport fini »",
     "Résumé du jour aux parents à 18 h et message de la semaine (si activé)",
     "Anniversaires des filles : à 7 h, un message pré-autorisé créé pour chaque nouvelle fille et refait avec ses données du jour ; le jour de sa fête, entre 8 h et 20 h, il part au parent (une fois par année)",
+    "Anniversaires des éducateurs : le mot de l'académie part le matin de leur fête ; gâteaux des filles : 7 jours avant la pratique où on la fête, la commande part au commerce ou une tâche avec la liste arrive, et le parent est prévenu (chaque envoi seulement s'il est coché dans Anniversaires)",
+    "Terrains : le lendemain de la fin d'un contrat, à 10 h, un merci part tout seul au gestionnaire (une seule fois, Christine en copie, avec la photo de groupe si JP en a déposé une) ; courriel du gestionnaire inconnu 14 jours avant la fin : une tâche",
     "Vidéos Veo rangées et copiées dans notre stockage",
     "Machine à contenu : publie les reels d'essai Instagram que JP a approuvés (jamais avant le 14 déc. 2026, seulement si la permission de publier est activée) et prépare une réponse pour chaque nouveau commentaire ou message (rien ne part sans un clic)",
     "Publicateur multi-réseaux : publie aussi sur Facebook (Reels), YouTube (Shorts) et TikTok (brouillon dans l'appli tant que l'app TikTok n'est pas vérifiée) les vidéos que JP a approuvées, seulement sur les réseaux qu'il a activés"
@@ -53,6 +55,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Points Valkyria : rappel 21 jours avant la fin de saison, cadeau par défaut après",
     "Accueil des familles : appel du 7e jour et sondage des 30 jours (tâches)",
     "Commande des maillots de la saison (tâche 45 jours avant)",
+    "Vœux des Fêtes et de la nouvelle année : une tâche pour les relire et les valider ; rien ne part sans le clic de JP",
     "Académies partenaires : une tâche à JP quand une part est à verser, ou quand une offre est sans réponse depuis 4 jours"
   ],
   "presences-educateurs": ["Rappel aux éducateurs d'entrer les présences de leurs pratiques"],

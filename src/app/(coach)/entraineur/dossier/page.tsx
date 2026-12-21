@@ -7,6 +7,7 @@ import { listObservations } from "@/lib/coach-observations-repo";
 import { trainingProgress } from "@/lib/coach-training";
 import { getTraining } from "@/lib/coach-training-repo";
 import { getCoach } from "@/lib/coaches-repo";
+import { getCoachPerks } from "@/lib/customer-journey-repo";
 import { getRuleOfTwoPledges } from "@/lib/rule-of-two-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { getCoachSatisfaction } from "@/lib/surveys-repo";
@@ -33,6 +34,8 @@ export default async function CoachDossierPage() {
     getCoachSatisfaction().catch(() => new Map()),
     db.from("coach_assignments").select("activity_id, status, activity:coach_activities(activity_date)").eq("coach_id", coachId)
   ]);
+  // L'expérience coach (JP, 20 déc. 2026) : ce qui est vraiment en place pour lui, tel qu'écrit dans Expériences client.
+  const perks = await getCoachPerks().catch(() => []);
   const pledge = (await getRuleOfTwoPledges([coachId]).catch(() => new Map())).get(coachId);
   const training = trainingProgress((await getTraining([coachId]).catch(() => new Map())).get(coachId) ?? []);
   const recentIds = ((assigns ?? []) as any[]).filter((a) => a.status !== "absent" && String(a.activity?.activity_date ?? "").slice(0, 10) >= since).map((a) => a.activity_id);
@@ -150,6 +153,20 @@ export default async function CoachDossierPage() {
             <p className="coach-sub" style={{ marginTop: 0 }}>Où veux-tu être dans un an comme éducateur ? JP s&apos;en sert pour ton plan de développement.</p>
             <CoachDossierGoals initial={row?.pro_goals ?? ""} />
           </div>
+
+          {perks.length ? (
+            <div className="coach-card" style={{ marginTop: 16 }}>
+              <p className="coach-card__label">Ce que l&apos;académie fait pour toi</p>
+              <ul className="coach-sub" style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6 }}>
+                {perks.map((p) => (
+                  <li key={p.title}>{p.title}</li>
+                ))}
+              </ul>
+              <p className="coach-muted" style={{ margin: "10px 0 0" }}>
+                Une idée pour que ce soit encore mieux ? <a href="/entraineur/idees">Dis-le-nous</a>.
+              </p>
+            </div>
+          ) : null}
 
           <div className="coach-card" style={{ marginTop: 16 }}>
             <p className="coach-card__label">Mon mot de passe</p>

@@ -157,3 +157,33 @@ export function TournamentMoneyCard({ rows, today }: { rows: TournamentMoney[] |
     </section>
   );
 }
+
+/** Bonus de saison des coachs (JP, 20 déc. 2026) : ce que le responsable financier doit prévoir, d'après le même compte que Ma paie. */
+export function CoachBonusMoneyCard({ bonus }: { bonus: { cost: { earned: number | null; projected: number | null; max: number | null }; payDate: string; coaches: { coachId: string; name: string; count: number }[]; settings: { tiers: { cents: number | null }[] } } | null }) {
+  const show = (c: number | null) => (c === null ? "—" : money(c));
+  return (
+    <section className="mda-card-flush" id="bonus-coachs">
+      <div className="mda-card-head">
+        <strong>Bonus de saison des coachs</strong>
+        <Link href="/admin/entraineurs/argent#bonus" className="mda-muted" style={{ fontSize: "0.8125rem" }}>
+          Argent des employés →
+        </Link>
+      </div>
+      <div style={{ padding: "0 20px 16px", display: "grid", gap: 8 }}>
+        {bonus ? (
+          <>
+            <p style={{ margin: 0, fontSize: "0.9rem" }}>
+              Déjà gagné : <strong>{show(bonus.cost.earned)}</strong> · prévu au rythme actuel : <strong>{show(bonus.cost.projected)}</strong> · maximum : <strong>{show(bonus.cost.max)}</strong>. À payer le {day(bonus.payDate)}.
+            </p>
+            <p className="mda-muted" style={{ margin: 0, fontSize: "0.8125rem" }}>
+              {bonus.coaches.map((c) => `${c.name} ${c.count} fois`).join(" · ")}
+              {bonus.settings.tiers.some((t) => t.cents === null) ? ". Des paliers n'ont pas encore de montant : les totaux restent inconnus." : ""}
+            </p>
+          </>
+        ) : (
+          <p className="mda-muted" style={{ margin: 0 }}>Lecture du bonus impossible pour l&apos;instant.</p>
+        )}
+      </div>
+    </section>
+  );
+}

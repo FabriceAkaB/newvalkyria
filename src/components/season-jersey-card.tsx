@@ -85,6 +85,9 @@ export function SeasonJerseyCard({ data, error }: { data: JerseyCardData | null;
                     {color ? null : <AlertTriangle size={16} aria-hidden="true" />}
                     {color ? `${jerseyName(x.kind)} ${color}` : "Couleur à choisir"}
                   </p>
+                  <p style={{ margin: 0, fontSize: "0.9rem", color: s.coachColors[x.kind] ? "var(--adm-text-2)" : "var(--adm-warn)" }}>
+                    Coachs : {s.coachColors[x.kind] || "couleur à choisir"}
+                  </p>
                   <p className="mda-muted" style={{ margin: 0, fontSize: "0.8rem" }}>Commander avant le {monthDayLabel(s.orderBy[x.kind])}</p>
                 </div>
               );
@@ -181,6 +184,7 @@ function JerseyForm({ settings, onDone }: { settings: JerseySettings; onDone: ()
   const router = useRouter();
   const [ete, setEte] = useState(settings.colors.ete);
   const [hiver, setHiver] = useState(settings.colors.hiver);
+  const [coachColors, setCoachColors] = useState(settings.coachColors);
   const [cost, setCost] = useState(settings.unitCostCents === null ? "" : String(settings.unitCostCents / 100).replace(".", ","));
   const [orderBy, setOrderBy] = useState(settings.orderBy);
   const [busy, setBusy] = useState(false);
@@ -199,7 +203,7 @@ function JerseyForm({ settings, onDone }: { settings: JerseySettings; onDone: ()
       const res = await fetch("/api/admin/inventaire", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "jersey-settings", colors: { ete: ete.trim(), hiver: hiver.trim() }, unitCostCents, orderBy })
+        body: JSON.stringify({ action: "jersey-settings", colors: { ete: ete.trim(), hiver: hiver.trim() }, coachColors: { ete: coachColors.ete.trim(), hiver: coachColors.hiver.trim() }, unitCostCents, orderBy })
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.error ?? "Erreur : réessayez dans un instant.");
@@ -222,6 +226,14 @@ function JerseyForm({ settings, onDone }: { settings: JerseySettings; onDone: ()
         <label style={{ display: "grid", gap: 6 }}>
           <span style={labelStyle}>Couleur du maillot d’hiver</span>
           <input className="admin-input" style={inputStyle} value={hiver} onChange={(e) => setHiver(e.target.value)} placeholder="Ex. noir" maxLength={40} autoComplete="off" />
+        </label>
+        <label style={{ display: "grid", gap: 6 }}>
+          <span style={labelStyle}>Couleur des coachs l’été</span>
+          <input className="admin-input" style={inputStyle} value={coachColors.ete} onChange={(e) => setCoachColors({ ...coachColors, ete: e.target.value })} maxLength={40} autoComplete="off" />
+        </label>
+        <label style={{ display: "grid", gap: 6 }}>
+          <span style={labelStyle}>Couleur des coachs l’hiver</span>
+          <input className="admin-input" style={inputStyle} value={coachColors.hiver} onChange={(e) => setCoachColors({ ...coachColors, hiver: e.target.value })} maxLength={40} autoComplete="off" />
         </label>
         <label style={{ display: "grid", gap: 6 }}>
           <span style={labelStyle}>Coût d’un maillot pour l’académie ($)</span>
