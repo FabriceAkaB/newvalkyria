@@ -2,6 +2,9 @@
 
 Midjourney dessine le **chandail vide**. Il déforme les logos, les lettres et les numéros : on les pose après, avec les vrais fichiers. Ne joins donc PAS les images 1 à 5.
 
+## Le plus simple pour commencer
+Glisse `7-ambiance-midjourney.png` (nos couleurs et notre motif, sans texte ni logo) dans **Style Reference**, ajoute une inspiration si tu veux, et colle la direction 2.
+
 ## Les réglages
 - Glisse 1 ou 2 inspirations dans la case **Style Reference** (référence de style), pas dans Image Prompt : on prend l'énergie, pas le chandail lui-même.
 - `--sw` = force de l'inspiration : 50 léger, 100 normal, 250 fort. Trop haut, il copie.
