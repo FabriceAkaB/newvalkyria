@@ -89,14 +89,12 @@ export interface DiscountLine {
   note: string;
 }
 
-/** Les 5 places vendues aux commanditaires (dossier Partenaires 2027, `sponsor_slots_2027`), dans l'ordre du dossier.
- *  Le prénom se place entre le haut du dos et le numéro ; rien d'autre ne va dans ces 5 zones. */
+/** Les places des commanditaires sur le chandail (JP, 21 déc. 2026 : la poitrine et les deux manches ; le dos est réservé
+ *  au prénom et au numéro). Mêmes clés que `sponsor_slots_2027`. */
 export const SPONSOR_PLACES = [
-  { slot: "titre", label: "1 · Poitrine, centre avant" },
-  { slot: "majeur", label: "2 · Haut du dos, sous le col" },
-  { slot: "manche-gauche", label: "3 · Manche gauche" },
-  { slot: "manche-droite", label: "4 · Manche droite" },
-  { slot: "signature", label: "5 · Bas du dos, sous le numéro" }
+  { slot: "titre", label: "Poitrine, centre avant" },
+  { slot: "manche-gauche", label: "Manche gauche" },
+  { slot: "manche-droite", label: "Manche droite" }
 ] as const;
 
 export type JerseyFont = "oswald" | "rune" | "inter" | "bloc";

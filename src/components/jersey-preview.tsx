@@ -19,7 +19,7 @@ function Word({ text, y, size, d }: { text: string; y: number; size: number; d: 
   );
 }
 
-/** Une des 5 places de commanditaire : son nom, sinon une zone vide numérotée comme dans le dossier. */
+/** Une place de commanditaire : son nom, sinon une zone vide numérotée. */
 function Place({ n, name, x, y, w, d }: { n: number; name?: string; x: number; y: number; w: number; d: JerseyDesign }) {
   const t = clean(name ?? "").trim();
   // Une manche est étroite : le nom s'écrit sur plusieurs lignes.
@@ -61,17 +61,15 @@ function Shirt({ d, back, label }: { d: JerseyDesign; back?: boolean; label: str
         <path d={back ? "M105 24 Q125 32 145 24" : "M105 24 Q125 46 145 24"} fill="none" stroke={d.accent} strokeWidth={5} />
         {back ? (
           <>
-            <Place n={2} name={d.sponsors[1]} x={125} y={49} w={62} d={d} />
-            <Word text={d.name} y={78} size={15} d={d} />
-            <Word text={d.number} y={150} size={62} d={d} />
-            <Place n={5} name={d.sponsors[4]} x={125} y={178} w={72} d={d} />
+            <Word text={d.name} y={70} size={17} d={d} />
+            <Word text={d.number} y={156} size={74} d={d} />
           </>
         ) : (
           <>
             <image href="/logo-carre.png" x={140} y={62} width={24} height={24} />
             <Place n={1} name={d.sponsors[0]} x={125} y={116} w={74} d={d} />
-            <Place n={3} name={d.sponsors[2]} x={60} y={72} w={26} d={d} />
-            <Place n={4} name={d.sponsors[3]} x={190} y={72} w={26} d={d} />
+            <Place n={2} name={d.sponsors[1]} x={60} y={72} w={26} d={d} />
+            <Place n={3} name={d.sponsors[2]} x={190} y={72} w={26} d={d} />
           </>
         )}
       </svg>

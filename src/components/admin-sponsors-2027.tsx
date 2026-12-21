@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { AdminTopbar } from "@/components/admin-topbar";
 import { formatMoney } from "@/lib/private-programs";
-import { SPONSORSHIP_GOAL_CENTS, TIER_BENEFITS } from "@/lib/sponsorship-2027";
+import { sponsorshipGoalCents, TIER_BENEFITS } from "@/lib/sponsorship-2027";
 import type { SponsorSlotRow } from "@/app/api/admin/sponsors-2027/route";
 import type { PartnershipOffer } from "@/lib/partnership-offers";
 
@@ -25,7 +25,8 @@ const OPTION_STATUS: Record<string, [string, string]> = {
 const STATUS_STYLE: Record<string, { label: string; color: string }> = {
   available: { label: "Disponible", color: "var(--adm-good)" },
   reserved: { label: "Réservé", color: "var(--adm-warn)" },
-  sold: { label: "Vendu", color: "var(--adm-accent)" }
+  sold: { label: "Vendu", color: "var(--adm-accent)" },
+  retired: { label: "Retirée de la vente", color: "var(--adm-text-3)" }
 };
 
 export function AdminSponsors2027({ initialSlots, role, initialOffers = [], origin = "" }: { initialSlots: SponsorSlotRow[]; role: "admin" | "gerante"; initialOffers?: PartnershipOffer[]; origin?: string }) {
@@ -93,7 +94,7 @@ export function AdminSponsors2027({ initialSlots, role, initialOffers = [], orig
         <div className="admin-section">
           <p className="admin-section-title" style={{ marginBottom: "0.3rem" }}>Sponsors 2027</p>
           <p style={{ fontSize: "0.78rem", color: "var(--adm-text-3)", marginBottom: "1rem" }}>
-            Programme de partenariat : 13 emplacements, chacun avec son lien de paiement Stripe à usage unique. Un paiement marque l&apos;emplacement « Vendu » automatiquement et crée le commanditaire dans « Commandites ».
+            Programme de partenariat : {slots.length - count("retired")} emplacements, chacun avec son lien de paiement Stripe à usage unique. Un paiement marque l&apos;emplacement « Vendu » automatiquement et crée le commanditaire dans « Commandites ».
           </p>
           {msg && <p style={{ fontSize: "0.78rem", color: "var(--adm-good)" }}>{msg}</p>}
 
@@ -101,7 +102,7 @@ export function AdminSponsors2027({ initialSlots, role, initialOffers = [], orig
             <div className="admin-stat-card admin-stat-card-accent"><p className="admin-stat-value">{formatMoney(soldCents)}</p><p className="admin-stat-label">Vendu ({count("sold")} emplacement{count("sold") > 1 ? "s" : ""})</p></div>
             <div className="admin-stat-card admin-stat-card-warn"><p className="admin-stat-value">{formatMoney(reservedCents)}</p><p className="admin-stat-label">Réservé ({count("reserved")})</p></div>
             <div className="admin-stat-card"><p className="admin-stat-value">{formatMoney(availableCents)}</p><p className="admin-stat-label">Encore disponible ({count("available")})</p></div>
-            <div className="admin-stat-card"><p className="admin-stat-value">{formatMoney(SPONSORSHIP_GOAL_CENTS)}</p><p className="admin-stat-label">Objectif 2027 ({slots.length} places)</p></div>
+            <div className="admin-stat-card"><p className="admin-stat-value">{formatMoney(sponsorshipGoalCents(slots))}</p><p className="admin-stat-label">Objectif 2027 ({slots.length - count("retired")} places)</p></div>
           </div>
 
           <div style={card}>
@@ -115,8 +116,8 @@ export function AdminSponsors2027({ initialSlots, role, initialOffers = [], orig
                     <tr key={tier}>
                       <td style={cell}><strong style={{ color: "var(--adm-text)" }}>{label}</strong></td>
                       <td style={cell}>{formatMoney(list[0].price_cents)}</td>
-                      <td style={cell}>{list.length}</td>
-                      <td style={cell}>{list.filter((s) => s.status !== "available").length}</td>
+                      <td style={cell}>{list.filter((s) => s.status !== "retired").length}</td>
+                      <td style={cell}>{list.filter((s) => s.status === "sold" || s.status === "reserved").length}</td>
                       <td style={cell}>{list.filter((s) => s.status === "available").length}</td>
                     </tr>
                   );
@@ -177,6 +178,9 @@ export function AdminSponsors2027({ initialSlots, role, initialOffers = [], orig
                               <button className="admin-btn-ghost" style={{ fontSize: "0.68rem" }} disabled={busy} onClick={() => setOpen(open === s.slot_key ? null : s.slot_key)}>{isAdmin ? "Marquer vendu / réservé" : "Réserver"}</button>{" "}
                               {isAdmin && (
                                 <button className="admin-btn-ghost" style={{ fontSize: "0.68rem" }} disabled={busy} onClick={() => { setPriceFor(priceFor === s.slot_key ? null : s.slot_key); setPrice(String(s.price_cents / 100)); }}>Ajuster le prix</button>
+                              )}{" "}
+                              {isAdmin && (
+                                <button className="admin-btn-ghost" style={{ fontSize: "0.68rem" }} disabled={busy} onClick={() => confirm("Retirer cette place de la vente ? Son lien et les propositions qui la visent sont désactivés.") && call({ action: "retire", slotKey: s.slot_key }, "Place retirée de la vente.")}>Retirer de la vente</button>
                               )}
                               {priceFor === s.slot_key && (
                                 <div style={{ marginTop: "0.5rem", display: "flex", gap: "0.4rem", alignItems: "center", flexWrap: "wrap" }}>
@@ -188,8 +192,8 @@ export function AdminSponsors2027({ initialSlots, role, initialOffers = [], orig
                           )}
                           {s.status !== "available" && (
                             <>
-                              <button className="admin-btn-ghost" style={{ fontSize: "0.68rem" }} disabled={busy} onClick={() => setOpen(open === s.slot_key ? null : s.slot_key)}>Modifier l&apos;entreprise</button>{" "}
-                              {isAdmin && <button className="admin-btn-ghost" style={{ fontSize: "0.68rem", color: "var(--adm-bad)" }} disabled={busy} onClick={() => confirm("Remettre cet emplacement disponible ? Le lien de paiement sera réactivé.") && call({ action: "release", slotKey: s.slot_key }, "Emplacement remis disponible.")}>Remettre disponible</button>}
+                              {s.status === "retired" ? null : <button className="admin-btn-ghost" style={{ fontSize: "0.68rem" }} disabled={busy} onClick={() => setOpen(open === s.slot_key ? null : s.slot_key)}>Modifier l&apos;entreprise</button>}{" "}
+                              {isAdmin && <button className="admin-btn-ghost" style={{ fontSize: "0.68rem", color: "var(--adm-bad)" }} disabled={busy} onClick={() => confirm("Remettre cet emplacement disponible ? Le lien de paiement sera réactivé.") && call({ action: "release", slotKey: s.slot_key }, "Emplacement remis disponible.")}>{s.status === "retired" ? "Remettre en vente" : "Remettre disponible"}</button>}
                             </>
                           )}
                           {open === s.slot_key && (

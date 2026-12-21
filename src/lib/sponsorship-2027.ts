@@ -61,15 +61,16 @@ export interface SponsorSlot {
   /** Tarif du document ; diffère de price_cents quand le prix a été négocié. */
   list_price_cents: number | null;
   sort_order: number;
-  status: "available" | "reserved" | "sold";
+  /** « retired » : place retirée de la vente par JP, ni payable ni comptée dans l'objectif. */
+  status: "available" | "reserved" | "sold" | "retired";
   sponsor_id: string | null;
   payment_link_id: string | null;
   payment_link_url: string | null;
   notes: string | null;
 }
 
-/** Objectif de la saison 2027 selon le document (1 + 1 + 1 + 2 + 8 emplacements). */
-export const SPONSORSHIP_GOAL_CENTS = 2_930_000;
+/** Objectif de la saison : le tarif du document pour chaque place encore au programme (retirées exclues). */
+export const sponsorshipGoalCents = (slots: Pick<SponsorSlot, "status" | "price_cents" | "list_price_cents">[]): number => slots.filter((s) => s.status !== "retired").reduce((n, s) => n + (s.list_price_cents ?? s.price_cents), 0);
 
 function money(cents: number): string {
   return `${(cents / 100).toLocaleString("fr-CA", { minimumFractionDigits: 0 })} $`;

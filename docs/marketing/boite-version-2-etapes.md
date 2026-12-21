@@ -11,20 +11,20 @@ Une seule conversation, une étape à la fois. Ne passer à la suivante que lors
 2. **L'affiche**, avec l'uniforme de l'étape 1.
 3. **La boîte et ses deux sections**, avec les images 1 et 2.
 4. **Le rendu final**, avec les images 1, 2 et 3.
-5. **Les commanditaires**, une place à la fois.
+5. **Les commanditaires**, avec leurs vrais logos.
 
 Pour corriger, une seule demande à la fois : « garde tout pareil, change seulement… ».
 
 ## Étape 1 : l'uniforme complet
-Joindre : la première image, l'écusson et l'image des 5 places (`chandail-5-places-new-valkyria.png`) et la charte des numéros.
+Joindre : la première image, l'écusson et l'image des commanditaires (`chandail-commanditaires-new-valkyria.png`) et la charte des numéros.
 
 > Garde exactement le style du chandail et du short de l'image jointe : noir, bordures lavande #B090C8, motif anguleux lavande. Présente l'uniforme complet à plat, en photo de catalogue, sans aucune personne : le chandail de face, le chandail de dos, le short, et des bas BLANCS avec une bande lavande en haut.
 >
 > DEVANT : l'écusson New Valkyria joint, petit, sur le cœur. Aucun numéro devant.
 >
-> DOS, de haut en bas : un espace vide sous le col, le prénom « LÉA » plus petit, le grand numéro « 10 » en blanc, puis un espace vide sous le numéro.
+> DOS : seulement le prénom « LÉA » en haut et le grand numéro « 10 » en blanc dessous. Rien d'autre.
 >
-> CINQ ZONES restent unies et vides pour des commanditaires : 1. le centre de la poitrine ; 2. le haut du dos, juste sous le col, au-dessus du prénom ; 3. et 4. le milieu de chaque manche ; 5. le bas du dos, sous le numéro. Aucun motif, couture, texte ou logo dans ces zones. Ne dessine ni cadre ni faux logo. Le motif lavande va seulement sur les côtés du corps, le col et le bas des manches.
+> TROIS ZONES restent unies et vides pour des commanditaires, toutes devant : le centre de la poitrine, et le milieu de chaque manche. Aucun motif, couture, texte ou logo dans ces zones. Ne dessine ni cadre ni faux logo. Le motif lavande va seulement sur les côtés du corps, le col et le bas des manches.
 >
 > Utilise les lettres et les chiffres du document joint sans les redessiner. Enlève tout autre logo, écusson de club ou pastille de ligue. Fond gris très foncé, lumière douce de studio.
 
@@ -54,19 +54,12 @@ Joindre : les trois images obtenues.
 > Fusionne ces images en une seule photo finale, réaliste, comme si la boîte venait d'être ouverte par la joueuse. Reprends exactement la boîte de l'image 3, l'affiche de l'image 2 et l'uniforme de l'image 1, sans rien redessiner. Vérifie que l'écusson, « LÉA », « 10 » et « BIENVENUE DANS L'ÉQUIPE » sont identiques aux images jointes et sans faute. Même lumière et mêmes ombres partout. N'ajoute aucun objet, texte ou logo.
 
 ## Étape 5 : les commanditaires
-Une place à la fois. Joindre : l'image de l'étape 1 et le logo du commanditaire. Refaire ensuite les étapes 3 et 4 avec la nouvelle image.
+Joindre : l'image de l'étape 1 et les trois vrais logos. Refaire ensuite les étapes 3 et 4 avec la nouvelle image.
 
-> Garde l'image exactement pareille. Ajoute seulement le logo joint, sans le redessiner ni le déformer, à cet endroit : [écrire la place]. Il reste centré dans sa zone, avec de l'espace autour. Ne change rien d'autre.
+> Garde l'image exactement pareille. Ajoute seulement les trois logos joints sur le devant du chandail, en blanc, sans les redessiner ni les déformer : GIARD CPA au centre de la poitrine, le plus large ; ANOBLE sur la manche à gauche de l'image ; CABANE À SUCRE D'AMOURS sur la manche à droite de l'image. L'écusson reste sur le cœur. Rien dans le dos. Ne change rien d'autre.
 
-| Place | À écrire | Vendue ? |
-|---|---|---|
-| 1 | au centre de la poitrine, sur le devant | libre |
-| 2 | en haut du dos, juste sous le col, au-dessus du prénom | libre |
-| 3 | sur la manche à gauche de l'image, vue de face | libre |
-| 4 | sur la manche à droite de l'image, vue de face | Cabane à sucre d'Amours |
-| 5 | en bas du dos, sous le numéro | vendue, nom à préciser |
-
-À confirmer avant d'imprimer : dans le dossier des partenaires, la « manche droite » est dessinée à droite de l'image. C'est le bras GAUCHE de la joueuse.
+Décidé par JP le 21 déc. 2026 : Giard CPA passe du bas du dos au centre, sans rien payer de plus ; ANOBLE a la manche gauche, sans frais ; le haut et le bas du dos ne sont plus à vendre.
+À confirmer avant d'imprimer : « manche gauche » veut dire à gauche de l'image, comme dans le dossier des partenaires. C'est le bras DROIT de la joueuse.
 
 ## Avec Midjourney
 Coller ce texte pour l'ambiance de la boîte, puis finir le logo et les lettres avec l'étape 4 dans ChatGPT.

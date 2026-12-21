@@ -24,27 +24,26 @@ function glyph(ch: string, size: number, color: string): string {
 const row = (text: string, size: number, color = BLANC) => `<div class="row">${[...text].map((c) => `<span>${glyph(c, size, color)}</span>`).join("")}</div>`;
 
 const BODY = "M150 28 L52 66 L8 176 L78 206 L100 160 L100 446 Q220 462 340 446 L340 160 L362 206 L432 176 L388 66 L290 28 Q220 62 150 28 Z";
-/** Une place de commanditaire, numérotée comme dans le dossier Partenaires 2027. */
-const place = (n: number, x: number, y: number, w: number, ink: string) => `<rect x="${x - w / 2}" y="${y - 15}" width="${w}" height="30" rx="6" fill="none" stroke="${ink}" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${x}" y="${y + 7}" text-anchor="middle" font-family="Oswald" font-weight="600" font-size="19" fill="${ink}">${n}</text>`;
+/** Une place de commanditaire (son logo la remplacera). */
+const place = (n: string, x: number, y: number, w: number, ink: string) => `<rect x="${x - w / 2}" y="${y - 15}" width="${w}" height="30" rx="6" fill="none" stroke="${ink}" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${x}" y="${y + 6}" text-anchor="middle" font-family="Oswald" font-weight="600" font-size="${n.length > 10 ? 13 : 17}" fill="${ink}">${n}</text>`;
 /** Devant : l'écusson sur le cœur, la poitrine et les manches libres pour les commanditaires. */
 const front = (o: { body: string; trim: string; ink: string; label: string }) => `<figure><svg viewBox="0 0 440 470" width="440" height="470">
     <path d="${BODY}" fill="${o.body}" stroke="#6d6a78" stroke-width="1.5" stroke-linejoin="round"/>
     <path d="M150 28 Q220 104 290 28 L281 22 Q220 84 159 22 Z" fill="${o.trim}"/>
     <path d="M8 176 L78 206 L83 195 L13 164 Z M432 176 L362 206 L357 195 L427 164 Z" fill="${o.trim}"/>
     <image href="${url("public/logo.png")}" x="258" y="98" width="48" height="58"/>
-    ${place(1, 220, 214, 176, o.ink)}${place(3, 66, 128, 54, o.ink)}${place(4, 374, 128, 54, o.ink)}
+    ${place("GIARD CPA", 220, 214, 176, o.ink)}${place("ANOBLE", 68, 128, 60, o.ink)}${place("AMOURS", 372, 128, 60, o.ink)}
   </svg><figcaption>${o.label}</figcaption></figure>`;
 
 /** Dos d'un chandail. Un nom long rétrécit pour rester entre les épaules. */
 function back(o: { body: string; trim: string; name: string; number: string; ink: string; label: string }): string {
-  const nameSize = Math.min(28, 190 / (runeWidth(o.name, { tracking: TRACK }) / 10));
+  const nameSize = Math.min(34, 200 / (runeWidth(o.name, { tracking: TRACK }) / 10));
   return `<figure><svg viewBox="0 0 440 470" width="440" height="470">
     <path d="M150 28 L52 66 L8 176 L78 206 L100 160 L100 446 Q220 462 340 446 L340 160 L362 206 L432 176 L388 66 L290 28 Q220 62 150 28 Z" fill="${o.body}" stroke="#6d6a78" stroke-width="1.5" stroke-linejoin="round"/>
     <path d="M150 28 Q220 62 290 28 L281 22 Q220 48 159 22 Z" fill="${o.trim}"/>
     <path d="M8 176 L78 206 L83 195 L13 164 Z M432 176 L362 206 L357 195 L427 164 Z" fill="${o.trim}"/>
-    ${rune(o.name, { x: 220, y: 126 - nameSize / 2, size: nameSize, color: o.ink, tracking: TRACK, anchor: "middle" })}
-    ${rune(o.number, { x: 220, y: 176, size: 116, color: o.ink, tracking: 2.6, anchor: "middle" })}
-    ${place(2, 220, 78, 124, o.ink)}${place(5, 220, 346, 176, o.ink)}
+    ${rune(o.name, { x: 220, y: 104 - nameSize / 2, size: nameSize, color: o.ink, tracking: TRACK, anchor: "middle" })}
+    ${rune(o.number, { x: 220, y: 160, size: 124, color: o.ink, tracking: 2.6, anchor: "middle" })}
   </svg><figcaption>${o.label}</figcaption></figure>`;
 }
 
@@ -69,8 +68,8 @@ ${sheet("Les lettres du chandail", `${row("ABCDEFGHI", 92)}${row("JKLMNOPQR", 92
 ${sheet("Les chiffres", `${row("01234", 190)}${row("56789", 190)}`)}
 ${sheet("Sur le chandail", `<div class="backs">${back({ ...summer, name: "LÉA", number: "10", ink: NUIT, label: "Été : blanc, lettres nuit" })}${back({ ...winter, name: "JADE", number: "7", ink: BLANC, label: "Hiver : noir, lettres blanches" })}${back({ ...winter, name: "MARIE-ÈVE", number: "23", ink: LAVANDE, label: "Hiver : noir, lettres lavande" })}</div>
 <p style="text-align:center;color:#C3C2C8;margin-top:26px">Prénoms inventés. Un prénom long devient plus petit, il ne se tasse jamais.</p>`)}
-${sheet("Les 5 places des commanditaires", `<div class="places"><div class="backs">${front({ ...summer, ink: NUIT, label: "Devant" })}${back({ ...summer, name: "LÉA", number: "10", ink: NUIT, label: "Dos" })}</div>
-<div><h3>À laisser libre sur chaque chandail</h3><ul><li><b>1.</b> Poitrine, centre avant</li><li><b>2.</b> Haut du dos, juste sous le col</li><li><b>3 et 4.</b> Les deux manches</li><li><b>5.</b> Bas du dos, sous le numéro</li></ul><h3 style="margin-top:34px">Le reste</h3><ul><li>L'écusson est seul sur le cœur. Aucun numéro devant.</li><li>Le prénom va entre la place 2 et le numéro.</li><li>Aucun motif ni couture dans les 5 places.</li><li>Un logo n'est jamais déformé ni collé au bord.</li></ul></div></div>`)}
+${sheet("Les commanditaires", `<div class="places"><div class="backs">${front({ ...winter, ink: BLANC, label: "Devant" })}${back({ ...winter, name: "LÉA", number: "10", ink: BLANC, label: "Dos : aucun commanditaire" })}</div>
+<div><h3>Trois places, devant</h3><ul><li><b>Poitrine :</b> Giard CPA</li><li><b>Manche à gauche de l'image :</b> ANOBLE</li><li><b>Manche à droite de l'image :</b> Cabane à sucre d'Amours</li></ul><h3 style="margin-top:34px">Le reste</h3><ul><li>L'écusson est seul sur le cœur. Aucun numéro devant.</li><li>Le dos : seulement le prénom et le numéro.</li><li>Aucun motif ni couture sous un logo.</li><li>Mettre le vrai logo de chacun, jamais déformé.</li></ul></div></div>`)}
 ${sheet("Pour l'imprimeur", `<div class="band"><svg width="1372" height="118" style="display:block;overflow:visible">${rune("NEW VALKYRIA", { x: 686, y: 14, size: 90, color: NUIT, tracking: TRACK, anchor: "middle" })}</svg></div><div class="two"><div><h3>La forme</h3><ul>
 <li>Seulement des traits droits, comme des runes gravées. Aucune courbe.</li><li>Le O et le zéro sont en losange étiré.</li><li>Le trait a la même épaisseur partout : 15 % de la hauteur de la lettre.</li><li>Les bouts sont coupés à plat, en haut et en bas.</li></ul></div>
 <div><h3>L'impression</h3><ul><li>Toujours en majuscules, avec les accents.</li><li>Les lettres ne se touchent jamais.</li><li>Une seule couleur par chandail, sans contour ni ombre.</li><li>Prendre les tracés de ce PDF : ils s'agrandissent sans perdre en netteté.</li><li>Faire un essai sur un vrai tissu avant la commande.</li></ul></div></div>`)}

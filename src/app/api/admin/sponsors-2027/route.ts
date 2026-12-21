@@ -87,6 +87,14 @@ export async function POST(request: Request) {
         await closeOtherOffersForSlot(slot.slot_key, null);
         break;
       }
+      case "retire": {
+        // Retirée de la vente (JP) : plus payable nulle part. Une place vendue se libère d'abord.
+        if (role !== "admin") return jsonError("Cette action est réservée à l'administrateur.", 403);
+        if (slot.status !== "available") return jsonError("Cette place a un commanditaire : libérez-la d'abord.", 409);
+        await db().from("sponsor_slots_2027").update({ status: "retired", updated_at: new Date().toISOString() }).eq("slot_key", slot.slot_key);
+        await closeOtherOffersForSlot(slot.slot_key, null);
+        break;
+      }
       case "release": {
         await db().from("sponsor_slots_2027").update({ status: "available", sponsor_id: null, updated_at: new Date().toISOString() }).eq("slot_key", slot.slot_key);
         await setLinkActive(slot.payment_link_id, true);
