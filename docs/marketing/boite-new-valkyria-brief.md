@@ -2,6 +2,8 @@
 
 JP, 21 déc. 2026. L'effet voulu : le luxe d'une boîte de bijoux, l'énergie d'un vestiaire. Elle ouvre, elle voit son nom.
 
+**Mise à jour, 21 déc. 2026 :** JP veut maintenant deux étages. Voir `boite-4-modeles-midjourney.md`.
+
 ## La boîte
 - **Format :** boîte cadeau rigide à couvercle à charnière, fermeture aimantée, environ 14 × 10 × 4 po.
 - **Dehors :** nuit mat (#09070E). Écusson au centre du couvercle, en relief verni lavande (#B090C8). Une fine ligne lavande fait le tour. Rien d'autre.
