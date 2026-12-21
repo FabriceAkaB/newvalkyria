@@ -1,0 +1,49 @@
+// Chandail 2027, retouches « wow » : cavalière en fines lignes lavande dans le dos, logos tout blancs, phrase du col.
+import { createRequire } from "node:module"; const R="/Users/jean-paulaka/Downloads/code/newvalkyria/"; const sharp=createRequire(R)("sharp"); const {rune}=await import(R+"src/lib/valkyria-rune.ts"); const M=R+"docs/marketing/";
+const h=(x,y,s)=>{let n=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(s,1274126177)|0;n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296};
+const no=(x,y,s)=>{const a=Math.floor(x),b=Math.floor(y);let u=x-a,v=y-b;u=u*u*(3-2*u);v=v*v*(3-2*v);return(h(a,b,s)*(1-u)+h(a+1,b,s)*u)*(1-v)+(h(a,b+1,s)*(1-u)+h(a+1,b+1,s)*u)*v};
+const fb=(x,y,s,o)=>{let t=0,a=.5,n=0;for(let i=0;i<o;i++){t+=a*no(x,y,s+i);n+=a;a*=.53;const X=x*1.62-y*1.18;y=x*1.18+y*1.62;x=X}return t/n};
+const sm=(a,b,t)=>{t=Math.max(0,Math.min(1,(t-a)/(b-a)));return t*t*(3-2*t)};
+const {data:o,info:{width:W,height:H}}=await sharp("fin/ambiance-noire-sans-logo.jpg").removeAlpha().raw().toBuffer({resolveWithObject:true});
+const zone=await sharp(Buffer.from(`<svg width="${W}" height="${H}"><path d="M1150 560 L1210 500 L1640 500 L1712 560 L1716 960 L1750 1300 L1100 1300 L1130 960 Z" fill="#fff"/></svg>`)).blur(16).extractChannel(3).raw().toBuffer();
+const S=[[0,[5,11,4]],[.42,[7,11,7]],[.72,[20,17,27]],[1,[39,32,56]]];
+for(let Y=480;Y<1325;Y++)for(let X=1080;X<1770;X++){const i=Y*W+X,l=(o[i*3]+o[i*3+1]+o[i*3+2])/3,a=zone[i]/255*(1-sm(48,74,l));if(a<=0)continue;const x=X/2+400,y=Y/2;const wx=fb(x*.012+3,y*.012,71,3)*34,wy=fb(x*.012,y*.012+7,83,3)*34;let v=Math.max(0,Math.min(1,(fb((x+wx)*.0125+4,(y+wy)*.0165+2,64,3)*.8+fb((x+wx)*.045,(y+wy)*.05,77,4)*.32-.565)/.2));v=v*v*(3-2*v)*.95;let q=1;while(v>S[q][0])q++;const z=(v-S[q-1][0])/(S[q][0]-S[q-1][0]),g=(h(X>>1,Y>>1,3)-.5)*2.4;for(let c=0;c<3;c++)o[i*3+c]=Math.max(0,o[i*3+c]*(1-a)+(S[q-1][1][c]+(S[q][1][c]-S[q-1][1][c])*z+g)*a)}
+const raw={raw:{width:W,height:H,channels:3}};
+const teinte=async(f,height,[r,g,b],op,gain)=>{const {data,info}=await sharp(f).resize({height,kernel:"lanczos3"}).ensureAlpha().raw().toBuffer({resolveWithObject:true});for(let i=0;i<data.length;i+=4){data[i]=r;data[i+1]=g;data[i+2]=b;data[i+3]=Math.min(255,data[i+3]*gain)*op}return{png:await sharp(data,{raw:{width:info.width,height:info.height,channels:4}}).png().toBuffer(),w:info.width,h:info.height}};
+const logo=async(f,w,rot)=>sharp(await sharp(f).resize({width:w*2}).png().toBuffer()).rotate(rot,{background:{r:0,g:0,b:0,alpha:0}}).png().toBuffer({resolveWithObject:true}),at=(b,x,y)=>({input:b.data,left:Math.round(x*2-b.info.width/2),top:Math.round(y*2-b.info.height/2)});
+// Cabane à sucre : le rond gris disparaît, le dessin devient blanc, un filet garde la forme ronde.
+const c=await sharp(M+"commanditaires/cabane-damours.png").ensureAlpha().raw().toBuffer({resolveWithObject:true});const n=c.info.width;for(let i=0;i<n*c.info.height;i++){const d=c.data,k=i*4,l=(d[k]+d[k+1]+d[k+2])/3,x=i%n,y=Math.floor(i/n);const r=Math.hypot(x-n/2,y-c.info.height/2)/(n/2);d[k+3]=d[k+3]*sm(95,190,l)*(r<.93?1:0);d[k]=d[k+1]=d[k+2]=255}
+const cab=await sharp(c.data,{raw:c.info}).composite([{input:Buffer.from(`<svg width="${n}" height="${n}"><circle cx="${n/2}" cy="${n/2}" r="${n/2-4}" fill="none" stroke="#fff" stroke-width="5"/></svg>`)}]).png().toBuffer();
+const logos=[at(await logo(M+"commanditaires/giard-cpa-blanc.png",176,0),270,506),at(await logo(M+"commanditaires/anoble-blanc.png",50,34),84,428),at(await logo(cab,50,-36),462,426),at(await logo(M+"ecusson-new-valkyria.png",47,2),352,424)];
+const col={input:Buffer.from(`<svg width="${W}" height="${H}">${rune("CELLE",{x:545,y:637,size:12.5,color:"#c3a9dc",tracking:5,anchor:"middle"})}${rune("QUI CHOISIT",{x:545,y:662,size:12.5,color:"#c3a9dc",tracking:5,anchor:"middle"})}</svg>`)};
+const net=await sharp(o,raw).png().toBuffer();
+// Masque : les lignes ne passent jamais par-dessus le nom et le numéro.
+const derriere=async(p,left,top)=>{const {data,info}=await sharp(p.png).raw().toBuffer({resolveWithObject:true});for(let y=0;y<info.height;y++)for(let x=0;x<info.width;x++){const j=((y+top)*W+x+left)*3,l=(o[j]+o[j+1]+o[j+2])/3;data[(y*info.width+x)*4+3]*=1-sm(50,80,l)}return{input:await sharp(data,{raw:{width:info.width,height:info.height,channels:4}}).png().toBuffer(),left,top}};
+const L=[195,169,220];
+
+// Orage : la cavalière à contre-jour remplit le devant, l'éclair passe derrière elle ; le dos prolonge la tempête.
+const Z=async(d,b)=>sharp(Buffer.from(`<svg width="${W}" height="${H}"><g transform="scale(2)"><path d="${d}" fill="#fff"/></g></svg>`)).blur(b).extractChannel(3).raw().toBuffer();
+const F=await Z("M126 330 L200 290 L222 330 L272 396 L330 330 L350 290 L430 326 L427 440 L427 506 L420 580 L405 655 L419 668 L432 805 L350 812 L190 812 L112 805 L128 668 L144 659 L131 580 L118 506 L122 440 Z",1.2);
+const B=await Z("M572 214 L624 176 L648 198 L712 228 L782 198 L804 176 L858 214 L872 386 L866 500 L892 667 L870 671 L712 676 L545 672 L524 667 L552 500 L549 386 Z",1.2);
+const sleeves=await Z("M30 441 L36 430 L125 325 L126 440 L118 506 L110 498 Z M430 324 L515 430 L520 438 L436 498 L427 506 L427 440 Z M466 324 L478 306 L553 206 L572 214 L549 394 L546 386 Z M858 214 L950 310 L959 324 L874 386 L868 394 Z",1.2);
+const base=await sharp(R+"docs/marketing/chandail-2027/9-base-propre.png").removeAlpha().greyscale().resize({width:W}).blur(1).toColourspace("b-w").raw().toBuffer({resolveWithObject:true});
+const T=[[0,[4,7,6]],[.18,[10,9,15]],[.4,[31,23,50]],[.65,[74,54,114]],[.85,[122,95,170]],[1,[196,170,226]]];
+// Éclair : ligne brisée récursive, branches plus fines.
+const bolt=(x1,y1,x2,y2,seed,w0)=>{let k=0;const rnd=()=>h(k++,seed,5)-.5;let out="";const walk=(a,b,c,d,w,dep)=>{let pts=[[a,b],[c,d]];let amp=Math.hypot(c-a,d-b)*.16;for(let n=0;n<6;n++){const q=[pts[0]];for(let j=1;j<pts.length;j++){const[p1,p2]=[pts[j-1],pts[j]];const dx=p2[0]-p1[0],dy=p2[1]-p1[1],l=Math.hypot(dx,dy)||1,o2=rnd()*2*amp;q.push([(p1[0]+p2[0])/2-dy/l*o2,(p1[1]+p2[1])/2+dx/l*o2],p2)}pts=q;amp*=.52}out+=`<polyline points="${pts.map(p=>p.map(v=>v.toFixed(1)).join()).join(" ")}" fill="none" stroke="#fff" stroke-width="${w}" stroke-linejoin="round"/>`;if(dep>0)for(let b2=0;b2<3;b2++){const j=Math.floor(pts.length*(.2+.25*b2+.1*rnd()));const p=pts[j];const ang=Math.atan2(d-b,c-a)+(rnd()>0?1:-1)*(.45+.3*Math.abs(rnd()));const L2=Math.hypot(c-a,d-b)*(.2+.2*Math.abs(rnd()));walk(p[0],p[1],p[0]+Math.cos(ang)*L2,p[1]+Math.sin(ang)*L2,w*.5,dep-1)}};walk(x1,y1,x2,y2,w0,2);return out};
+const ray=async(g,b)=>sharp(Buffer.from(`<svg width="${W}" height="${H}">${g}</svg>`)).blur(b).extractChannel(3).raw().toBuffer();
+const lx=552-304+375/1700*608,ly=1010+625/2083*745;const eclF=bolt(lx,ly,300,1585,Number(process.argv[2]||21),2.6),eclB=bolt(1430,925,1530,1338,Number(process.argv[3]||57),2.4);const all=eclF+eclB;const e0=await ray(all,.5),e1=await ray(all,9),e2=await ray(all,40);
+const peint=async(ht,cx,top)=>{const g=await sharp("../art/arbo.jpg").resize({height:ht,kernel:"lanczos3"}).greyscale().normalise().blur(.8).toColourspace("b-w").raw().toBuffer({resolveWithObject:true});return{d:g.data,w:g.info.width,left:Math.round(cx-g.info.width*.5),top,ht}};
+const p=await peint(745,552,1010);
+const el=(px,py,a,b,rx,ry,r=0)=>{const c=Math.cos(r),n=Math.sin(r),u=px-a,v=py-b;return 1-sm(.7,1.15,Math.hypot((u*c+v*n)/rx,(-u*n+v*c)/ry))};
+for(const [nom,ecl] of [["orage",1],["contre-jour",0]]){const q=Buffer.from(o);
+for(let Y=340;Y<1640;Y++)for(let X=20;X<1940;X++){const i=Y*W+X;const zf=F[i]/255,zb=B[i]/255,zs=sleeves[i]/255;const m0=Math.max(zf,zb,zs);if(m0<=0)continue;const l=(q[i*3]+q[i*3+1]+q[i*3+2])/3,m=m0*(1-sm(58,92,l));if(m<=0)continue;
+const nu=fb(X*.0062+3,Y*.0088,133,5),fi=fb(X*.021,Y*.027,151,4);let t;
+if(zf>=zb&&zf>=zs){const x=X-p.left,y=Y-p.top;const px=x/p.w*1700,py=y/p.ht*2083;const inn=x>=0&&x<p.w&&y>=0&&y<p.ht;const ed=inn?sm(0,.14,Math.min(x/p.w,1-x/p.w))*sm(0,.12,y/p.ht)*sm(0,.1,1-y/p.ht):0;
+const nuage=.62*sm(.42,.72,nu*.8+fi*.25)*(.35+.65*sm(.35,.6,fi+.1));let tp=0;if(inn){const v=p.d[y*p.w+x]/255;const et=1-Math.max(.5*el(px,py,850,490,125,150),.15*el(px,py,1110,770,150,205),.45*el(px,py,1105,1200,105,240,-.5));const halo=Math.exp(-(((X-565)/285)**2+((Y-1235)/265)**2));tp=Math.pow(v,1.3)*et*(.2+.72*halo)*(.62+.6*sm(.34,.62,nu));if(ecl)tp+=0}
+t=nuage*.72*(1-ed)+tp*ed;const calm=Math.max(Math.exp(-(((X-540)/215)**4+((Y-1010)/68)**4)),.9*Math.exp(-(((X-704)/85)**4+((Y-845)/95)**4)));t*=1-.72*calm;
+if(ecl){const ci=inn?1-ed*(1-sm(.1,.34,p.d[y*p.w+x]/255)):1;t+=ci*(e0[i]/255*1.0+e1[i]/255*.8+e2[i]/255*1.5)}
+t*=1-.3*sm(1560,1640,Y)}
+else{t=.45*sm(.42,.72,nu*.8+fi*.25);t*=.35+.65*sm(.35,.6,fi+.1);if(zb>zs){const cal=Math.exp(-(((X-1424)/250)**4+((Y-690)/290)**4));t*=1-.45*cal;if(ecl)t+=(e0[i]/255*1.0+e1[i]/255*.8+e2[i]/255*1.5)}}
+t=Math.max(0,Math.min(1,t));let n=1;while(t>T[n][0])n++;const z=(t-T[n-1][0])/(T[n][0]-T[n-1][0]);const cl=Math.min(60,base.data[Math.min(i,base.data.length-1)]),sh=.8+cl/110,r=(h(X>>1,Y>>1,3)-.5)*2.5;for(let c=0;c<3;c++)q[i*3+c]=Math.max(0,Math.min(255,q[i*3+c]*(1-m)+((T[n-1][1][c]+(T[n][1][c]-T[n-1][1][c])*z)*sh+cl*.05+r)*m))}
+await sharp(q,raw).composite([col,...logos]).jpeg({quality:95}).toFile(`fin/${nom}.jpg`)}
+await sharp("fin/orage.jpg").extract({left:180,top:600,width:760,height:1040}).resize({height:1200}).toFile("ee.png");const a=[];for(const k of ["orage","contre-jour"])a.push(await sharp(`fin/${k}.jpg`).extract({left:0,top:240,width:1984,height:1860}).resize({width:1000}).toBuffer());const hh=(await sharp(a[0]).metadata()).height;await sharp({create:{width:2012,height:hh,channels:3,background:"#000"}}).composite(a.map((input,i)=>({input,left:i*1012,top:0}))).png().toFile("dd.png");
