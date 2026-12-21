@@ -218,6 +218,15 @@ export async function sendDueEmails(now = new Date()): Promise<{ sent: number; f
         continue;
       }
     }
+    // Rappel d'une offre personnelle (« offre-rappel:<jeton> », JP 21 déc. 2026) : annulé si elle est payée ou expirée.
+    if (String(e.ref ?? "").startsWith("offre-rappel:")) {
+      const { data: offer } = await db().from("special_offers").select("paid_at, expires_at").eq("token", String(e.ref).slice("offre-rappel:".length)).maybeSingle();
+      const o = offer as { paid_at: string | null; expires_at: string } | null;
+      if (!o || o.paid_at || Date.parse(o.expires_at) <= now.getTime()) {
+        await db().from("scheduled_emails").update({ status: "annule" }).eq("id", e.id).eq("status", "en_attente");
+        continue;
+      }
+    }
     // Réservé avant l'envoi : un deuxième passage en même temps ne l'enverra pas deux fois.
     const { data: claimed } = await db().from("scheduled_emails").update({ status: "envoye", sent_at: new Date().toISOString() }).eq("id", e.id).eq("status", "en_attente").select("id");
     if (!claimed?.length) continue;
