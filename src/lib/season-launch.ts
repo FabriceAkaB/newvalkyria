@@ -89,6 +89,16 @@ export interface DiscountLine {
   note: string;
 }
 
+/** Les 5 places vendues aux commanditaires (dossier Partenaires 2027, `sponsor_slots_2027`), dans l'ordre du dossier.
+ *  Le prénom se place entre le haut du dos et le numéro ; rien d'autre ne va dans ces 5 zones. */
+export const SPONSOR_PLACES = [
+  { slot: "titre", label: "1 · Poitrine, centre avant" },
+  { slot: "majeur", label: "2 · Haut du dos, sous le col" },
+  { slot: "manche-gauche", label: "3 · Manche gauche" },
+  { slot: "manche-droite", label: "4 · Manche droite" },
+  { slot: "signature", label: "5 · Bas du dos, sous le numéro" }
+] as const;
+
 export type JerseyFont = "oswald" | "rune" | "inter" | "bloc";
 export interface JerseyDesign {
   body: string;
@@ -200,7 +210,7 @@ export function defaultLaunch(season: string): LaunchData {
       p("extra-chandail", "Deuxième chandail (l'autre couleur)", "vente")
     ],
     sizes: ["Jeune P", "Jeune M", "Jeune G", "Jeune TG", "Adulte P", "Adulte M"].map((size) => ({ size, qty: 0 })),
-    jersey: { body: summer ? "#FFFFFF" : "#09070E", accent: "#5B2A86", ink: summer ? "#09070E" : "#FFFFFF", shorts: summer ? "#5B2A86" : "#09070E", socks: summer ? "#FFFFFF" : "#5B2A86", font: "oswald", name: "VALKYRIA", number: "10", sponsors: ["", "", ""], pattern: "cotes" },
+    jersey: { body: summer ? "#FFFFFF" : "#09070E", accent: "#5B2A86", ink: summer ? "#09070E" : "#FFFFFF", shorts: summer ? "#5B2A86" : "#09070E", socks: summer ? "#FFFFFF" : "#5B2A86", font: "oswald", name: "VALKYRIA", number: "10", sponsors: SPONSOR_PLACES.map(() => ""), pattern: "cotes" },
     workshop: { minutes: 6, people: 4, hourlyCents: 0 },
     delivery: { mode: "maison", perBoxCents: null, estimate: false },
     experience: [

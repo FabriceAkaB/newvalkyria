@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { JerseyPreview } from "@/components/jersey-preview";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
-import { chargeForSeason, DELIVERY_MODES, launchMoney, MEDIA_DAY_MODES, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
+import { chargeForSeason, DELIVERY_MODES, launchMoney, MEDIA_DAY_MODES, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
 import type { LaunchView } from "@/lib/season-launch-repo";
 
 /** Lancement de la prochaine saison : on construit section par section, chaque chiffre se recalcule tout de suite et
@@ -358,8 +358,8 @@ export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: str
           <Pick label="Police du nom et du numéro" value={d.jersey.font} options={[{ key: "oswald", label: "Oswald (celle du site)" }, { key: "rune", label: "Valkyria Rune" }, { key: "inter", label: "Inter, simple" }, { key: "bloc", label: "Bloc, très gras" }]} onChange={(font) => jersey({ font })} />
           <Text label="Nom (essai)" max={16} value={d.jersey.name} onChange={(name) => jersey({ name })} />
           <Text label="Numéro (essai)" max={2} value={d.jersey.number} onChange={(number) => jersey({ number: number.replace(/\D/g, "") })} />
-          {["Commanditaire devant", "Commanditaire dessous", "Commanditaire au dos"].map((label, i) => (
-            <Text key={label} label={label} max={30} value={d.jersey.sponsors[i] ?? ""} onChange={(v) => jersey({ sponsors: [0, 1, 2].map((k) => (k === i ? v : (d.jersey.sponsors[k] ?? ""))) })} />
+          {SPONSOR_PLACES.map(({ slot, label }, i) => (
+            <Text key={slot} label={label} max={30} value={d.jersey.sponsors[i] ?? ""} onChange={(v) => jersey({ sponsors: SPONSOR_PLACES.map((_, k) => (k === i ? v : (d.jersey.sponsors[k] ?? ""))) })} />
           ))}
         </div>
         <h3 className="sl-h3">Combien de chaque taille</h3>

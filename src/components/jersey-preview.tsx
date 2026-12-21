@@ -19,9 +19,26 @@ function Word({ text, y, size, d }: { text: string; y: number; size: number; d: 
   );
 }
 
+/** Une des 5 places de commanditaire : son nom, sinon une zone vide numérotée comme dans le dossier. */
+function Place({ n, name, x, y, w, d }: { n: number; name?: string; x: number; y: number; w: number; d: JerseyDesign }) {
+  const t = clean(name ?? "").trim();
+  // Une manche est étroite : le nom s'écrit sur plusieurs lignes.
+  const lines = !t ? [String(n)] : w < 40 ? t.split(/\s+/).reduce<string[]>((l, word) => (l.length && (l[l.length - 1] + word).length < 9 ? [...l.slice(0, -1), `${l[l.length - 1]} ${word}`] : [...l, word]), []) : [t];
+  const size = t ? Math.min(10, ...lines.map((l) => (w * 1.5) / l.length)) : 9;
+  return (
+    <g>
+      {t ? null : <rect x={x - w / 2} y={y - 7} width={w} height={14} rx={3} fill="none" stroke={d.ink} strokeOpacity={0.55} strokeDasharray="3 2" strokeWidth={1} />}
+      <text textAnchor="middle" fontSize={size} fontWeight={700} fill={d.ink} fontFamily="Inter, Arial, sans-serif">
+        {lines.map((l, i) => (
+          <tspan key={i} x={x} y={y + size * 0.36 + (i - (lines.length - 1) / 2) * size * 1.1}>{l}</tspan>
+        ))}
+      </text>
+    </g>
+  );
+}
+
 function Shirt({ d, back, label }: { d: JerseyDesign; back?: boolean; label: string }) {
   const id = back ? "dos" : "face";
-  const sponsors = d.sponsors.map(clean).filter(Boolean);
   return (
     <figure style={{ margin: 0, textAlign: "center", flex: "1 1 200px", minWidth: 0 }}>
       <svg viewBox="20 10 210 236" role="img" aria-label={`Chandail, ${label}`} style={{ width: "100%", maxWidth: 280, height: "auto" }}>
@@ -44,16 +61,17 @@ function Shirt({ d, back, label }: { d: JerseyDesign; back?: boolean; label: str
         <path d={back ? "M105 24 Q125 32 145 24" : "M105 24 Q125 46 145 24"} fill="none" stroke={d.accent} strokeWidth={5} />
         {back ? (
           <>
-            <Word text={d.name} y={82} size={17} d={d} />
-            <Word text={d.number} y={158} size={66} d={d} />
-            {sponsors[2] ? <text x={125} y={206} textAnchor="middle" fontSize={10} fontWeight={600} fill={d.ink} fontFamily="Inter, Arial, sans-serif">{sponsors[2]}</text> : null}
+            <Place n={2} name={d.sponsors[1]} x={125} y={49} w={62} d={d} />
+            <Word text={d.name} y={78} size={15} d={d} />
+            <Word text={d.number} y={150} size={62} d={d} />
+            <Place n={5} name={d.sponsors[4]} x={125} y={178} w={72} d={d} />
           </>
         ) : (
           <>
-            <image href="/logo-carre.png" x={140} y={66} width={24} height={24} />
-            <text x={98} y={84} textAnchor="middle" fontSize={16} fontWeight={700} fill={d.ink} fontFamily={FAMILY[d.font] || FAMILY.oswald}>{d.number}</text>
-            {sponsors[0] ? <text x={125} y={132} textAnchor="middle" fontSize={15} fontWeight={700} fill={d.ink} fontFamily="Inter, Arial, sans-serif" textLength={sponsors[0].length > 10 ? 84 : undefined} lengthAdjust="spacingAndGlyphs">{sponsors[0]}</text> : null}
-            {sponsors[1] ? <text x={125} y={152} textAnchor="middle" fontSize={9} fontWeight={600} fill={d.ink} fontFamily="Inter, Arial, sans-serif">{sponsors[1]}</text> : null}
+            <image href="/logo-carre.png" x={140} y={62} width={24} height={24} />
+            <Place n={1} name={d.sponsors[0]} x={125} y={116} w={74} d={d} />
+            <Place n={3} name={d.sponsors[2]} x={60} y={72} w={26} d={d} />
+            <Place n={4} name={d.sponsors[3]} x={190} y={72} w={26} d={d} />
           </>
         )}
       </svg>
