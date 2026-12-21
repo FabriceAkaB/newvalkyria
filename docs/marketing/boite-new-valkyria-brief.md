@@ -2,7 +2,7 @@
 
 JP, 21 déc. 2026. L'effet voulu : le luxe d'une boîte de bijoux, l'énergie d'un vestiaire. Elle ouvre, elle voit son nom.
 
-**Mise à jour, 21 déc. 2026 :** JP veut maintenant deux étages. Voir `boite-4-modeles-midjourney.md`.
+**Mise à jour, 21 déc. 2026 :** JP veut maintenant deux étages. Voir `boite-4-modeles-midjourney.md`, puis la version retenue en 4 étapes : `boite-version-2-etapes.md`.
 
 ## La boîte
 - **Format :** boîte cadeau rigide à couvercle à charnière, fermeture aimantée, environ 14 × 10 × 4 po.
