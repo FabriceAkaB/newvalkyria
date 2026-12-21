@@ -111,7 +111,31 @@ export const DELIVERY_MODES: { key: DeliveryMode; label: string; hint: string }[
   { key: "pratique", label: "Remise à la pratique", hint: "Rien à payer, mais pas de surprise à la maison." }
 ];
 
+/** Média day (JP, 21 déc. 2026) : une journée photo et vidéo pour les filles des groupes de l'académie, offerte avec
+ *  l'inscription ou proposée en option payante. Les photos vont dans la galerie de chaque fille et sur son affiche. */
+export type MediaDayMode = "non" | "offert" | "option";
+export const MEDIA_DAY_MODES: { key: MediaDayMode; label: string; hint: string }[] = [
+  { key: "option", label: "En option", hint: "La famille choisit et paie en plus." },
+  { key: "offert", label: "Offert à toutes", hint: "Compris dans l'inscription : un vrai cadeau." },
+  { key: "non", label: "Pas cette saison", hint: "Rien n'est compté." }
+];
+export interface MediaDay {
+  mode: MediaDayMode;
+  on: string | null;
+  place: string;
+  photographerCents: number | null;
+  placeCents: number | null;
+  /** Retouche, impression et remise, pour une fille. */
+  perGirlCents: number | null;
+  sellCents: number | null;
+  /** Part des joueuses qui le prendraient (0 à 1), en option. */
+  take: number;
+  /** Ce que chaque fille reçoit. */
+  gets: string;
+}
+
 export interface LaunchData {
+  mediaDay: MediaDay;
   opensOn: string | null;
   startsOn: string | null;
   endsOn: string | null;
@@ -156,6 +180,7 @@ export function defaultLaunch(season: string): LaunchData {
   const p = (id: string, name: string, f: ProductFor, extra: Partial<LaunchProduct> = {}): LaunchProduct => ({ id, name, for: f, unitCents: null, estimate: false, qty: null, sellCents: null, take: 0, quality: "", supplier: "", url: "", sample: "aucun", note: "", ...extra });
   const l = (id: string, label: string, extra: Partial<MoneyLine> = {}): MoneyLine => ({ id, label, cents: null, estimate: false, url: "", note: "", ...extra });
   return {
+    mediaDay: { mode: "option", on: null, place: "", photographerCents: null, placeCents: null, perGirlCents: null, sellCents: null, take: 0.5, gets: "5 photos retouchées, 1 courte vidéo verticale, 1 photo d'équipe" },
     opensOn: summer ? `${year}-02-01` : null,
     startsOn: summer ? `${year}-05-01` : null,
     endsOn: summer ? `${year}-08-31` : null,
@@ -213,7 +238,19 @@ export function normalizeLaunch(raw: unknown, season: string): LaunchData {
   const r = raw as Record<string, any>;
   const line = (x: any, i: number): MoneyLine => ({ id: idOf(x.id, i), label: str(x.label, 120), cents: centsOrNull(x.cents), estimate: x.estimate === true, url: link(x.url), note: str(x.note, 400) });
   const j = (r.jersey ?? {}) as Record<string, any>;
+  const md = (r.mediaDay ?? {}) as Record<string, any>;
   return {
+    mediaDay: {
+      mode: MEDIA_DAY_MODES.some((m) => m.key === md.mode) ? md.mode : d.mediaDay.mode,
+      on: isDate(md.on) ? md.on : null,
+      place: str(md.place, 120),
+      photographerCents: centsOrNull(md.photographerCents),
+      placeCents: centsOrNull(md.placeCents),
+      perGirlCents: centsOrNull(md.perGirlCents),
+      sellCents: centsOrNull(md.sellCents),
+      take: num(md.take, 0, 1, d.mediaDay.take),
+      gets: typeof md.gets === "string" ? str(md.gets, 300) : d.mediaDay.gets
+    },
     opensOn: isDate(r.opensOn) ? r.opensOn : null,
     startsOn: isDate(r.startsOn) ? r.startsOn : null,
     endsOn: isDate(r.endsOn) ? r.endsOn : null,
@@ -267,7 +304,7 @@ export const SECTION_FIELDS: Record<SectionKey, (keyof LaunchData)[]> = {
   trousse: ["products"],
   chandail: ["jersey", "sizes", "workshop"],
   livraison: ["delivery"],
-  experience: ["experience"],
+  experience: ["experience", "mediaDay"],
   acquisition: ["discounts", "ads"],
   materiel: ["equipment"],
   charges: ["charges", "months", "reserveCents"],
@@ -329,6 +366,25 @@ export function productRow(p: LaunchProduct, h: Headcount): ProductRow {
 export const chargeForSeason = (c: Pick<ChargeLine, "cents" | "every">, months: number): number | null =>
   c.cents === null ? null : c.every === "mois" ? c.cents * months : c.every === "an" ? Math.round((c.cents * months) / 12) : c.cents;
 
+export interface MediaDayMoney {
+  girls: number;
+  costCents: number;
+  salesCents: number;
+  missing: string[];
+  /** Filles qu'il faut pour ne rien perdre, frais de carte déduits ; null = pas calculable ou jamais rentable. */
+  breakEven: number | null;
+}
+export function mediaDayMoney(md: MediaDay, players: number): MediaDayMoney {
+  if (md.mode === "non") return { girls: 0, costCents: 0, salesCents: 0, missing: [], breakEven: null };
+  const option = md.mode === "option";
+  const girls = option ? Math.round(players * md.take) : players;
+  const costs: [string, number | null][] = [["photographe", md.photographerCents], ["lieu", md.placeCents], ["retouche et impression", md.perGirlCents]];
+  const missing = [...costs.filter(([, c]) => c === null).map(([l]) => `Média day : ${l}`), ...(option && md.sellCents === null ? ["Média day : prix de vente"] : [])];
+  const fixed = (md.photographerCents ?? 0) + (md.placeCents ?? 0);
+  const margin = option && !missing.length ? md.sellCents! * (1 - STRIPE_PERCENT) - md.perGirlCents! : 0;
+  return { girls, costCents: fixed + girls * (md.perGirlCents ?? 0), salesCents: option ? girls * (md.sellCents ?? 0) : 0, missing, breakEven: margin > 0 ? Math.ceil(fixed / margin) : null };
+}
+
 export interface LaunchPost {
   key: string;
   label: string;
@@ -343,6 +399,7 @@ export interface LaunchPost {
 export interface LaunchMoney {
   head: Headcount;
   products: ProductRow[];
+  media: MediaDayMoney;
   /** Trousse d'une joueuse (articles « chaque joueuse » + livraison), sans les prix manquants. */
   kitCents: number;
   kitMissing: string[];
@@ -386,6 +443,7 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
   const workCents = Math.round(workshopHours * d.workshop.hourlyCents);
 
   const experience = d.experience.map((x) => ({ x, n: x.per === "joueuse" ? head.players : x.per === "coach" ? head.coaches : 1 }));
+  const media = mediaDayMoney(d.mediaDay, head.players);
   const ads = [d.ads.adsCents, d.ads.retargetCents];
   const adsSet = ads.some((c) => c !== null);
   const equipSet = d.equipment.some((x) => x.cents !== null);
@@ -398,13 +456,13 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
     { key: "autres", label: "Assurance, Stripe et autres coûts des programmes", cents: post("insurance") + post("stripe") + post("other"), replacesCents: 0, missing: [], section: "projets" },
     { key: "trousse", label: "Trousses, camps, coachs et articles à vendre", cents: kitSet ? trousse : post("kit"), replacesCents: kitSet ? post("kit") : 0, missing: productMissing, section: "trousse" },
     { key: "livraison", label: "Montage et livraison", cents: workCents + boxes * (deliveryCents ?? 0), replacesCents: 0, missing: deliveryCents === null ? ["Livraison d'une boîte"] : [], section: "livraison" },
-    { key: "experience", label: "Expérience et bonus", cents: experience.reduce((s, { x, n }) => s + (x.cents ?? 0) * n, 0), replacesCents: 0, missing: d.experience.filter((x) => x.cents === null).map((x) => x.label), section: "experience" },
+    { key: "experience", label: "Expérience et bonus", cents: experience.reduce((s, { x, n }) => s + (x.cents ?? 0) * n, 0) + media.costCents, replacesCents: 0, missing: [...d.experience.filter((x) => x.cents === null).map((x) => x.label), ...media.missing], section: "experience" },
     { key: "pub", label: "Pub et reciblage", cents: adsSet ? (d.ads.adsCents ?? 0) + (d.ads.retargetCents ?? 0) : post("marketing"), replacesCents: adsSet ? post("marketing") : 0, missing: [...(d.ads.adsCents === null ? ["Pub"] : []), ...(d.ads.retargetCents === null ? ["Reciblage"] : [])], section: "acquisition" },
     { key: "materiel", label: "Matériel", cents: equipSet ? d.equipment.reduce((s, x) => s + (x.cents ?? 0), 0) : post("equipment"), replacesCents: equipSet ? post("equipment") : 0, missing: d.equipment.filter((x) => x.cents === null).map((x) => x.label), section: "materiel" },
     { key: "charges", label: "Charges de l'entreprise", cents: chargesSet ? charges.reduce((s, x) => s + (x.cents ?? 0), 0) : post("charges"), replacesCents: chargesSet ? post("charges") : 0, missing: d.charges.filter((c) => c.cents === null).map((c) => c.label), section: "charges" }
   ];
 
-  const salesCents = products.reduce((s, r) => s + r.salesCents, 0);
+  const salesCents = products.reduce((s, r) => s + r.salesCents, 0) + media.salesCents;
   const discountCents = d.discounts.reduce((s, x) => s + (x.cents ?? 0) * x.families, 0);
   const costCents = posts.reduce((s, p) => s + p.cents, 0) + Math.round(salesCents * STRIPE_PERCENT);
   const revenueCents = t.revenueCents + salesCents - discountCents;
@@ -413,6 +471,7 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
   return {
     head,
     products,
+    media,
     kitCents,
     kitMissing,
     posts,

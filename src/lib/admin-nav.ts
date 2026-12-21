@@ -673,6 +673,13 @@ export const ADMIN_NAV: AdminNavSection[] = [
         ]
       },
       {
+        key: "pages-cachees",
+        label: "Pages cachées",
+        icon: "grid",
+        description: "Le design de chaque page qu'on ouvre seulement avec un lien, au téléphone et à l'ordinateur.",
+        tabs: [{ href: "/admin/pages-cachees", label: "Pages cachées", adminOnly: true }]
+      },
+      {
         key: "audit",
         label: "Journal d'audit",
         icon: "shield",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chargeForSeason, defaultLaunch, guessDemand, headcount, keepValidations, launchGates, launchLevers, launchMoney, normalizeLaunch, productRow, seasonSlug, seatBar, sessionDates, switchBlocker, type LaunchData } from "@/lib/season-launch";
+import { chargeForSeason, defaultLaunch, guessDemand, headcount, keepValidations, launchGates, launchLevers, launchMoney, mediaDayMoney, normalizeLaunch, productRow, seasonSlug, seatBar, sessionDates, switchBlocker, type LaunchData } from "@/lib/season-launch";
 import type { SeasonTotals } from "@/lib/season-budget";
 
 const budget = { field: 100_000, coaches: 200_000, jp: 0, equipment: 5_000, kit: 24_000, marketing: 10_000, insurance: 1_000, stripe: 2_000, other: 0, charges: 7_000 };
@@ -17,7 +17,7 @@ const totals = {
   budget: Object.entries(budget).map(([key, cents]) => ({ key, label: key, category: "", cents }))
 } as unknown as SeasonTotals;
 
-const empty = (p: Partial<LaunchData> = {}): LaunchData => ({ ...defaultLaunch("Été 2027"), products: [], equipment: [], charges: [], experience: [], discounts: [], coaches: 5, newShare: 0.3, workshop: { minutes: 0, people: 4, hourlyCents: 0 }, delivery: { mode: "pratique", perBoxCents: null, estimate: false }, ...p });
+const empty = (p: Partial<LaunchData> = {}): LaunchData => ({ ...defaultLaunch("Été 2027"), mediaDay: { ...defaultLaunch("Été 2027").mediaDay, mode: "non" }, products: [], equipment: [], charges: [], experience: [], discounts: [], coaches: 5, newShare: 0.3, workshop: { minutes: 0, people: 4, hourlyCents: 0 }, delivery: { mode: "pratique", perBoxCents: null, estimate: false }, ...p });
 const product = (p: object) => ({ id: "x", name: "X", for: "joueuse", unitCents: 1000, estimate: false, qty: null, sellCents: null, take: 0, quality: "", supplier: "", url: "", sample: "aucun", note: "", ...p }) as LaunchData["products"][number];
 
 describe("lancement de saison : les montants", () => {
@@ -50,6 +50,23 @@ describe("lancement de saison : les montants", () => {
   it("le montage : minutes par boîte, personnes en même temps", () => {
     const m = launchMoney(totals, empty({ workshop: { minutes: 6, people: 4, hourlyCents: 2000 } }));
     expect([m.workshopHours, m.workshopDays, m.posts.find((x) => x.key === "livraison")!.cents]).toEqual([10, 1, 20_000]);
+  });
+});
+
+describe("lancement de saison : média day", () => {
+  const md = { ...defaultLaunch("Été 2027").mediaDay, photographerCents: 60_000, placeCents: 20_000, perGirlCents: 1000, sellCents: 6000, take: 0.5 };
+  it("en option : ventes, coût et combien de filles pour ne rien perdre", () => {
+    const r = mediaDayMoney(md, 100);
+    expect([r.girls, r.salesCents, r.costCents, r.missing.length]).toEqual([50, 300_000, 130_000, 0]);
+    expect(r.breakEven).toBe(17);
+    const m = launchMoney(totals, empty({ mediaDay: md }));
+    expect(m.salesCents).toBe(300_000);
+    expect(m.posts.find((x) => x.key === "experience")!.cents).toBe(130_000);
+  });
+  it("offert : un coût pour toutes, aucune vente ; un prix inconnu est nommé", () => {
+    expect(mediaDayMoney({ ...md, mode: "offert" }, 100)).toMatchObject({ girls: 100, costCents: 180_000, salesCents: 0, breakEven: null });
+    expect(mediaDayMoney({ ...md, placeCents: null, sellCents: null }, 100).missing).toEqual(["Média day : lieu", "Média day : prix de vente"]);
+    expect(mediaDayMoney({ ...md, mode: "non" }, 100)).toMatchObject({ costCents: 0, missing: [] });
   });
 });
 

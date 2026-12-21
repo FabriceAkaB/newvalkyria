@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { JerseyPreview } from "@/components/jersey-preview";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
-import { chargeForSeason, DELIVERY_MODES, launchMoney, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MoneyLine, type SectionKey } from "@/lib/season-launch";
+import { chargeForSeason, DELIVERY_MODES, launchMoney, MEDIA_DAY_MODES, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
 import type { LaunchView } from "@/lib/season-launch-repo";
 
 /** Lancement de la prochaine saison : on construit section par section, chaque chiffre se recalcule tout de suite et
@@ -217,6 +217,7 @@ export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: str
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d]);
 
+  const media = (p: Partial<MediaDay>) => up({ mediaDay: { ...d.mediaDay, ...p } });
   const up = (p: Partial<LaunchData>) => {
     dirty.current = true;
     setState("idle");
@@ -411,9 +412,47 @@ export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: str
           blank={() => ({ id: uid(), label: "", cents: null, estimate: false, url: "", note: "", per: "joueuse" })}
           extra={(l, set) => <Pick label="Compté" value={l.per} options={[{ key: "saison", label: "Une fois" }, { key: "joueuse", label: "Par joueuse" }, { key: "coach", label: "Par coach" }]} onChange={(per) => set({ per })} />}
         />
+        <h3 className="sl-h3">Média day</h3>
+        <p className="mda-muted" style={{ margin: 0 }}>Une journée photo et vidéo pour les filles des groupes de l&apos;académie.</p>
+        <div className="sl-choice" role="radiogroup" aria-label="Média day">
+          {MEDIA_DAY_MODES.map((x) => (
+            <button key={x.key} type="button" role="radio" aria-checked={d.mediaDay.mode === x.key} onClick={() => media({ mode: x.key })}>
+              <strong>{x.label}</strong>
+              <small>{x.hint}</small>
+            </button>
+          ))}
+        </div>
+        {d.mediaDay.mode !== "non" ? (
+          <>
+            <div className="sl-grid">
+              <Text label="Date" type="date" value={d.mediaDay.on ?? ""} onChange={(on) => media({ on: on || null })} />
+              <Text label="Lieu" value={d.mediaDay.place} onChange={(place) => media({ place })} />
+              <Money label="Photographe et vidéaste" value={d.mediaDay.photographerCents} onChange={(photographerCents) => media({ photographerCents })} />
+              <Money label="Location du lieu" value={d.mediaDay.placeCents} onChange={(placeCents) => media({ placeCents })} />
+              <Money label="Retouche et impression, par fille" value={d.mediaDay.perGirlCents} onChange={(perGirlCents) => media({ perGirlCents })} />
+              {d.mediaDay.mode === "option" ? (
+                <>
+                  <Money label="Prix pour la famille" value={d.mediaDay.sellCents} onChange={(sellCents) => media({ sellCents })} />
+                  <Num label="Filles qui le prendraient" suffix="%" value={Math.round(d.mediaDay.take * 100)} onChange={(n) => media({ take: Math.min(1, Math.max(0, n ?? 0) / 100) })} />
+                </>
+              ) : null}
+            </div>
+            <Text label="Ce que chaque fille reçoit" max={300} value={d.mediaDay.gets} onChange={(gets) => media({ gets })} />
+            <p className="mda-muted" style={{ margin: 0 }}>
+              {m.media.girls} fille{m.media.girls > 1 ? "s" : ""}.{" "}
+              {m.media.missing.length
+                ? "Mets les montants pour voir si ça se paie."
+                : d.mediaDay.mode === "offert"
+                  ? `Coût : ${dollars(m.media.costCents)}.`
+                  : `Ventes ${dollars(m.media.salesCents)}, coût ${dollars(m.media.costCents)}. ${m.media.breakEven === null ? "À ce prix, il ne se paie jamais." : `Se paie dès ${m.media.breakEven} fille${m.media.breakEven > 1 ? "s" : ""}.`}`}{" "}
+              Seulement les filles dont la famille a donné l&apos;autorisation photo.
+            </p>
+          </>
+        ) : null}
         <div className="sl-foot">
           <Link className="admin-btn-ghost sl-add" href="/admin/parcours-client">Paliers d&apos;expérience, saison par saison</Link>
           <Link className="admin-btn-ghost sl-add" href="/admin/entraineurs/argent">Bonus des coachs</Link>
+          <Link className="admin-btn-ghost sl-add" href="/admin/photos/galerie">Galerie photo des joueuses</Link>
         </div>
       </>
     ),
