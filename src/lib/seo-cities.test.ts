@@ -22,6 +22,16 @@ describe("pages soccer pour filles par ville", () => {
     expect(ld.mainEntity[0].acceptedAnswer.text).toContain("977, rue Marchand");
     expect(cityBySlug("montreal")).toBeNull();
   });
+
+  it("les titres et descriptions visés tiennent dans un résultat Google", () => {
+    for (const c of SEO_CITIES) {
+      if (c.seoTitle) expect(c.seoTitle.length, c.slug).toBeLessThanOrEqual(65);
+      if (c.seoDescription) expect(c.seoDescription.length, c.slug).toBeLessThanOrEqual(170);
+    }
+    expect(cityBySlug("terrebonne")!.seoTitle).toMatch(/inscription/);
+    expect(cityBySlug("blainville")!.seoTitle).toMatch(/hiver/);
+    expect(cityBySlug("prevost")!.seoTitle).toContain("Saint-Jérôme");
+  });
 });
 
 import { BLOG_POSTS, postBySlug } from "@/lib/blog-posts";

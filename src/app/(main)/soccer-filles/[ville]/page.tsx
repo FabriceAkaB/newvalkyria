@@ -17,8 +17,8 @@ export async function generateMetadata({ params }: { params: Promise<{ ville: st
   const city = cityBySlug((await params).ville);
   if (!city) return {};
   return {
-    title: `Soccer pour filles à ${city.name} | École New Valkyria`,
-    description: `Soccer pour filles de 8 à 14 ans à ${city.name} : ${city.venue}, ${city.when}. Petits groupes 100 % filles, progression suivie. Essai gratuit.`,
+    title: city.seoTitle ?? `Soccer pour filles à ${city.name} | École New Valkyria`,
+    description: city.seoDescription ?? `Soccer pour filles de 8 à 14 ans à ${city.name} : ${city.venue}, ${city.when}. Petits groupes 100 % filles, progression suivie. Essai gratuit.`,
     alternates: { canonical: `/soccer-filles/${city.slug}` }
   };
 }
@@ -69,6 +69,15 @@ export default async function SoccerFillesVillePage({ params }: { params: Promis
           <p style={{ fontSize: "0.88rem", color: "rgba(255,255,255,0.5)", lineHeight: 1.6, marginTop: "1.5rem", maxWidth: "60ch" }}>
             L&apos;horaire exact de chaque groupe est confirmé à l&apos;inscription. Les familles de {city.nearby.join(", ")} sont aussi les bienvenues.
           </p>
+          {city.season ? (
+            <div style={{ marginTop: "2.5rem", maxWidth: "46rem" }}>
+              <h2 className="nv-heading">{city.season.title}</h2>
+              <p style={{ fontSize: "0.95rem", color: "rgba(255,255,255,0.72)", lineHeight: 1.7 }}>
+                {city.season.text}{" "}
+                <Link href="/inscription" style={{ color: "var(--color-accent-soft)", textDecoration: "underline" }}>Voir les programmes et s&apos;inscrire</Link>
+              </p>
+            </div>
+          ) : null}
           <SeoPromises />
         </Container>
       </section>

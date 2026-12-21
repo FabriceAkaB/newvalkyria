@@ -58,7 +58,7 @@ Relevé du 21 déc. 2026 : Google.ca en français (compte info@ connecté, résu
 ## À faire
 
 1. JP : refaire la vidéo de vérification de la fiche Google.
-2. Claude : titres des pages Blainville, Terrebonne et Prévost avec « inscription » et « hiver 2027 ».
+2. Fait le 21 déc. : titres, descriptions, un paragraphe d'hiver et une question de plus sur les pages Blainville, Terrebonne et Prévost (`season`, `seoTitle` de `seo-cities.ts`). À refaire en février pour l'été 2027.
 3. Claude : page « Camp de soccer pour filles, été 2027 » dès que les dates sont décidées, et page des solos.
 4. JP et Christine : 10 premiers avis Google dès que la fiche est validée.
 5. Refaire ce relevé le 21 janv. 2027.
