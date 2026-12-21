@@ -26,7 +26,7 @@ const arm=t=>{const u=1-t;return[u*u*445+2*u*t*360+t*t*215,u*u*318+2*u*t*360+t*t
 const N=14;for(let r=1;r>=0;r--)for(let i=0;i<N;i++){const t=i/(N-1);const[bx,by]=arm(t);const ang=(112+t*26+(h(i,r,5)-.5)*5)*Math.PI/180;
  const reach=(800-by)/Math.sin(ang)*(.88+.14*h(i,r,9));const L=r===0?reach:reach*.42;const w=r===0?20+8*t:17;
  feather(bx,by,ang,L,w,(h(i,r,3)-.5)*.06,r===0?1:.85)}
-const wing=await sharp(Buffer.from(`<svg width="${W}" height="${H}"><defs><clipPath id="c"><path transform="scale(${K})" d="${FD}"/></clipPath></defs><g clip-path="url(#c)">${svg}</g></svg>`)).png().toBuffer();
+svg="";const wing=await sharp(Buffer.from(`<svg width="${W}" height="${H}"><defs><clipPath id="c"><path transform="scale(${K})" d="${FD}"/></clipPath></defs><g clip-path="url(#c)">${svg}</g></svg>`)).png().toBuffer();
 // on garde l'aile seulement sur le tissu (pas sur le col ni les bandes lavande)
 const wr=await sharp(wing).raw().toBuffer();for(let i=0;i<W*H;i++){const r=src.data[i*3],g=src.data[i*3+1],b=src.data[i*3+2],l=(r+g+b)/3,sat=Math.max(r,g,b)-Math.min(r,g,b);if(sat>22&&b>r&&l>95)wr[i*4+3]=0}
 const wingP=await sharp(wr,{raw:{width:W,height:H,channels:4}}).png().toBuffer();
@@ -36,6 +36,6 @@ const at=(b,x,y)=>({input:b.data,left:Math.round(x*K-b.info.width/2),top:Math.ro
 const crest=at(await tint(M+"ecusson-new-valkyria.png",47,2),352,424);
 const sponsors=[at(await tint(M+"commanditaires/giard-cpa-blanc.png",176,0,VIOLET),270,506),at(await tint(M+"commanditaires/anoble-blanc.png",50,34,VIOLET),84,428),at(await tint(M+"commanditaires/cabane-damours.png",50,-36),462,426)];
 const base=await sharp(o,{raw:{width:W,height:H,channels:3}}).composite([{input:wingP}]).png().toBuffer();
-await sharp(base).composite([crest]).jpeg({quality:95}).toFile("fin/aile-sans-commanditaire.jpg");
+await sharp(base).jpeg({quality:96}).toFile("fin/gabarit-blanc.jpg");await sharp(base).composite([crest]).jpeg({quality:95}).toFile("fin/aile-sans-commanditaire.jpg");
 await sharp(base).composite([crest,...sponsors]).jpeg({quality:95}).toFile("fin/aile-avec-commanditaires.jpg");
 const a=[];for(const k of ["sans-commanditaire","avec-commanditaires"])a.push(await sharp(`fin/aile-${k}.jpg`).extract({left:0,top:240,width:1984,height:1860}).resize({width:1000}).toBuffer());await sharp({create:{width:2012,height:938,channels:3,background:"#000"}}).composite(a.map((input,i)=>({input,left:i*1012,top:0}))).png().toFile("dd.png");
