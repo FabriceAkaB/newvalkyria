@@ -1,0 +1,15 @@
+// Affiche de lancement du chandail 2027 (1080 × 1350 ×2), aucune joueuse. node affiche.mjs
+import { createRequire } from "node:module"; const R="/Users/jean-paulaka/Downloads/code/newvalkyria/"; const sharp=createRequire(R)("sharp"); const {rune,runeWidth}=await import(R+"src/lib/valkyria-rune.ts");
+const W=2160,H=2700;const h=(x,y,s)=>{let n=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(s,1274126177)|0;n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296};
+const no=(x,y,s)=>{const a=Math.floor(x),b=Math.floor(y);let u=x-a,v=y-b;u=u*u*(3-2*u);v=v*v*(3-2*v);return(h(a,b,s)*(1-u)+h(a+1,b,s)*u)*(1-v)+(h(a,b+1,s)*(1-u)+h(a+1,b+1,s)*u)*v};
+const fb=(x,y,s,o)=>{let t=0,a=.5,n=0;for(let i=0;i<o;i++){t+=a*no(x,y,s+i);n+=a;a*=.53;const X=x*1.62-y*1.18;y=x*1.18+y*1.62;x=X}return t/n};
+const sm=(a,b,t)=>{t=Math.max(0,Math.min(1,(t-a)/(b-a)));return t*t*(3-2*t)};
+const T=[[0,[6,5,10]],[.35,[15,11,24]],[.62,[42,30,68]],[.85,[92,70,136]],[1,[170,145,210]]];
+const bg=Buffer.alloc(W*H*3);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const X=x/2,Y=y/2;const wx=fb(X*.004+3,Y*.004,71,3)*90,wy=fb(X*.004,Y*.004+7,83,3)*90;const c=fb((X+wx)*.0032+4,(Y+wy)*.0042+2,5,6);const glow=Math.exp(-(((X-560)/420)**2+((Y-640)/380)**2));let t=sm(.38,.78,c)*(.32+.7*glow)+glow*.12;t*=1-.55*sm(1050,1350,Y);t=Math.min(1,t);let q=1;while(t>T[q][0])q++;const z=(t-T[q-1][0])/(T[q][0]-T[q-1][0]),g=(h(x,y,9)-.5)*3;for(let k=0;k<3;k++)bg[(y*W+x)*3+k]=Math.max(0,T[q-1][1][k]+(T[q][1][k]-T[q-1][1][k])*z+g)}
+const piece=async(f,height,rot)=>{const b=await sharp(f).resize({height}).rotate(rot,{background:{r:0,g:0,b:0,alpha:0}}).png().toBuffer({resolveWithObject:true});const sh=await sharp(b.data).extractChannel(3).blur(28).toColourspace("b-w").toBuffer();const shadow=await sharp({create:{width:b.info.width,height:b.info.height,channels:3,background:"#000"}}).joinChannel(sh).png().toBuffer();return{b,shadow}};
+const at=(p,cx,cy,dx=0,dy=0,img=p.b.data)=>({input:img,left:Math.round(cx-p.b.info.width/2+dx),top:Math.round(cy-p.b.info.height/2+dy)});
+const dos=await piece("cut-dos.png",980,6),dev=await piece("cut-devant.png",1200,-4),sho=await piece("cut-short.png",500,-6);
+const L="#c9b3e6";const t1=`<svg width="${W}" height="${H}">${rune("NEW VALKYRIA",{x:W/2,y:150,size:118,color:"#fff",tracking:2.4,anchor:"middle"})}${rune("COLLECTION 2027",{x:W/2,y:330,size:46,color:L,tracking:4,anchor:"middle"})}
+<text x="${W/2}" y="2470" font-family="Avenir Next Condensed" font-weight="600" font-size="78" fill="#fff" text-anchor="middle" letter-spacing="2">QUAND ELLE LÈVE SA LANCE,</text>
+<text x="${W/2}" y="2565" font-family="Avenir Next Condensed" font-weight="600" font-size="78" fill="${L}" text-anchor="middle" letter-spacing="2">L'ORAGE COMMENCE.</text></svg>`;
+await sharp(bg,{raw:{width:W,height:H,channels:3}}).composite([at(dos,1600,1060,26,40,dos.shadow),at(dos,1600,1060),at(sho,1660,1880,20,30,sho.shadow),at(sho,1660,1880),at(dev,760,1440,30,46,dev.shadow),at(dev,760,1440),{input:Buffer.from(t1)}]).jpeg({quality:94}).toFile("fin/affiche-chandail-2027.jpg");
