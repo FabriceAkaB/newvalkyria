@@ -9,6 +9,8 @@ le parent cherche), **la distance** (on ne la contrôle pas, d'où une présence
 **la notoriété** (avis, liens, mentions, activité). Les IA, elles, recommandent ce qui est écrit clairement et
 répété par plusieurs sources fiables.
 
+> Positions mesurées et nouvel ordre des mots-clés (21 déc. 2026) : `docs/concurrence/concurrents-locaux-et-mots-cles-2026-12.md`.
+
 ## A0. Les 10 mots-clés visés (JP, 10 déc. 2026 : « être 1er sur soccer pour fille »)
 
 Tirés de ce que Google propose quand on tape (saisie semi-automatique, 10 déc.) : peu de recherches par mois dans la région, donc chaque mot gagné compte. La carte Google (fiche validée + avis) pèse plus que le site pour les recherches avec une ville.
@@ -32,7 +34,7 @@ Tirés de ce que Google propose quand on tape (saisie semi-automatique, 10 déc.
 
 | # | À faire | Qui | État |
 |---|---|---|---|
-| 1 | Faire valider la fiche (« mon entreprise » sur Google, « Faire valider ») | JP | **En cours** (10 déc. : « Traitement en cours » chez Google, validation à 0 % ; bloque le bouton de réservation, le lien d'avis et Bing Places) |
+| 1 | Faire valider la fiche (« mon entreprise » sur Google, « Faire valider ») | JP | **Refusée, à refaire** (21 déc. : « Échec de la vérification, envoyez un autre enregistrement », fiche non visible ; bloque le bouton de réservation, le lien d'avis et Bing Places) |
 | 2 | Catégorie principale Club de soccer + École de sports + Camp d'été | Claude | Fait |
 | 3 | Description « école de soccer 100 % filles » avec les villes | Claude | Fait |
 | 4 | 20 zones desservies, site, Instagram, Facebook, TikTok, YouTube, heures 5 h à minuit, ouverture avril 2026 | Claude | Fait |

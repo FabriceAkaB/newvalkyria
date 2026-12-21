@@ -7,6 +7,7 @@ New Valkyria copie, évite ou attaque. Les idées retenues passent au calculateu
 | Concurrent | Fiche | Relevé |
 | --- | --- | --- |
 | Footie Elite (Montréal, Laval, Terrebonne, Boisbriand, Mirabel, Saint-Jérôme…, Ottawa en 2027) | [footie-elite-2026-10.md](footie-elite-2026-10.md) | 26 oct. 2026, machine d'acquisition mise à jour le 16 déc. 2026 |
+| **Concurrents locaux et mots-clés à gagner** (REVOLUTION FC, ASL pro, A.S. Blainville, Complete Striker, D.H. Soccer Élite ; nos positions Google) | [concurrents-locaux-et-mots-cles-2026-12.md](concurrents-locaux-et-mots-cles-2026-12.md) | 21 déc. 2026 |
 | Écoles de Soccer Montréal (EDSM : le modèle « 100 % autonome, pas cher, partout » de JP ; 8 dômes à Montréal, Laval, Rive-Sud ; camps de filles avec les Roses), avec Coerver Montréal et les clubs partenaires du CF Montréal en annexe | [ecoles-de-soccer-montreal-2026-12.md](ecoles-de-soccer-montreal-2026-12.md) | 16 déc. 2026 |
 | Réseaux sociaux du soccer féminin (12 comptes : Footie Elite, Académie CF Montréal, Roses, Alex Ramos, Coerver, Fit Soccer Queen, Girls Soccer Network, AS Blainville…) ; les 6 meilleurs sont les comptes de référence du scénariste (`DEFAULT_REFERENCES`) | [reseaux-soccer-feminin-2026-12.md](reseaux-soccer-feminin-2026-12.md) | 10 déc. 2026 |
 
