@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { hexToRgb, rgbToCmyk } from "../../src/lib/brand-color.ts";
-import { BRAND_COLORS, BRAND_COMBOS, BRAND_ELEMENTS, BRAND_FORBIDDEN_PAIRS, BRAND_LAYOUT, BRAND_PHOTO, BRAND_PRINCIPLES, BRAND_RULES, BRAND_SENTENCE, BRAND_VOICE, TYPE_SCALE } from "../../src/lib/brand-identity.ts";
+import { BRAND_COLORS, BRAND_COMBOS, BRAND_ELEMENTS, BRAND_FORBIDDEN_PAIRS, BRAND_LAYOUT, BRAND_PHOTO, BRAND_PRINCIPLES, BRAND_RULES, BRAND_SENTENCE, BRAND_VOICE, JERSEY_NUMBER_RULES, JERSEY_TRACKING, TYPE_SCALE } from "../../src/lib/brand-identity.ts";
 import { rune, runeWidth } from "../../src/lib/valkyria-rune.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -16,10 +16,10 @@ const url = (f: string) => `file://${path.join(ROOT, f)}`;
 const LOGO = `<img src="${url("public/logo.png")}" alt="Écusson New Valkyria">`;
 const isLight = (hex: string) => { const [r, g, b] = hexToRgb(hex); return r * 0.299 + g * 0.587 + b * 0.114 > 135; };
 
-function runeSvg(text: string, size: number, color = "#FFFFFF"): string {
+function runeSvg(text: string, size: number, color = "#FFFFFF", tracking = 1.7): string {
   const sw = size * 0.15;
-  const w = runeWidth(text, { tracking: 1.7 }) * (size / 10) + sw * 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w.toFixed(0)}" height="${(size * 1.65).toFixed(0)}" style="display:block;overflow:visible">${rune(text, { x: sw, y: sw + size * 0.3, size, color, weight: 0.15, tracking: 1.7 })}</svg>`;
+  const w = runeWidth(text, { tracking }) * (size / 10) + sw * 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w.toFixed(0)}" height="${(size * 1.65).toFixed(0)}" style="display:block;overflow:visible">${rune(text, { x: sw, y: sw + size * 0.3, size, color, weight: 0.15, tracking })}</svg>`;
 }
 
 let n = 0;
@@ -75,12 +75,15 @@ ul{list-style:none;display:grid;gap:11px}li{padding-left:28px;position:relative}
 .combos em{font:500 16px/1 Oswald;font-style:normal;display:inline-block;padding:7px 12px;border-radius:6px;margin:8px 0;border:1px solid #2a2836}.combos p{font-size:16px;line-height:1.35;color:#C3C2C8}
 table{width:100%;border-collapse:collapse}td{padding:12px 24px 12px 0;border-top:1px solid #2a2836;vertical-align:middle;font-size:17px;line-height:1.35}td:first-child{width:44%}td:nth-child(2){width:24%;color:#C3C2C8}td b{color:#fff}
 dl{display:grid;gap:14px}dt{font:500 21px/1.2 Oswald}dd{color:#C3C2C8;font-size:18px;line-height:1.38}
+.digits{display:flex;justify-content:space-between;margin-bottom:26px}.nums{display:grid;grid-template-columns:760px 1fr;gap:56px;align-items:center}.nums h3{color:#C8AAE0;margin-bottom:16px}.shirts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.shirts div{border:1px solid #3a3648;border-radius:16px;height:290px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
 .quote{font:500 28px/1.35 Oswald;color:#C8AAE0;margin-bottom:32px}
 </style></head><body>
 <section class="cover">${LOGO}<div>${runeSvg("NEW VALKYRIA", 62)}<h1>Charte graphique</h1><p>${BRAND_SENTENCE}</p></div></section>
 ${sheet("L'écusson", `<div class="logos"><div style="background:#09070E">${LOGO}</div><div style="background:#fff">${LOGO}</div><div style="background:#E8D8F5">${LOGO}</div></div>
 <div class="two"><div><h3>Toujours</h3>${list(["Entier, avec ses trois étoiles et son bandeau.", "Sur la nuit, le blanc ou la brume.", "Un espace libre autour, égal à la hauteur d'une étoile."])}</div>
 <div><h3>Jamais</h3>${list(["Déformé, penché, recadré ou redessiné.", "Dans d'autres couleurs que les siennes.", "Posé sur une photo claire ou chargée."])}</div></div>`)}
+${sheet("Les numéros du chandail", `<div class="digits">${[..."0123456789"].map((d) => runeSvg(d, 150)).join("")}</div>
+<div class="nums"><div class="shirts">${[["LÉA", "10", "#FFFFFF", "#09070E"], ["JADE", "7", "#09070E", "#FFFFFF"], ["MARIE-ÈVE", "23", "#09070E", "#B090C8"]].map(([n, num, bg, fg]) => `<div style="background:${bg}">${runeSvg(n, n.length > 6 ? 22 : 30, fg, JERSEY_TRACKING)}${runeSvg(num, 112, fg, 2.6)}</div>`).join("")}</div><div><h3>La base de chaque chandail</h3>${list(JERSEY_NUMBER_RULES)}</div></div>`)}
 ${sheet("Les couleurs", colors)}
 ${sheet("Les combinaisons", combos)}
 ${sheet("Les lettres", `<table>${types}</table><p class="foot">Valkyria Rune est un dessin à nous : on le place en image, jamais tapé au clavier. Oswald et Barlow Semi Condensed sont gratuites sur Google Fonts. Jamais plus de deux polices sur une image.</p>`)}

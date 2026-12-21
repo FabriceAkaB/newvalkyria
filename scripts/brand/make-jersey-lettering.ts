@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+import { JERSEY_TRACKING } from "../../src/lib/brand-identity.ts";
 import { rune, runeWidth } from "../../src/lib/valkyria-rune.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "../..");
@@ -14,7 +15,7 @@ const url = (f: string) => `file://${path.join(ROOT, f)}`;
 const NUIT = "#09070E", BLANC = "#FFFFFF", VIOLET = "#5B2A86", LAVANDE = "#B090C8";
 
 /** Sur un chandail les lettres ne se touchent jamais : espacement presque deux fois plus grand que sur nos images. */
-const TRACK = 3.8;
+const TRACK = JERSEY_TRACKING;
 
 function glyph(ch: string, size: number, color: string): string {
   const sw = size * 0.15;
@@ -24,15 +25,15 @@ function glyph(ch: string, size: number, color: string): string {
 const row = (text: string, size: number, color = BLANC) => `<div class="row">${[...text].map((c) => `<span>${glyph(c, size, color)}</span>`).join("")}</div>`;
 
 const BODY = "M150 28 L52 66 L8 176 L78 206 L100 160 L100 446 Q220 462 340 446 L340 160 L362 206 L432 176 L388 66 L290 28 Q220 62 150 28 Z";
-/** Une place de commanditaire (son logo la remplacera). */
-const place = (n: string, x: number, y: number, w: number, ink: string) => `<rect x="${x - w / 2}" y="${y - 15}" width="${w}" height="30" rx="6" fill="none" stroke="${ink}" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${x}" y="${y + 6}" text-anchor="middle" font-family="Oswald" font-weight="600" font-size="${n.length > 10 ? 13 : 17}" fill="${ink}">${n}</text>`;
+/** Un vrai logo de commanditaire, entier, centré dans sa zone. */
+const logo = (file: string, x: number, y: number, w: number, h: number) => `<image href="${url(`docs/marketing/commanditaires/${file}`)}" x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}"/>`;
 /** Devant : l'écusson sur le cœur, la poitrine et les manches libres pour les commanditaires. */
 const front = (o: { body: string; trim: string; ink: string; label: string }) => `<figure><svg viewBox="0 0 440 470" width="440" height="470">
     <path d="${BODY}" fill="${o.body}" stroke="#6d6a78" stroke-width="1.5" stroke-linejoin="round"/>
     <path d="M150 28 Q220 104 290 28 L281 22 Q220 84 159 22 Z" fill="${o.trim}"/>
     <path d="M8 176 L78 206 L83 195 L13 164 Z M432 176 L362 206 L357 195 L427 164 Z" fill="${o.trim}"/>
     <image href="${url("public/logo.png")}" x="258" y="98" width="48" height="58"/>
-    ${place("GIARD CPA", 220, 214, 176, o.ink)}${place("ANOBLE", 68, 128, 60, o.ink)}${place("AMOURS", 372, 128, 60, o.ink)}
+    ${logo("giard-cpa-blanc.png", 220, 222, 180, 66)}${logo("anoble-blanc.png", 68, 126, 56, 38)}${logo("cabane-damours.png", 374, 128, 54, 54)}
   </svg><figcaption>${o.label}</figcaption></figure>`;
 
 /** Dos d'un chandail. Un nom long rétrécit pour rester entre les épaules. */
@@ -69,7 +70,7 @@ ${sheet("Les chiffres", `${row("01234", 190)}${row("56789", 190)}`)}
 ${sheet("Sur le chandail", `<div class="backs">${back({ ...summer, name: "LÉA", number: "10", ink: NUIT, label: "Été : blanc, lettres nuit" })}${back({ ...winter, name: "JADE", number: "7", ink: BLANC, label: "Hiver : noir, lettres blanches" })}${back({ ...winter, name: "MARIE-ÈVE", number: "23", ink: LAVANDE, label: "Hiver : noir, lettres lavande" })}</div>
 <p style="text-align:center;color:#C3C2C8;margin-top:26px">Prénoms inventés. Un prénom long devient plus petit, il ne se tasse jamais.</p>`)}
 ${sheet("Les commanditaires", `<div class="places"><div class="backs">${front({ ...winter, ink: BLANC, label: "Devant" })}${back({ ...winter, name: "LÉA", number: "10", ink: BLANC, label: "Dos : aucun commanditaire" })}</div>
-<div><h3>Trois places, devant</h3><ul><li><b>Poitrine :</b> Giard CPA</li><li><b>Manche à gauche de l'image :</b> ANOBLE</li><li><b>Manche à droite de l'image :</b> Cabane à sucre d'Amours</li></ul><h3 style="margin-top:34px">Le reste</h3><ul><li>L'écusson est seul sur le cœur. Aucun numéro devant.</li><li>Le dos : seulement le prénom et le numéro.</li><li>Aucun motif ni couture sous un logo.</li><li>Mettre le vrai logo de chacun, jamais déformé.</li></ul></div></div>`)}
+<div><h3>Trois places, devant</h3><ul><li><b>Poitrine :</b> Giard CPA</li><li><b>Manche à gauche de l'image :</b> ANOBLE</li><li><b>Manche à droite de l'image :</b> Cabane à sucre d'Amours</li></ul><h3 style="margin-top:34px">Le reste</h3><ul><li>L'écusson est seul sur le cœur. Aucun numéro devant.</li><li>Le dos : seulement le prénom et le numéro.</li><li>Aucun motif ni couture sous un logo.</li><li>Aucun logo n'est déformé ni redessiné.</li></ul></div></div>`)}
 ${sheet("Pour l'imprimeur", `<div class="band"><svg width="1372" height="118" style="display:block;overflow:visible">${rune("NEW VALKYRIA", { x: 686, y: 14, size: 90, color: NUIT, tracking: TRACK, anchor: "middle" })}</svg></div><div class="two"><div><h3>La forme</h3><ul>
 <li>Seulement des traits droits, comme des runes gravées. Aucune courbe.</li><li>Le O et le zéro sont en losange étiré.</li><li>Le trait a la même épaisseur partout : 15 % de la hauteur de la lettre.</li><li>Les bouts sont coupés à plat, en haut et en bas.</li></ul></div>
 <div><h3>L'impression</h3><ul><li>Toujours en majuscules, avec les accents.</li><li>Les lettres ne se touchent jamais.</li><li>Une seule couleur par chandail, sans contour ni ombre.</li><li>Prendre les tracés de ce PDF : ils s'agrandissent sans perdre en netteté.</li><li>Faire un essai sur un vrai tissu avant la commande.</li></ul></div></div>`)}

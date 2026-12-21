@@ -14,6 +14,8 @@ import {
   BRAND_PHOTO,
   BRAND_PRINCIPLES,
   BRAND_VOICE,
+  JERSEY_NUMBER_RULES,
+  JERSEY_TRACKING,
   TYPE_SCALE,
   brandTokensCss,
   type TypeStyle
@@ -36,13 +38,13 @@ function spec(font: string, upper = false, tracking = "normal"): { className: st
 const BLANC = "#FFFFFF";
 
 /** Un texte en lettrage Valkyria Rune, dessiné en SVG (aucune police à charger). */
-export function Rune({ text, size, color = "currentColor" }: { text: string; size: number; color?: string }) {
+export function Rune({ text, size, color = "currentColor", tracking = 1.7 }: { text: string; size: number; color?: string; tracking?: number }) {
   const sw = size * 0.15;
-  const w = Math.round(runeWidth(text) * (size / 10) + sw * 2);
+  const w = Math.round(runeWidth(text, { tracking }) * (size / 10) + sw * 2);
   const h = Math.round(size + sw * 2 + size * 0.35);
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ maxWidth: "100%", height: "auto", display: "block" }} aria-label={text} role="img">
-      <g dangerouslySetInnerHTML={{ __html: rune(text, { x: sw, y: sw + size * 0.3, size, color }) }} />
+      <g dangerouslySetInnerHTML={{ __html: rune(text, { x: sw, y: sw + size * 0.3, size, color, tracking }) }} />
     </svg>
   );
 }
@@ -173,8 +175,30 @@ export function BrandBook() {
         </div>
       </Section>
 
-      {/* 03 Typographie */}
-      <Section n="03 · Typographie" title="Une échelle, rien d'autre" lead="Tailles en pixels : ordinateur / téléphone. Une taille qui n'est pas dans cette liste ne s'utilise pas sur le site vitrine.">
+      {/* 03 Numéros du chandail */}
+      <Section n="03 · Numéros du chandail" title="Nos dix chiffres, la base de chaque chandail" lead="Dessinés pour New Valkyria. Le même numéro partout : chandail, affiche, boîte, publications.">
+        <div style={{ background: NUIT, borderRadius: 12, padding: "26px 22px", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(72px, 1fr))", gap: "22px 14px", justifyItems: "center" }}>
+          {[..."0123456789"].map((n) => (
+            <Rune key={n} text={n} size={92} color={BLANC} />
+          ))}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
+          {([["LÉA", "10", BLANC, NUIT], ["JADE", "7", NUIT, BLANC], ["MARIE-ÈVE", "23", NUIT, "#B090C8"]] as const).map(([name, number, bg, fg]) => (
+            <div key={name} style={{ background: bg, border: "1px solid var(--adm-border)", borderRadius: 12, padding: "20px 14px", display: "grid", justifyItems: "center", gap: 8 }}>
+              <Rune text={name} size={name.length > 6 ? 17 : 22} color={fg} tracking={JERSEY_TRACKING} />
+              <Rune text={number} size={86} color={fg} tracking={2.6} />
+            </div>
+          ))}
+        </div>
+        <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6, fontSize: 14, color: "var(--adm-text)" }}>
+          {JERSEY_NUMBER_RULES.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      </Section>
+
+      {/* 04 Typographie */}
+      <Section n="04 · Typographie" title="Une échelle, rien d'autre" lead="Tailles en pixels : ordinateur / téléphone. Une taille qui n'est pas dans cette liste ne s'utilise pas sur le site vitrine.">
         <div style={{ background: NUIT, borderRadius: 12, padding: "20px 20px 8px", display: "grid", gap: 10, overflowX: "auto" }}>
           <Rune text="NEW VALKYRIA" size={44} color={BLANC} />
           <Rune text="ABCDEFGHIJKLM NOPQRSTUVWXYZ" size={18} color="#C8AAE0" />
@@ -199,7 +223,7 @@ export function BrandBook() {
       </Section>
 
       {/* 04 Éléments */}
-      <Section n="04 · Éléments" title="Ce qui dit New Valkyria au premier coup d'œil">
+      <Section n="05 · Éléments" title="Ce qui dit New Valkyria au premier coup d'œil">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 230px), 1fr))", gap: 12 }}>
           {BRAND_ELEMENTS.map((e) => (
             <div key={e.name} style={{ border: "1px solid var(--adm-line)", borderRadius: 12, padding: 14, display: "grid", gap: 6 }}>
@@ -229,7 +253,7 @@ export function BrandBook() {
       </Section>
 
       {/* 05 Photos */}
-      <Section n="05 · Photos et vidéos" title="Le style de nos images">
+      <Section n="06 · Photos et vidéos" title="Le style de nos images">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 140px), 1fr))", gap: 6 }}>
           {[p1, p2, p3, p4, p5, p6].map((src, i) => (
             <Image key={i} src={src} alt="" sizes="180px" style={{ width: "100%", height: 150, objectFit: "cover", borderRadius: 8, filter: "brightness(.85) contrast(1.05)" }} />
@@ -246,7 +270,7 @@ export function BrandBook() {
       </Section>
 
       {/* 06 Voix, public, constat */}
-      <Section n="06 · Voix, public et constat" title={BRAND_VOICE.sentence}>
+      <Section n="07 · Voix, public et constat" title={BRAND_VOICE.sentence}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           {BRAND_VOICE.attributes.map((a) => (
             <span key={a} style={{ border: "1px solid var(--adm-line)", borderRadius: 999, padding: "4px 12px", fontSize: 13, color: "var(--adm-text)" }}>
@@ -280,7 +304,7 @@ export function BrandBook() {
       </Section>
 
       {/* 07 Principes */}
-      <Section n="07 · Principes" title="Cinq règles de design">
+      <Section n="08 · Principes" title="Cinq règles de design">
         <ol style={{ margin: 0, paddingLeft: 20, display: "grid", gap: 8, fontSize: 14, color: "var(--adm-text)" }}>
           {BRAND_PRINCIPLES.map((p) => (
             <li key={p.name}>
@@ -291,7 +315,7 @@ export function BrandBook() {
       </Section>
 
       {/* 08 Mesures */}
-      <Section n="08 · Mesures" title="Espacements, coins, grille, boutons">
+      <Section n="09 · Mesures" title="Espacements, coins, grille, boutons">
         <div style={{ display: "flex", alignItems: "flex-end", gap: 10, flexWrap: "wrap" }}>
           {BRAND_LAYOUT.spacing.map((v) => (
             <div key={v} style={{ display: "grid", justifyItems: "center", gap: 4, fontSize: 12, color: "var(--adm-text-3)" }}>
@@ -326,7 +350,7 @@ export function BrandBook() {
       </Section>
 
       {/* 09 Codes */}
-      <Section n="09 · Les codes" title="Variables prêtes pour le site" lead="Le même fichier est en ligne : /brand/valkyria-tokens.css. Toute refonte du site vitrine part de ces variables, jamais d'une couleur écrite à la main.">
+      <Section n="10 · Les codes" title="Variables prêtes pour le site" lead="Le même fichier est en ligne : /brand/valkyria-tokens.css. Toute refonte du site vitrine part de ces variables, jamais d'une couleur écrite à la main.">
         <div style={{ position: "relative" }}>
           <pre style={{ margin: 0, background: NUIT, color: "#C3C2C8", borderRadius: 12, padding: 16, fontSize: 12, lineHeight: 1.6, overflowX: "auto", maxHeight: 360 }}>{css}</pre>
           <div style={{ position: "absolute", top: 10, right: 10 }}>
@@ -336,7 +360,7 @@ export function BrandBook() {
       </Section>
 
       {/* 10 Relevé du site */}
-      <Section n="10 · Relevé du site vitrine" title="Ce qui ne suit pas encore la charte" lead="Relevé du 9 déc. 2026. Rien n'est changé sur l'accueil ni l'inscription sans l'accord de JP.">
+      <Section n="11 · Relevé du site vitrine" title="Ce qui ne suit pas encore la charte" lead="Relevé du 9 déc. 2026. Rien n'est changé sur l'accueil ni l'inscription sans l'accord de JP.">
         <div style={{ display: "grid", gap: 10 }}>
           {BRAND_AUDIT.map((a, i) => (
             <div key={a.finding} style={{ display: "grid", gridTemplateColumns: "28px 1fr", gap: 10, fontSize: 14 }}>

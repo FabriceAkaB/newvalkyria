@@ -91,6 +91,18 @@ export const TYPE_SCALE: TypeStyle[] = [
   { name: "Admin et espace famille", font: "Inter", weight: 400, size: [14, 15], lineHeight: 1.5, tracking: 0, uppercase: false, use: "Écrans de travail (charte docs/DESIGN_ADMIN.md)." }
 ];
 
+/** Les numéros et les prénoms du chandail (JP, 21 déc. 2026 : « c'est vraiment la base »). Toujours ces chiffres-là, dessinés
+ *  dans valkyria-rune.ts : jamais une police choisie par l'imprimeur, un fournisseur ou un générateur d'images. */
+export const JERSEY_TRACKING = 3.8;
+export const JERSEY_NUMBER_RULES: string[] = [
+  "Toujours ces dix chiffres, sur chaque chandail, affiche et boîte. Aucune autre police.",
+  "Seulement des traits droits. Le zéro est un losange étiré.",
+  "L'épaisseur du trait est de 15 % de la hauteur, partout.",
+  "Une seule couleur, sans contour ni ombre : nuit sur blanc, blanc ou lavande sur noir.",
+  "Dans le dos : le prénom, puis le numéro dessous. Rien d'autre. Aucun numéro devant.",
+  "Le prénom prend les mêmes lettres, en majuscules, avec ses accents. Les lettres ne se touchent jamais."
+];
+
 /** Mesures du site vitrine. */
 export const BRAND_LAYOUT = {
   spacing: [4, 8, 12, 16, 24, 32, 48, 64, 96],
