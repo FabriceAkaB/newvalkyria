@@ -79,6 +79,17 @@ function MessageCard({ row, isAdmin, open }: { row: InboxRow; isAdmin: boolean; 
           <p className="mda-label" style={{ margin: "0 0 4px" }}>Leur message</p>
           <div style={{ whiteSpace: "pre-wrap", fontSize: "0.9rem", color: "var(--adm-text)", background: "var(--adm-surface-2)", border: "1px solid var(--adm-border)", borderRadius: 8, padding: "10px 12px", maxHeight: 260, overflow: "auto" }}>{row.body_text?.trim() || "(vide)"}</div>
         </div>
+        {row.past?.length ? (
+          <div style={{ border: "1px solid var(--adm-border)", borderLeft: "3px solid var(--adm-accent)", borderRadius: 8, padding: "10px 12px", display: "grid", gap: 8 }}>
+            <p className="mda-label" style={{ margin: 0 }}>Tu as déjà réglé un cas semblable</p>
+            {row.past.map((d) => (
+              <div key={d.id} style={{ fontSize: "0.88rem", color: "var(--adm-text-2)" }}>
+                <p style={{ margin: 0, color: "var(--adm-text)", fontWeight: 600 }}>{d.decision}</p>
+                <p style={{ margin: "2px 0 0" }}>{d.situation}</p>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {row.status === "envoye" || row.draft_body || canSend ? (
           <div>
             <p className="mda-label" style={{ margin: "0 0 4px" }}>{row.status === "envoye" ? "Réponse envoyée" : `Réponse proposée${row.drafted_by ? ` (${row.drafted_by})` : ""}`}</p>

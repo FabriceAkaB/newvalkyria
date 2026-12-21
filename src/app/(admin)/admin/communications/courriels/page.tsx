@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
  *  de connaissances et la relit. Mode assistant d'abord : JP (ou Christine pour une information) approuve d'un clic. */
 export default async function InboxAgentPage() {
   const role = await requireAdmin({ roles: ["admin", "gerante"] });
-  const board = await getInboxBoard(30);
+  const board = await getInboxBoard(30, { decisions: role === "admin" });
   const by = (statuses: string[]) => board.rows.filter((r) => statuses.includes(r.status));
   const waitingJp = board.rows.filter((r) => r.status === "attend_jp" || (r.route === "jp" && ["a_rediger", "nouveau"].includes(r.status)))
     // Les sujets réservés (sécurité, confidentiel, annulation, argent) d'abord, puis les réponses pas certaines.

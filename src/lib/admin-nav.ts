@@ -213,7 +213,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "Les courriels d'info@ : les urgences à décider, les réponses à approuver, tout ce qui est parti, et la boîte de contexte qui dit ce qu'Annie sait et a le droit de dire.",
         tabs: [
           { href: "/admin/communications/courriels", label: "Pilotage" },
-          { href: "/admin/communications/courriels/contexte", label: "Boîte de contexte" }
+          { href: "/admin/communications/courriels/contexte", label: "Boîte de contexte" },
+          { href: "/admin/communications/courriels/decisions", label: "Mes décisions", adminOnly: true }
         ]
       }
     ]

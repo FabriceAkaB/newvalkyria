@@ -59,3 +59,7 @@ Page `/admin/communications/courriels` (section « Annie » du menu, avec la bo�
    - Texte des courriels effacé après 120 jours (Loi 25).
    - Après chaque envoi réussi, le courriel d'origine (et les plus anciens du même fil) passe à « lu » dans Gmail, INBOX et Tous les messages : `markRepliedAsRead(messageId | messageId[])` de `src/lib/inbox-mark-read.ts` (jamais pour un brouillon). **Toute réponse envoyée à la main dans un fil (test `tmp-*`) l'appelle aussi** avec le Message-ID du courriel reçu.
 6. À faire ensuite : mesurer les heures sauvées (P8.5.02), politique d'annulation écrite par JP dans la base.
+
+## Les décisions de JP (21 déc. 2026)
+
+Avant de demander à JP quoi répondre à une famille : `scripts/agents/run.sh decisions` montre comment il a déjà réglé des cas semblables. Suivre sa manière. Quand il décide quelque chose de nouveau dans la conversation, le noter (sans nom, `why` vide s'il ne l'a pas dit) : `scripts/agents/run.sh decision-noter - <<'JSON' {"category":"…","situation":"…","decision":"…","why":"…","reply":"…"} JSON`. Un remboursement réel demande quand même son oui pour ce cas-là.

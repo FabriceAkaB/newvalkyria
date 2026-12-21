@@ -82,6 +82,22 @@ async function main() {
     await pass("nv-agent-contacts-du-jour", "fin", true, `10 contacts prêts, ${res.changed} message(s) personnalisé(s) par Claude.`);
     return;
   }
+  if (cmd === "decisions") {
+    // Comment JP a déjà réglé des situations : à lire avant de lui poser une question.
+    const { getDecisions } = await import("../../src/lib/jp-decisions-repo");
+    return void console.log(JSON.stringify(await getDecisions(), null, 2));
+  }
+  if (cmd === "decision-noter") {
+    // Une décision que JP vient de prendre dans une conversation : { situation, decision, why, reply, category }.
+    const raw = readInput(file);
+    if (!raw) throw new Error("Donne le JSON : decision-noter - (heredoc) { situation, decision, why, reply, category }.");
+    const { saveDecision } = await import("../../src/lib/jp-decisions-repo");
+    for (const d of [JSON.parse(raw)].flat()) {
+      const saved = await saveDecision({ ...d, id: undefined, source: "conversation" });
+      console.log(`Retenu : ${saved.decision}`);
+    }
+    return;
+  }
   if (cmd === "courriels-contexte") {
     // L'agent des courriels (A01) : relit info@ d'abord, puis donne les courriels à rédiger, la base et les règles.
     const r = await import("../../src/lib/inbox-agent-repo");
@@ -195,7 +211,7 @@ async function main() {
     console.log("https://www.newvalkyria.com/admin/contenu/agents/vigie#veille");
     return;
   }
-  console.error("Commande inconnue : brief <tâche> | contexte | scenariste [f.json|-] | apprentissage | contacts | contacts-contexte | contacts-messages <f.json|-> | courriels-contexte | courriels-brouillons <f.json|-> | veille-contexte | veille <f.json|-> | avatar | bilan | passage <tâche> ok|erreur \"résumé\"");
+  console.error("Commande inconnue : brief <tâche> | contexte | scenariste [f.json|-] | apprentissage | contacts | contacts-contexte | contacts-messages <f.json|-> | courriels-contexte | courriels-brouillons <f.json|-> | decisions | decision-noter <f.json|-> | veille-contexte | veille <f.json|-> | avatar | bilan | passage <tâche> ok|erreur \"résumé\"");
   process.exit(2);
 }
 

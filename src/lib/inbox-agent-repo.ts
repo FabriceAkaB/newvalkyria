@@ -55,6 +55,8 @@ import {
   type SenderKind,
   type WriterOutput
 } from "@/lib/inbox-agent";
+import { decisionsForWriter, similarDecisions, type JpDecision } from "@/lib/jp-decisions";
+import { getDecisions, rememberReply } from "@/lib/jp-decisions-repo";
 import { getMailConfig } from "@/lib/mail-config";
 import { markRepliedAsRead } from "@/lib/inbox-mark-read";
 import { logOutreach } from "@/lib/outreach";
@@ -81,6 +83,8 @@ const ADMIN_URL = "https://www.newvalkyria.com/admin/communications/courriels";
 export const canWriteWithClaude = () => Boolean(process.env.ANTHROPIC_API_KEY?.trim());
 
 export interface InboxRow {
+  /** Décisions de JP dans des situations semblables (écran de JP seulement). */
+  past?: JpDecision[];
   id: string;
   message_id: string;
   thread_id: string | null;
@@ -356,6 +360,7 @@ export async function syncInbox(opts: { lookbackDays?: number } = {}): Promise<S
   const ours = new Set([...OUR_ADDRESSES, lowEmail(cfg.user)]);
   const result: SyncResult = { scanned: 0, automated: 0, added: 0, answeredElsewhere: 0, ignored: 0 };
   const inserts: any[] = [];
+  const replies: { row: any; reply: string }[] = [];
   const lastOutbound = new Map<string, number>();
   const outboundTimes = new Map<string, number[]>();
   const inboundTimes = new Map<string, number[]>();
@@ -453,6 +458,17 @@ export async function syncInbox(opts: { lookbackDays?: number } = {}): Promise<S
         if (error) throw new Error(error.message);
         result.added = (data ?? []).length;
       }
+      // JP a répondu dans Gmail à un courriel qui l'attendait : on lit sa réponse pour retenir sa façon de faire.
+      const { data: waiting } = await db().from("inbox_messages").select("thread_id, received_at, subject, body_text, category, from_name, sender").eq("club_id", CLUB_ID).or("status.eq.attend_jp,and(status.eq.a_rediger,route.eq.jp)");
+      for (const w of ((waiting ?? []) as any[]).slice(0, 10)) {
+        const at = Date.parse(w.received_at);
+        const mine = envs.filter((e) => e.threadId === w.thread_id && ours.has(e.from) && e.date.getTime() > at).sort((a, b) => a.date.getTime() - b.date.getTime())[0];
+        if (!mine) continue;
+        for await (const msg of client.fetch([mine.uid], { source: true }, { uid: true })) {
+          const parsed = await simpleParser(msg.source as Buffer).catch(() => null);
+          replies.push({ row: w, reply: splitQuoted(parsed?.text ?? "").fresh });
+        }
+      }
       // Étiquette Gmail « NV/<thème> » sur chaque courriel gardé (JP, 18 déc. 2026). Un échec n'arrête pas l'agent.
       const uidOf = new Map(envs.map((e) => [e.messageId, e.uid]));
       result.labeled = await labelInGmail(client, uidOf).catch((e) => {
@@ -465,6 +481,7 @@ export async function syncInbox(opts: { lookbackDays?: number } = {}): Promise<S
   } finally {
     await client.logout().catch(() => null);
   }
+  for (const x of replies) await rememberReply(x.row, x.reply, "gmail");
   // Déjà répondu dans Gmail (par JP ou quelqu'un d'autre) : sorti de la file, tâche cochée.
   const { data: pending } = await db().from("inbox_messages").select("id, message_id, thread_id, received_at").eq("club_id", CLUB_ID).in("status", PENDING);
   for (const p of (pending ?? []) as any[]) {
@@ -504,6 +521,9 @@ export async function caseFile(row: InboxRow): Promise<{ text: string; sources: 
   const sender = row.sender ?? { kind: row.sender_kind, label: "—", lines: [], parentName: null, girls: [] };
   const forced = jpOnlyTopic(row.subject, row.body_text ?? "");
   const delicate = forced ? null : sensitiveTopic(row.subject, row.body_text ?? "");
+  // La mémoire de JP : pour une réponse qui peut partir seule, jamais une décision d'argent ou confidentielle.
+  const past = similarDecisions(await getDecisions().catch(() => [] as JpDecision[]), { subject: row.subject, body: row.body_text, category: forced?.category ?? delicate?.category ?? null }, { money: Boolean(forced) });
+  const memory = decisionsForWriter(past, Boolean(forced));
   const previous = ((earlier ?? []) as any[]).map((e) => `(${String(e.received_at).slice(0, 16).replace("T", " ")}) ${e.body_text ?? ""}`);
   const text = [
     "# Qui écrit",
@@ -520,7 +540,8 @@ export async function caseFile(row: InboxRow): Promise<{ text: string; sources: 
     "",
     ...(row.quoted_text?.trim() ? ["# Texte cité dans le courriel (souvent notre message précédent)", row.quoted_text.slice(0, 3000), ""] : []),
     forced ? `# Sujet réservé à JP détecté sans IA : ${forced.reason} (route = jp obligatoire)` : "",
-    delicate ? `# Sujet délicat (${delicate.reason}) : réponds avec soin d'après la base ; JP recevra une tâche de suivi.` : ""
+    delicate ? `# Sujet délicat (${delicate.reason}) : réponds avec soin d'après la base ; JP recevra une tâche de suivi.` : "",
+    memory ? `\n${memory}` : ""
   ]
     .filter((l) => l !== null)
     .join("\n");
@@ -768,6 +789,9 @@ export async function approveAndSend(input: { id: string; body?: string | null; 
   const subject = String(input.subject ?? row.draft_subject ?? replySubject(row.subject)).trim();
   await db().from("inbox_messages").update({ approved_by: input.by, approved_at: new Date().toISOString() }).eq("id", row.id);
   await sendRow(row as InboxRow, body, subject, input.by);
+  // La façon de répondre de JP est retenue pour la prochaine situation semblable : quand le courriel l'attendait, ou
+  // quand il a réécrit la réponse préparée.
+  if (input.role === "admin" && (row.status === "attend_jp" || body !== String(row.draft_body ?? "").trim())) await rememberReply(row as InboxRow, body, "clic");
   // L'agent ne savait pas, quelqu'un a répondu : la réponse est proposée pour la boîte de contexte (jamais l'argent ni le
   // confidentiel) ; elle ne sert à l'agent qu'une fois acceptée.
   if (row.status === "attend_jp" && !jpOnlyTopic(row.subject, row.body_text ?? "") && !forbiddenToShare(body)) {
@@ -860,10 +884,12 @@ export async function runInboxQuick(opts: { deadline?: number } = {}) {
 
 /** « Rien à répondre » ou « Réglé autrement » : sort le courriel de la file. */
 export async function dismissMessage(id: string, by: string, note?: string | null): Promise<void> {
-  const { data: row } = await db().from("inbox_messages").select("id, message_id, from_name, from_email, subject, category, reason").eq("club_id", CLUB_ID).eq("id", id).maybeSingle();
+  const { data: row } = await db().from("inbox_messages").select("id, message_id, from_name, from_email, subject, category, reason, route, status, body_text, sender").eq("club_id", CLUB_ID).eq("id", id).maybeSingle();
   if (!row) throw new Error("Courriel introuvable.");
   await db().from("inbox_messages").update({ status: "sans_reponse", approved_by: by, reason: note ? `${note} (${by})` : `Réglé sans réponse par ${by}`, updated_at: new Date().toISOString() }).eq("id", id);
   await syncMessageTask({ ...row, status: "sans_reponse" });
+  // « JP » seulement : son choix de ne pas répondre à un courriel qui l'attendait est aussi une décision.
+  if (by === "JP" && row.status === "attend_jp") await rememberReply(row, null, "clic");
 }
 
 /** « Rédiger de nouveau » : le brouillon est effacé et refait au prochain passage (ou tout de suite avec la clé). */
@@ -910,7 +936,7 @@ export async function runInboxAgent(opts: { deadline?: number } = {}) {
 
 /* ── Écran admin et Aujourd'hui ───────────────────────────── */
 
-export async function getInboxBoard(days = 30) {
+export async function getInboxBoard(days = 30, opts: { decisions?: boolean } = {}) {
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
   const [{ data }, settings, kb, { data: runs }] = await Promise.all([
     db().from("inbox_messages").select(COLS).eq("club_id", CLUB_ID).or(`received_at.gte.${since},status.in.(${PENDING.join(",")})`).order("received_at", { ascending: false }).limit(300),
@@ -918,7 +944,9 @@ export async function getInboxBoard(days = 30) {
     getAcademyKnowledge(),
     db().from("cron_runs").select("ran_at, ok, source").eq("name", "courriels").order("ran_at", { ascending: false }).limit(1)
   ]);
-  const rows = (data ?? []) as InboxRow[];
+  // Ce que JP a décidé dans des cas semblables, à côté de chaque courriel qui attend (JP seulement : il y a de l'argent).
+  const memory = opts.decisions ? await getDecisions().catch(() => [] as JpDecision[]) : [];
+  const rows = ((data ?? []) as InboxRow[]).map((r) => (memory.length && PENDING.includes(r.status) ? { ...r, past: similarDecisions(memory, { subject: r.subject, body: r.body_text, category: r.category }, { money: true, max: 2 }) } : r));
   return { rows, settings, knowledge: kb, ai: canWriteWithClaude(), lastRun: (runs ?? [])[0] ?? null };
 }
 
