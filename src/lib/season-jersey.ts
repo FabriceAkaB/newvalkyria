@@ -86,7 +86,7 @@ export const jerseySeasonEnded = (endsOn: string | null | undefined, today: stri
 /** Le nombre de maillots à commander : les filles de la saison + la marge, arrondi à la dizaine supérieure. */
 export function jerseyOrderQuantity(girls: number): number {
   if (girls <= 0) return 0;
-  return Math.ceil((girls * (1 + JERSEY_MARGIN)) / 10) * 10;
+  return Math.ceil(Math.round(girls * (1 + JERSEY_MARGIN) * 100) / 1000) * 10;
 }
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);

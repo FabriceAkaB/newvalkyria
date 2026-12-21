@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Pill } from "@/components/mandalart/ui";
 import { PromisedRevenueCard } from "@/components/promised-revenue";
 import { SeasonPlanSettings } from "@/components/season-plan-settings";
+import { SeasonLaunchMoneyCard } from "@/components/season-launch-money";
 import { requireAdmin } from "@/lib/admin-auth";
+import { getLaunchSummary } from "@/lib/season-launch-repo";
 import { VERDICT_LABEL, VERDICT_TONE, dollars, marginLabel } from "@/lib/launch-calculator";
 import { getPromisedRevenue } from "@/lib/finance-officer-repo";
 import { getAccountingSeasons, getSeasonSettings, getSpentBySeason, listScenarios, torontoToday } from "@/lib/launch-scenarios-repo";
@@ -50,6 +52,7 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
   }
 
   const season = sp.saison && labels.includes(sp.saison) ? sp.saison : labels[0];
+  const launch = await getLaunchSummary(season).catch(() => null);
   const settings = allSettings[season] ?? DEFAULT_SEASON_SETTINGS;
   const list = scenarios.filter((s) => seasonOf(s.inputs) === season);
   const t = seasonTotals(list, settings);
@@ -119,6 +122,7 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
           />
         </div>
 
+        <SeasonLaunchMoneyCard launch={launch} season={season} />
         {comeback ? <ComebackCard o={comeback} /> : null}
         <PromisedRevenueCard rows={promised} id="promis-projets" />
 

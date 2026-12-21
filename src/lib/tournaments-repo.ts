@@ -508,13 +508,13 @@ async function cancelReminder(responseId: string): Promise<void> {
 }
 
 /** Offre une place : date limite, courriel tout de suite (Christine en copie), rappel programmé, journal des relances. */
-async function offerPlace(t: Tournament, r: ResponseRow, now = new Date()): Promise<boolean> {
+async function offerPlace(t: Tournament, r: ResponseRow, now = new Date(), copyChristine = true): Promise<boolean> {
   if (!r.parentEmail) return false;
   const deadline = payDeadline(now, t.settings.payDays);
   const { data: claimed } = await db().from("tournament_responses").update({ offer_status: "offerte", offered_at: now.toISOString(), pay_deadline: deadline, reminder_sent_at: null, updated_at: now.toISOString() }).eq("id", r.id).is("offer_status", null).select("id");
   if (!claimed?.length) return false;
   const mail = offerMail(t, r, deadline);
-  const res = await getResendClient().emails.send({ to: r.parentEmail, ...(t.settings.test ? {} : { cc: CHRISTINE }), ...mail } as never).catch((e: unknown) => ({ error: { message: e instanceof Error ? e.message : "erreur" } }));
+  const res = await getResendClient().emails.send({ to: r.parentEmail, ...(t.settings.test || !copyChristine ? {} : { cc: CHRISTINE }), ...mail } as never).catch((e: unknown) => ({ error: { message: e instanceof Error ? e.message : "erreur" } }));
   const err = (res as { error?: { message: string } | null })?.error;
   if (err) console.error("tournoi offre courriel", r.parentEmail, err.message);
   const reminder = offerMail(t, r, deadline, true);
@@ -541,7 +541,7 @@ export async function giveGo(slug: string, by: string): Promise<{ ok: true; offe
   let offered = 0;
   for (const id of plan.offer) {
     const r = found.responses.find((x) => x.id === id);
-    if (r && (await offerPlace(after, r, now))) offered++;
+    if (r && (await offerPlace(after, r, now, offered === 0))) offered++;
     await new Promise((res) => setTimeout(res, 800));
   }
   const day = (n: number) => new Date(now.getTime() + n * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });

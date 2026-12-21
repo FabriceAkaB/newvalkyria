@@ -153,3 +153,15 @@ export function coachBirthdayEmail(firstName: string): { subject: string; html: 
     ])
   };
 }
+
+/** Combien de jours d'avance la direction est prévenue de la fête d'un membre de l'équipe (JP, 21 déc. 2026). */
+export const TEAM_NOTICE_DAYS = 2;
+/** À qui l'annoncer : JP et la gérante, sauf la personne fêtée elle-même. */
+export function teamNoticeTo(name: string, jp: string, christine: string): string[] {
+  const n = name.toLowerCase();
+  return [...(/jean-?paul/.test(n) ? [] : [jp]), ...(/christine/.test(n) ? [] : [christine])];
+}
+export function teamNoticeEmail(name: string, birthday: string, daysLeft: number): { subject: string; html: string; text: string } {
+  const when = daysLeft === 0 ? "aujourd'hui" : daysLeft === 1 ? "demain" : `dans ${daysLeft} jours`;
+  return { subject: `La fête de ${name}, c'est ${when}`, ...wrap(["Bonjour,", `C'est la fête de ${name} ${when}, le ${longDay(birthday)}. C'est le moment de prévoir un mot, un gâteau ou une petite attention.`]) };
+}

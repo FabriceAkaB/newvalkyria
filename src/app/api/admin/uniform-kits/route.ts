@@ -44,7 +44,9 @@ const boxSchema = z.discriminatedUnion("action", [
       note: text(300),
       ready: z.boolean(),
       deliverOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
-      videoReceived: z.boolean()
+      videoReceived: z.boolean(),
+      carrier: text(40),
+      tracking: z.string().trim().regex(/^[A-Za-z0-9 -]{0,40}$/, "Numéro de suivi invalide.")
     })
   }),
   z.object({ action: z.literal("costs"), costs: z.record(z.string(), z.number().min(0).max(1_000_000).nullable()) })

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CalendarClock, ChevronRight, CircleCheck, Handshake, MessageSquareHeart, MessageSquareQuote } from "lucide-react";
+import { CalendarClock, ChevronRight, CircleCheck, Handshake, Package, MessageSquareHeart, MessageSquareQuote } from "lucide-react";
 import Link from "next/link";
 
 import { Container } from "@/components/container";
@@ -15,6 +15,8 @@ import { getFamilyTodos } from "@/lib/family-todo-repo";
 import { requireParentUserId } from "@/lib/parent-auth";
 import { progressOf } from "@/lib/player-points";
 import { CLUB } from "@/lib/club";
+import { familyBoxStatus } from "@/lib/jersey-box";
+import { getFamilyBoxes } from "@/lib/uniform-kits-repo";
 import { getFamilySchedule } from "@/lib/family-schedule";
 import { fmtDay, fmtHours } from "@/lib/family-schedule-core";
 import { getChampionTitles, getFamilyFeed, getPointsHistory, getPointsSummaries, getRewards } from "@/lib/player-points-repo";
@@ -32,7 +34,7 @@ export default async function EspaceParentPage({ searchParams }: { searchParams:
   const [account, family, sp] = await Promise.all([getParentAccount(userId), getFamilyRegistrations(userId), searchParams]);
   const verified = account?.email ? await isParentEmailVerified(userId, account.email) : false;
   const ids = family.map((f) => f.registrationId);
-  const [summaries, rewards, feed, histories, photos, schedules, todos, titles, maintenance] = await Promise.all([
+  const [summaries, rewards, feed, histories, photos, schedules, todos, titles, maintenance, boxes] = await Promise.all([
     getPointsSummaries(ids),
     getRewards(),
     getFamilyFeed(ids),
@@ -41,8 +43,14 @@ export default async function EspaceParentPage({ searchParams }: { searchParams:
     getFamilySchedule(ids).catch(() => []),
     getFamilyTodos(family, verified ? account!.email : null).catch(() => []),
     getChampionTitles(ids).catch(() => new Map<string, ChampionTitle[]>()),
-    getFamilyMaintenance()
+    getFamilyMaintenance(),
+    getFamilyBoxes(ids).catch(() => new Map<string, never>())
   ]);
+  const parcels = family.flatMap((f) => {
+    const b = boxes.get(f.registrationId);
+    const status = b ? familyBoxStatus(b.box, b.delivered) : null;
+    return status ? [{ id: f.registrationId, firstName: f.firstName, ...status }] : [];
+  });
   const pointsPaused = maintenance.has("points");
   const today = new Date().toLocaleDateString("en-CA", { timeZone: CLUB.timezone });
   const active = rewards.filter((r) => r.active);
@@ -76,6 +84,24 @@ export default async function EspaceParentPage({ searchParams }: { searchParams:
                     <small>{t.text}</small>
                   </span>
                   <ChevronRight aria-hidden strokeWidth={1.75} />
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+
+        {parcels.length ? (
+          <>
+            <h2 className="fam-h2">Sa boîte New Valkyria</h2>
+            <ul className="fam-list" style={{ marginBottom: "1.25rem" }}>
+              {parcels.map((p) => (
+                <li key={p.id}>
+                  <Package aria-hidden strokeWidth={1.75} />
+                  <span>
+                    <strong>{family.length > 1 ? `${p.firstName} : ${p.title.toLowerCase()}` : p.title}</strong>
+                    <small>{p.text}</small>
+                    {p.url ? <a href={p.url} target="_blank" rel="noreferrer" className="parent-link">Suivre le colis</a> : null}
+                  </span>
                 </li>
               ))}
             </ul>

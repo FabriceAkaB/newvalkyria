@@ -25,7 +25,7 @@ function BoxForm({ row, onDone }: { row: UniformKitRow; onDone: () => void }) {
   const [b, setB] = useState<BoxInfo>(row.box);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const input = (k: "shirtSize" | "shortSize" | "sockSize" | "shirtName" | "shirtNumber" | "address" | "note", label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+  const input = (k: "shirtSize" | "shortSize" | "sockSize" | "shirtName" | "shirtNumber" | "address" | "note" | "carrier" | "tracking", label: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <label>
       <span className="mda-label">{label}</span>
       <input className="admin-input" style={field} value={b[k]} onChange={(e) => setB({ ...b, [k]: e.target.value })} autoComplete="off" {...extra} />
@@ -59,6 +59,8 @@ function BoxForm({ row, onDone }: { row: UniformKitRow; onDone: () => void }) {
       <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))" }}>
         {input("address", "Adresse de livraison", { maxLength: 200 })}
         {input("note", "Note pour la tournée", { maxLength: 300 })}
+        {input("carrier", "Transporteur (si envoyée)", { maxLength: 40, placeholder: "Postes Canada" })}
+        {input("tracking", "Numéro de suivi", { maxLength: 40 })}
         <label>
           <span className="mda-label">Livrée le</span>
           <input className="admin-input" type="date" style={field} value={b.deliverOn ?? ""} onChange={(e) => setB({ ...b, deliverOn: e.target.value || null })} />

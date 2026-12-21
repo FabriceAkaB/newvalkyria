@@ -3,7 +3,10 @@ import Link from "next/link";
 import { FinanceRequirement } from "@/components/finance-requirement";
 import { CoachBonusMoneyCard, PromisedRevenueCard, TournamentMoneyCard } from "@/components/promised-revenue";
 import { ProjectActions } from "@/components/project-actions";
+import { SeasonLaunchMoneyCard } from "@/components/season-launch-money";
 import { requireAdmin } from "@/lib/admin-auth";
+import { DEFAULT_LAUNCH_SEASON } from "@/lib/season-launch";
+import { getLaunchSummary } from "@/lib/season-launch-repo";
 import { SMALL_SUPPLIER_CENTS, promisedTotals, requirementsDone } from "@/lib/finance-officer";
 import { getFinanceOfficer } from "@/lib/finance-officer-repo";
 import { DECISION_LABEL, type Decision } from "@/lib/project-pipeline";
@@ -42,7 +45,7 @@ const HEALTH = {
  *  trésorerie, ce qui est à payer, les taxes, chaque projet avec ses conditions, et les dossiers d'argent en cours. */
 export default async function FinanceOfficerPage() {
   await requireAdmin({ roles: ["admin"] });
-  const f = await getFinanceOfficer();
+  const [f, launch] = await Promise.all([getFinanceOfficer(), getLaunchSummary().catch(() => null)]);
   const { dashboard: d, tax } = f;
   const late = f.tasks.filter((t) => t.due && t.due < f.today);
   const toLaunch = f.projects.filter((p) => p.evaluation.decision === "lancer");
@@ -158,6 +161,7 @@ export default async function FinanceOfficerPage() {
         <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
           <PromisedRevenueCard rows={f.promised} />
           <TournamentMoneyCard rows={f.tournaments} today={f.today} />
+          <SeasonLaunchMoneyCard launch={launch} season={DEFAULT_LAUNCH_SEASON} />
           <CoachBonusMoneyCard bonus={f.coachBonus} />
           {tournamentsToPay.length ? (
             <p className="mda-muted" style={{ margin: 0, fontSize: "0.8125rem" }}>

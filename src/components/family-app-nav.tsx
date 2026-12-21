@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarClock, ClipboardList, FlaskConical, Globe, Handshake, LifeBuoy, Settings, MessageSquareQuote, House, LogOut, Menu, MessageSquareHeart, Receipt, Star, TrendingUp, Trophy, Users, Video, type LucideIcon } from "lucide-react";
+import { CalendarClock, ClipboardList, FlaskConical, Globe, Handshake, LifeBuoy, Settings, MessageSquareQuote, House,
+  Images, LogOut, Menu, MessageSquareHeart, Receipt, Star, TrendingUp, Trophy, Users, Video, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -22,6 +23,7 @@ export const FAMILY_TABS: FamilyTab[] = [
   { href: "/compte/progression", label: "Progression", icon: TrendingUp, main: true, group: "Ma fille" },
   { href: "/compte/matchs", label: "Matchs", icon: Video, main: true, group: "Ma fille" },
   { href: "/compte/tournois", label: "Tournois", icon: Trophy, main: false, group: "Ma fille" },
+  { href: "/compte/galerie", label: "Galerie photo", icon: Images, main: false, group: "Ma fille" },
   { href: "/compte/fiche", label: "Fiche joueuse", icon: ClipboardList, main: false, group: "Ma fille" },
   { href: "/compte/lab", label: "Valkyria Lab", icon: FlaskConical, main: false, group: "À la maison et récompenses" },
   { href: "/compte/points", label: "Points et championnes", icon: Star, main: false, group: "À la maison et récompenses" },

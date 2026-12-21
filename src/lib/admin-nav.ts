@@ -231,6 +231,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [
           { href: "/admin/communications", label: "Envoyer un message" },
           { href: "/admin/relances", label: "Relances et suivi" },
+          { href: "/admin/relances/carnet", label: "Carnet des familles" },
           { href: "/admin/communications/programmes", label: "Messages et tâches programmés" },
           { href: "/admin/communications/message-hebdo", label: "Message de la semaine" },
           { href: "/admin/communications/accueil-30-jours", label: "Accueil des nouvelles familles" },
@@ -294,6 +295,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "flask",
         description: "Avant de lancer quoi que ce soit : l'idée, ce que ça coûte, qui paie, si les familles en veulent, puis on décide.",
         tabs: [
+          { href: "/admin/lancement/saison", label: "Prochaine saison", adminOnly: true },
           { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
           { href: "/admin/lancement/calendrier", label: "Calendrier", adminOnly: true },
           { href: "/admin/lancement/interet", label: "Intérêt des familles", adminOnly: true },
@@ -444,6 +446,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/coaching/invitations", label: "Invitations à l'avancé" },
           { href: "/admin/coaching/blessures", label: "Blessures" },
           { href: "/admin/photos", label: "Photos des joueuses" },
+          { href: "/admin/photos/galerie", label: "Galerie des familles" },
           { href: "/admin/evaluations", label: "Journées d'évaluation" }
         ]
       },

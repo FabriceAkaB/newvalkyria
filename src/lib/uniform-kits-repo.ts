@@ -46,7 +46,9 @@ const boxOf = (k: any): BoxInfo => ({
   note: k?.box_note ?? "",
   ready: Boolean(k?.box_ready_at),
   deliverOn: k?.deliver_on ? String(k.deliver_on).slice(0, 10) : null,
-  videoReceived: Boolean(k?.video_received_at)
+  videoReceived: Boolean(k?.video_received_at),
+  carrier: k?.carrier ?? "",
+  tracking: k?.tracking_number ?? ""
 });
 
 function childNameFromGoal(goal: string): string {
@@ -158,7 +160,7 @@ export async function setUniformKitDelivered(
 
 /** Enregistre la boîte d'une fille (mesures, nom, numéro, adresse, boîte prête, tournée, vidéo reçue) sans toucher à la remise. */
 export async function saveBox(seasonKey: string, sourceType: UniformKitSourceType, sourceId: string, b: BoxInfo): Promise<void> {
-  const { data: before, error: e1 } = await db().from("registration_uniform_kits").select("box_ready_at, video_received_at").eq("season_key", seasonKey).eq("source_type", sourceType).eq("source_id", sourceId).maybeSingle();
+  const { data: before, error: e1 } = await db().from("registration_uniform_kits").select("box_ready_at, video_received_at, shipped_at").eq("season_key", seasonKey).eq("source_type", sourceType).eq("source_id", sourceId).maybeSingle();
   if (e1) throw new Error(e1.message);
   const now = new Date().toISOString();
   const text = (v: string) => v.trim() || null;
@@ -176,6 +178,9 @@ export async function saveBox(seasonKey: string, sourceType: UniformKitSourceTyp
       box_note: text(b.note),
       box_ready_at: b.ready ? (before?.box_ready_at ?? now) : null,
       deliver_on: b.deliverOn || null,
+      carrier: text(b.carrier),
+      tracking_number: text(b.tracking),
+      shipped_at: b.tracking.trim() ? (before?.shipped_at ?? now) : null,
       video_received_at: b.videoReceived ? (before?.video_received_at ?? now) : null,
       updated_at: now
     },
@@ -199,4 +204,13 @@ export async function getBoxCosts(): Promise<BoxCosts> {
 export async function saveBoxCosts(input: unknown): Promise<void> {
   const { error } = await db().from("app_settings").upsert({ club_id: CLUB_ID, key: COSTS_KEY, value: JSON.stringify(normalizeBoxCosts(input)), updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
   if (error) throw new Error(error.message);
+}
+
+/** Les boîtes des filles d'une famille (inscriptions déjà vérifiées par l'appelant). */
+export async function getFamilyBoxes(registrationIds: string[]): Promise<Map<string, { box: BoxInfo; delivered: boolean }>> {
+  if (!registrationIds.length) return new Map();
+  const { data, error } = await db().from("registration_uniform_kits").select("*").eq("source_type", "registration").in("source_id", registrationIds);
+  if (error) throw new Error(error.message);
+  // Une boîte n'existe que si on l'a montée ou envoyée : un kit remis à la pratique n'en est pas une.
+  return new Map(((data ?? []) as any[]).filter((k) => k.box_ready_at || k.tracking_number || k.deliver_on).map((k) => [String(k.source_id), { box: boxOf(k), delivered: Boolean(k.delivered) }]));
 }

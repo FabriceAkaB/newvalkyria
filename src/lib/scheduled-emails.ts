@@ -159,6 +159,9 @@ export async function cancelScheduledEmails(filter: { id?: string; campaign?: st
   await q;
 }
 
+/** À partir de combien de courriels une campagne est un « envoi de masse ». */
+const MASS_FROM = 5;
+
 /** Envoie les courriels dont l'heure est passée (au plus 60 par passage, une pause entre chaque pour Gmail). */
 export async function sendDueEmails(now = new Date()): Promise<{ sent: number; failed: number }> {
   if (!isEmailConfigured()) return { sent: 0, failed: 0 };
@@ -225,6 +228,18 @@ export async function sendDueEmails(now = new Date()): Promise<{ sent: number; f
       if (!o || o.paid_at || Date.parse(o.expires_at) <= now.getTime()) {
         await db().from("scheduled_emails").update({ status: "annule" }).eq("id", e.id).eq("status", "en_attente");
         continue;
+      }
+    }
+    // Envoi de masse : Christine reçoit un seul exemplaire (JP, 21 déc. 2026), pas une copie de chaque courriel.
+    if (e.cc && e.campaign && /christinedurand/i.test(String(e.cc))) {
+      const since = new Date(now.getTime() - 14 * 86_400_000).toISOString();
+      const [{ count }, { data: copied }] = await Promise.all([
+        db().from("scheduled_emails").select("id", { count: "exact", head: true }).eq("club_id", CLUB_ID).eq("campaign", e.campaign).gte("created_at", since),
+        db().from("scheduled_emails").select("id").eq("club_id", CLUB_ID).eq("campaign", e.campaign).eq("status", "envoye").ilike("cc", "%christinedurand%").gte("sent_at", since).neq("id", e.id).limit(1)
+      ]);
+      if ((count ?? 0) >= MASS_FROM && copied?.length) {
+        e.cc = null;
+        await db().from("scheduled_emails").update({ cc: null }).eq("id", e.id);
       }
     }
     // Réservé avant l'envoi : un deuxième passage en même temps ne l'enverra pas deux fois.

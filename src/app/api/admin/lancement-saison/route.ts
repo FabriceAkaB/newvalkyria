@@ -1,0 +1,38 @@
+import { NextResponse } from "next/server";
+import { z, ZodError } from "zod";
+
+import { getCurrentAdminRole } from "@/lib/admin-auth";
+import { jsonError } from "@/lib/http";
+import { SECTIONS, type SectionKey } from "@/lib/season-launch";
+import { createSeason, LaunchConflictError, saveLaunch, switchSeason, validateSection } from "@/lib/season-launch-repo";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const season = z.string().trim().min(3).max(40);
+const schema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("save"), season, data: z.record(z.string(), z.unknown()), expectedUpdatedAt: z.string().max(40).nullable() }),
+  z.object({ action: z.literal("validate"), season, section: z.enum(SECTIONS.map((s) => s.key) as [SectionKey, ...SectionKey[]]), on: z.boolean() }),
+  z.object({ action: z.literal("create"), season, confirm: z.string().max(60) }),
+  z.object({ action: z.literal("switch"), season, confirm: z.string().max(60) })
+]);
+
+/** Lancement de la prochaine saison (admin seulement) : enregistrer, valider une section, créer la saison en brouillon,
+ *  puis basculer l'admin dessus. Les montants sont toujours recalculés par le serveur. */
+export async function POST(request: Request) {
+  const role = await getCurrentAdminRole();
+  if (!role) return jsonError("Non autorisé", 401);
+  if (role !== "admin") return jsonError("Réservé à l'administrateur.", 403);
+  try {
+    const b = schema.parse(await request.json());
+    if (b.action === "save") await saveLaunch(b.season, b.data, b.expectedUpdatedAt, "JP");
+    else if (b.action === "validate") await validateSection(b.season, b.section, b.on, "JP");
+    else if (b.action === "create") return NextResponse.json({ ok: true, ...(await createSeason(b.season, b.confirm, "JP")) });
+    else await switchSeason(b.season, b.confirm, "JP");
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    if (e instanceof ZodError) return jsonError(e.issues[0]?.message ?? "Données invalides", 400);
+    if (e instanceof LaunchConflictError) return jsonError(e.message, 409);
+    return jsonError(e instanceof Error ? e.message : "Erreur", 400);
+  }
+}

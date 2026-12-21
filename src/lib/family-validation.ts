@@ -8,6 +8,7 @@ export const FAMILY_PAGES = [
   { key: "progression", label: "Progression", path: "/compte/progression", what: "Vidéos, passeport, parcours, bulletin" },
   { key: "matchs", label: "Matchs", path: "/compte/matchs", what: "Matchs joués et vidéos, à venir avec adversaire confirmé, jamais le score" },
   { key: "tournois", label: "Tournois", path: "/compte/tournois", what: "Intéressée ou disponible, puis payer la place" },
+  { key: "galerie", label: "Galerie photo", path: "/compte/galerie", what: "Ses photos et ses affiches, verrouillées tant que JP ne les ouvre pas" },
   { key: "fiche", label: "Fiche joueuse", path: "/compte/fiche", what: "Ce que les éducatrices lisent avant la pratique" },
   { key: "lab", label: "Valkyria Lab", path: "/compte/lab", what: "La routine à la maison" },
   { key: "factures", label: "Programmes et factures", path: "/compte/factures", what: "Programmes, commandes, paiements, reçus, versements" },
