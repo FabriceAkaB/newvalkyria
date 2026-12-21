@@ -111,10 +111,11 @@ describe("statut final", () => {
 });
 
 describe("envoi", () => {
-  it("de 8 h à 20 h à Montréal seulement", () => {
-    expect(sendWindowOpen(new Date("2026-12-16T13:00:00Z"))).toBe(true); // 8 h
-    expect(sendWindowOpen(new Date("2026-12-17T01:30:00Z"))).toBe(false); // 20 h 30
-    expect(sendWindowOpen(new Date("2026-12-16T12:59:00Z"))).toBe(false); // 7 h 59
+  it("de 5 h à minuit à Montréal", () => {
+    expect(sendWindowOpen(new Date("2026-12-16T10:00:00Z"))).toBe(true); // 5 h
+    expect(sendWindowOpen(new Date("2026-12-17T04:59:00Z"))).toBe(true); // 23 h 59
+    expect(sendWindowOpen(new Date("2026-12-17T05:00:00Z"))).toBe(false); // minuit
+    expect(sendWindowOpen(new Date("2026-12-16T09:59:00Z"))).toBe(false); // 4 h 59
   });
   it("répond dans le même fil", () => {
     expect(replySubject("Pratique de 19 décembre")).toBe("Re: Pratique de 19 décembre");
@@ -204,33 +205,65 @@ describe("thèmes, délai et qui répond seul (JP, 18 déc. 2026)", () => {
     expect(themeOf({ kind: "partenaire", subject: "Match", fresh: "Bonjour", partnerKind: "club" })).toBe("matchs");
     expect(themeOf({ kind: "inconnu", status: "ignore", subject: "Offre", fresh: "Nos services" })).toBe("fournisseurs");
   });
-  it("répond 2 minutes après, tout de suite si la conversation est en cours", async () => {
-    const { replyDueAt } = await import("@/lib/inbox-agent");
+  it("5 minutes, puis 3, puis tout de suite ; 2 à 3 minutes si la réponse est longue", async () => {
+    const { replyDueAt, replyRound } = await import("@/lib/inbox-agent");
     const at = "2026-12-18T15:00:00Z";
-    expect(replyDueAt(at, null)).toBe(Date.parse(at) + 120_000);
-    expect(replyDueAt(at, "2026-12-18T14:50:00Z")).toBe(Date.parse(at));
-    expect(replyDueAt(at, "2026-12-18T12:00:00Z")).toBe(Date.parse(at) + 120_000);
+    const after = (round: number, words: number) => (replyDueAt({ receivedAt: at, round, words }) - Date.parse(at)) / 60_000;
+    expect([after(0, 20), after(1, 20), after(2, 20), after(7, 20)]).toEqual([5, 3, 0, 0]);
+    expect([after(2, 60), after(2, 150), after(0, 150)]).toEqual([2, 3, 5]);
+    const min = 60_000;
+    expect(replyRound(100 * min, [100 * min], [10 * min])).toBe(0); // notre annonce ne compte pas
+    expect(replyRound(100 * min, [10 * min, 100 * min], [15 * min])).toBe(1);
+    expect(replyRound(100 * min, [10 * min, 50 * min, 100 * min], [15 * min, 55 * min])).toBe(2);
+    expect(replyRound(500 * min, [10 * min, 500 * min], [15 * min])).toBe(0); // conversation refroidie
   });
-  it("seuls la sécurité, l'annulation et une décision d'argent restent à JP", async () => {
+  it("un courriel de la nuit part tôt le matin, jamais avant 5 h", async () => {
+    const { replyDueAt } = await import("@/lib/inbox-agent");
+    for (const at of ["2026-12-18T07:30:00Z", "2026-12-18T04:58:00Z"]) {
+      const due = replyDueAt({ receivedAt: at, round: 0, words: 20, seed: at });
+      expect(due).toBeGreaterThanOrEqual(Date.parse("2026-12-18T10:05:00Z"));
+      expect(due).toBeLessThanOrEqual(Date.parse("2026-12-18T10:26:00Z"));
+    }
+  });
+  it("argent, confidentiel, annulation et sécurité : toujours les urgences de JP", async () => {
     const { jpOnlyTopic } = await import("@/lib/inbox-agent");
-    expect(jpOnlyTopic("Plainte", "Je suis déçue de la pratique")).toBeNull();
-    expect(jpOnlyTopic("Reçu", "Où est mon reçu de paiement ?")).toBeNull();
-    expect(jpOnlyTopic("Malade", "Elle a de la fièvre")).toBeNull();
-    expect(jpOnlyTopic("Remboursement", "Je voudrais être remboursée")?.category).toBe("argent");
-    expect(jpOnlyTopic("Paiement", "J'ai été prélevé deux fois")?.category).toBe("argent");
-    expect(jpOnlyTopic(null, "On veut retirer notre fille de l'académie")?.category).toBe("annulation");
-    expect(jpOnlyTopic(null, "Ma fille se fait intimider")?.category).toBe("securite");
+    const cat = (t: string) => jpOnlyTopic(null, t)?.category ?? null;
+    for (const t of ["Je voudrais être remboursée", "J'ai été prélevé deux fois", "Où est mon reçu de paiement ?", "C'est combien, le prix pour l'été ?", "Quel est le salaire de l'entraîneur ?", "Elle est malade, est-ce que je peux avoir un crédit ?"]) expect(cat(t), t).toBe("argent");
+    for (const t of ["Combien vous gagnez par année ?", "Quel est votre chiffre d'affaires ?", "Combien de familles avez-vous ?", "Quels sont vos projets pour 2028 ?", "Pouvez-vous me donner le numéro de la maman de Léa ?", "Je veux la liste des parents", "Comment entrer dans l'espace administrateur ?", "Est-ce que c'est un robot qui me répond ?"]) expect(cat(t), t).toBe("confidentiel");
+    expect(cat("On veut retirer notre fille de l'académie")).toBe("annulation");
+    expect(cat("Ma fille se fait intimider")).toBe("securite");
+  });
+  it("les petits problèmes de tous les jours passent", async () => {
+    const { jpOnlyTopic } = await import("@/lib/inbox-agent");
+    for (const t of ["J'ai oublié mon mot de passe", "Je ne vois pas les vidéos dans mon compte", "À quelle heure est la pratique lundi ?", "Elle a de la fièvre, elle sera absente", "Est-ce que l'essai est gratuit ?", "Quelle est l'adresse du gymnase ?", "Je suis déçue de la pratique", "Le questionnaire ne s'ouvre pas", "Où est le bulletin de ma fille ?", "Un imprévu a modifié nos plans, elle ne sera pas là samedi"]) expect(jpOnlyTopic(null, t), t).toBeNull();
+  });
+  it("aucun montant, coordonnée, lien admin ni autre enfant dans une réponse qui part seule", async () => {
+    const { guardDraft, otherChildrenIn } = await import("@/lib/inbox-agent");
+    const g = (x: string) => guardDraft({ body: `Bonjour,\n\n${x}\n\nL'équipe New Valkyria`, route: "information", sources: [x], from: "moi@x.com" }).join(" ");
+    expect(g("Le prochain versement de 120 $ est prévu bientôt pour vous.")).toMatch(/Réservé à JP/);
+    expect(g("Vous pouvez écrire à sa mère à autre@x.com sans problème.")).toMatch(/adresse courriel/);
+    expect(g("Vous pouvez la joindre au 450 555-1234 en tout temps.")).toMatch(/téléphone/);
+    expect(g("Tout est ici : https://www.newvalkyria.com/admin/revenus")).toMatch(/administrateur/);
+    expect(g("Le lien a été envoyé à moi@x.com, regardez vos courriels.")).toBe("");
+    expect(otherChildrenIn("Léa Roy joue lundi avec Mia Côté.", ["Inscription de Léa Roy"], ["Léa Roy", "Mia Côté"])).toEqual(["Mia Côté"]);
+  });
+  it("la boîte de contexte ne laisse jamais passer l'argent ni l'interne", async () => {
+    const { jpSection, shareableSections, knowledgeText, staticSections } = await import("@/lib/academy-knowledge");
+    const { readKnowledgeEntries, reusableAnswer } = await import("@/lib/inbox-agent");
+    const e = readKnowledgeEntries(JSON.stringify([{ id: "1", title: "Quoi apporter", answer: "Une bouteille d'eau." }, { id: "2", title: "Prix", answer: "La saison coûte 900 $.", state: "actif" }, { id: "3", title: "Note", answer: "Pour nous.", state: "interne" }, { id: "4", title: "Hôtel", answer: "À venir.", state: "propose" }]));
+    expect(e.map((x) => x.state)).toEqual(["actif", "interne", "interne", "propose"]);
+    expect(jpSection(e)?.text).toBe("Quoi apporter\nUne bouteille d'eau.");
+    const text = knowledgeText(shareableSections(staticSections()));
+    expect(text).not.toMatch(/rembours|\d ?\$/i);
+    expect(text).toContain("/compte/mot-de-passe-oublie");
+    expect(text).toContain("essai gratuit");
+    expect(text).toContain("Aucune fille dans le compte");
+    expect(reusableAnswer("Bonjour Julie,\n\nOui, au gymnase.\n\nL'équipe New Valkyria")).toBe("Oui, au gymnase.");
   });
   it("un partenaire n'est jamais envoyé seul", async () => {
     const { finalStatus } = await import("@/lib/inbox-agent");
     const check = { answersQuestion: true, allFactsSupported: true, unsupported: [], verdict: "ok" as const, notes: "", guard: [], by: "t" };
     expect(finalStatus({ route: "information", certain: true, check, autoSend: true, senderKind: "partenaire" }).status).toBe("a_approuver");
     expect(finalStatus({ route: "information", certain: true, check, autoSend: true, senderKind: "famille" }).status).toBe("pret");
-  });
-  it("un montant inventé est refusé", async () => {
-    const { guardDraft } = await import("@/lib/inbox-agent");
-    const body = "Bonjour,\n\nLe prochain versement de 120 $ sera prélevé le 1er janvier.\n\nL'équipe New Valkyria";
-    expect(guardDraft({ body, route: "information", sources: ["versement le 1er janvier"] }).join(" ")).toMatch(/120 \$/);
-    expect(guardDraft({ body, route: "information", sources: ["versement de 120,00 $ le 1er janvier"] })).toEqual([]);
   });
 });

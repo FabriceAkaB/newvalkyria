@@ -73,8 +73,8 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Lit la boîte info@ (10 derniers jours) et garde les courriels de familles, d'éducateurs et de partenaires sans réponse ; jamais les infolettres, avis automatiques ni nos propres envois",
     "Reconnaît la famille (inscriptions, horaire MonClubSportif, derniers envois) et prépare la réponse à partir de la base de connaissances de l'académie, puis la relit (répond-elle vraiment ? chaque fait vient-il de la base ?)",
     "Range chaque courriel par type (problème technique, paiement, matchs, inscriptions, horaire, absences, éducateurs, partenaires, fournisseurs, avis) et pose l'étiquette Gmail « NV/… » dans info@",
-    "Familles, éducateurs et prospects : la réponse vérifiée part seule, 2 minutes après leur message (tout de suite si la conversation est en cours), de 8 h à 20 h, dans le même fil ; plainte, santé ou question d'argent envoyée seule = tâche de suivi pour JP",
-    "Partenaires, commanditaires et clubs : réponse prête, JP ou Christine l'envoient d'un clic. Sécurité d'une joueuse, annulation, remboursement, rabais, crédit ou réponse pas certaine : brouillon et tâche de JP, rien ne part",
+    "Familles, éducateurs et prospects : la réponse vérifiée part seule, de 5 h à minuit tous les jours, dans le même fil : 5 minutes après un premier message, 3 minutes au deuxième, puis presque tout de suite (2 à 3 minutes si la réponse est longue) ; un courriel de la nuit reçoit sa réponse tôt le matin ; plainte ou santé envoyée seule = tâche de suivi pour JP",
+    "Partenaires, commanditaires et clubs : réponse prête, JP ou Christine l'envoient d'un clic. Tout ce qui touche l'argent, les finances, nos projets, les accès ou une autre personne, plus la sécurité, une annulation ou une réponse pas certaine : dans les urgences de JP, rien ne part",
     "En plus du passage de chaque heure, un passage rapide toutes les 2 minutes (Supabase, « nv-courriels-rapide ») relit les 2 derniers jours et envoie ce qui est prêt",
     "Un courriel répondu dans Gmail sort de la file tout seul ; le texte des courriels est effacé après 120 jours (Loi 25)"
   ]

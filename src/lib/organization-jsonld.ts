@@ -1,3 +1,6 @@
+/** Les heures affichées partout : site, fiche Google, agent des courriels (JP, 21 déc. 2026 : 5 h à minuit). */
+export const OPENING_LABEL = "tous les jours de 5 h à minuit";
+
 /** Données structurées de l'académie (SEO) — injectées seulement sur les pages publiques du site principal. */
 export const organizationJsonLd = {
   "@context": "https://schema.org",
@@ -18,8 +21,8 @@ export const organizationJsonLd = {
     {
       "@type": "OpeningHoursSpecification",
       dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-      opens: "09:00",
-      closes: "20:00"
+      opens: "05:00",
+      closes: "23:59"
     }
   ],
   address: {

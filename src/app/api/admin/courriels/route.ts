@@ -13,7 +13,7 @@ const WHO = { admin: "JP", gerante: "Christine" } as const;
 
 /** Agent des courriels (JP, 16 déc. 2026) : approuver et envoyer un brouillon, régler sans réponse, refaire un
  *  brouillon, compléter la base de connaissances (JP et la gérante) ; interrupteurs et passage immédiat (JP seulement).
- *  Les réponses qui touchent l'argent, une plainte, la santé ou la sécurité ne partent qu'avec le clic de JP. */
+ *  Les réponses qui touchent l'argent, une information confidentielle, la sécurité ou une annulation ne partent qu'avec le clic de JP. */
 export async function POST(request: Request) {
   const role = await getCurrentAdminRole();
   if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
         await draftPending({ max: 3, deadline: Date.now() + 200_000 }).catch(() => null);
         return NextResponse.json({ ok: true });
       case "knowledge-save": {
-        const entries = await saveKnowledgeEntry({ id: typeof b.entryId === "string" ? b.entryId : null, title: String(b.title ?? ""), answer: String(b.answer ?? "") });
+        const entries = await saveKnowledgeEntry({ id: typeof b.entryId === "string" ? b.entryId : null, title: String(b.title ?? ""), answer: String(b.answer ?? ""), internal: b.internal === true });
         await logAudit({ actorRole: role, actorLabel: by, action: "inbox_knowledge_save", entityType: "app_settings", entityId: "base_connaissances_courriels", after: { title: b.title } });
         return NextResponse.json({ ok: true, entries });
       }

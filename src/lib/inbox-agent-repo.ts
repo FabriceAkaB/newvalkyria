@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 
-import { getAcademyKnowledge, todayIso } from "@/lib/academy-knowledge-repo";
+import { getAcademyKnowledge, proposeKnowledgeEntry, todayIso } from "@/lib/academy-knowledge-repo";
 import { longDate, frTime, localDay, localClock } from "@/lib/academy-knowledge";
 import { logAudit } from "@/lib/audit-repo";
 import { CLUB_ID } from "@/lib/club";
@@ -30,6 +30,12 @@ import {
   themeOf,
   gmailLabel,
   replyDueAt,
+  replyRound,
+  wordCount,
+  otherChildrenIn,
+  forbiddenToShare,
+  reusableAnswer,
+  shareableText,
   FOLLOW_UP_CATEGORIES,
   type Theme,
   SETTINGS_KEY,
@@ -60,8 +66,8 @@ import { syncRefTask } from "@/lib/team-tasks-repo";
 /** Agent administratif des courriels (JP, 16 déc. 2026 ; P8.5.01, A01, AU16) : lecture d'info@, reconnaissance des
  *  familles, rédaction et relecture des réponses, envoi dans le fil. Règles pures : inbox-agent.ts.
  *  Mode assistant par défaut : rien ne part sans le clic de JP (ou de la gérante pour une réponse d'information) ;
- *  l'interrupteur « Envoi automatique » de JP laisse partir seules, de 8 h à 20 h, les réponses d'information
- *  certaines et vérifiées. Argent, plainte, santé, sécurité, annulation : toujours JP. */
+ *  l'interrupteur « Envoi automatique » de JP laisse partir seules, de 5 h à minuit, les réponses d'information
+ *  certaines et vérifiées. Argent, information confidentielle, sécurité, annulation : toujours JP (jpOnlyTopic). */
 
 function db() {
   return getSupabaseAdminClient() as any;
@@ -103,6 +109,7 @@ export interface InboxRow {
   error: string | null;
   theme?: Theme | null;
   prev_outbound_at?: string | null;
+  reply_round?: number | null;
 }
 
 export interface SenderInfo {
@@ -209,7 +216,7 @@ export async function recognizeSender(email: string): Promise<SenderInfo> {
     const slugs = [...new Set(sessionRows.map((r) => r.program_slug))];
     const today = todayIso();
     const [{ data: progs }, { data: dates }] = await Promise.all([
-      db().from("session_programs").select("slug, name").in("slug", slugs),
+      db().from("session_programs").select("slug, name, program_kind, presentation").in("slug", slugs),
       db().from("session_program_dates").select("program_slug, session_date, start_time, end_time, location").in("program_slug", slugs).gte("session_date", today).order("session_date").limit(40)
     ]);
     const name = new Map(((progs ?? []) as any[]).map((p) => [p.slug, p.name]));
@@ -218,6 +225,12 @@ export async function recognizeSender(email: string): Promise<SenderInfo> {
       girls.add(String(r.player_first_name ?? "").trim());
       const next = ((dates ?? []) as any[]).filter((d) => d.program_slug === r.program_slug).slice(0, 4).map((d) => `${longDate(String(d.session_date))} ${[frTime(d.start_time), frTime(d.end_time)].filter(Boolean).join(" à ")}${d.location ? `, ${d.location}` : ""}`);
       lines.push(`Programme à dates fixes de ${fullName(r.player_first_name, r.player_last_name)} : ${name.get(r.program_slug) ?? r.program_slug} · ${REG_STATUS[r.status] ?? r.status}${next.length ? ` · prochaines dates : ${next.join(" ; ")}` : ""}`);
+    }
+    // Les consignes du tournoi où sa fille est inscrite (route, hôtel, déroulement), sans les lignes d'argent.
+    for (const p of (progs ?? []) as any[]) {
+      const info = p.program_kind === "tournoi" ? String(p.presentation?.tournament?.info ?? "") : "";
+      const text = shareableText(info.replace(/\n{2,}/g, "\n")).replace(/\n/g, " ").trim();
+      if (text) lines.push(`Consignes du tournoi ${p.name} : ${text.slice(0, 1800)}`);
     }
   }
   for (const r of (sportEtudes.data ?? []) as any[]) {
@@ -345,6 +358,7 @@ export async function syncInbox(opts: { lookbackDays?: number } = {}): Promise<S
   const inserts: any[] = [];
   const lastOutbound = new Map<string, number>();
   const outboundTimes = new Map<string, number[]>();
+  const inboundTimes = new Map<string, number[]>();
   await client.connect();
   try {
     const all = (await client.list()).find((b: any) => b.specialUse === "\\All")?.path ?? "INBOX";
@@ -378,7 +392,7 @@ export async function syncInbox(opts: { lookbackDays?: number } = {}): Promise<S
         if (ours.has(e.from)) {
           lastOutbound.set(e.threadId, Math.max(lastOutbound.get(e.threadId) ?? 0, e.date.getTime()));
           outboundTimes.set(e.threadId, [...(outboundTimes.get(e.threadId) ?? []), e.date.getTime()]);
-        }
+        } else inboundTimes.set(e.threadId, [...(inboundTimes.get(e.threadId) ?? []), e.date.getTime()]);
       }
       const inbound = envs.filter((e) => !ours.has(e.from));
       const humans = inbound.filter((e) => {
@@ -430,7 +444,8 @@ export async function syncInbox(opts: { lookbackDays?: number } = {}): Promise<S
           reason: forced?.reason ?? scope.reason,
           status,
           theme,
-          prev_outbound_at: prevOutbound
+          prev_outbound_at: prevOutbound,
+          reply_round: replyRound(h.date.getTime(), inboundTimes.get(h.threadId) ?? [], outboundTimes.get(h.threadId) ?? [])
         });
       }
       if (inserts.length) {
@@ -480,7 +495,7 @@ async function groupThreads(): Promise<void> {
 
 /* ── Rédaction et relecture ───────────────────────────────── */
 
-const COLS = "id, message_id, thread_id, from_email, from_name, subject, received_at, references_header, body_text, quoted_text, sender_kind, sender, category, route, reason, status, draft_subject, draft_body, draft_facts, draft_check, drafted_by, drafted_at, approved_by, sent_at, sent_by, error, theme, prev_outbound_at";
+const COLS = "id, message_id, thread_id, from_email, from_name, subject, received_at, references_header, body_text, quoted_text, sender_kind, sender, category, route, reason, status, draft_subject, draft_body, draft_facts, draft_check, drafted_by, drafted_at, approved_by, sent_at, sent_by, error, theme, prev_outbound_at, reply_round";
 
 /** Le dossier d'un courriel donné à l'IA (API ou tâche programmée) : la personne, le courriel reçu, les messages
  *  précédents du même fil encore sans réponse et le mot-clé sensible trouvé. */
@@ -529,9 +544,26 @@ async function askJson(system: string, user: string, schema: Record<string, unkn
   return JSON.parse(text);
 }
 
+/** Noms complets des enfants connus, pour qu'aucun ne se retrouve dans la réponse à une autre famille. */
+async function knownChildren(): Promise<string[]> {
+  const rows = await Promise.all(["registrations", "session_program_registrations", "sport_etudes_registrations", "boys_trials"].map((t) => db().from(t).select("player_first_name, player_last_name").order("created_at", { ascending: false }).limit(1000)));
+  if (rows.some((x: any) => x.error)) throw new Error("Lecture des noms impossible.");
+  return rows.flatMap((x: any) => ((x.data ?? []) as any[]).map((p) => fullName(p.player_first_name, p.player_last_name)));
+}
+
+/** Garde complète d'un brouillon : règles pures + noms d'autres enfants. Vérification impossible = rien ne part. */
+async function fullGuard(row: InboxRow, body: string, route: Route, sources: string[]): Promise<string[]> {
+  const problems = guardDraft({ body, route, sources, from: row.from_email });
+  if (route !== "information") return problems;
+  const others = await knownChildren().then((n) => otherChildrenIn(body, row.sender?.lines ?? [], n)).catch(() => null);
+  if (!others) problems.push("Noms des autres joueuses pas vérifiés.");
+  else if (others.length) problems.push("Nomme une autre joueuse.");
+  return problems;
+}
+
 /** Range une réponse rédigée (et relue) : garde sans IA, statut, tâche de JP. Commun à l'API et à la tâche programmée. */
 async function finalize(row: InboxRow, out: WriterOutput, checkRaw: unknown, by: string, sources: string[], knowledge: string, settings: AgentSettings): Promise<InboxStatus> {
-  const guard = out.route === "sans_reponse" ? [] : guardDraft({ body: out.body, route: out.route, sources: [knowledge, ...sources] });
+  const guard = out.route === "sans_reponse" ? [] : await fullGuard(row, out.body, out.route, [knowledge, ...sources]);
   const check: DraftCheck | null = checkRaw ? { ...readCheck(checkRaw, by), guard } : out.route === "sans_reponse" ? null : { answersQuestion: false, allFactsSupported: false, unsupported: [], verdict: "jp", notes: "Pas relu.", guard, by };
   const decided = finalStatus({ route: out.route, certain: out.certain, check, autoSend: settings.autoSend, senderKind: row.sender_kind });
   const reason = [out.reason, decided.reason].filter(Boolean).join(" · ") || null;
@@ -567,7 +599,7 @@ async function syncMessageTask(row: Pick<InboxRow, "message_id" | "from_name" | 
   }
   const who = row.from_name || row.from_email;
   await syncRefTask(ref, {
-    title: `Courriel de ${who} à répondre (${CATEGORY_LABEL[row.category ?? "autre"] ?? "à vérifier"}) : ${row.subject ?? "(sans sujet)"}`.slice(0, 240),
+    title: `Urgence · courriel de ${who} à répondre (${CATEGORY_LABEL[row.category ?? "autre"] ?? "à vérifier"}) : ${row.subject ?? "(sans sujet)"}`.slice(0, 240),
     details: `${row.reason ?? ""}\nBrouillon prêt à corriger et envoyer : ${ADMIN_URL}`.trim(),
     due: todayIso()
   }).catch((e) => console.error("[inbox-agent] tâche", e instanceof Error ? e.message : e));
@@ -729,26 +761,37 @@ export async function approveAndSend(input: { id: string; body?: string | null; 
   const { data: row } = await db().from("inbox_messages").select(COLS).eq("club_id", CLUB_ID).eq("id", input.id).maybeSingle();
   if (!row) throw new Error("Courriel introuvable.");
   if (!["a_approuver", "attend_jp", "pret"].includes(row.status)) throw new Error(`Rien à envoyer : ${STATUS_LABEL[row.status as InboxStatus]}.`);
-  if (row.route === "jp" && input.role !== "admin") throw new Error("Ce courriel touche l'argent, une plainte, la santé ou la sécurité : JP l'envoie lui-même.");
+  if (row.route === "jp" && input.role !== "admin") throw new Error("Ce courriel est réservé à JP (argent, confidentiel, sécurité, annulation) : JP l'envoie lui-même.");
   const body = String(input.body ?? row.draft_body ?? "").trim();
   if (body.length < 20) throw new Error("Le texte est vide.");
   if (/\[À COMPLÉTER PAR JP\]/i.test(body)) throw new Error("Il reste « [À COMPLÉTER PAR JP] » dans le texte.");
   const subject = String(input.subject ?? row.draft_subject ?? replySubject(row.subject)).trim();
   await db().from("inbox_messages").update({ approved_by: input.by, approved_at: new Date().toISOString() }).eq("id", row.id);
   await sendRow(row as InboxRow, body, subject, input.by);
+  // L'agent ne savait pas, quelqu'un a répondu : la réponse est proposée pour la boîte de contexte (jamais l'argent ni le
+  // confidentiel) ; elle ne sert à l'agent qu'une fois acceptée.
+  if (row.status === "attend_jp" && !jpOnlyTopic(row.subject, row.body_text ?? "") && !forbiddenToShare(body)) {
+    await proposeKnowledgeEntry({ title: String(row.subject ?? "Question d'une famille").replace(/^\s*((re|tr|fwd?)\s*:\s*)+/i, ""), answer: reusableAnswer(body) }).catch((e) => console.error("[inbox-agent] boîte de contexte", e instanceof Error ? e.message : e));
+  }
 }
 
-/** Envoi automatique (interrupteur de JP) : seulement les réponses d'information prêtes, de 8 h à 20 h. */
+/** Envoi automatique (interrupteur de JP) : seulement les réponses d'information prêtes, de 5 h à minuit. */
 export async function sendReadyReplies(now = new Date()): Promise<{ sent: number; held: string | null; errors: string[] }> {
   const settings = await getAgentSettings();
   if (!settings.autoSend) return { sent: 0, held: "Envoi automatique éteint (mode assistant).", errors: [] };
-  if (!sendWindowOpen(now)) return { sent: 0, held: "Hors des heures d'envoi (8 h à 20 h).", errors: [] };
+  if (!sendWindowOpen(now)) return { sent: 0, held: "Hors des heures d'envoi (5 h à minuit).", errors: [] };
   const { data } = await db().from("inbox_messages").select(COLS).eq("club_id", CLUB_ID).eq("status", "pret").eq("route", "information").neq("sender_kind", "partenaire").order("received_at").limit(15);
   let sent = 0;
   const errors: string[] = [];
   for (const row of (data ?? []) as InboxRow[]) {
-    // 2 minutes après le message (sinon « ça fait trop robot »), tout de suite si la conversation est en cours.
-    if (now.getTime() < replyDueAt(row.received_at, row.prev_outbound_at)) continue;
+    if (now.getTime() < replyDueAt({ receivedAt: row.received_at, round: row.reply_round ?? 0, words: wordCount(row.draft_body), seed: row.id })) continue;
+    // Dernière vérification juste avant l'envoi : argent, confidentiel ou autre personne = les urgences de JP.
+    const reserved = jpOnlyTopic(row.subject, row.body_text ?? "") ?? jpOnlyTopic(null, row.draft_body ?? "");
+    if (reserved) {
+      const { data: moved } = await db().from("inbox_messages").update({ status: "attend_jp", route: "jp", category: reserved.category, reason: reserved.reason, updated_at: new Date().toISOString() }).eq("id", row.id).eq("status", "pret").select("id");
+      if ((moved ?? []).length) await syncMessageTask({ ...row, status: "attend_jp", category: reserved.category, reason: reserved.reason });
+      continue;
+    }
     // Réservée avant l'envoi : deux passages en même temps n'envoient jamais deux fois.
     const { data: claimed } = await db().from("inbox_messages").update({ status: "a_approuver", updated_at: new Date().toISOString() }).eq("id", row.id).eq("status", "pret").select("id");
     if (!(claimed ?? []).length) continue;
@@ -799,7 +842,7 @@ async function releaseLock(): Promise<void> {
 }
 
 /** Toutes les 2 minutes (pg_cron « nv-courriels-rapide ») : les 2 derniers jours d'info@, brouillons, envoi de ce qui
- *  peut partir (2 minutes après le message). Rien la nuit : le passage horaire relit tout. */
+ *  peut partir (délais de replyDueAt). Rien ne part de minuit à 5 h : le passage horaire relit tout. */
 export async function runInboxQuick(opts: { deadline?: number } = {}) {
   const settings = await getAgentSettings();
   if (settings.paused) return { paused: true };

@@ -2,12 +2,12 @@
  *  informations de l'académie pour que l'agent y réponde »). Rien n'est recopié à la main : chaque section est tirée
  *  de ce que le site sait déjà (FAQ et lieux du site, fiche de l'organisation, saison active, plages horaires, pratiques
  *  de MonClubSportif, règles du bulletin, pages de l'espace famille), plus ce que JP ajoute dans l'admin
- *  (/admin/communications/courriels#base). Ici, la mise en forme pure (testée) ; la lecture est dans
+ *  (/admin/communications/courriels/contexte). Ici, la mise en forme pure (testée) ; la lecture est dans
  *  academy-knowledge-repo.ts. */
 
 import { LATE_BULLETIN_WHEN, MIN_EVALUATED_PRACTICES } from "@/lib/bulletin-report";
-import type { KnowledgeEntry } from "@/lib/inbox-agent";
-import { organizationJsonLd } from "@/lib/organization-jsonld";
+import { shareableText, type KnowledgeEntry } from "@/lib/inbox-agent";
+import { OPENING_LABEL, organizationJsonLd } from "@/lib/organization-jsonld";
 import { SEO_CITIES } from "@/lib/seo-cities";
 import { faqItems } from "@/lib/site-content";
 
@@ -54,7 +54,6 @@ const hours = (a: string | null | undefined, b: string | null | undefined) => [f
 /** Les sections fixes, tirées du code du site. */
 export function staticSections(): KnowledgeSection[] {
   const org = organizationJsonLd;
-  const open = org.openingHoursSpecification[0];
   const sections: KnowledgeSection[] = [
     {
       key: "academie",
@@ -63,7 +62,7 @@ export function staticSections(): KnowledgeSection[] {
       text: [
         `${org.name} : ${org.description}`,
         `Site : ${SITE}. Courriel : ${org.email}. Fondateur et directeur : ${org.founder.name} (JP).`,
-        `Heures pour nous joindre : tous les jours de ${frTime(open.opens)} à ${frTime(open.closes)}.`,
+        `Heures pour nous joindre : ${OPENING_LABEL}.`,
         `Réseaux : ${org.sameAs.join(", ")}.`
       ].join("\n")
     },
@@ -110,6 +109,18 @@ export function staticSections(): KnowledgeSection[] {
         `Un bulletin n'est produit que lorsque la joueuse a au moins ${MIN_EVALUATED_PRACTICES} pratiques évaluées sur la période. Une joueuse arrivée récemment reçoit son premier bulletin ${LATE_BULLETIN_WHEN}.`,
         "Le programme 2013-2012 n'a pas de bulletin."
       ].join("\n")
+    },
+    {
+      key: "aide-site",
+      title: "Petits problèmes du site",
+      source: "Fonctionnement de l'espace famille",
+      text: [
+        `Mot de passe oublié : demander un lien sur ${SITE}/compte/mot-de-passe-oublie. Le lien arrive par courriel, dure 2 heures et sert une seule fois ; après 2 heures, en demander un autre. Vérifier aussi les courriels indésirables.`,
+        `Aucune fille dans le compte : le compte doit être créé avec le même courriel que celui de l'inscription, et ce courriel doit être confirmé par le lien reçu. Si c'est l'autre parent qui a fait l'inscription, c'est à l'équipe de relier le compte (ne pas le promettre : transmettre à JP).`,
+        "Tout l'espace famille renvoie à un questionnaire : c'est le court questionnaire de 3 minutes qui ouvre le bulletin ; une fois répondu, tout s'ouvre.",
+        `Matchs : ${SITE}/compte/matchs montre les matchs joués avec leurs vidéos, et les matchs à venir seulement quand l'adversaire est confirmé.`,
+        "Page qui ne s'affiche pas : recharger la page, puis essayer un autre navigateur. Si le problème reste, demander une capture d'écran et l'appareil utilisé."
+      ].join("\n")
     }
   ];
   return sections;
@@ -148,6 +159,8 @@ export function practicesSection(rows: PracticeRow[], today: string, days: numbe
   const gaps: string[] = [];
   const dayMs = 86_400_000;
   const toMs = (d: string) => Date.parse(`${d}T12:00:00Z`);
+  // Pause en cours (ex. les Fêtes) : d'aujourd'hui à la prochaine pratique.
+  if (held.length && (toMs(held[0]) - toMs(today)) / dayMs >= 7) gaps.push(`Aucune pratique de l'Académie d'ici là ; reprise le ${longDate(held[0])}.`);
   for (let i = 1; i < held.length; i++) {
     const gap = (toMs(held[i]) - toMs(held[i - 1])) / dayMs;
     if (gap >= 7) gaps.push(`Aucune pratique de l'Académie du ${longDate(new Date(toMs(held[i - 1]) + dayMs).toISOString().slice(0, 10))} au ${longDate(new Date(toMs(held[i]) - dayMs).toISOString().slice(0, 10))} ; reprise le ${longDate(held[i])}.`);
@@ -166,8 +179,14 @@ export function practicesSection(rows: PracticeRow[], today: string, days: numbe
 }
 
 export function jpSection(entries: KnowledgeEntry[]): KnowledgeSection | null {
-  if (!entries.length) return null;
-  return { key: "jp", title: "Ajouté par JP", source: "Base de connaissances de l'admin", text: entries.map((e) => `${e.title}\n${e.answer}`).join("\n\n") };
+  const active = entries.filter((e) => e.state === "actif");
+  if (!active.length) return null;
+  return { key: "jp", title: "Ajouté par JP", source: "Base de connaissances de l'admin", text: active.map((e) => `${e.title}\n${e.answer}`).join("\n\n") };
+}
+
+/** Les sections que l'agent a le droit de lire et de dire : sans argent ni information confidentielle. */
+export function shareableSections(sections: KnowledgeSection[]): KnowledgeSection[] {
+  return sections.map((s) => ({ ...s, text: shareableText(s.text) })).filter((s) => s.text.trim());
 }
 
 /** Le texte complet donné à l'IA, une section par bloc avec sa clé (citée dans les faits du brouillon). */

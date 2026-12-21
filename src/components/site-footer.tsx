@@ -21,7 +21,7 @@ export function SiteFooter() {
               <a href="mailto:info@newvalkyria.com" className="block hover:text-white/55 transition-colors">
                 info@newvalkyria.com
               </a>
-              <p>Ouvert tous les jours, de 9 h à 20 h</p>
+              <p>Ouvert tous les jours, de 5 h à minuit</p>
             </div>
             {/* Social icons */}
             <div className="mt-6 flex items-center gap-4">

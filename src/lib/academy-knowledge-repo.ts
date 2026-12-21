@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-import { jpSection, knowledgeText, practicesSection, seasonSection, staticSections, type KnowledgeSection, type PracticeRow, type SeasonInfo } from "@/lib/academy-knowledge";
+import { jpSection, knowledgeText, practicesSection, shareableSections, seasonSection, staticSections, type KnowledgeSection, type PracticeRow, type SeasonInfo } from "@/lib/academy-knowledge";
 import { CLUB, CLUB_ID } from "@/lib/club";
-import { KNOWLEDGE_KEY, readKnowledgeEntries, type KnowledgeEntry } from "@/lib/inbox-agent";
+import { getFamilyMaintenance } from "@/lib/family-maintenance-repo";
+import { sectionOf } from "@/lib/family-maintenance";
+import { KNOWLEDGE_KEY, knowledgeState, norm, readKnowledgeEntries, type KnowledgeEntry } from "@/lib/inbox-agent";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Lecture de la base de connaissances de l'académie (voir academy-knowledge.ts) et des ajouts de JP. */
@@ -29,17 +31,29 @@ async function writeEntries(entries: KnowledgeEntry[]): Promise<void> {
 }
 
 /** JP ajoute ou corrige une réponse (titre + réponse) ; sans id = nouvelle entrée. */
-export async function saveKnowledgeEntry(input: { id?: string | null; title: string; answer: string }): Promise<KnowledgeEntry[]> {
+export async function saveKnowledgeEntry(input: { id?: string | null; title: string; answer: string; internal?: boolean }): Promise<KnowledgeEntry[]> {
   const title = input.title.trim().slice(0, 200);
   const answer = input.answer.trim().slice(0, 4000);
   if (!title || !answer) throw new Error("Il faut un titre et une réponse.");
   const entries = await getKnowledgeEntries();
   const now = new Date().toISOString();
+  const state = knowledgeState(title, answer, input.internal ? "interne" : "actif");
   const i = input.id ? entries.findIndex((e) => e.id === input.id) : -1;
-  if (i >= 0) entries[i] = { ...entries[i], title, answer, updatedAt: now };
-  else entries.push({ id: randomUUID(), title, answer, updatedAt: now });
+  if (i >= 0) entries[i] = { ...entries[i], title, answer, state, updatedAt: now };
+  else entries.push({ id: randomUUID(), title, answer, state, updatedAt: now });
   await writeEntries(entries);
   return entries;
+}
+
+/** Une réponse envoyée par JP ou Christine à une question que l'agent ne savait pas répondre : proposée pour la boîte. */
+export async function proposeKnowledgeEntry(input: { title: string; answer: string }): Promise<void> {
+  const title = input.title.trim().slice(0, 200);
+  const answer = input.answer.trim().slice(0, 4000);
+  if (!title || answer.length < 20) return;
+  const entries = await getKnowledgeEntries();
+  if (entries.some((e) => norm(e.answer) === norm(answer)) || entries.filter((e) => e.state === "propose").length >= 30) return;
+  entries.push({ id: randomUUID(), title, answer, updatedAt: new Date().toISOString(), state: "propose" });
+  await writeEntries(entries);
 }
 
 export async function deleteKnowledgeEntry(id: string): Promise<KnowledgeEntry[]> {
@@ -88,12 +102,14 @@ async function loadPractices(today: string): Promise<PracticeRow[]> {
 /** Toute la base, section par section. Une lecture qui échoue retire sa section (jamais un faux « rien de prévu »). */
 export async function getAcademyKnowledge(): Promise<{ sections: KnowledgeSection[]; text: string; entries: KnowledgeEntry[] }> {
   const today = todayIso();
-  const [season, practices, entries] = await Promise.all([loadSeason().catch(() => null), loadPractices(today).catch(() => null), getKnowledgeEntries().catch(() => [] as KnowledgeEntry[])]);
-  const sections = [
+  const [season, practices, entries, maintenance] = await Promise.all([loadSeason().catch(() => null), loadPractices(today).catch(() => null), getKnowledgeEntries().catch(() => [] as KnowledgeEntry[]), getFamilyMaintenance().catch(() => null)]);
+  const closed = [...(maintenance ?? [])].map((id) => sectionOf(id));
+  const sections = shareableSections([
     ...staticSections(),
     seasonSection(season),
     practices ? practicesSection(practices, today, PRACTICE_DAYS) : null,
+    closed.length ? { key: "maintenance", title: "Sections de l'espace famille en maintenance", source: "Réglage de l'espace famille", text: closed.map((s) => `${s.label} : ${s.message}`).join("\n") } : null,
     jpSection(entries)
-  ].filter((s): s is KnowledgeSection => Boolean(s));
+  ].filter((s): s is KnowledgeSection => Boolean(s)));
   return { sections, text: knowledgeText(sections), entries };
 }

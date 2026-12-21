@@ -12,13 +12,13 @@ import heroImg from "@/content/image/photos/homepage-team-huddle.jpg";
 // (liens de site). Mêmes heures et réseaux que la fiche Google ; jamais d'adresse personnelle.
 export const metadata: Metadata = {
   title: "Nous joindre | New Valkyria, soccer pour filles dans les Laurentides",
-  description: "Écrivez à New Valkyria, l'école de soccer pour filles de Sainte-Thérèse, Blainville, Prévost et Terrebonne : info@newvalkyria.com, tous les jours de 9 h à 20 h.",
+  description: "Écrivez à New Valkyria, l'école de soccer pour filles de Sainte-Thérèse, Blainville, Prévost et Terrebonne : info@newvalkyria.com, tous les jours de 5 h à minuit.",
   alternates: { canonical: "/contact" }
 };
 
 const ROWS: [string, React.ReactNode][] = [
   ["Courriel", <a key="m" href="mailto:info@newvalkyria.com" style={{ color: "var(--color-accent-soft)" }}>info@newvalkyria.com</a>],
-  ["Heures", "Tous les jours, de 9 h à 20 h. Réponse le jour même la plupart du temps."],
+  ["Heures", "Tous les jours, de 5 h à minuit. Réponse le jour même la plupart du temps."],
   ["Essai gratuit", <Link key="e" href="/inscription/essai" style={{ color: "var(--color-accent-soft)" }}>Réserver une pratique d&apos;essai</Link>],
   ["Inscription", <Link key="i" href="/inscription" style={{ color: "var(--color-accent-soft)" }}>Inscrire ma fille</Link>],
   [

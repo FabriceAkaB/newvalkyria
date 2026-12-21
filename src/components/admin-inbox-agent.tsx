@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { Pill } from "@/components/mandalart/ui";
 import type { KnowledgeSection } from "@/lib/academy-knowledge";
-import { CATEGORY_LABEL, SENDER_LABEL, STATUS_LABEL, THEME_LABEL, type AgentSettings, type KnowledgeEntry } from "@/lib/inbox-agent";
+import { AGENT_MAY, AGENT_NEVER, CATEGORY_LABEL, SENDER_LABEL, STATUS_LABEL, THEME_LABEL, type AgentSettings, type KnowledgeEntry } from "@/lib/inbox-agent";
 import type { InboxRow } from "@/lib/inbox-agent-repo";
 
 /** Écran de l'agent des courriels (Communications › Courriels à répondre). Brouillons à approuver d'un clic, courriels
@@ -106,7 +106,7 @@ function MessageCard({ row, isAdmin, open }: { row: InboxRow; isAdmin: boolean; 
                 <Send size={15} aria-hidden /> {busy === "approve" ? "Envoi…" : "Approuver et envoyer"}
               </button>
             ) : row.route === "jp" && ["attend_jp", "a_approuver"].includes(row.status) ? (
-              <span style={{ fontSize: "0.85rem", color: "var(--adm-text-3)" }}>Argent, plainte, santé ou sécurité : JP envoie lui-même.</span>
+              <span style={{ fontSize: "0.85rem", color: "var(--adm-text-3)" }}>Réservé à JP : il envoie lui-même.</span>
             ) : null}
             {["a_approuver", "attend_jp", "pret", "a_rediger", "nouveau", "erreur"].includes(row.status) ? (
               <button type="button" className="admin-btn-ghost" disabled={!!busy} onClick={() => act("dismiss")} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
@@ -136,7 +136,7 @@ export function InboxAgentSettings({ settings, isAdmin, ai, lastRun }: { setting
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const flip = async (patch: { autoSend?: boolean; paused?: boolean }) => {
-    if (patch.autoSend && !window.confirm("Allumer l'envoi automatique ? Les réponses vérifiées aux familles, éducateurs et prospects partiront seules, 2 minutes après leur message, de 8 h à 20 h. Les partenaires, la sécurité, les annulations et les remboursements restent toujours pour vous.")) return;
+    if (patch.autoSend && !window.confirm("Allumer l'envoi automatique ? Les réponses vérifiées aux familles, éducateurs et prospects partiront seules, de 5 h à minuit. Les partenaires, l'argent, les informations confidentielles, la sécurité et les annulations restent toujours pour vous.")) return;
     setBusy(true);
     const r = await post({ action: "settings", ...patch });
     setBusy(false);
@@ -157,7 +157,7 @@ export function InboxAgentSettings({ settings, isAdmin, ai, lastRun }: { setting
         <div>
           <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-text)" }}>Envoi automatique des réponses</p>
           <p style={{ margin: "2px 0 0", color: "var(--adm-text-3)", fontSize: "0.85rem" }}>
-            {settings.autoSend ? `Allumé${settings.autoSendSince ? ` depuis le ${when(settings.autoSendSince)}` : ""} : les réponses vérifiées aux familles, éducateurs et prospects partent seules, 2 minutes après leur message (tout de suite si la conversation est en cours), de 8 h à 20 h. Partenaires : votre clic.` : "Éteint (mode assistant) : chaque réponse attend votre clic."}
+            {settings.autoSend ? `Allumé${settings.autoSendSince ? ` depuis le ${when(settings.autoSendSince)}` : ""} : les réponses vérifiées aux familles, éducateurs et prospects partent seules, de 5 h à minuit, 7 jours sur 7 : 5 minutes après un premier message, 3 minutes au deuxième, puis presque tout de suite (2 à 3 minutes si la réponse est longue). Un courriel reçu la nuit : tôt le matin. Partenaires : votre clic.` : "Éteint (mode assistant) : chaque réponse attend votre clic."}
           </p>
         </div>
         <Switch on={settings.autoSend} label="Envoi automatique" disabled={busy || !isAdmin} onFlip={() => flip({ autoSend: !settings.autoSend })} />
@@ -166,7 +166,7 @@ export function InboxAgentSettings({ settings, isAdmin, ai, lastRun }: { setting
         <div>
           <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-text)" }}>Lecture de la boîte toutes les 2 minutes</p>
           <p style={{ margin: "2px 0 0", color: "var(--adm-text-3)", fontSize: "0.85rem" }}>
-            {settings.paused ? "Arrêtée : la boîte n'est plus lue." : `En marche${lastRun ? ` · dernier passage ${when(lastRun.ran_at)}${lastRun.ok ? "" : " (refusé)"}` : ""}.`} Rédaction : {ai ? "Claude (clé dans Vercel), dès que le courriel arrive." : "la tâche programmée de l'app Claude sur le Mac, chaque heure : pour répondre en 2 minutes, il faut la clé ANTHROPIC_API_KEY dans Vercel."}
+            {settings.paused ? "Arrêtée : la boîte n'est plus lue." : `En marche${lastRun ? ` · dernier passage ${when(lastRun.ran_at)}${lastRun.ok ? "" : " (refusé)"}` : ""}.`} Rédaction : {ai ? "Claude (clé dans Vercel), dès que le courriel arrive." : "la tâche programmée de l'app Claude sur le Mac, toutes les 10 minutes quand il est allumé : pour tenir les délais de 3 et 5 minutes, il faut la clé ANTHROPIC_API_KEY dans Vercel."}
           </p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -188,7 +188,7 @@ export function InboxAgentSettings({ settings, isAdmin, ai, lastRun }: { setting
 
 export function InboxList({ rows, isAdmin, openFirst }: { rows: InboxRow[]; isAdmin: boolean; openFirst?: boolean }) {
   return (
-    <div style={{ display: "grid", gap: 10 }}>
+    <div style={{ display: "grid", gap: 10, gridTemplateColumns: "minmax(0, 1fr)" }}>
       {rows.map((r, i) => (
         <MessageCard key={r.id} row={r} isAdmin={isAdmin} open={!!openFirst && i < 3} />
       ))}
@@ -196,15 +196,42 @@ export function InboxList({ rows, isAdmin, openFirst }: { rows: InboxRow[]; isAd
   );
 }
 
+/** Ce qu'Annie a le droit de régler et ce qu'elle ne dit jamais (les mêmes listes que ses consignes). */
+export function AgentRights() {
+  const list = (title: string, items: string[], tone: string, Icon: typeof Check) => (
+    <div className="mda-card" style={{ display: "grid", gap: 8, alignContent: "start" }}>
+      <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-text)" }}>{title}</p>
+      <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 6 }}>
+        {items.map((x) => (
+          <li key={x} style={{ display: "flex", gap: 8, fontSize: "0.88rem", color: "var(--adm-text-2)" }}>
+            <Icon size={16} aria-hidden style={{ color: tone, flexShrink: 0, marginTop: 2 }} />
+            {x}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  return (
+    <section style={{ display: "grid", gap: 10 }}>
+      <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
+        {list("Elle répond seule", AGENT_MAY, "var(--adm-good)", Check)}
+        {list("Jamais : direct dans les urgences", AGENT_NEVER, "var(--adm-bad)", ShieldAlert)}
+      </div>
+      <p className="mda-muted" style={{ margin: 0 }}>Dès qu&apos;un courriel touche la liste de droite, rien ne part, même un accusé de réception. JP décide s&apos;il donne l&apos;information.</p>
+    </section>
+  );
+}
+
+/** Boîte de contexte (JP, 21 déc. 2026) : ce qu'on ajoute à la main, ce qu'Annie a appris des réponses de JP (à
+ *  accepter), ce qui reste interne, et les sections que le site remplit tout seul. */
 export function KnowledgeBase({ sections, entries }: { sections: KnowledgeSection[]; entries: KnowledgeEntry[] }) {
   const router = useRouter();
-  const [editing, setEditing] = useState<{ entryId: string | null; title: string; answer: string } | null>(null);
+  const [editing, setEditing] = useState<{ entryId: string | null; title: string; answer: string; internal: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const save = async () => {
-    if (!editing) return;
+  const save = async (v: { entryId: string | null; title: string; answer: string; internal: boolean }) => {
     setBusy(true);
-    const r = await post({ action: "knowledge-save", ...editing });
+    const r = await post({ action: "knowledge-save", ...v });
     setBusy(false);
     if (!r.ok) return setError(r.error ?? "Erreur");
     setEditing(null);
@@ -212,65 +239,89 @@ export function KnowledgeBase({ sections, entries }: { sections: KnowledgeSectio
     router.refresh();
   };
   const remove = async (entryId: string) => {
-    if (!window.confirm("Retirer cette réponse de la base ?")) return;
-    await post({ action: "knowledge-delete", entryId });
+    if (!window.confirm("Retirer cette information de la boîte ?")) return;
+    const r = await post({ action: "knowledge-delete", entryId });
+    setError(r.ok ? null : r.error ?? "Erreur");
     router.refresh();
   };
-  return (
-    <section id="base" style={{ display: "grid", gap: 10 }}>
-      <h2 className="mda-h2" style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <BookOpen size={18} aria-hidden /> Base de connaissances de l&apos;agent
-      </h2>
-      <p className="mda-lead" style={{ margin: 0 }}>
-        L&apos;agent ne répond qu&apos;avec ce qui est ici. Les sections du site se mettent à jour toutes seules ; ajoutez ce que le site ne sait pas (politique d&apos;annulation, quoi apporter, stationnement, règles d&apos;un gymnase…).
-      </p>
-      <div className="mda-card" style={{ display: "grid", gap: 10 }}>
-        <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-text)" }}>Vos réponses ({entries.length})</p>
-        {entries.map((e) => (
-          <div key={e.id} style={{ borderTop: "1px solid var(--adm-border)", paddingTop: 8 }}>
-            <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-text)", fontSize: "0.9rem" }}>{e.title}</p>
-            <p style={{ margin: "2px 0 6px", whiteSpace: "pre-wrap", color: "var(--adm-text-2)", fontSize: "0.88rem" }}>{e.answer}</p>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" className="admin-btn-ghost" onClick={() => setEditing({ entryId: e.id, title: e.title, answer: e.answer })}>
-                Corriger
-              </button>
-              <button type="button" className="admin-btn-ghost" onClick={() => remove(e.id)}>
-                Retirer
-              </button>
-            </div>
-          </div>
-        ))}
-        {editing ? (
-          <div style={{ display: "grid", gap: 8, borderTop: "1px solid var(--adm-border)", paddingTop: 10 }}>
-            <input className="admin-input" placeholder="Sujet (ex. Politique d'annulation)" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} aria-label="Sujet" />
-            <textarea className="admin-input" rows={5} placeholder="La réponse exacte que l'agent peut donner" value={editing.answer} onChange={(e) => setEditing({ ...editing, answer: e.target.value })} aria-label="Réponse" style={{ fontFamily: "inherit" }} />
-            {error ? <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--adm-bad)" }}>{error}</p> : null}
-            <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" className="admin-btn-primary" disabled={busy} onClick={save}>
-                Enregistrer
-              </button>
-              <button type="button" className="admin-btn-ghost" onClick={() => setEditing(null)}>
-                Annuler
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" className="admin-btn-primary" onClick={() => setEditing({ entryId: null, title: "", answer: "" })} style={{ justifySelf: "start" }}>
-            Ajouter une réponse
-          </button>
-        )}
+  const by = (state: KnowledgeEntry["state"]) => entries.filter((e) => e.state === state);
+  const form = editing ? (
+    <div className="mda-card" style={{ display: "grid", gap: 8 }}>
+      <input className="admin-input" placeholder="Sujet (ex. Quoi apporter à la pratique)" value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} aria-label="Sujet" />
+      <textarea className="admin-input" rows={6} placeholder="L'information exacte, sans nom de famille ni d'enfant" value={editing.answer} onChange={(e) => setEditing({ ...editing, answer: e.target.value })} aria-label="Information" style={{ fontFamily: "inherit" }} />
+      <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "0.88rem", color: "var(--adm-text-2)" }}>
+        <input type="checkbox" checked={editing.internal} onChange={(e) => setEditing({ ...editing, internal: e.target.checked })} /> Interne : pour nous seulement, Annie ne le voit pas
+      </label>
+      <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--adm-text-3)" }}>Un texte qui parle d&apos;argent ou d&apos;une information confidentielle devient interne tout seul.</p>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" className="admin-btn-primary" disabled={busy} onClick={() => save(editing)}>
+          Enregistrer
+        </button>
+        <button type="button" className="admin-btn-ghost" onClick={() => setEditing(null)}>
+          Annuler
+        </button>
       </div>
-      {sections
-        .filter((s) => s.key !== "jp")
-        .map((s) => (
-          <details key={s.key} className="mda-card">
-            <summary style={{ cursor: "pointer", fontWeight: 600, color: "var(--adm-text)" }}>
-              {s.title} <span style={{ fontWeight: 400, color: "var(--adm-text-3)", fontSize: "0.82rem" }}>· {s.source}</span>
-            </summary>
-            <div style={{ whiteSpace: "pre-wrap", marginTop: 8, fontSize: "0.85rem", color: "var(--adm-text-2)" }}>{s.text}</div>
-          </details>
-        ))}
-    </section>
+    </div>
+  ) : null;
+  const card = (e: KnowledgeEntry) => (
+    <div key={e.id} className="mda-card" style={{ display: "grid", gap: 6 }}>
+      <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-text)", fontSize: "0.92rem" }}>{e.title}</p>
+      <p style={{ margin: 0, whiteSpace: "pre-wrap", color: "var(--adm-text-2)", fontSize: "0.88rem" }}>{e.answer}</p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {e.state === "propose" ? (
+          <button type="button" className="admin-btn-primary" disabled={busy} onClick={() => save({ entryId: e.id, title: e.title, answer: e.answer, internal: false })}>
+            Accepter
+          </button>
+        ) : null}
+        <button type="button" className="admin-btn-ghost" onClick={() => setEditing({ entryId: e.id, title: e.title, answer: e.answer, internal: e.state === "interne" })}>
+          Corriger
+        </button>
+        <button type="button" className="admin-btn-ghost" onClick={() => remove(e.id)}>
+          Retirer
+        </button>
+      </div>
+    </div>
+  );
+  const group = (title: string, lead: string, rows: KnowledgeEntry[]) =>
+    rows.length ? (
+      <section style={{ display: "grid", gap: 10 }}>
+        <h2 className="mda-h2">
+          {title} <span style={{ color: "var(--adm-text-3)", fontWeight: 400 }}>({rows.length})</span>
+        </h2>
+        <p className="mda-muted" style={{ margin: 0 }}>{lead}</p>
+        {rows.map(card)}
+      </section>
+    ) : null;
+  return (
+    <>
+      {editing ? (
+        form
+      ) : (
+        <button type="button" className="admin-btn-primary" onClick={() => setEditing({ entryId: null, title: "", answer: "", internal: false })} style={{ justifySelf: "start" }}>
+          Ajouter une information
+        </button>
+      )}
+      {error ? <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--adm-bad)" }}>{error}</p> : null}
+      {group("À accepter", "Annie ne savait pas répondre, l'un de vous l'a fait. Relisez, enlevez tout ce qui est propre à une famille, puis acceptez : elle saura répondre la prochaine fois.", by("propose"))}
+      {group("Ajouté par vous", "Annie s'en sert dans ses réponses.", by("actif"))}
+      {group("Interne", "Gardé ici pour vous. Annie ne le voit pas et ne peut donc pas le dire.", by("interne"))}
+      <section style={{ display: "grid", gap: 10 }}>
+        <h2 className="mda-h2" style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <BookOpen size={18} aria-hidden /> Rempli tout seul par le site
+        </h2>
+        <p className="mda-muted" style={{ margin: 0 }}>Exactement ce qu&apos;Annie lit, à jour à chaque passage. Les prix et les remboursements en sont déjà retirés.</p>
+        {sections
+          .filter((s) => s.key !== "jp")
+          .map((s) => (
+            <details key={s.key} className="mda-card">
+              <summary style={{ cursor: "pointer", fontWeight: 600, color: "var(--adm-text)" }}>
+                {s.title} <span style={{ fontWeight: 400, color: "var(--adm-text-3)", fontSize: "0.82rem" }}>· {s.source}</span>
+              </summary>
+              <div style={{ whiteSpace: "pre-wrap", marginTop: 8, fontSize: "0.85rem", color: "var(--adm-text-2)" }}>{s.text}</div>
+            </details>
+          ))}
+      </section>
+    </>
   );
 }
 
@@ -284,7 +335,7 @@ export function InboxReport({ rows, isAdmin }: { rows: InboxRow[]; isAdmin: bool
   }
   const alone = rows.filter((r) => (r.sent_by ?? "").startsWith("Agent")).length;
   return (
-    <section id="rapport" style={{ display: "grid", gap: 10 }}>
+    <section id="rapport" style={{ display: "grid", gap: 10, gridTemplateColumns: "minmax(0, 1fr)" }}>
       <h2 className="mda-h2">
         Rapport : tout ce qui a été répondu <span style={{ color: "var(--adm-text-3)", fontWeight: 400 }}>({rows.length} en 30 jours)</span>
       </h2>
@@ -293,7 +344,7 @@ export function InboxReport({ rows, isAdmin }: { rows: InboxRow[]; isAdmin: bool
       </p>
       {rows.length === 0 ? <p className="mda-muted" style={{ margin: 0 }}>Aucune réponse partie depuis 30 jours.</p> : null}
       {[...days.entries()].map(([day, list]) => (
-        <div key={day} style={{ display: "grid", gap: 8 }}>
+        <div key={day} style={{ display: "grid", gap: 8, gridTemplateColumns: "minmax(0, 1fr)" }}>
           <p className="mda-label" style={{ margin: "6px 0 0", textTransform: "none" }}>
             {day.charAt(0).toUpperCase() + day.slice(1)} · {list.length}
           </p>

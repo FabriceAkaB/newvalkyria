@@ -1,9 +1,12 @@
+import Link from "next/link";
+
 import { AdminTopbar } from "@/components/admin-topbar";
-import { InboxAgentSettings, InboxList, InboxReport, KnowledgeBase, ThemeCounts } from "@/components/admin-inbox-agent";
+import { InboxAgentSettings, InboxList, InboxReport, ThemeCounts } from "@/components/admin-inbox-agent";
 import { requireAdmin } from "@/lib/admin-auth";
+import { RESERVED } from "@/lib/inbox-agent";
 import { getInboxBoard, type InboxRow } from "@/lib/inbox-agent-repo";
 
-export const metadata = { title: "Courriels à répondre — Admin New Valkyria", robots: "noindex" };
+export const metadata = { title: "Annie, courriels — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
 
 /** L'agent administratif des courriels (JP, 16 déc. 2026 ; Mandalart P8.5.01, agent A01, AU16) : chaque heure il lit
@@ -13,14 +16,16 @@ export default async function InboxAgentPage() {
   const role = await requireAdmin({ roles: ["admin", "gerante"] });
   const board = await getInboxBoard(30);
   const by = (statuses: string[]) => board.rows.filter((r) => statuses.includes(r.status));
-  const waitingJp = board.rows.filter((r) => r.status === "attend_jp" || (r.route === "jp" && ["a_rediger", "nouveau"].includes(r.status)));
+  const waitingJp = board.rows.filter((r) => r.status === "attend_jp" || (r.route === "jp" && ["a_rediger", "nouveau"].includes(r.status)))
+    // Les sujets réservés (sécurité, confidentiel, annulation, argent) d'abord, puis les réponses pas certaines.
+    .sort((a, b) => Number(RESERVED.includes(b.category ?? "autre")) - Number(RESERVED.includes(a.category ?? "autre")));
   const toApprove = by(["a_approuver", "pret"]);
   const inPrep = board.rows.filter((r) => ["a_rediger", "nouveau", "erreur"].includes(r.status) && r.route !== "jp");
   const sent = by(["envoye"]);
   const read = by(["sans_reponse", "repondu_ailleurs", "remplace", "ignore"]);
   const isAdmin = role === "admin";
   const block = (title: string, rows: InboxRow[], empty: string, openFirst = false) => (
-    <section style={{ display: "grid", gap: 10 }}>
+    <section style={{ display: "grid", gap: 10, gridTemplateColumns: "minmax(0, 1fr)" }}>
       <h2 className="mda-h2">
         {title} <span style={{ color: "var(--adm-text-3)", fontWeight: 400 }}>({rows.length})</span>
       </h2>
@@ -34,20 +39,19 @@ export default async function InboxAgentPage() {
       <div className="admin-content">
         <div className="admin-section mda">
           <header>
-            <p className="mda-eyebrow">Messages aux familles · lu toutes les 2 minutes</p>
-            <h1 className="mda-h1">Courriels à répondre</h1>
+            <p className="mda-eyebrow">info@newvalkyria.com · de 5 h à minuit, 7 jours sur 7</p>
+            <h1 className="mda-h1">Annie</h1>
             <p className="mda-lead">
-              L&apos;agent lit info@ toutes les 2 minutes, range chaque courriel par type (étiquette « NV/… » dans Gmail) et garde ceux de nos familles, éducateurs et partenaires qui n&apos;ont pas eu de réponse. Il prépare la réponse avec la base de
-              connaissances, la relit, puis l&apos;envoie seul 2 minutes après le message. Les partenaires attendent votre clic ; la sécurité, les annulations, les remboursements et les rabais restent toujours pour JP.
+              Elle règle seule les petits problèmes : connexion, horaire, vidéos, bulletin. L&apos;argent, le confidentiel, les annulations et la sécurité arrivent ici, dans les urgences, et rien ne part sans JP.{" "}
+              <Link href="/admin/communications/courriels/contexte" style={{ color: "var(--adm-accent-text, var(--adm-accent))" }}>Ce qu&apos;elle sait et a le droit de dire</Link>
+              {board.knowledge.entries.some((e) => e.state === "propose") ? ` · ${board.knowledge.entries.filter((e) => e.state === "propose").length} à accepter` : ""}
             </p>
           </header>
-
-          <InboxAgentSettings settings={board.settings} isAdmin={isAdmin} ai={board.ai} lastRun={board.lastRun} />
 
           <section className="mda-cols-4">
             <div className="mda-card">
               <p className="mda-num">{waitingJp.length}</p>
-              <p className="mda-label">Attendent JP</p>
+              <p className="mda-label">Urgences à décider</p>
             </div>
             <div className="mda-card">
               <p className="mda-num">{toApprove.length}</p>
@@ -63,11 +67,13 @@ export default async function InboxAgentPage() {
             </div>
           </section>
 
-          <ThemeCounts rows={board.rows} />
-
-          {block("Attendent JP : sécurité, annulation, remboursement ou réponse pas certaine", waitingJp, "Rien n'attend JP.", true)}
+          {block("Urgences : JP décide si on répond", waitingJp, "Aucune urgence.", true)}
           {block("Réponses à approuver", toApprove, "Aucune réponse à approuver.", true)}
           {inPrep.length ? block("En préparation (brouillon au prochain passage)", inPrep, "") : null}
+          <InboxAgentSettings settings={board.settings} isAdmin={isAdmin} ai={board.ai} lastRun={board.lastRun} />
+
+          <ThemeCounts rows={board.rows} />
+
           <InboxReport rows={[...sent].sort((a, b) => String(b.sent_at ?? "").localeCompare(String(a.sent_at ?? "")))} isAdmin={isAdmin} />
           <details>
             <summary className="mda-h2" style={{ cursor: "pointer" }}>
@@ -78,8 +84,6 @@ export default async function InboxAgentPage() {
             </p>
             <InboxList rows={read} isAdmin={isAdmin} />
           </details>
-
-          <KnowledgeBase sections={board.knowledge.sections} entries={board.knowledge.entries} />
         </div>
       </div>
     </>

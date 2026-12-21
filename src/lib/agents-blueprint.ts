@@ -73,7 +73,7 @@ export const AGENT_BLUEPRINTS: AgentBlueprint[] = [
     id: "A01",
     scope: "Tout l'administratif des familles, tous programmes confondus (saison filles, garçons privés, Sport-Études, essais) : inscriptions, paiements, relances, questions, annonces.",
     missions: [
-      { title: "Répondre aux courriels des parents dans le même fil", when: "Courriel reçu sur info@ (lu chaque heure, cron « courriels »)", mode: "brouillon", state: "existe", validation: "JP ou Christine approuvent d'un clic (mode assistant) ; argent, plainte, santé, sécurité, annulation : JP, toujours. Interrupteur « Envoi automatique » de JP : les réponses d'information vérifiées partent seules de 8 h à 20 h", existing: "Agent des courriels (JP, 16 déc. 2026) : inbox-agent.ts, inbox-agent-repo.ts, base de connaissances academy-knowledge.ts, /admin/communications/courriels ; rédaction et relecture par Claude (API) ou par la tâche programmée nv-agent-courriels", missing: "Clé ANTHROPIC_API_KEY dans Vercel pour rédiger sans le Mac ; mesurer les heures sauvées (P8.5.02)", automation: "AU16" },
+      { title: "Répondre aux courriels des parents dans le même fil", when: "Courriel reçu sur info@ (lu chaque heure, cron « courriels »)", mode: "brouillon", state: "existe", validation: "JP ou Christine approuvent d'un clic (mode assistant) ; argent, information confidentielle, sécurité, annulation : JP, toujours. Interrupteur « Envoi automatique » de JP : les réponses d'information vérifiées partent seules de 5 h à minuit", existing: "Agent des courriels (JP, 16 déc. 2026) : inbox-agent.ts, inbox-agent-repo.ts, base de connaissances academy-knowledge.ts, /admin/communications/courriels ; rédaction et relecture par Claude (API) ou par la tâche programmée nv-agent-courriels", missing: "Clé ANTHROPIC_API_KEY dans Vercel pour rédiger sans le Mac ; mesurer les heures sauvées (P8.5.02)", automation: "AU16" },
       { title: "Alerte : question d'un parent qui attend une réponse", when: "Toutes les heures", mode: "regle", state: "existe", validation: null, existing: "Section « Courriels de familles à répondre » d'Aujourd'hui, tâche courriel:<message-id> pour chaque courriel qui attend JP, tâche courriels:a-approuver", automation: "AU16" },
       { title: "Bienvenue et confirmation après une inscription payée", when: "Paiement Stripe reçu (webhook)", mode: "regle", state: "existe", validation: null, existing: "sendConfirmationEmail, sendPrivateProgramConfirmationEmail, avis à JP (sendPaidRegistrationNotification)", missing: "Vidéo de bienvenue de JP dans le courriel" },
       { title: "Confirmer un essai, rappel la veille, offre de conversion après l'essai", when: "Essai réservé ; veille de l'essai ; 1 et 3 jours après", mode: "brouillon", state: "partiel", validation: "JP pour le prix ou la bourse", existing: "sendSeasonTrialConfirmationEmail, sendBoysTrialConfirmationEmail, lien trial-conversion (paiement en plusieurs versements)", missing: "Rappel de la veille et suite de relances après l'essai" },
@@ -93,7 +93,7 @@ export const AGENT_BLUEPRINTS: AgentBlueprint[] = [
     tools: [MAIL, AUDIT, { module: "inbox-agent-repo", fn: "runInboxAgent", why: "Lire info@, préparer et relire les réponses, envoyer ce qui peut partir." }, { module: "inbox-agent-repo", fn: "approveAndSend", why: "Envoyer une réponse approuvée dans le même fil." }, { module: "academy-knowledge-repo", fn: "getAcademyKnowledge", why: "La base de connaissances de l'académie (seule source des faits d'une réponse)." }, { module: "outreach", fn: "logOutreach", why: "Une ligne par joueuse pour chaque relance, offre, réponse ou excuse." }, { module: "communications-repo", fn: "resolveAudience", why: "Trouver les familles d'un groupe ou d'un programme." }, { module: "communications-repo", fn: "logCommunication", why: "Garder l'historique des annonces." }, { module: "special-offers", fn: "fullGroupsForOffer", why: "Ne jamais offrir une place dans un groupe complet." }, { module: "season-admin-repo", fn: "getDueInstallments", why: "Versements à prélever ou en retard." }, { module: "season-admin-repo", fn: "searchRegistrations", why: "Vérifier par nom qu'une joueuse n'est pas déjà inscrite." }, { module: "referrals-repo", fn: "getOrCreateReferralCode", why: "Lien personnel de parrainage." }, { module: "payment-plan", fn: "parsePlanSchedule", why: "Lire un calendrier de versements." }],
     channels: ["Courriel info@newvalkyria.com (Gmail)", "Liens de paiement Stripe (création par JP ou validation)", "Christine en copie des annonces"],
     secrets: ["Réglage chiffré email_settings (Gmail)", "STRIPE_LIVE_SYNC_KEY (lecture et liens validés)", "ANTHROPIC_API_KEY"],
-    knowledge: ["Base de connaissances de l'agent des courriels (/admin/communications/courriels#base : FAQ, lieux, saison, pratiques, espace famille, bulletin, ajouts de JP)", "Politique d'annulation et de remboursement (P7.1)", "Prix et programmes de la saison (season-2027.ts)", "Modèles de messages approuvés par JP", "Règles de relance (vérifier la joueuse par nom et courriel)"]
+    knowledge: ["Base de connaissances de l'agent des courriels (/admin/communications/courriels/contexte : FAQ, lieux, saison, pratiques, espace famille, bulletin, ajouts de JP)", "Politique d'annulation et de remboursement (P7.1)", "Prix et programmes de la saison (season-2027.ts)", "Modèles de messages approuvés par JP", "Règles de relance (vérifier la joueuse par nom et courriel)"]
   },
   {
     id: "A02",
@@ -526,17 +526,17 @@ export const SCHEDULED_AGENTS: ScheduledAgent[] = [
     name: "Courriels des familles",
     contentAgent: null,
     blueprint: "A01",
-    // Premier passage du jour ; la tâche programmée tourne chaque heure de 8 h 40 à 19 h 40 (« 40 8-19 * * * »).
-    cron: "40 8 * * *",
-    schedule: "Chaque heure, de 8 h 40 à 19 h 40 (tant que la clé ANTHROPIC_API_KEY n'est pas dans Vercel)",
+    // Premier passage du jour ; la tâche programmée tourne toutes les 10 minutes de 5 h à minuit (« */10 5-23 * * * »).
+    cron: "0 5 * * *",
+    schedule: "Toutes les 10 minutes, de 5 h à minuit (tant que la clé ANTHROPIC_API_KEY n'est pas dans Vercel)",
     days: [],
     since: "2026-12-17",
-    dueMinutes: 8 * 60 + 40,
-    graceMinutes: 11 * 60,
+    dueMinutes: 5 * 60,
+    graceMinutes: 14 * 60,
     output: "courriels",
     missions: [
       { at: "Chaque heure", title: "Lire info@ et sortir les courriels à rédiger (run.sh courriels-contexte)", produces: "Courriels de familles, d'éducateurs et de partenaires sans réponse, avec ce que le site sait de chaque personne et la base de connaissances", where: "/admin/communications/courriels" },
-      { at: "Chaque heure", title: "Rédiger chaque réponse, puis la relire comme un autre (répond-elle vraiment ? chaque fait vient-il de la base ?)", produces: "Brouillons rangés par run.sh courriels-brouillons ; argent, plainte, santé, sécurité, annulation : brouillon prudent et tâche de JP", where: "/admin/communications/courriels" }
+      { at: "Chaque heure", title: "Rédiger chaque réponse, puis la relire comme un autre (répond-elle vraiment ? chaque fait vient-il de la base ?)", produces: "Brouillons rangés par run.sh courriels-brouillons ; argent, confidentiel, sécurité, annulation : brouillon prudent dans les urgences de JP", where: "/admin/communications/courriels" }
     ],
     mandalart: { objectives: ["P8.5", "P4.5", "P3.6"], tasks: ["P8.5.01", "P4.5.02", "P3.6.10"], kpis: ["delai_reponse_familles", "prospects_semaine"] },
     commands: ["brief", "courriels-contexte", "courriels-brouillons", "passage"],

@@ -35,7 +35,7 @@ Tirés de ce que Google propose quand on tape (saisie semi-automatique, 10 déc.
 | 1 | Faire valider la fiche (« mon entreprise » sur Google, « Faire valider ») | JP | **En cours** (10 déc. : « Traitement en cours » chez Google, validation à 0 % ; bloque le bouton de réservation, le lien d'avis et Bing Places) |
 | 2 | Catégorie principale Club de soccer + École de sports + Camp d'été | Claude | Fait |
 | 3 | Description « école de soccer 100 % filles » avec les villes | Claude | Fait |
-| 4 | 20 zones desservies, site, Instagram, Facebook, TikTok, YouTube, heures 9 h à 20 h, ouverture avril 2026 | Claude | Fait |
+| 4 | 20 zones desservies, site, Instagram, Facebook, TikTok, YouTube, heures 5 h à minuit, ouverture avril 2026 | Claude | Fait |
 | 5 | Logo, photo de groupe en couverture, 5 photos de pratique (dossier « Fiche Google New Valkyria » du Bureau) | Claude après 1 | Après validation |
 | 6 | Ajouter des photos neuves chaque semaine (pratique, match, coachs ; jamais de garçons) | Personne caméra | Chaque semaine |
 | 7 | Produits / services : Essai gratuit, chaque programme filles, camps d'été, avec photo et prix | Claude après 1 | Après validation |
@@ -138,7 +138,7 @@ publication (point 5, pas avant le 14 déc.).
 
 ## H. Tous les canaux où une famille (ou une IA) peut nous trouver (9 déc. 2026)
 
-Règle : partout le même nom (« New Valkyria »), le même site, le même téléphone, les mêmes heures (9 h à 20 h), la même description courte (#43), **jamais l'adresse 302 rue Joyal** : zone desservie seulement. Lien du site avec `?source=` quand le canal le permet.
+Règle : partout le même nom (« New Valkyria »), le même site, le même téléphone, les mêmes heures (5 h à minuit), la même description courte (#43), **jamais l'adresse 302 rue Joyal** : zone desservie seulement. Lien du site avec `?source=` quand le canal le permet.
 
 | Canal | Pourquoi | État | Qui |
 |---|---|---|---|

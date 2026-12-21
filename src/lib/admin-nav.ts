@@ -200,6 +200,24 @@ export const ADMIN_NAV: AdminNavSection[] = [
     ]
   },
   {
+    // Annie (JP, 21 déc. 2026) : sa propre section, pour surveiller et piloter les réponses aux courriels d'info@.
+    key: "annie",
+    label: "Annie",
+    dotColor: "#8fd6c8",
+    hubs: [
+      {
+        key: "annie",
+        label: "Annie · courriels",
+        icon: "mail",
+        description: "Les courriels d'info@ : les urgences à décider, les réponses à approuver, tout ce qui est parti, et la boîte de contexte qui dit ce qu'Annie sait et a le droit de dire.",
+        tabs: [
+          { href: "/admin/communications/courriels", label: "Pilotage" },
+          { href: "/admin/communications/courriels/contexte", label: "Boîte de contexte" }
+        ]
+      }
+    ]
+  },
+  {
     key: "communications",
     label: "Communications",
     dotColor: "#c3a6ff",
@@ -208,10 +226,9 @@ export const ADMIN_NAV: AdminNavSection[] = [
         key: "communications",
         label: "Messages aux familles",
         icon: "mail",
-        description: "Envoi de messages, courriels reçus à répondre (agent des courriels), suivi des relances et campagne de références.",
+        description: "Envoi de messages, suivi des relances et campagne de références.",
         tabs: [
           { href: "/admin/communications", label: "Envoyer un message" },
-          { href: "/admin/communications/courriels", label: "Courriels à répondre" },
           { href: "/admin/relances", label: "Relances et suivi" },
           { href: "/admin/communications/programmes", label: "Messages et tâches programmés" },
           { href: "/admin/communications/message-hebdo", label: "Message de la semaine" },

@@ -379,7 +379,7 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
       sections.push(
         section({
           key: "courriels-agent",
-          title: "Courriels de familles à répondre",
+          title: inbox.waitingJp.length ? "Annie : courriels urgents à décider" : "Annie : courriels de familles",
           level: inbox.waitingJp.length ? "rouge" : inbox.toApprove ? "orange" : "info",
           count: inbox.waitingJp.length + inbox.toApprove,
           emptyText: "Aucun courriel n'attend de réponse.",

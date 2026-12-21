@@ -291,7 +291,7 @@ export const ACCOUNT_KITS: BrandAccountKit[] = [
       { label: "Intro", value: "Votre fille plus confiante avec le ballon. École de soccer 100 % filles, 8-14 ans. Essai gratuit.", limit: 101 },
       { label: "Site Web", value: essai("facebook") },
       { label: "Courriel", value: "info@newvalkyria.com" },
-      { label: "Heures", value: "Tous les jours, 9 h à 20 h (comme la fiche Google)" },
+      { label: "Heures", value: "Tous les jours, 5 h à minuit (comme la fiche Google)" },
       { label: "Bouton d'action", value: "« S'inscrire » vers le lien de l'essai gratuit" }
     ],
     extras: [

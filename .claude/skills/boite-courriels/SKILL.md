@@ -43,18 +43,18 @@ description: Lire la boîte info@newvalkyria.com, retrouver ce qu'une famille ou
 
 ## L'agent administratif des courriels (construit le 16 déc. 2026)
 
-Page `/admin/communications/courriels` (onglet « Courriels à répondre » de Messages aux familles), alerte dans Aujourd'hui.
+Page `/admin/communications/courriels` (section « Annie » du menu, avec la boîte de contexte `/contexte`), alerte dans Aujourd'hui.
 
 1. **Lecture chaque heure** : cron `courriels` (Vercel 35 min, secours Supabase 55 min), `runInboxAgent` de `src/lib/inbox-agent-repo.ts`.
    - Boîte « Tous les messages » d'info@, 10 derniers jours ; garde seulement familles, éducateurs, partenaires (et prospects qui parlent d'inscription ou d'essai) sans réponse.
    - Ignore infolettres, avis automatiques, envois groupés en copie cachée, nos envois, l'équipe (`TEAM_ADDRESSES` : Christine, ses deux adresses).
    - Table `inbox_messages` (une ligne par Message-ID, statut, brouillon, relecture) ; un fil répondu dans Gmail sort tout seul (`repondu_ailleurs`).
 2. **Base de connaissances** tirée du code et de la base, jamais recopiée : `academy-knowledge.ts` (FAQ du site, lieux, liens de l'espace famille, bulletin, saison et programmes, pratiques des 28 jours depuis `coach_activities`, l'horaire réel fait foi) + les réponses que JP ajoute dans la page (`app_settings` « base_connaissances_courriels »).
-3. **Tri sans IA d'abord** (`sensitiveTopic`) : argent, plainte, santé, sécurité, annulation = route JP forcée, l'IA ne peut pas la changer. Un simple merci = fermé sans réponse.
+3. **Tri sans IA d'abord** (`sensitiveTopic`) : argent (toute question), confidentiel (finances, projets, accès, autre personne), sécurité, annulation = route JP forcée, rien ne part, l'IA ne peut pas la changer. Un simple merci = fermé sans réponse.
 4. **Rédaction + relecture** : par l'API (`ANTHROPIC_API_KEY` dans Vercel, `claude-opus-5-5`, rédacteur puis relecteur) ou, sans clé, par la tâche programmée `nv-agent-courriels` sur le Mac :
    `scripts/agents/run.sh courriels-contexte` puis `scripts/agents/run.sh courriels-brouillons - <<'JSON' [...] JSON` (champs de `schemaReponse` + `relecture`).
    - Garde déterministe `guardDraft` : chaque heure, date, année ou lien du brouillon doit être écrit dans la base, le dossier de la famille ou le courriel reçu ; aucun mot d'argent dans une réponse d'information ; fin « L'équipe New Valkyria », jamais de signature.
-5. **Mode assistant par défaut** : tout brouillon attend « Approuver et envoyer » (JP ; la gérante n'envoie pas une réponse de la route JP). Interrupteur « Envoi automatique » (`app_settings` « agent_courriels ») : seules les réponses d'information vérifiées partent, de 8 h à 20 h, dans le même fil (`Re:` + In-Reply-To / References), Christine en copie pour les partenaires.
+5. **Mode assistant par défaut** : tout brouillon attend « Approuver et envoyer » (JP ; la gérante n'envoie pas une réponse de la route JP). Interrupteur « Envoi automatique » (`app_settings` « agent_courriels ») : seules les réponses d'information vérifiées partent, de 5 h à minuit (5 min, 3 min, puis tout de suite ; 2 à 3 min si c'est long), dans le même fil (`Re:` + In-Reply-To / References), Christine en copie pour les partenaires.
    - Chaque envoi : `outreach_log` (campagne `courriels-agent`), `audit_log`, tâche `courriel:<Message-ID>` cochée.
    - Texte des courriels effacé après 120 jours (Loi 25).
    - Après chaque envoi réussi, le courriel d'origine (et les plus anciens du même fil) passe à « lu » dans Gmail, INBOX et Tous les messages : `markRepliedAsRead(messageId | messageId[])` de `src/lib/inbox-mark-read.ts` (jamais pour un brouillon). **Toute réponse envoyée à la main dans un fil (test `tmp-*`) l'appelle aussi** avec le Message-ID du courriel reçu.
