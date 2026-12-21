@@ -15,3 +15,12 @@ N'importe quel agrandisseur « fidèle » convient (Topaz Gigapixel, Upscayl gra
 
 ## Ensuite
 Claude pose l'aile agrandie sur le gabarit commun (devant et dos du même chandail blanc), avec notre écusson, nos contours lavande, notre lettrage au dos et notre short.
+
+## Si l'Upscale ne suffit pas : refaire l'image nette avec le même dessin
+Dans Midjourney, dépose `valkyria-wing-sans-nike.png` comme **image prompt** (pas en « style »), puis colle :
+
+```
+flat product photo of a white short sleeve soccer jersey, front view, centered, on a plain light grey background, a large delicate lavender line-art angel wing printed on the front, the wing starts at the right shoulder and its long feathers fan down to the bottom left hem, thin precise lavender outlines with fine feather details, exactly the same wing drawing as the reference image, lavender V-neck collar, lavender sleeve cuffs, clean white fabric, no logo, no crest, no brand, no text, no numbers, sharp high resolution textile print, studio lighting --iw 3 --style raw --ar 3:4 --v 7
+```
+
+Choisis la version la plus fidèle, puis **Upscale (Subtle)**. Pas de logo : Claude pose notre écusson ensuite.
