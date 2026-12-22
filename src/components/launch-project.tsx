@@ -152,7 +152,7 @@ interface Form {
 }
 
 /** Ce que la fiche garde sans le montrer dans le formulaire : la version, la décision et le bilan (actions à part). */
-type Kept = Pick<LaunchInputs, "variantOf" | "decision" | "actuals">;
+type Kept = Pick<LaunchInputs, "variantOf" | "developing" | "decision" | "actuals">;
 
 function toInputs(f: Form, kept: Kept): LaunchInputs {
   // Un « 0 » tapé dans un coût vaut une confirmation : ce coût n'est plus « à remplir ».
@@ -436,7 +436,7 @@ export function LaunchProject({
   const [active, setActive] = useState(FICHE_STEPS[0].anchor);
 
   const kept: Kept = useMemo(
-    () => ({ variantOf: saved?.inputs.variantOf ?? null, decision: saved?.inputs.decision ?? null, actuals: saved?.inputs.actuals ?? null }),
+    () => ({ variantOf: saved?.inputs.variantOf ?? null, developing: saved?.inputs.developing ?? false, decision: saved?.inputs.decision ?? null, actuals: saved?.inputs.actuals ?? null }),
     [saved]
   );
   const inputs = useMemo(() => toInputs(form, kept), [form, kept]);

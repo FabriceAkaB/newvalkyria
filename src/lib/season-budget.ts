@@ -87,6 +87,8 @@ export interface SeasonLine {
   jpHours: number;
   /** false = reporté, laissé tomber ou autre version d'un projet : jamais compté. */
   live: boolean;
+  /** Projet en développement : hors du résultat sûr, compté seulement dans « si ça marche ». */
+  developing: boolean;
   /** Ses coûts par poste, au remplissage choisi (absent = pas compté). */
   posts?: Partial<Record<BudgetPost, number>>;
   /** Coachs payés en même temps, et enfants présents en même temps quand c'est plein. */
@@ -163,14 +165,14 @@ export function budgetVsSpent(budget: BudgetLine[], spentByCategory: Record<stri
 }
 
 /** Additionne les scénarios d'une saison au remplissage choisi. */
-export function seasonTotals(list: { id: string; name: string; inputs: LaunchInputs; results: LaunchResults }[], settings: SeasonSettings): SeasonTotals {
+export function seasonTotals(list: { id: string; name: string; inputs: LaunchInputs; results: LaunchResults }[], settings: SeasonSettings, withDeveloping = false): SeasonTotals {
   const excluded = new Set(settings.excluded);
   const lines: SeasonLine[] = list.map((s) => {
     const sc = s.results.scenarios.find((x) => x.key === settings.fill) ?? s.results.scenarios.find((x) => x.key === "pessimistic");
     return {
       id: s.id,
       name: s.name,
-      included: !excluded.has(s.id) && s.results.ready && projectIsLive(s.inputs),
+      included: !excluded.has(s.id) && s.results.ready && projectIsLive(s.inputs) && (withDeveloping || !s.inputs.developing),
       format: s.inputs.format,
       count: sc?.count ?? 0,
       capacity: s.inputs.capacity,
@@ -181,6 +183,7 @@ export function seasonTotals(list: { id: string; name: string; inputs: LaunchInp
       fundingExpectedCents: s.results.fundingExpectedCents,
       jpHours: s.inputs.jpHours,
       live: projectIsLive(s.inputs),
+      developing: s.inputs.developing,
       staff: s.inputs.coachLines.filter((x) => x.hourlyCents > 0).length || s.inputs.coachCount,
       group: s.inputs.format === "camp" ? s.inputs.perWeek : s.inputs.capacity
     };

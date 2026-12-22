@@ -1,7 +1,7 @@
 import { logAudit } from "@/lib/audit-repo";
 import { CLUB_ID } from "@/lib/club";
 import type { LaunchInputs } from "@/lib/launch-calculator";
-import { getSeasonSettings, listScenarios, torontoToday, type LaunchScenario } from "@/lib/launch-scenarios-repo";
+import { getScenario, getSeasonSettings, listScenarios, patchScenario, saveSeasonSettings, torontoToday, type LaunchScenario } from "@/lib/launch-scenarios-repo";
 import { getDemandOverview } from "@/lib/return-intents-repo";
 import { DEFAULT_SEASON_SETTINGS, SEASON_FILLS, seasonLabels, seasonOf, seasonTotals, type SeasonFill, type SeasonTotals } from "@/lib/season-budget";
 import { DEFAULT_LAUNCH_SEASON, guessDemand, keepValidations, launchGates, launchLevers, launchMoney, normalizeLaunch, projectGaps, seasonSlug, sessionDates, switchBlocker, SECTIONS, type Gate, type GateProject, type LaunchData, type LaunchMoney, type Lever, type SectionKey } from "@/lib/season-launch";
@@ -22,6 +22,8 @@ export interface LaunchProjectView extends GateProject {
   when: string;
   coaches: string[];
   included: boolean;
+  /** Projet en développement : ses chiffres sont dans `totalsDev`, pas dans le résultat sûr. */
+  developing: boolean;
   count: number;
   profitCents: number;
   paymentsPerFamily: number;
@@ -42,11 +44,13 @@ export interface LaunchView {
   saved: boolean;
   fill: SeasonFill;
   totals: SeasonTotals;
+  /** Les mêmes chiffres avec les projets en développement ; null = il n'y en a pas. */
+  totalsDev: SeasonTotals | null;
   weeks: Record<string, number>;
   money: LaunchMoney;
   /** Ce que la dernière saison laisse à payer ; null = lecture impossible (montant manquant, jamais zéro). */
   catchUp: CatchUpFacts | null;
-  byFill: { key: SeasonFill; label: string; leftCents: number; revenueCents: number }[];
+  byFill: { key: SeasonFill; label: string; leftCents: number; revenueCents: number; devLeftCents: number | null }[];
   projects: LaunchProjectView[];
   demandOptions: { value: string; label: string }[];
   gates: Gate[];
@@ -91,12 +95,14 @@ export async function getLaunchView(wanted?: string | null): Promise<LaunchView>
   });
   const list = scenarios.filter((s) => seasonOf(s.inputs) === season);
   const weeks = weeksOf(list);
-  const totalsAt = (fill: SeasonFill) => seasonTotals(list, { ...settings, fill });
+  const hasDev = list.some((s) => s.inputs.developing);
+  const totalsAt = (fill: SeasonFill, dev = false) => seasonTotals(list, { ...settings, fill }, dev);
   const totals = totalsAt(settings.fill);
+  const totalsDev = hasDev ? totalsAt(settings.fill, true) : null;
   const money = launchMoney(totals, data, weeks, catchUp);
   const byFill = SEASON_FILLS.map((f) => {
     const m = launchMoney(totalsAt(f.key), data, weeks, catchUp);
-    return { key: f.key, label: f.label, leftCents: m.leftCents, revenueCents: m.revenueCents };
+    return { key: f.key, label: f.label, leftCents: m.leftCents, revenueCents: m.revenueCents, devLeftCents: hasDev ? launchMoney(totalsAt(f.key, true), data, weeks, catchUp).leftCents : null };
   });
 
   const demandOptions = (demand?.projects ?? []).flatMap((p) => [
@@ -135,6 +141,7 @@ export async function getLaunchView(wanted?: string | null): Promise<LaunchView>
       format: s.inputs.format,
       location: s.inputs.location,
       when: whenOf(s.inputs),
+      developing: s.inputs.developing,
       coaches: [...new Set(s.inputs.coachLines.map((c) => c.name.trim()).filter(Boolean))],
       count: l.count,
       profitCents: l.profitCents,
@@ -159,6 +166,7 @@ export async function getLaunchView(wanted?: string | null): Promise<LaunchView>
     saved: Boolean(row),
     fill: settings.fill,
     totals,
+    totalsDev,
     weeks,
     money,
     catchUp,
@@ -180,6 +188,18 @@ export async function getLaunchView(wanted?: string | null): Promise<LaunchView>
 export async function getLaunchSummary(season = DEFAULT_LAUNCH_SEASON): Promise<Pick<LaunchView, "season" | "money" | "byFill" | "fill" | "gates"> | null> {
   const v = await getLaunchView(season);
   return v.saved ? { season: v.season, money: v.money, byFill: v.byFill, fill: v.fill, gates: v.gates } : null;
+}
+
+/** Salaire de JP et remplissage : les mêmes réglages que Plans de saison, changés depuis la page de lancement. */
+export async function saveLaunchSettings(season: string, s: { jpSalaryCents?: number; fill?: SeasonFill }): Promise<void> {
+  await saveSeasonSettings(season, s);
+  await logAudit({ actorRole: "admin", actorLabel: "JP", action: "season_launch_settings", entityType: "season_launch", entityId: season, entityLabel: season, before: null, after: s });
+}
+
+export async function setDeveloping(id: string, on: boolean): Promise<void> {
+  const s = await getScenario(id);
+  if (!s) throw new Error("Ce programme n'existe plus : recharge la page.");
+  await patchScenario(id, { inputs: { ...s.inputs, developing: on } });
 }
 
 export async function saveLaunch(season: string, raw: unknown, expectedUpdatedAt: string | null, by: string): Promise<string> {

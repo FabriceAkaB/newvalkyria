@@ -298,6 +298,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "Avant de lancer quoi que ce soit : l'idée, ce que ça coûte, qui paie, si les familles en veulent, puis on décide.",
         tabs: [
           { href: "/admin/lancement/saison", label: "Prochaine saison", adminOnly: true },
+          { href: "/admin/lancement/voyage", label: "Voyage 2028", adminOnly: true },
           { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
           { href: "/admin/lancement/calendrier", label: "Calendrier", adminOnly: true },
           { href: "/admin/lancement/interet", label: "Intérêt des familles", adminOnly: true },

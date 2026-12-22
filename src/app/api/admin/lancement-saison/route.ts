@@ -4,7 +4,7 @@ import { z, ZodError } from "zod";
 import { getCurrentAdminRole } from "@/lib/admin-auth";
 import { jsonError } from "@/lib/http";
 import { SECTIONS, type SectionKey } from "@/lib/season-launch";
-import { createSeason, LaunchConflictError, saveLaunch, switchSeason, validateSection } from "@/lib/season-launch-repo";
+import { createSeason, LaunchConflictError, saveLaunch, saveLaunchSettings, setDeveloping, switchSeason, validateSection } from "@/lib/season-launch-repo";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -13,6 +13,8 @@ const season = z.string().trim().min(3).max(40);
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save"), season, data: z.record(z.string(), z.unknown()), expectedUpdatedAt: z.string().max(40).nullable() }),
   z.object({ action: z.literal("validate"), season, section: z.enum(SECTIONS.map((s) => s.key) as [SectionKey, ...SectionKey[]]), on: z.boolean() }),
+  z.object({ action: z.literal("settings"), season, jpSalaryCents: z.number().int().min(0).max(100_000_000).optional(), fill: z.enum(["pessimistic", "method", "full"]).optional() }),
+  z.object({ action: z.literal("developing"), season, id: z.string().uuid(), on: z.boolean() }),
   z.object({ action: z.literal("create"), season, confirm: z.string().max(60) }),
   z.object({ action: z.literal("switch"), season, confirm: z.string().max(60) })
 ]);
@@ -27,6 +29,8 @@ export async function POST(request: Request) {
     const b = schema.parse(await request.json());
     if (b.action === "save") return NextResponse.json({ ok: true, updatedAt: await saveLaunch(b.season, b.data, b.expectedUpdatedAt, "JP") });
     else if (b.action === "validate") await validateSection(b.season, b.section, b.on, "JP");
+    else if (b.action === "settings") await saveLaunchSettings(b.season, { ...(b.jpSalaryCents === undefined ? {} : { jpSalaryCents: b.jpSalaryCents }), ...(b.fill ? { fill: b.fill } : {}) });
+    else if (b.action === "developing") await setDeveloping(b.id, b.on);
     else if (b.action === "create") return NextResponse.json({ ok: true, ...(await createSeason(b.season, b.confirm, "JP")) });
     else await switchSeason(b.season, b.confirm, "JP");
     return NextResponse.json({ ok: true });

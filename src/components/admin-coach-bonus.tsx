@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { BonusPlanRules } from "@/components/coach-bonus-plan";
 import type { BonusTier } from "@/lib/coach-bonus";
+import type { BonusPlan } from "@/lib/coach-bonus-plan";
 
 /** Admin : le barème du bonus (nombre de fois et montant de chaque palier) et « Versé » par coach. */
 
@@ -103,5 +105,99 @@ export function BonusPaidButton({ seasonId, coachId, name, cents, paid }: { seas
     >
       {paid ? "Annuler" : "Noter versé"}
     </button>
+  );
+}
+
+/** Le plan d'une saison à venir : montants à ajuster, puis « Approuver » de JP avant que les coachs le voient. */
+export function BonusPlanEditor({ plan, coaches, noting }: { plan: BonusPlan; coaches: { id: string; name: string }[]; noting: boolean }) {
+  const router = useRouter();
+  const [p, setP] = useState(plan);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const dirty = JSON.stringify(p) !== JSON.stringify(plan);
+  const send = async (body: unknown, text: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await post(body);
+      setMsg({ ok: true, text });
+      router.refresh();
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : "Erreur" });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const field = (label: string, value: number | null, onChange: (n: number) => void) => (
+    <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "6px 0" }}>
+      <span>{label}</span>
+      <span style={{ whiteSpace: "nowrap" }}>
+        <input
+          className="admin-input"
+          style={{ width: 96, minHeight: 44, fontSize: "1rem" }}
+          inputMode="decimal"
+          defaultValue={value === null ? "" : String(value / 100).replace(".", ",")}
+          onChange={(e) => {
+            const n = toNumber(e.target.value);
+            if (n !== null && Number.isFinite(n) && n >= 0) onChange(Math.round(n * 100));
+          }}
+        />{" "}
+        $
+      </span>
+    </label>
+  );
+  return (
+    <div className="mda-card" style={{ marginTop: 12, display: "grid", gap: 16, gridTemplateColumns: "minmax(0, 1fr)" }}>
+      <BonusPlanRules plan={p} />
+      <details>
+        <summary style={{ cursor: "pointer", minHeight: 44, display: "flex", alignItems: "center" }}>Changer les montants</summary>
+        {p.tiers.map((t, i) => (
+          <div key={t.helps}>{field(`${t.helps} fois aidé`, t.cents, (cents) => setP({ ...p, tiers: p.tiers.map((x, j) => (j === i ? { ...x, cents } : x)) }))}</div>
+        ))}
+        {p.extras.map((e, i) => (
+          <div key={e.id}>{field(e.label, e.cents, (cents) => setP({ ...p, extras: p.extras.map((x, j) => (j === i ? { ...x, cents } : x)) }))}</div>
+        ))}
+      </details>
+      {noting ? (
+        <details>
+          <summary style={{ cursor: "pointer", minHeight: 44, display: "flex", alignItems: "center" }}>Noter les autres gains de chaque coach</summary>
+          {coaches.map((c) => (
+            <fieldset key={c.id} style={{ border: 0, padding: 0, margin: "0 0 12px" }}>
+              <legend style={{ fontWeight: 600 }}>{c.name}</legend>
+              {p.extras.map((e) => (
+                <label key={e.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "4px 0" }}>
+                  <span>{e.label}</span>
+                  <input
+                    className="admin-input"
+                    type="number"
+                    min={0}
+                    max={e.max}
+                    style={{ width: 80, minHeight: 44, fontSize: "1rem" }}
+                    value={p.counts[c.id]?.[e.id] ?? 0}
+                    onChange={(ev) => setP({ ...p, counts: { ...p.counts, [c.id]: { ...p.counts[c.id], [e.id]: Math.min(e.max, Math.max(0, Math.round(Number(ev.target.value) || 0))) } } })}
+                  />
+                </label>
+              ))}
+            </fieldset>
+          ))}
+        </details>
+      ) : null}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {dirty ? (
+          <button type="button" className="admin-btn-primary" style={{ minHeight: 44 }} disabled={busy} onClick={() => send({ action: "plan", plan: p }, "Enregistré.")}>
+            Enregistrer
+          </button>
+        ) : plan.approvedAt ? (
+          <button type="button" className="admin-btn-ghost" style={{ minHeight: 44 }} disabled={busy} onClick={() => confirm("Cacher ce plan aux coachs ?") && send({ action: "approve", on: false }, "Les coachs ne le voient plus.")}>
+            Cacher aux coachs
+          </button>
+        ) : (
+          <button type="button" className="admin-btn-primary" style={{ minHeight: 44 }} disabled={busy} onClick={() => confirm(`Montrer ce plan aux coachs ? C'est une promesse de paie pour ${plan.season}.`) && send({ action: "approve", on: true }, "Approuvé : chaque coach le voit sous « Ma paie ».")}>
+            Approuver et montrer aux coachs
+          </button>
+        )}
+      </div>
+      {msg ? <p role="status" style={{ margin: 0, color: msg.ok ? "var(--adm-good)" : "var(--adm-bad)" }}>{msg.text}</p> : null}
+    </div>
   );
 }

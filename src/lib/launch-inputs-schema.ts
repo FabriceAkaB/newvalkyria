@@ -14,6 +14,7 @@ const inputs = z.object({
   pitch: z.string().max(200).optional(),
   audience: z.string().max(120).optional(),
   variantOf: z.string().uuid().nullable().optional(),
+  developing: z.boolean().optional(),
   priceCents: cents,
   capacity: z.number().int().min(0).max(10_000),
   sessions: z.number().int().min(0).max(1_000),

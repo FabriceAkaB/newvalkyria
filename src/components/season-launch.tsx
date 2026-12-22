@@ -12,6 +12,7 @@ import { activeDiscounts, chargeForSeason, DELIVERY_MODES, goalHead, productRow,
 import { LaunchOverview } from "@/components/launch-overview";
 import { chooseBox, currentBox, launchOverview, simulateBoxes } from "@/lib/launch-overview";
 import { LoyaltyBoxCard } from "@/components/loyalty-box-card";
+import { SeasonCash } from "@/components/season-cash";
 import { SeasonBets } from "@/components/season-bets";
 import type { QuizFacts } from "@/lib/season-bets";
 import { BoxSimulationTable, KitCost, SupplierChoices } from "@/components/season-launch-suppliers";
@@ -259,6 +260,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
   const jersey = (p: Partial<JerseyDesign>) => up({ jersey: { ...d.jersey, ...p } });
 
   const m = useMemo(() => launchMoney(view.totals, d, view.weeks, view.catchUp), [view.totals, view.weeks, view.catchUp, d]);
+  const mDev = useMemo(() => (view.totalsDev ? launchMoney(view.totalsDev, d, view.weeks, view.catchUp) : null), [view.totalsDev, view.weeks, view.catchUp, d]);
   const done = view.gates.filter((g) => g.ok).length;
   const act = async (body: Record<string, unknown>) => {
     setBusy(true);
@@ -278,7 +280,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
   const goal = goalHead(m.head, d);
   const kitRows = d.products.map((p) => productRow(p, goal));
   const live = view.projects.filter((p) => p.live);
-  const seats = live.filter((p) => p.included && p.format !== "camp").reduce((s, p) => s + p.capacity, 0);
+  const seats = live.filter((p) => (p.included || p.developing) && p.format !== "camp").reduce((s, p) => s + p.capacity, 0);
   const jerseys = m.products.find((r) => r.product.id === "chandail")?.order ?? 0;
   const sized = d.sizes.reduce((s, x) => s + x.qty, 0);
   const amount: Partial<Record<SectionKey, string>> = {
@@ -312,7 +314,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
             const b = seatBar(p.capacity, p.sure, p.probable);
             const pct = (n: number) => `${p.capacity ? (n / p.capacity) * 100 : 0}%`;
             return (
-              <li key={p.id} data-off={!p.included || undefined}>
+              <li key={p.id} data-off={(!p.included && !p.developing) || undefined}>
                 <div className="sl-ph">
                   <div style={{ minWidth: 0 }}>
                     <Link href={`/admin/lancement/projet?scenario=${p.id}`}>{p.name}</Link>
@@ -320,6 +322,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
                   </div>
                   <div className="sl-amt">
                     <b>{p.priceCents ? `${dollars(p.priceCents)}${p.format === "camp" ? " / sem." : ""}` : "Prix à fixer"}</b>
+                    {p.developing ? <span className="mda-pill">En développement</span> : null}
                     <span className="mda-pill" data-tone={VERDICT_TONE[p.verdict]}>{VERDICT_LABEL[p.verdict]}</span>
                   </div>
                 </div>
@@ -344,6 +347,11 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
                       </option>
                     ))}
                   </select>
+                  {p.live ? (
+                    <button type="button" className="admin-btn-ghost sl-add" disabled={busy} onClick={() => act({ action: "developing", id: p.id, on: !p.developing })}>
+                      {p.developing ? "C'est sûr : compter dans la saison" : "Pas encore sûr : en développement"}
+                    </button>
+                  ) : null}
                   {!p.live ? <small>Mis de côté</small> : p.gaps.length ? <small className="sl-warn">Manque : {p.gaps.join(", ")}</small> : <small className="sl-ok">Complet</small>}
                 </div>
               </li>
@@ -616,29 +624,18 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
   return (
     <div className="sl">
       <style>{CSS}</style>
-      <div className="sl-kpis">
-        <div className="mda-card">
-          <p className="mda-num" style={{ color: m.leftCents >= 0 ? "var(--adm-good)" : "var(--adm-bad)" }}>{dollars(m.leftCents)}</p>
-          <p className="mda-label">
-            Reste dans la compagnie{m.missing.length ? " (provisoire)" : ""}
-            {m.catchUp.totalCents ? `, après ${dollars(m.catchUp.totalCents)} de rattrapage` : ""}
-          </p>
-        </div>
-        <div className="mda-card">
-          <p className="mda-num">{dollars(m.revenueCents)}</p>
-          <p className="mda-label">Ça rapporte</p>
-        </div>
-        <div className="mda-card">
-          <p className="mda-num">{dollars(m.costCents + m.jpSalaryCents)}</p>
-          <p className="mda-label">Ça coûte, ton salaire compris</p>
-        </div>
-        <div className="mda-card">
-          <p className="mda-num">
-            {done} / {view.gates.length}
-          </p>
-          <p className="mda-label">Points prêts</p>
-        </div>
-      </div>
+      <SeasonCash
+        key={`${m.jpSalaryCents}`}
+        base={m}
+        dev={mDev}
+        devNames={live.filter((p) => p.developing).map((p) => p.name)}
+        fill={view.fill}
+        byFill={view.byFill}
+        signups={view.totals.signups}
+        devSignups={view.totalsDev?.signups ?? null}
+        busy={busy}
+        onSettings={(x) => act({ action: "settings", ...x })}
+      />
       {m.missing.length || m.estimates ? (
         <p className="sl-banner">
           <CircleAlert size={18} aria-hidden />
@@ -659,6 +656,13 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
       />
 
       <SeasonBets quiz={quizFacts} box={d.loyalty} kitCents={m.kitCents} onActual={(actual) => up({ loyalty: { ...d.loyalty, actual } })} Num={Num} Money={Money} />
+
+      {view.season === "Été 2027" ? (
+        <Link href="/admin/lancement/voyage" className="mda-card" style={{ display: "block", margin: 0 }}>
+          <strong>Voyage en France 2028</strong>
+          <small style={{ display: "block" }}>Se prépare dès cet été, avec 3 tournois. Payé par les familles et les levées de fonds : hors du résultat de la saison.</small>
+        </Link>
+      ) : null}
 
       {SECTIONS.map((s, i) => {
         const gates = view.gates.filter((g) => g.section === s.key && !(s.key === "argent" && g.label.startsWith("Chaque section")));

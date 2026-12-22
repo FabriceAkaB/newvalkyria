@@ -65,7 +65,7 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
   const byId = new Map(list.map((s) => [s.id, s]));
   const leftTone = t.leftCents >= 0 ? "var(--adm-good)" : "var(--adm-bad)";
   const whyOut = (s: (typeof list)[number]) =>
-    s.inputs.variantOf ? "Autre version d’un projet : pas comptée" : s.inputs.decision?.status === "reporte" ? "Reporté : pas compté" : s.inputs.decision?.status === "annule" ? "Laissé tomber : pas compté" : null;
+    s.inputs.variantOf ? "Autre version d’un projet : pas comptée" : s.inputs.developing ? "En développement : compté à part" : s.inputs.decision?.status === "reporte" ? "Reporté : pas compté" : s.inputs.decision?.status === "annule" ? "Laissé tomber : pas compté" : null;
   const settingLines = t.lines.map((l) => ({ ...l, why: byId.get(l.id) ? whyOut(byId.get(l.id)!) : null }));
 
   return (

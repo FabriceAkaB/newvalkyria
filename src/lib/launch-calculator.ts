@@ -242,6 +242,8 @@ export interface LaunchInputs {
   audience: string;
   /** Autre version d'un projet : l'id de la version retenue (null = c'est la version retenue, ou un projet seul). */
   variantOf: string | null;
+  /** Projet en développement (JP, 22 déc. 2026) : on n'est pas sûr qu'il ouvre. Compté à part, jamais dans le résultat sûr. */
+  developing: boolean;
   /** Programme (places, séances) ou camp à la semaine (semaines × places par semaine). */
   format: ProgramFormat;
   /** Saison du cumul, ex. « Été 2027 » ou « Hiver 2027-2028 » (vide = sans saison). */
@@ -336,6 +338,7 @@ export const EMPTY_INPUTS: LaunchInputs = {
   pitch: "",
   audience: "",
   variantOf: null,
+  developing: false,
   format: "program",
   season: "",
   endDate: null,
@@ -647,6 +650,7 @@ export function normalizeInputs(raw: (Partial<LaunchInputs> & LegacyLaunchInputs
     pitch: text(r.pitch, 200),
     audience: text(r.audience, 120),
     variantOf: typeof r.variantOf === "string" && /^[0-9a-f-]{36}$/i.test(r.variantOf) ? r.variantOf.toLowerCase() : null,
+    developing: r.developing === true,
     format,
     season: String(r.season ?? "").trim().slice(0, 40),
     endDate: isIsoDate(r.endDate) ? r.endDate : null,
