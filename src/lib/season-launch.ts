@@ -6,7 +6,7 @@
  *  avaient mis pour ce poste. Un prix inconnu reste `null`, s'affiche « — » et rend le total « au moins ».
  *  Règles pures, testées (season-launch.test.ts). */
 
-import { STRIPE_PERCENT, type LaunchInputs } from "@/lib/launch-calculator";
+import { SALES_TAX_RATE, STRIPE_PERCENT, type LaunchInputs } from "@/lib/launch-calculator";
 import { DEFAULT_LOYALTY, loyaltyCost, normalizeLoyalty, type LoyaltyBox } from "@/lib/loyalty-box";
 import { catchUpMoney, type CatchUpChoice, type CatchUpFacts, type CatchUpMoney } from "@/lib/season-catch-up";
 import { jerseyOrderQuantity } from "@/lib/season-jersey";
@@ -14,6 +14,10 @@ import type { SeasonTotals } from "@/lib/season-budget";
 import { landed, type BuyLine } from "@/lib/supplier-options";
 
 export const DEFAULT_LAUNCH_SEASON = "Été 2027";
+
+/** TPS et TVQ (JP, 22 déc. 2026) : en plus du prix (la famille les paie, l'académie les met de côté) ou déjà dans le
+ *  prix (elles sortent de ce qui rentre). Les fiches sont en prix avant taxes : « en plus » par défaut. */
+export type TaxMode = "ajoutees" | "comprises";
 
 export type SectionKey = "projets" | "trousse" | "chandail" | "livraison" | "experience" | "acquisition" | "materiel" | "charges" | "rattrapage" | "argent";
 export const SECTIONS: { key: SectionKey; title: string; question: string }[] = [
@@ -82,7 +86,23 @@ export type LinePer = "saison" | "joueuse" | "coach";
 export interface ExperienceLine extends MoneyLine {
   per: LinePer;
 }
-export type ChargeEvery = "mois" | "an" | "saison";
+/** « ventes », « coachs », « jp » : un pourcentage (540 = 5,4 %) des ventes, de la paie des coachs ou du salaire de JP,
+ *  recalculé quand la saison change (remboursements, charges de l'employeur). */
+export type ChargeEvery = "mois" | "an" | "saison" | "ventes" | "coachs" | "jp";
+export const CHARGE_EVERY: { key: ChargeEvery; label: string }[] = [
+  { key: "mois", label: "Par mois" },
+  { key: "an", label: "Par an" },
+  { key: "saison", label: "Pour la saison" },
+  { key: "ventes", label: "% des ventes" },
+  { key: "coachs", label: "% de la paie des coachs" },
+  { key: "jp", label: "% de ton salaire" }
+];
+export const isPercent = (e: ChargeEvery) => e === "ventes" || e === "coachs" || e === "jp";
+export interface ChargeBase {
+  ventes: number;
+  coachs: number;
+  jp: number;
+}
 export interface ChargeLine extends MoneyLine {
   every: ChargeEvery;
 }
@@ -174,6 +194,7 @@ export interface LaunchData {
   delivery: { mode: DeliveryMode; perBoxCents: number | null; estimate: boolean };
   experience: ExperienceLine[];
   discounts: DiscountLine[];
+  taxes: TaxMode;
   /** Rabais ou box de Noël (loyalty-box.ts). */
   loyalty: LoyaltyBox;
   ads: { adsCents: number | null; retargetCents: number | null };
@@ -241,6 +262,7 @@ export function defaultLaunch(season: string): LaunchData {
       { id: "membre", label: "Prix des membres avant le 31 mars", cents: null, families: 0, note: "" },
       { id: "fratrie", label: "Fratrie", cents: null, families: 0, note: "" }
     ],
+    taxes: "ajoutees",
     loyalty: DEFAULT_LOYALTY,
     ads: { adsCents: null, retargetCents: null },
     equipment: [
@@ -253,7 +275,25 @@ export function defaultLaunch(season: string): LaunchData {
       { ...l("veo", "Abonnement Veo"), every: "an" },
       { ...l("analyse", "Application d'analyse vidéo"), every: "mois" },
       { ...l("alex", "Consultation d'Alex"), every: "saison" },
-      { ...l("logiciels", "Logiciels et site"), every: "mois" }
+      { ...l("logiciels", "Autres logiciels (Canva, montage)"), every: "mois" },
+      // Ce qu'on oublie (JP, 22 déc. 2026 : « je veux qu'on n'oublie rien »).
+      { ...l("assurance", "Assurance de l'académie et des camps"), every: "an" },
+      { ...l("remboursements", "Remboursements aux familles"), every: "ventes" },
+      { ...l("employeur", "Charges de l'employeur et vacances des coachs"), every: "coachs" },
+      { ...l("employeur-jp", "Charges de l'employeur sur ton salaire"), every: "jp" },
+      { ...l("gerante", "Paie de Christine"), every: "mois" },
+      { ...l("arbitres", "Arbitres et matchs"), every: "saison" },
+      { ...l("premiers-soins", "Premiers soins, glace et formation"), every: "saison" },
+      { ...l("camps", "Collations, jeux et médailles des camps"), every: "saison" },
+      { ...l("mcs", "MonClubSportif"), every: "an" },
+      { ...l("site", "Site : Vercel et nom de domaine"), every: "mois" },
+      { ...l("supabase", "Site : base de données et vidéos"), every: "mois" },
+      { ...l("google", "Courriel Google"), every: "mois" },
+      { ...l("claude", "Claude"), every: "mois" },
+      { ...l("quickbooks", "QuickBooks"), every: "mois" },
+      { ...l("telephone", "Téléphone"), every: "mois" },
+      { ...l("deplacements", "Essence et transport du matériel"), every: "mois" },
+      { ...l("banque", "Frais de banque"), every: "an" }
     ],
     months: 4,
     reserveCents: null,
@@ -327,10 +367,11 @@ export function normalizeLaunch(raw: unknown, season: string): LaunchData {
     delivery: { mode: DELIVERY_MODES.some((m) => m.key === r.delivery?.mode) ? r.delivery.mode : d.delivery.mode, perBoxCents: centsOrNull(r.delivery?.perBoxCents), estimate: r.delivery?.estimate === true },
     experience: arr(r.experience, 40).map((x, i) => ({ ...line(x, i), per: ["saison", "joueuse", "coach"].includes(x.per) ? x.per : "saison" })),
     discounts: arr(r.discounts, 20).map((x, i) => ({ id: idOf(x.id, i), label: str(x.label, 120), cents: centsOrNull(x.cents), families: Math.round(num(x.families, 0, 10_000, 0)), note: str(x.note, 400) })),
+    taxes: r.taxes === "comprises" ? "comprises" : "ajoutees",
     loyalty: normalizeLoyalty(r.loyalty),
     ads: { adsCents: centsOrNull(r.ads?.adsCents), retargetCents: centsOrNull(r.ads?.retargetCents) },
     equipment: arr(r.equipment, 40).map(line),
-    charges: arr(r.charges, 40).map((x, i) => ({ ...line(x, i), every: ["mois", "an", "saison"].includes(x.every) ? x.every : "saison" })),
+    charges: arr(r.charges, 40).map((x, i) => ({ ...line(x, i), every: CHARGE_EVERY.some((e) => e.key === x.every) ? x.every : "saison" })),
     months: Math.round(num(r.months, 1, 12, d.months)),
     reserveCents: centsOrNull(r.reserveCents),
     catchUp: { count: typeof r.catchUp?.count === "boolean" ? r.catchUp.count : d.catchUp.count, skip: Array.isArray(r.catchUp?.skip) ? r.catchUp.skip.filter((x: unknown) => typeof x === "string").slice(0, 200).map((x: string) => x.slice(0, 80)) : [] },
@@ -347,7 +388,7 @@ export const SECTION_FIELDS: Record<SectionKey, (keyof LaunchData)[]> = {
   experience: ["experience", "mediaDay"],
   acquisition: ["discounts", "loyalty", "ads"],
   materiel: ["equipment"],
-  charges: ["charges", "months", "reserveCents"],
+  charges: ["charges", "months", "reserveCents", "taxes"],
   rattrapage: ["catchUp"],
   argent: []
 };
@@ -410,8 +451,8 @@ export const goalHead = (h: Headcount, d: Pick<LaunchData, "goalPlayers" | "newS
 /** Les rabais qui comptent : l'offre « rabais ou box » remplace la ligne de parrainage, jamais les deux. */
 export const activeDiscounts = (d: Pick<LaunchData, "discounts" | "loyalty">) => d.discounts.filter((x) => !(d.loyalty.on && x.id === "parrainage"));
 
-export const chargeForSeason = (c: Pick<ChargeLine, "cents" | "every">, months: number): number | null =>
-  c.cents === null ? null : c.every === "mois" ? c.cents * months : c.every === "an" ? Math.round((c.cents * months) / 12) : c.cents;
+export const chargeForSeason = (c: Pick<ChargeLine, "cents" | "every">, months: number, base: ChargeBase): number | null =>
+  c.cents === null ? null : c.every === "ventes" || c.every === "coachs" || c.every === "jp" ? Math.round((base[c.every] * c.cents) / 10_000) : c.every === "mois" ? c.cents * months : c.every === "an" ? Math.round((c.cents * months) / 12) : c.cents;
 
 export interface MediaDayMoney {
   girls: number;
@@ -463,6 +504,14 @@ export interface LaunchMoney {
   salesCents: number;
   discountCents: number;
   costCents: number;
+  /** Ce sur quoi se calculent les charges en pourcentage. */
+  chargeBase: ChargeBase;
+  /** TPS et TVQ des ventes de la saison : jamais l'argent de l'académie. */
+  taxCents: number;
+  /** Ce que les taxes enlèvent au résultat : 0 quand la famille les paie en plus du prix. */
+  taxOutCents: number;
+  /** Frais de carte sur la partie taxes, déjà dans `costCents`. */
+  taxFeeCents: number;
   jpSalaryCents: number;
   /** Ce que la dernière saison laisse à payer, déjà enlevé de `leftCents`. */
   catchUp: CatchUpMoney;
@@ -506,7 +555,8 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
   const ads = [d.ads.adsCents, d.ads.retargetCents];
   const adsSet = ads.some((c) => c !== null);
   const equipSet = d.equipment.some((x) => x.cents !== null);
-  const charges = d.charges.map((c) => ({ c, cents: chargeForSeason(c, d.months) }));
+  const chargeBase: ChargeBase = { ventes: t.revenueCents, coachs: post("coaches"), jp: t.jpSalaryCents };
+  const charges = d.charges.map((c) => ({ c, cents: chargeForSeason(c, d.months, chargeBase) }));
   const chargesSet = charges.some((x) => x.cents !== null);
 
   const loyalty = loyaltyCost(d.loyalty);
@@ -527,12 +577,17 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
 
   const salesCents = products.reduce((s, r) => s + r.salesCents, 0) + media.salesCents;
   const discountCents = activeDiscounts(d).reduce((s, x) => s + (x.cents ?? 0) * x.families, 0) + (d.loyalty.on ? loyalty.welcomeCents + loyalty.rebateCents : 0);
-  const costCents = posts.reduce((s, p) => s + p.cents, 0) + Math.round(salesCents * STRIPE_PERCENT);
   const revenueCents = t.revenueCents + salesCents - discountCents;
-  const seasonLeftCents = revenueCents - costCents - t.jpSalaryCents;
+  const within = d.taxes === "comprises";
+  const taxCents = within ? revenueCents - Math.round(revenueCents / (1 + SALES_TAX_RATE)) : Math.round(revenueCents * SALES_TAX_RATE);
+  // Taxes en plus du prix : la carte prend aussi ses frais sur elles. Comprises : les frais sont déjà comptés.
+  const taxFeeCents = within ? 0 : Math.round(taxCents * STRIPE_PERCENT);
+  const taxOutCents = within ? taxCents : 0;
+  const costCents = posts.reduce((s, p) => s + p.cents, 0) + Math.round(salesCents * STRIPE_PERCENT) + taxFeeCents;
+  const seasonLeftCents = revenueCents - costCents - taxOutCents - t.jpSalaryCents;
   const catchUp = catchUpMoney(facts, d.catchUp);
   const leftCents = seasonLeftCents - catchUp.totalCents;
-  const estimates = d.products.filter((p) => p.estimate && p.unitCents !== null).length + d.equipment.filter((p) => p.estimate && p.cents !== null).length + (d.delivery.estimate && d.delivery.perBoxCents !== null ? 1 : 0);
+  const estimates = d.charges.filter((c) => c.estimate && c.cents !== null).length + d.products.filter((p) => p.estimate && p.unitCents !== null).length + d.equipment.filter((p) => p.estimate && p.cents !== null).length + (d.delivery.estimate && d.delivery.perBoxCents !== null ? 1 : 0);
   return {
     head,
     products,
@@ -544,6 +599,10 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
     salesCents,
     discountCents,
     costCents,
+    chargeBase,
+    taxCents,
+    taxOutCents,
+    taxFeeCents,
     jpSalaryCents: t.jpSalaryCents,
     catchUp,
     seasonLeftCents,

@@ -1,9 +1,9 @@
 import Link from "next/link";
 
-import { BonusPaidButton, BonusPlanEditor, BonusTiersForm } from "@/components/admin-coach-bonus";
+import { BonusPaidButton, BonusTiersForm } from "@/components/admin-coach-bonus";
+import { BonusPlanBody } from "@/components/bonus-plan-body";
 import { BonusBar, tierMoney } from "@/components/coach-bonus-section";
 import { requireAdmin } from "@/lib/admin-auth";
-import { planApplies, planLines, planMaxCents } from "@/lib/coach-bonus-plan";
 import { getBonusBoard, getBonusPlan } from "@/lib/coach-bonus-repo";
 import { BONUS_RULES } from "@/lib/coach-bonus";
 import { getPayBanks } from "@/lib/coach-pay-repo";
@@ -111,40 +111,7 @@ export default async function EmployeeMoneyPage() {
         {plan && board ? (
           <section id="plan" style={{ marginTop: 32, scrollMarginTop: 80 }}>
             <h2 className="mda-h">Bonus des coachs, {plan.season}</h2>
-            <p className="mda-muted" style={{ marginTop: 4 }}>
-              {plan.approvedAt ? `Approuvé le ${day(plan.approvedAt)} : chaque coach le voit sous « Ma paie ».` : "Proposition : aucun coach ne la voit tant que tu ne l'approuves pas."}
-            </p>
-            <div className="admin-table-wrap" style={{ marginTop: 12 }}>
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>{planApplies(plan, board.seasonLabel) ? "Qui a quoi" : "Qui aurait quoi, au rythme de cette saison"}</th>
-                    <th style={num}>Total</th>
-                    <th style={num}>Fois aidé</th>
-                    <th style={num}>Palier</th>
-                    <th style={num}>Autres gains</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {planLines(plan, board.coaches, !planApplies(plan, board.seasonLabel)).map((l) => (
-                    <tr key={l.coachId}>
-                      <td>
-                        <strong>{l.name}</strong>
-                        <span className="mda-muted" style={{ display: "block", fontSize: "0.78rem" }}>{l.next ? `encore ${l.toNext} fois pour ${money(l.next.cents)}` : "plus haut palier"}</span>
-                      </td>
-                      <td style={{ ...num, fontWeight: 600 }}>{money(l.totalCents)}</td>
-                      <td style={num}>{l.helps}</td>
-                      <td style={num}>{l.tier ? `${l.tier.helps} fois : ${money(l.tier.cents)}` : "aucun"}</td>
-                      <td style={num}>{l.extras.length ? money(l.extrasCents) : "à gagner"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="mda-muted" style={{ marginTop: 8 }}>
-              Au maximum, si les {board.coaches.length} coachs gagnent absolument tout : {money(planMaxCents(plan, board.coaches.length))} en argent, plus les formations.
-            </p>
-            <BonusPlanEditor key={JSON.stringify(plan)} plan={plan} coaches={board.coaches.map((c) => ({ id: c.coachId, name: c.name }))} noting={planApplies(plan, board.seasonLabel)} />
+            <BonusPlanBody plan={plan} board={board} />
           </section>
         ) : null}
 

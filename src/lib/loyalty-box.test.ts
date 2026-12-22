@@ -28,7 +28,8 @@ describe("rabais ou box", () => {
     const d = { ...defaultLaunch("Été 2027"), discounts: [{ id: "parrainage", label: "Parrainage", cents: 99_999, families: 10, note: "" }] };
     const off = launchMoney(t, { ...d, discounts: [], loyalty: { ...b, on: false } });
     const on = launchMoney(t, { ...d, loyalty: { ...b, boxShare: 0.5 } });
-    expect(off.leftCents - on.leftCents).toBe(675_000 + 1_137_500);
+    // Moins de ventes = moins de taxes, donc un peu moins de frais de carte.
+    expect(off.leftCents - on.leftCents + off.taxFeeCents - on.taxFeeCents).toBe(675_000 + 1_137_500);
     const list = launchOverview(t, { ...d, loyalty: b }, launchMoney(t, { ...d, loyalty: b }));
     const side = (s: string) => list.filter((c) => c.side === s).reduce((x, c) => x + c.cents, 0);
     expect(side("in") - side("out")).toBe(launchMoney(t, { ...d, loyalty: b }).leftCents);

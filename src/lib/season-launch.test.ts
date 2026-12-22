@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { STRIPE_PERCENT } from "@/lib/launch-calculator";
 import { chargeForSeason, defaultLaunch, guessDemand, goalHead, headcount, keepValidations, launchGates, launchLevers, launchMoney, mediaDayMoney, mediaDaySplit, normalizeLaunch, productRow, seasonSlug, seatBar, sessionDates, switchBlocker, type LaunchData } from "@/lib/season-launch";
 import type { SeasonTotals } from "@/lib/season-budget";
 
@@ -26,7 +27,9 @@ describe("lancement de saison : les montants", () => {
   });
   it("sans rien de chiffré ici, garde les coûts des fiches", () => {
     const m = launchMoney(totals, empty());
-    expect(m.costCents).toBe(100_000 + 200_000 + 3_000 + 24_000 + 10_000 + 5_000 + 7_000);
+    // Les frais de carte se paient aussi sur la TPS et la TVQ que la famille ajoute au prix.
+    expect(m.costCents).toBe(100_000 + 200_000 + 3_000 + 24_000 + 10_000 + 5_000 + 7_000 + m.taxFeeCents);
+    expect(m.taxFeeCents).toBe(Math.round(149_750 * STRIPE_PERCENT));
     expect(m.leftCents).toBe(1_000_000 - m.costCents - 50_000);
   });
   it("la trousse chiffrée ici remplace celle des fiches, jamais les deux", () => {
@@ -45,7 +48,9 @@ describe("lancement de saison : les montants", () => {
     expect([r.people, r.order, r.costCents, r.salesCents]).toEqual([20, 50, 50_000, 60_000]);
   });
   it("les charges : par mois, par an, pour la saison", () => {
-    expect([chargeForSeason({ cents: 1200, every: "mois" }, 4), chargeForSeason({ cents: 1200, every: "an" }, 4), chargeForSeason({ cents: 1200, every: "saison" }, 4), chargeForSeason({ cents: null, every: "an" }, 4)]).toEqual([4800, 400, 1200, null]);
+    const base = { ventes: 1_000_000, coachs: 200_000, jp: 0 };
+    expect([chargeForSeason({ cents: 540, every: "ventes" }, 4, base), chargeForSeason({ cents: 1600, every: "coachs" }, 4, base), chargeForSeason({ cents: 500, every: "jp" }, 4, base)]).toEqual([54_000, 32_000, 0]);
+    expect([chargeForSeason({ cents: 1200, every: "mois" }, 4, base), chargeForSeason({ cents: 1200, every: "an" }, 4, base), chargeForSeason({ cents: 1200, every: "saison" }, 4, base), chargeForSeason({ cents: null, every: "an" }, 4, base)]).toEqual([4800, 400, 1200, null]);
   });
   it("le montage : minutes par boîte, personnes en même temps", () => {
     const m = launchMoney(totals, empty({ workshop: { minutes: 6, people: 4, hourlyCents: 2000 } }));

@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { JerseyPreview } from "@/components/jersey-preview";
 import { SeasonCatchUp } from "@/components/season-catch-up";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
-import { activeDiscounts, chargeForSeason, DELIVERY_MODES, goalHead, productRow, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
+import { activeDiscounts, CHARGE_EVERY, chargeForSeason, isPercent, DELIVERY_MODES, goalHead, productRow, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
 import { LaunchOverview } from "@/components/launch-overview";
 import { chooseBox, currentBox, launchOverview, simulateBoxes } from "@/lib/launch-overview";
 import { LoyaltyBoxCard } from "@/components/loyalty-box-card";
@@ -90,7 +90,7 @@ function Pick<T extends string>({ value, options, onChange, label }: { value: T;
   );
 }
 
-function Lines<T extends MoneyLine>({ lines, onChange, blank, extra, add }: { lines: T[]; onChange: (l: T[]) => void; blank: () => T; extra?: (l: T, set: (p: Partial<T>) => void) => React.ReactNode; add: string }) {
+function Lines<T extends MoneyLine>({ lines, onChange, blank, extra, add, percent }: { percent?: (l: T) => boolean; lines: T[]; onChange: (l: T[]) => void; blank: () => T; extra?: (l: T, set: (p: Partial<T>) => void) => React.ReactNode; add: string }) {
   return (
     <div className="sl-lines">
       {lines.map((l) => {
@@ -98,7 +98,11 @@ function Lines<T extends MoneyLine>({ lines, onChange, blank, extra, add }: { li
         return (
           <div key={l.id} className="sl-line">
             <Text label="Quoi" value={l.label} onChange={(label) => set({ label } as Partial<T>)} />
-            <Money label="Montant" value={l.cents} estimate={l.estimate} onChange={(cents) => set({ cents, estimate: false } as Partial<T>)} />
+            {percent?.(l) ? (
+              <Num key="pct" label="Pourcentage" suffix="%" value={l.cents === null ? null : l.cents / 100} onChange={(n) => set({ cents: n === null ? null : Math.round(n * 100), estimate: false } as Partial<T>)} />
+            ) : (
+              <Money key="cents" label="Montant" value={l.cents} estimate={l.estimate} onChange={(cents) => set({ cents, estimate: false } as Partial<T>)} />
+            )}
             {extra?.(l, set)}
             <button type="button" className="sl-x" aria-label={`Retirer ${l.label}`} onClick={() => onChange(lines.filter((x) => x.id !== l.id))}>
               <Trash2 size={16} aria-hidden />
@@ -180,7 +184,7 @@ function Product({ p, order, cost, people, set, remove, choose }: { choose: (opt
   );
 }
 
-export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl = null, quizFacts = null }: { christmasBoxUrl?: string | null; quizFacts?: QuizFacts | null; view: LaunchView; blocker: string | null; boxConcepts?: BoxConceptView[] }) {
+export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl = null, quizFacts = null, together = null }: { together?: React.ReactNode; christmasBoxUrl?: string | null; quizFacts?: QuizFacts | null; view: LaunchView; blocker: string | null; boxConcepts?: BoxConceptView[] }) {
   const router = useRouter();
   const [d, setD] = useState<LaunchData>(view.data);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -580,11 +584,12 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
           lines={d.charges}
           onChange={(charges) => up({ charges })}
           add="Ajouter une charge"
+          percent={(l) => isPercent(l.every)}
           blank={() => ({ id: uid(), label: "", cents: null, estimate: false, url: "", note: "", every: "mois" })}
           extra={(l, set) => (
             <>
-              <Pick label="Payé" value={l.every} options={[{ key: "mois", label: "Par mois" }, { key: "an", label: "Par an" }, { key: "saison", label: "Pour la saison" }]} onChange={(every) => set({ every })} />
-              <span className="sl-part">{dash(chargeForSeason(l, d.months))} pour la saison</span>
+              <Pick label="Payé" value={l.every} options={CHARGE_EVERY} onChange={(every) => set(isPercent(every) === isPercent(l.every) ? { every } : { every, cents: null })} />
+              <span className="sl-part">{dash(chargeForSeason(l, d.months, m.chargeBase))} pour la saison</span>
             </>
           )}
         />
@@ -633,15 +638,32 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
         byFill={view.byFill}
         signups={view.totals.signups}
         devSignups={view.totalsDev?.signups ?? null}
+        taxes={d.taxes}
+        onTaxes={(taxes) => up({ taxes })}
         busy={busy}
         onSettings={(x) => act({ action: "settings", ...x })}
       />
       {m.missing.length || m.estimates ? (
+        <details className="mda-card" style={{ margin: 0 }}>
+          <summary style={{ minHeight: 48, display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+            <CircleAlert size={18} aria-hidden style={{ color: "var(--adm-warn)", flexShrink: 0 }} />
+            <span>
+              <strong>{m.missing.length} montants à trouver</strong>
+              <small style={{ display: "block" }}>Tant qu&apos;ils manquent, il restera moins que ce qui est affiché.{m.estimates ? ` ${m.estimates} autres sont des estimations.` : ""}</small>
+            </span>
+          </summary>
+          <ul style={{ margin: "8px 0 0", paddingLeft: 20, columnWidth: 260 }}>
+            {m.missing.map((x) => (
+              <li key={x} style={{ padding: "4px 0", breakInside: "avoid" }}>{x}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {view.totals.signups > view.surveyed.sure + view.surveyed.probable ? (
         <p className="sl-banner">
           <CircleAlert size={18} aria-hidden />
           <span>
-            Chiffres provisoires : {m.missing.length} montants à trouver{m.estimates ? ` et ${m.estimates} estimation${m.estimates > 1 ? "s" : ""} à confirmer` : ""}. Le vrai résultat sera probablement plus bas.
-            {view.totals.signups > view.surveyed.sure + view.surveyed.probable ? ` Le calcul mise sur ${view.totals.signups} inscriptions ; les sondages en montrent ${view.surveyed.sure} sûres et ${view.surveyed.probable} peut-être.` : ""}
+            Le calcul mise sur {view.totals.signups} inscriptions. Les sondages en montrent {view.surveyed.sure} sûres et {view.surveyed.probable} peut-être.
           </span>
         </p>
       ) : null}
@@ -657,12 +679,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
 
       <SeasonBets quiz={quizFacts} box={d.loyalty} kitCents={m.kitCents} onActual={(actual) => up({ loyalty: { ...d.loyalty, actual } })} Num={Num} Money={Money} />
 
-      {view.season === "Été 2027" ? (
-        <Link href="/admin/lancement/voyage" className="mda-card" style={{ display: "block", margin: 0 }}>
-          <strong>Voyage en France 2028</strong>
-          <small style={{ display: "block" }}>Se prépare dès cet été, avec 3 tournois. Payé par les familles et les levées de fonds : hors du résultat de la saison.</small>
-        </Link>
-      ) : null}
+      {together}
 
       {SECTIONS.map((s, i) => {
         const gates = view.gates.filter((g) => g.section === s.key && !(s.key === "argent" && g.label.startsWith("Chaque section")));

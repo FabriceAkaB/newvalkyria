@@ -9,7 +9,7 @@ const BUCKET = "documents";
 export const DOCUMENT_CATEGORIES = ["Contrat", "Formulaire", "Certificat", "Autorisation", "Facture", "Reçu", "Paie", "Pratique", "Autre"] as const;
 export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
 
-export type DocumentEntityType = "registration" | "lead" | "coach" | "coach_activity" | "sponsor" | "expense";
+export type DocumentEntityType = "registration" | "lead" | "coach" | "coach_activity" | "sponsor" | "expense" | "season_launch";
 
 export interface EntityDocument {
   id: string;
@@ -95,6 +95,12 @@ export async function linkDocument(sourceId: string, target: { entityType: Docum
     .single();
   if (error) throw new Error(error.message);
   return data.id as string;
+}
+
+/** Les fichiers d'un lancement montrent les prix et les plans de JP : la gérante ne les ouvre pas et ne les efface pas. */
+export async function isAdminOnlyDocument(id: string): Promise<boolean> {
+  const { data } = await db().from("documents").select("entity_type").eq("id", id).maybeSingle();
+  return data?.entity_type === "season_launch";
 }
 
 export async function deleteDocument(id: string): Promise<void> {

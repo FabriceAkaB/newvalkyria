@@ -2,8 +2,8 @@
  *  2026 : « d'abord par catégorie, et sur chaque palier tu proposes des alternatives »). Tout est recalculé d'après ses
  *  chiffres : chaque effet dit son hypothèse, `null` = effet pas chiffrable sans l'inventer. Règles pures, testées. */
 
-import { STRIPE_PERCENT, dollars } from "@/lib/launch-calculator";
-import { activeDiscounts, chargeForSeason, launchMoney, type LaunchData, type LaunchMoney, type SectionKey } from "@/lib/season-launch";
+import { SALES_TAX_RATE, STRIPE_PERCENT, dollars } from "@/lib/launch-calculator";
+import { activeDiscounts, CHARGE_EVERY, chargeForSeason, isPercent, launchMoney, type LaunchData, type LaunchMoney, type SectionKey } from "@/lib/season-launch";
 import type { BudgetPost, SeasonTotals } from "@/lib/season-budget";
 import { jerseyOrderQuantity } from "@/lib/season-jersey";
 import { keptPerFriend, loyaltyCost } from "@/lib/loyalty-box";
@@ -86,7 +86,8 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
       extra
         ? { title: `Vendre « ${extra.name} » à 1 joueuse de plus sur 10`, why: "Une case à cocher au moment de payer l'inscription.", watch: "Commander après les ventes, pas avant.", effectCents: Math.round(m.head.players * 0.1) * (net(extra.sellCents!) - extra.unitCents!) }
         : { title: "Offrir le 2e chandail au moment de payer", why: "La famille a déjà la carte en main, et l'usine fait déjà le modèle.", watch: "Mets son coût et son prix dans Trousse et articles pour voir l'effet.", effectCents: null },
-      { title: "Vendre le livre souvenir aux grands-parents", why: "Le livre existe déjà : seul le 2e exemplaire coûte.", watch: "Prix de l'imprimeur encore à trouver.", effectCents: null }
+      { title: "Vendre le livre souvenir aux grands-parents", why: "Le livre existe déjà : seul le 2e exemplaire coûte.", watch: "Prix de l'imprimeur encore à trouver.", effectCents: null },
+      { title: "Un ensemble sac et bouteille à l'inscription", why: "Un seul prix pour les deux se vend mieux que deux petits articles séparés.", watch: "Commander d'après les ventes, avec le reste de la trousse.", effectCents: null }
     ]
   });
   add({
@@ -97,7 +98,8 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
     ],
     options: [
       { title: "Un cadeau au lieu d'un rabais", why: "Un cadeau de 20 $ peut en valoir 60 aux yeux du parent. Un rabais de 60 $ en coûte 60.", watch: "Le cadeau doit servir à sa fille.", effectCents: null },
-      { title: "Récompenser en crédit sur la saison suivante", why: "L'argent reste ici, et la famille revient.", watch: "Noter le crédit dans l'espace famille.", effectCents: null }
+      { title: "Récompenser en crédit sur la saison suivante", why: "L'argent reste ici, et la famille revient.", watch: "Noter le crédit dans l'espace famille.", effectCents: null },
+      { title: "Un rabais qui finit à une date", why: "Les 30 premières inscrites, puis le prix régulier : il pousse à décider vite.", watch: "Tenir la date pour vrai, sinon personne n'y croit.", effectCents: null }
     ]
   });
 
@@ -110,7 +112,7 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
       { title: "Un seul contrat pour tous les sites", why: "Tu loues beaucoup d'heures : ça se négocie. Compté à 10 % de moins.", watch: "Demander aussi le droit d'annuler une plage vide.", effectCents: Math.round(field * 0.1) },
       { title: `Une école ou une ville partenaire pour « ${dear.name} »`, why: "Prêt du terrain contre des places offertes ou de la visibilité. C'est ton site le plus cher.", watch: "Souvent long à signer : commencer en janvier.", effectCents: dear.posts?.field ?? 0 },
       { title: "Deux groupes en même temps sur le même terrain", why: `Partager les heures de « ${dear.name} » avec un autre groupe coupe sa location en deux.`, watch: "Les parents veulent de l'espace : garder un vrai demi-terrain par groupe.", effectCents: Math.round((dear.posts?.field ?? 0) / 2) },
-      { title: "Terrain extérieur de la ville l'été", why: "Souvent moins cher qu'un gymnase.", watch: "Prévoir quoi faire quand il pleut.", effectCents: null }
+      { title: "S'entraîner dans les parcs, comme Footie Elite", why: "L'été, ils ne louent pas de terrain officiel. Compté à 80 % de moins : il reste un permis de la ville et des petits buts à transporter.", watch: "Demander à chaque ville si un permis et une assurance sont exigés. Prévoir la pluie, les toilettes et un plan B.", effectCents: Math.round(field * 0.8) }
     ] : []
   });
   const coaches = post("coachs")?.cents ?? 0;
@@ -127,14 +129,17 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
   const stripe = t.budget.find((b) => b.key === "stripe")?.cents ?? 0;
   const salesFee = Math.round(m.salesCents * STRIPE_PERCENT);
   add({
-    key: "autres", label: "Frais de carte, assurance et autres", side: "out", section: "projets", cents: (post("autres")?.cents ?? 0) + salesFee,
+    key: "autres", label: "Frais de carte, assurance et autres", side: "out", section: "projets", cents: (post("autres")?.cents ?? 0) + salesFee + m.taxFeeCents,
     rows: [
       ...(["stripe", "insurance", "other"] as const).map((k) => ({ label: k === "stripe" ? "Frais de carte des inscriptions" : k === "insurance" ? "Assurance" : "Autres coûts des programmes", detail: "", cents: t.budget.find((b) => b.key === k)?.cents ?? 0 })).filter((r) => r.cents),
-      ...(salesFee ? [{ label: "Frais de carte des articles vendus", detail: "", cents: salesFee }] : [])
+      ...(salesFee ? [{ label: "Frais de carte des articles vendus", detail: "", cents: salesFee }] : []),
+      ...(m.taxFeeCents ? [{ label: "Frais de carte sur la TPS et la TVQ", detail: "", cents: m.taxFeeCents }] : [])
     ],
     options: [
       ...(stripe ? [{ title: "Virement Interac pour 3 familles sur 10", why: "Aucun frais de carte sur ces paiements.", watch: "À confirmer à la main : le garder pour les paiements d'un seul coup.", effectCents: Math.round(stripe * 0.3) }] : []),
-      { title: "Une seule police d'assurance pour toute l'académie", why: "Au lieu d'une par programme.", watch: "Vérifier que les nouvelles villes et les camps sont couverts.", effectCents: null }
+      { title: "Une seule police d'assurance pour toute l'académie", why: "Au lieu d'une par programme.", watch: "Vérifier que les nouvelles villes et les camps sont couverts.", effectCents: null },
+      { title: "Le prélèvement bancaire pour les paiements mensuels", why: "Souvent moins cher qu'une carte, et une carte expirée ne bloque plus un paiement.", watch: "L'argent arrive quelques jours plus tard.", effectCents: null },
+      { title: "Demander 3 soumissions d'assurance", why: "Avec les camps et les nouvelles villes, le contrat est plus gros : il se négocie.", watch: "Comparer la couverture, pas juste le prix.", effectCents: null }
     ]
   });
   const unit = (id: string) => m.products.find((r) => r.product.id === id);
@@ -161,7 +166,9 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
     options: [
       ...swaps,
       ...(gift?.product.unitCents && gift.people > 30 ? [{ title: "Le cadeau aux 30 premières inscrites seulement", why: "Il devient une raison de s'inscrire vite, au lieu d'un coût pour tout le monde.", watch: "L'annoncer clairement avant l'ouverture.", effectCents: gift.costCents! - 30 * gift.product.unitCents }] : []),
-      ...(box?.product.unitCents && box.people ? [{ title: "La belle boîte aux nouvelles, une boîte simple aux autres", why: "L'effet « wow » compte le plus la première fois.", watch: "Garder un autre moment fort pour celles qui reviennent. Boîte simple non comptée.", effectCents: Math.round(box.costCents! * (1 - m.head.newcomers / box.people)) }] : [])
+      ...(box?.product.unitCents && box.people ? [{ title: "La belle boîte aux nouvelles, une boîte simple aux autres", why: "L'effet « wow » compte le plus la première fois.", watch: "Garder un autre moment fort pour celles qui reviennent. Boîte simple non comptée.", effectCents: Math.round(box.costCents! * (1 - m.head.newcomers / box.people)) }] : []),
+      { title: "Un commanditaire paie les chandails", why: "Son logo est vu à chaque match et sur chaque photo. C'est l'argument le plus fort pour lui.", watch: "Rien n'est compté avant une réponse écrite.", effectCents: unit("chandail")?.costCents || null },
+      { title: "Tout commander dans un seul envoi", why: "Un seul transport et un seul dédouanement pour le chandail, la boîte et le cadeau.", watch: "Commander assez tôt : l'article le plus lent retarde tous les autres.", effectCents: null }
     ]
   });
   add({
@@ -169,7 +176,8 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
     rows: [{ label: d.delivery.mode === "postes" ? "Postes Canada" : "Livraison des boîtes", detail: plural(m.head.players, "boîte"), cents: d.delivery.mode === "pratique" ? 0 : d.delivery.perBoxCents === null ? null : d.delivery.perBoxCents * m.head.players }, ...(d.workshop.hourlyCents ? [{ label: "Montage", detail: `${Math.round(m.workshopHours)} heures`, cents: Math.round(m.workshopHours * d.workshop.hourlyCents) }] : [])],
     options: [
       { title: "Une journée de remise par ville", why: "Toutes les filles ouvrent leur boîte ensemble : un seul déplacement, et de belles vidéos.", watch: "Filmer seulement celles qui ont l'autorisation photo.", effectCents: d.delivery.mode !== "pratique" && d.delivery.perBoxCents ? d.delivery.perBoxCents * m.head.players : null },
-      { title: "À la maison pour les nouvelles seulement", why: "La surprise sert surtout au premier contact.", watch: "Les autres la reçoivent à la pratique.", effectCents: d.delivery.mode !== "pratique" && d.delivery.perBoxCents ? d.delivery.perBoxCents * (m.head.players - m.head.newcomers) : null }
+      { title: "À la maison pour les nouvelles seulement", why: "La surprise sert surtout au premier contact.", watch: "Les autres la reçoivent à la pratique.", effectCents: d.delivery.mode !== "pratique" && d.delivery.perBoxCents ? d.delivery.perBoxCents * (m.head.players - m.head.newcomers) : null },
+      { title: "Monter les boîtes avec des parents bénévoles", why: "Une soirée, de la pizza, et les familles se connaissent avant la saison.", watch: "Quelqu'un vérifie chaque prénom avant de fermer la boîte.", effectCents: Math.round(m.workshopHours * d.workshop.hourlyCents) || null }
     ]
   });
   add({
@@ -177,7 +185,8 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
     rows: [...d.experience.map((x) => ({ label: x.label, detail: "", cents: x.cents === null ? null : x.cents * (x.per === "joueuse" ? m.head.players : x.per === "coach" ? m.head.coaches : 1) })), ...(d.mediaDay.mode === "non" ? [] : [{ label: "Média day", detail: m.media.missing.length ? "montants à trouver" : `${m.media.girls} filles`, cents: m.media.missing.length && !m.media.costCents ? null : m.media.costCents }])],
     options: [
       { title: "Un commanditaire paie le média day", why: "Son logo sur chaque photo que les familles partagent.", watch: "À proposer avant de fixer la date.", effectCents: m.media.costCents || null },
-      { title: "Média day en option payante", why: "Les familles qui le veulent le paient, les filles choisies restent invitées.", watch: "Fixer un prix qui paie le photographe.", effectCents: null }
+      { title: "Média day en option payante", why: "Les familles qui le veulent le paient, les filles choisies restent invitées.", watch: "Fixer un prix qui paie le photographe.", effectCents: null },
+      { title: "Une pâtisserie du coin fournit les gâteaux", why: "Elle rejoint toutes nos familles pour le prix de quelques gâteaux.", watch: "Demander les allergies avant.", effectCents: null }
     ]
   });
   if (d.loyalty.on) {
@@ -189,7 +198,8 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
       options: [
         ...(kept !== null && kept > 0 && d.loyalty.boxShare < 1 ? [{ title: "Toutes les familles prennent la box", why: `Une box coûte ${dollars(kept)} de moins que le rabais de la famille qui amène une amie.`, watch: "Montrer la vraie box au moment du choix, pas une description.", effectCents: loyaltyCost(d.loyalty).rewardCents - loyaltyCost(d.loyalty, 1).rewardCents }] : []),
         { title: "Un partenaire fournit des surprises", why: "Chaque dollar de surprise fourni baisse le coût de toutes les box.", watch: "Ne rien compter avant une réponse écrite.", effectCents: null },
-        { title: "Remettre la box seulement aux familles encore inscrites", why: "Une famille partie avant décembre a déjà son rabais, mais n'aurait pas la box.", watch: "L'écrire clairement avant l'inscription.", effectCents: null }
+        { title: "Remettre la box seulement aux familles encore inscrites", why: "Une famille partie avant décembre a déjà son rabais, mais n'aurait pas la box.", watch: "L'écrire clairement avant l'inscription.", effectCents: null },
+        { title: "Commander les surprises avec la trousse", why: "Même envoi, et de plus grosses quantités.", watch: "Il faut choisir les 12 surprises avant l'été.", effectCents: null }
       ]
     });
   }
@@ -199,7 +209,8 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
     key: "pub", label: "Pub", side: "out", section: "acquisition", cents: pub, rows: adRows,
     options: [
       { title: "Payer seulement quand une famille s'inscrit", why: "Parrainage et académies partenaires d'abord. Compté si la moitié de la pub devient inutile.", watch: "Leur part se paie sur chaque inscription : pas comptée ici.", effectCents: pub ? Math.round(pub / 2) : null },
-      { title: "Une seule ville à la fois dans la pub", why: "Montréal ne te connaît pas encore : mieux vaut un message fort à un endroit que quatre faibles.", watch: "Arrêter la pub d'une ville dès qu'elle est pleine.", effectCents: null }
+      { title: "Une seule ville à la fois dans la pub", why: "Montréal ne te connaît pas encore : mieux vaut un message fort à un endroit que quatre faibles.", watch: "Arrêter la pub d'une ville dès qu'elle est pleine.", effectCents: null },
+      { title: "Payer seulement les vidéos qui marchent déjà", why: "Une vidéo prouvée sans payer coûte moins cher par inscription qu'une vidéo inconnue.", watch: "Attendre d'avoir de vrais chiffres avant de payer.", effectCents: null }
     ]
   });
   const equipSet = d.equipment.some((x) => x.cents !== null);
@@ -207,14 +218,16 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
     key: "materiel", label: "Matériel", side: "out", section: "materiel", cents: post("materiel")?.cents ?? 0, rows: equipSet ? d.equipment.map((x) => ({ label: x.label, detail: "", cents: x.cents })) : byProgram("equipment"),
     options: [
       { title: "Faire poser les noms à l'usine", why: "Plus besoin de presse la première saison.", watch: "Garder quelques chandails sans nom pour les inscriptions tardives.", effectCents: d.equipment.find((x) => x.id === "presse")?.cents || null },
-      { title: "Un sac de matériel par ville, commandité", why: "Un nom de commerce sur les ballons et les dossards de sa ville.", watch: "Une seule entreprise par ville.", effectCents: null }
+      { title: "Un sac de matériel par ville, commandité", why: "Un nom de commerce sur les ballons et les dossards de sa ville.", watch: "Une seule entreprise par ville.", effectCents: null },
+      { title: "Partager les petits buts entre les villes", why: "Deux villes qui jouent des jours différents n'ont pas besoin de deux ensembles.", watch: "Prévoir qui les transporte.", effectCents: null }
     ]
   });
   add({
-    key: "charges", label: "Charges de l'entreprise", side: "out", section: "charges", cents: post("charges")?.cents ?? 0, rows: d.charges.some((x) => x.cents !== null) ? d.charges.map((c) => ({ label: c.label, detail: c.every === "mois" ? `${d.months} mois` : c.every === "an" ? "part de l'année" : "", cents: chargeForSeason(c, d.months) })) : post("charges")?.cents ? [{ label: "Autres charges de la saison", detail: "", cents: post("charges")!.cents }] : d.charges.map((c) => ({ label: c.label, detail: "", cents: null })),
+    key: "charges", label: "Charges de l'entreprise", side: "out", section: "charges", cents: post("charges")?.cents ?? 0, rows: d.charges.some((x) => x.cents !== null) ? d.charges.map((c) => ({ label: c.label, detail: [isPercent(c.every) && c.cents !== null ? `${String(c.cents / 100).replace(".", ",")} ${CHARGE_EVERY.find((e) => e.key === c.every)!.label}` : c.cents !== null && c.every === "mois" ? `${dollars(c.cents)} par mois` : c.cents !== null && c.every === "an" ? `${dollars(c.cents)} par an` : "", c.note].filter(Boolean).join(". "), cents: chargeForSeason(c, d.months, m.chargeBase) })) : post("charges")?.cents ? [{ label: "Autres charges de la saison", detail: "", cents: post("charges")!.cents }] : d.charges.map((c) => ({ label: c.label, detail: "", cents: null })),
     options: [
       { title: "Payer les abonnements à l'année", why: "Presque toujours moins cher qu'au mois.", watch: "Seulement ceux dont tu te sers chaque semaine.", effectCents: null },
-      { title: "Arrêter un outil pendant 30 jours", why: "Si personne ne s'en plaint, il ne servait pas.", watch: "Sauvegarder les données avant.", effectCents: null }
+      { title: "Arrêter un outil pendant 30 jours", why: "Si personne ne s'en plaint, il ne servait pas.", watch: "Sauvegarder les données avant.", effectCents: null },
+      { title: "Garder un seul outil quand deux font la même chose", why: "Chaque abonnement en double se paie toute l'année.", watch: "Vérifier que rien d'important ne dépend de celui qu'on coupe.", effectCents: null }
     ]
   });
   const need = Math.min(m.jpSalaryCents, Math.max(0, -m.leftCents));
@@ -222,19 +235,31 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
     key: "salaire", label: "Ton salaire", side: "out", section: "argent", cents: m.jpSalaryCents, rows: [{ label: "Ton salaire pour la saison", detail: "réglé dans Plans de saison", cents: m.jpSalaryCents }],
     options: m.jpSalaryCents ? [
       ...(need ? [{ title: `Te verser ${dollars(m.jpSalaryCents - need)} d'abord, le reste ensuite`, why: "C'est le montant que la saison peut payer sans finir dans le rouge.", watch: "Le reste se verse quand les inscriptions dépassent le plan.", effectCents: need }] : []),
-      { title: "Te payer par paliers d'inscriptions", why: "Ton salaire monte avec les places vendues, jamais avant.", watch: "À valider avec ton comptable : salaire ou dividendes.", effectCents: null }
+      { title: "Te payer par paliers d'inscriptions", why: "Ton salaire monte avec les places vendues, jamais avant.", watch: "À valider avec ton comptable : salaire ou dividendes.", effectCents: null },
+      { title: "Faire payer une partie de ton salaire par les solos", why: "Tes heures de solo rapportent tout de suite, sans attendre que les groupes soient pleins.", watch: "Garder du temps pour vendre l'été.", effectCents: null },
+      { title: "L'étaler sur 12 mois", why: "Une petite paie régulière au lieu d'un gros montant quand la saison ouvre.", watch: "Garder l'argent de côté dans un compte à part.", effectCents: null }
     ] : []
   });
+  if (m.taxOutCents)
+    add({
+      key: "taxes", label: "TPS et TVQ à remettre", side: "out", section: "argent", cents: m.taxOutCents, rows: [{ label: "Taxes comprises dans tes prix", detail: "à remettre aux gouvernements", cents: m.taxOutCents }],
+      options: [
+        { title: "Afficher tes prix avant taxes", why: "La famille paie les taxes en plus, comme presque partout, et tu gardes ton prix au complet.", watch: "Le total payé monte de 15 % : l'annoncer clairement avant de payer.", effectCents: m.taxOutCents - Math.round(Math.round(m.revenueCents * SALES_TAX_RATE) * STRIPE_PERCENT) },
+        { title: "Récupérer les taxes de tes achats", why: "Une fois inscrit, les taxes payées sur les trousses, les terrains et la pub te reviennent.", watch: "Garder chaque facture avec les numéros de taxes du fournisseur.", effectCents: null },
+        { title: "Demander si les programmes d'enfants sont exonérés", why: "Certains programmes pour les 14 ans et moins le sont, selon qui les offre.", watch: "Seul ton comptable peut le confirmer.", effectCents: null }
+      ]
+    });
   if (d.catchUp.count && m.catchUp.totalCents)
     add({
       key: "rattrapage", label: "Rattrapage de la dernière saison", side: "out", section: "rattrapage", cents: m.catchUp.totalCents, rows: [{ label: "Ce que la dernière saison laisse à payer", detail: "liste complète dans Rattrapage", cents: m.catchUp.totalCents }],
-      options: [{ title: "En payer la moitié cet été, l'autre l'hiver suivant", why: `L'été garde ${dollars(Math.round(m.catchUp.totalCents / 2))} de plus pour ouvrir les nouvelles villes.`, watch: "C'est repoussé, pas effacé. Seulement les factures qui peuvent attendre, jamais les salaires.", effectCents: null }]
+      options: [{ title: "En payer la moitié cet été, l'autre l'hiver suivant", why: `L'été garde ${dollars(Math.round(m.catchUp.totalCents / 2))} de plus pour ouvrir les nouvelles villes.`, watch: "C'est repoussé, pas effacé. Seulement les factures qui peuvent attendre, jamais les salaires.", effectCents: null },
+        { title: "Encaisser d'abord ce qu'on te doit", why: "Les versements en retard et les matchs pas payés baissent ce montant sans rien vendre de plus.", watch: "Vérifier que la famille n'a pas déjà payé autrement.", effectCents: null },
+        { title: "Demander un paiement en 3 fois aux fournisseurs", why: "Un fournisseur préfère souvent une date sûre à une facture qui traîne.", watch: "L'obtenir par écrit et tenir chaque date.", effectCents: null }]
     });
-  // Les dépenses de la plus grosse à la plus petite (JP, 22 déc. 2026), détail compris ; un montant à trouver va à la fin.
-  const biggest = (a: number | null, b: number | null) => (b ?? -1) - (a ?? -1);
-  const spend = out.filter((c) => c.side === "out").sort((a, b) => biggest(a.cents, b.cents));
-  for (const c of spend) c.rows.sort((a, b) => biggest(a.cents, b.cents));
-  return [...out.filter((c) => c.side === "in"), ...spend];
+  // Du plus gros montant au plus petit (JP, 22 déc. 2026), dépenses comme revenus, détail compris ; un montant à trouver
+  // va à la fin. Les rabais, qui enlèvent de l'argent aux revenus, viennent après ce qui en rapporte.
+  for (const c of out) c.rows.sort((a, b) => Math.abs(b.cents ?? 0) - Math.abs(a.cents ?? 0) || Number(a.cents === null) - Number(b.cents === null));
+  return (["in", "out"] as const).flatMap((side) => out.filter((c) => c.side === side).sort((a, b) => b.cents - a.cents));
 }
 
 export interface BoxSimulation {

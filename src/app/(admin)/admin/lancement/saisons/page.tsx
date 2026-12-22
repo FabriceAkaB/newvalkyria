@@ -59,7 +59,8 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
   const fill = SEASON_FILLS.find((f) => f.key === settings.fill)!;
   const linked = settings.seasonKey ? accounting.find((a) => a.id === settings.seasonKey) ?? { id: settings.seasonKey, label: settings.seasonKey } : null;
   const spent = linked ? spentBySeason[linked.id] ?? {} : {};
-  const rows = budgetVsSpent(t.budget, spent);
+  // Du plus gros montant au plus petit (JP, 22 déc. 2026).
+  const rows = budgetVsSpent(t.budget, spent).sort((a, b) => b.budgetCents - a.budgetCents);
   const totalBudget = rows.reduce((s, r) => s + r.budgetCents, 0);
   const totalSpent = rows.reduce((s, r) => s + r.spentCents, 0);
   const byId = new Map(list.map((s) => [s.id, s]));
@@ -149,7 +150,7 @@ export default async function SeasonPlansPage({ searchParams }: { searchParams: 
                 </tr>
               </thead>
               <tbody>
-                {t.lines.map((l) => {
+                {[...t.lines].sort((a, b) => Number(b.included) - Number(a.included) || b.revenueCents - a.revenueCents).map((l) => {
                   const s = byId.get(l.id)!;
                   const i = s.inputs;
                   const perHour = l.jpHours > 0 ? Math.round(l.profitCents / l.jpHours) : null;
