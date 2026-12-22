@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chargeForSeason, defaultLaunch, guessDemand, headcount, keepValidations, launchGates, launchLevers, launchMoney, mediaDayMoney, mediaDaySplit, normalizeLaunch, productRow, seasonSlug, seatBar, sessionDates, switchBlocker, type LaunchData } from "@/lib/season-launch";
+import { chargeForSeason, defaultLaunch, guessDemand, goalHead, headcount, keepValidations, launchGates, launchLevers, launchMoney, mediaDayMoney, mediaDaySplit, normalizeLaunch, productRow, seasonSlug, seatBar, sessionDates, switchBlocker, type LaunchData } from "@/lib/season-launch";
 import type { SeasonTotals } from "@/lib/season-budget";
 
 const budget = { field: 100_000, coaches: 200_000, jp: 0, equipment: 5_000, kit: 24_000, marketing: 10_000, insurance: 1_000, stripe: 2_000, other: 0, charges: 7_000 };
@@ -97,6 +97,8 @@ describe("lancement de saison : média day", () => {
 
 describe("lancement de saison : valider", () => {
   it("changer un prix efface la validation de la trousse et du résultat, pas des autres", () => {
+    expect(goalHead({ players: 82, campers: 0, coaches: 5, newcomers: 25 }, { goalPlayers: 200, newShare: 0.3 })).toMatchObject({ players: 200, newcomers: 60 });
+    expect(goalHead({ players: 82, campers: 0, coaches: 5, newcomers: 25 }, { goalPlayers: null, newShare: 0.3 }).players).toBe(82);
     const before = empty({ products: [product({})], validated: { trousse: "x", charges: "x", argent: "x" } });
     expect(keepValidations(before, { ...before, products: [product({ unitCents: 2000 })] })).toEqual({ charges: "x" });
     expect(keepValidations(before, { ...before })).toEqual(before.validated);

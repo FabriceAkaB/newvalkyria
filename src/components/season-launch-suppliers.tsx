@@ -4,7 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 
 import { dollars } from "@/lib/launch-calculator";
-import type { LaunchProduct } from "@/lib/season-launch";
+import type { LaunchProduct, ProductRow } from "@/lib/season-launch";
 import { INCLUDED, landed, minOrder, optionsFor, priceAt, yearsPlan } from "@/lib/supplier-options";
 
 /** Coût réel d'une trousse et choix du fournisseur (JP, 22 déc. 2026 : « d'après ce qu'on met, le prix final »). */
@@ -53,12 +53,13 @@ export function SupplierChoices({ product, order, choose }: { product: LaunchPro
   );
 }
 
-export function KitCost({ products, deliveryCents, girls }: { products: LaunchProduct[]; deliveryCents: number | null; girls: number }) {
-  const [perSeason, setPerSeason] = useState("200");
+export function KitCost({ products, deliveryCents, girls, rows }: { rows: ProductRow[]; products: LaunchProduct[]; deliveryCents: number | null; girls: number }) {
+  const [perSeason, setPerSeason] = useState(String(girls));
   const [seasons, setSeasons] = useState("6");
   const items = products.filter((p) => p.for === "joueuse");
   const total = items.reduce((s, p) => s + (p.unitCents ?? 0), 0) + (deliveryCents ?? 0);
   const missing = [...items.filter((p) => p.unitCents === null).map((p) => p.name), ...(deliveryCents === null ? ["Livraison"] : [])];
+  const ordered = rows.filter((r) => r.product.for === "joueuse").reduce((s, r) => s + (r.costCents ?? 0), 0);
   const n = (s: string, max: number) => Math.min(max, Math.max(0, Math.round(Number(s) || 0)));
   const plan = yearsPlan(products, UNIFORM, n(perSeason, 5000), n(seasons, 20));
   return (
@@ -105,9 +106,14 @@ export function KitCost({ products, deliveryCents, girls }: { products: LaunchPr
             <td>{cash(total)}</td>
           </tr>
           <tr>
-            <td>Pour {girls} joueuses, sans la réserve de 10 %</td>
+            <td>Pour {girls} joueuses</td>
             <td data-wide /><td data-wide /><td data-wide /><td data-wide />
             <td>{dollars(total * girls)}</td>
+          </tr>
+          <tr>
+            <td>À payer aux fournisseurs, avec 10 % de réserve</td>
+            <td data-wide /><td data-wide /><td data-wide /><td data-wide />
+            <td>{dollars(ordered)}</td>
           </tr>
         </tfoot>
       </table>

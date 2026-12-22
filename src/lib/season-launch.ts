@@ -163,6 +163,9 @@ export interface LaunchData {
   newShare: number;
   /** Projet (fiche) → demande des sondages : « clé du projet » ou « clé du projet|plage ». */
   demand: Record<string, string>;
+  /** Objectif de joueuses pour commander les trousses (JP, 22 déc. 2026 : 200) ; null = les inscriptions prévues.
+   *  Le résultat de la saison reste sur les inscriptions prévues : pas de dépense sans le revenu qui va avec. */
+  goalPlayers: number | null;
   products: LaunchProduct[];
   sizes: { size: string; qty: number }[];
   jersey: JerseyDesign;
@@ -208,6 +211,7 @@ export function defaultLaunch(season: string): LaunchData {
     coaches: 5,
     newShare: 0.3,
     demand: {},
+    goalPlayers: null,
     products: [
       p("chandail", "Chandail de saison (logo et commanditaires déjà posés)", "joueuse", { unitCents: 1330, estimate: true, quality: "Polyester sublimé", url: "https://www.alibaba.com/product-detail/Custom-Soccer-Jersey-Uniform-Polyester-Sublimation_1601110042537.html", note: "9,50 $ US pièce de 50 à 499 ; échantillon 25 $ US ; transport en plus." }),
       p("impression", "Nom et numéro imprimés chez nous", "joueuse", { unitCents: 750, estimate: true, quality: "Transfert DTF", supplier: "Blankgarment (Calgary)", url: "https://www.blankgarment.ca/dtf", note: "7,50 $ du pied carré ; environ un pied carré par chandail." }),
@@ -282,6 +286,7 @@ export function normalizeLaunch(raw: unknown, season: string): LaunchData {
     coaches: Math.round(num(r.coaches, 0, 100, d.coaches)),
     newShare: num(r.newShare, 0, 1, d.newShare),
     demand: Object.fromEntries(Object.entries((r.demand ?? {}) as Record<string, unknown>).filter(([, v]) => typeof v === "string").slice(0, 60).map(([k, v]) => [k.slice(0, 60), String(v).slice(0, 160)])),
+    goalPlayers: typeof r.goalPlayers === "number" && r.goalPlayers > 0 ? Math.round(num(r.goalPlayers, 1, 5000, 1)) : null,
     products: arr(r.products, 60).map((x, i) => {
       const b = x.buy && typeof x.buy === "object" && centsOrNull(x.buy.priceCents) !== null ? { optionId: str(x.buy.optionId, 40), priceCents: centsOrNull(x.buy.priceCents)!, shipCents: centsOrNull(x.buy.shipCents) ?? 0, duty: num(x.buy.duty, 0, 1, 0) } : null;
       return {
@@ -331,7 +336,7 @@ export function normalizeLaunch(raw: unknown, season: string): LaunchData {
 /** Champs de chaque section : un changement efface sa validation (et celle du résultat). */
 export const SECTION_FIELDS: Record<SectionKey, (keyof LaunchData)[]> = {
   projets: ["opensOn", "startsOn", "endsOn", "coaches", "newShare", "demand"],
-  trousse: ["products"],
+  trousse: ["products", "goalPlayers"],
   chandail: ["jersey", "sizes", "workshop"],
   livraison: ["delivery"],
   experience: ["experience", "mediaDay"],
@@ -393,6 +398,9 @@ export function productRow(p: LaunchProduct, h: Headcount): ProductRow {
   const sold = p.for === "vente" ? Math.min(order, people) : 0;
   return { product: p, people, order, costCents: p.unitCents === null ? null : order * p.unitCents, salesCents: p.for === "vente" ? sold * (p.sellCents ?? 0) : 0 };
 }
+
+/** Les personnes à équiper quand JP vise un nombre de joueuses. */
+export const goalHead = (h: Headcount, d: Pick<LaunchData, "goalPlayers" | "newShare">): Headcount => (d.goalPlayers === null ? h : { ...h, players: d.goalPlayers, newcomers: Math.round(d.goalPlayers * d.newShare) });
 
 export const chargeForSeason = (c: Pick<ChargeLine, "cents" | "every">, months: number): number | null =>
   c.cents === null ? null : c.every === "mois" ? c.cents * months : c.every === "an" ? Math.round((c.cents * months) / 12) : c.cents;

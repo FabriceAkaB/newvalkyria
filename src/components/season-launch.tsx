@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { JerseyPreview } from "@/components/jersey-preview";
 import { SeasonCatchUp } from "@/components/season-catch-up";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
-import { chargeForSeason, DELIVERY_MODES, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
+import { chargeForSeason, DELIVERY_MODES, goalHead, productRow, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
 import { KitCost, SupplierChoices } from "@/components/season-launch-suppliers";
 import { chooseSupplier, landed, optionById } from "@/lib/supplier-options";
 import type { BoxConceptView } from "@/lib/sponsor-uniforms";
@@ -263,7 +263,10 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
     }
   };
 
+  const goal = goalHead(m.head, d);
+  const kitRows = d.products.map((p) => productRow(p, goal));
   const live = view.projects.filter((p) => p.live);
+  const seats = live.filter((p) => p.included && p.format !== "camp").reduce((s, p) => s + p.capacity, 0);
   const jerseys = m.products.find((r) => r.product.id === "chandail")?.order ?? 0;
   const sized = d.sizes.reduce((s, x) => s + x.qty, 0);
   const amount: Partial<Record<SectionKey, string>> = {
@@ -350,8 +353,16 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
     ),
     trousse: (
       <>
-        <KitCost products={d.products} deliveryCents={d.delivery.mode === "pratique" ? 0 : d.delivery.perBoxCents} girls={m.head.players} />
-        {m.products.map((r) => (
+        <div className="sl-grid">
+          <Num label="Objectif de joueuses" value={d.goalPlayers} placeholder={`${m.head.players} (inscriptions prévues)`} onChange={(n) => up({ goalPlayers: n ? Math.round(n) : null })} />
+        </div>
+        {goal.players > seats ? (
+          <p className="sl-warn">
+            Tes programmes ont {seats} places : il en manque {goal.players - seats} pour {goal.players} joueuses. Le résultat de la saison compte {m.head.players} inscriptions.
+          </p>
+        ) : null}
+        <KitCost products={d.products} deliveryCents={d.delivery.mode === "pratique" ? 0 : d.delivery.perBoxCents} girls={goal.players} rows={kitRows} />
+        {kitRows.map((r) => (
           <Product key={r.product.id} p={r.product} order={r.order} cost={r.costCents} people={r.people} set={(x) => up({ products: d.products.map((y) => (y.id === r.product.id ? { ...y, ...x } : y)) })} remove={() => up({ products: d.products.filter((y) => y.id !== r.product.id) })} choose={(id) => { const x = optionById(id); if (x) up({ products: chooseSupplier(d.products, r.product.id, x, r.order) }); }} />
         ))}
         <button type="button" className="admin-btn-ghost sl-add" onClick={() => up({ products: [...d.products, { id: uid(), name: "", for: "joueuse", unitCents: null, estimate: false, qty: null, sellCents: null, take: 0, quality: "", supplier: "", url: "", sample: "aucun", note: "" }] })}>
