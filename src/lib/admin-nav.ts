@@ -110,6 +110,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [
           { href: "/admin/relances/prospects", label: "Liste des prospects" },
           { href: "/admin/relances/essais", label: "Entonnoir des essais" },
+          { href: "/admin/relances/lettres", label: "Quiz et lettres" },
           { href: "/admin/relances/contacts", label: "Contacts du jour" },
           { href: "/admin/relances/amene-ton-amie", label: "Amène ton amie" },
           { href: "/admin/saison/{saison}/essais", label: "Inscriptions aux essais" },

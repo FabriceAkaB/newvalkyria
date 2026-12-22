@@ -26,6 +26,12 @@ Documents d'appui :
 
 ---
 
+## La porte d'entrée de tous les tunnels (22 déc. 2026)
+
+JP : « personne ne peut venir sans qu'on ait un parcours clair, et on doit sentir qu'on est là pour les aider. »
+Tous les tunnels ci-dessous mènent à **`/trouver-son-groupe`** : âge, ville, niveau (débute, P3, P2, P1), ce qui compte, soirs possibles,
+puis son groupe, le gymnase le plus proche et une date d'essai. P1 va vers le groupe élite. Méthode : `docs/marketing/hormozi/02-quiz-feuille-de-route.md`.
+
 ## 2. Le classement
 
 Effort : ce que ça demande à JP et à l'équipe. Rendement : prospects pour l'été 2027, d'ici le 28 février. Les nombres de prospects sont des **estimations** à vérifier chaque lundi dans `/admin/acquisition`.

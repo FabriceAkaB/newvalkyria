@@ -7,6 +7,7 @@ import { SEO_CITIES } from "@/lib/seo-cities";
 const pages = [
   "",
   "/inscription/essai",
+  "/trouver-son-groupe",
   "/soccer-filles",
   "/avis-des-parents",
   ...SEO_CITIES.map((c) => `/soccer-filles/${c.slug}`),

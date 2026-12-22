@@ -224,6 +224,8 @@ async function submitTrial(data: InscriptionFormData, trialSlotId?: string): Pro
         playerLastName: data.plLast,
         playerDob: data.plDob || undefined,
         playerLevel: data.plLevel || undefined,
+        postalAddress: data.accAddress || undefined,
+        postalCode: data.accPostal || undefined,
         trialSlotId,
         acquisition: toAcquisitionPayload(data.acquisition),
         partnerCode: currentPartnerCode() ?? undefined

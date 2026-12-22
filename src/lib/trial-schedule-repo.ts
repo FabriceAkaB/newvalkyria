@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import { parseSavedQuiz } from "@/lib/trial-quiz";
 import { eveReminderDue, notForGirlsTrial, noticeKind, suggestActivities, toNotice, trialEmail, trialEveEmail, trialState, type TrialActivity, type TrialNotice } from "@/lib/trial-schedule";
 
 /** Date d'essai d'une fille (JP, 8 déc. 2026) : activités proposées, aperçu du courriel, envoi après confirmation de
@@ -11,7 +12,7 @@ const CHRISTINE = "Christinedurand.2@hotmail.com";
 const todayLocal = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-const REG_COLUMNS = "id, season_id, status, is_trial, player_first_name, player_last_name, player_dob, parent_name, parent_email, trial_date, trial_activity_id, trial_token, trial_notice_at, trial_notice, trial_confirmed_at";
+const REG_COLUMNS = "id, season_id, status, is_trial, player_first_name, player_last_name, player_dob, parent_name, parent_email, trial_date, trial_activity_id, trial_token, trial_notice_at, trial_notice, trial_confirmed_at, trial_quiz";
 
 const toActivity = (a: any): TrialActivity => ({
   id: a.id,
@@ -44,7 +45,7 @@ export async function getTrialChoices(registrationId: string): Promise<{ choices
   if (error) throw new Error(error.message);
   const acts = ((data ?? []) as any[]).filter((a) => !a.mcs_cancelled && /pratique|match/i.test(String(a.activity_type ?? "")) && !notForGirlsTrial({ title: String(a.title ?? ""), type: String(a.activity_type ?? ""), organization: a.organization }));
   const birthYear = reg.player_dob ? Number(String(reg.player_dob).slice(0, 4)) : null;
-  return { choices: suggestActivities(acts.map(toActivity), birthYear), currentId: reg.trial_activity_id ?? null, birthYear };
+  return { choices: suggestActivities(acts.map(toActivity), birthYear), currentId: reg.trial_activity_id ?? parseSavedQuiz(reg.trial_quiz)?.wishActivityId ?? null, birthYear };
 }
 
 async function loadActivity(activityId: string): Promise<TrialActivity> {
