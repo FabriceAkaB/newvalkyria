@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { normalizeLaunch } from "@/lib/season-launch";
-import { chooseSupplier, landed, optionById, optionsFor, priceAt, SUPPLIER_OPTIONS, yearsPlan } from "@/lib/supplier-options";
+import { BOX_POST, chooseSupplier, landed, optionById, optionsFor, priceAt, SUPPLIER_OPTIONS, yearsPlan } from "@/lib/supplier-options";
 
 const base = { estimate: false, supplier: "", url: "", quality: "", note: "", for: "joueuse", buy: null };
 const kit = [
@@ -35,6 +35,12 @@ describe("fournisseurs de la trousse", () => {
   it("plusieurs saisons : la réserve n'est achetée qu'une fois par couleur, un prix inconnu est nommé", () => {
     const p = yearsPlan([{ ...base, id: "a", name: "A", unitCents: 1000 }, { ...base, id: "b", name: "B", unitCents: null }], null, 200, 6);
     expect(p).toEqual({ perGirlCents: 1000, bought: 1240, totalCents: 1_240_000, missing: ["B"] });
+  });
+  it("poste : carburant et taxes compris, une plus grande boîte coûte plus cher", () => {
+    expect(BOX_POST.ecusson).toBe(4039);
+    expect(BOX_POST.simple).toBeLessThan(BOX_POST.rectangle);
+    expect(BOX_POST.rectangle).toBeLessThan(BOX_POST.ecusson);
+    for (const x of optionsFor("boite")) expect(x.postCents).toBeGreaterThan(0);
   });
   it("le coût enregistré est toujours recalculé d'après l'achat", () => {
     const d = normalizeLaunch({ products: [{ id: "x", name: "X", unitCents: 1, buy: { optionId: "marshal", priceCents: 1000, shipCents: 200, duty: 0.18 } }] }, "Été 2027");

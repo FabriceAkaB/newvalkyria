@@ -396,7 +396,9 @@ export async function getSeasonSettings(): Promise<Record<string, SeasonSettings
 /** Enregistre les choix d'une saison (les autres saisons restent telles quelles). */
 export async function saveSeasonSettings(season: string, settings: Partial<SeasonSettings>): Promise<Record<string, SeasonSettings>> {
   const all = await getSeasonSettings();
-  all[season.trim().slice(0, 40)] = normalizeSeasonSettings(settings);
+  // Un réglage absent garde sa valeur : changer le remplissage n'efface jamais le salaire.
+  const key = season.trim().slice(0, 40);
+  all[key] = normalizeSeasonSettings({ ...all[key], ...settings });
   const { error } = await db()
     .from("app_settings")
     .upsert({ club_id: CLUB_ID, key: SEASON_SETTINGS_KEY, value: JSON.stringify(all), updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });

@@ -28,6 +28,7 @@ export function SupplierChoices({ product, order, choose }: { product: LaunchPro
               <span>{x.what}</span>
               <small>{x.trust}</small>
               <small>{x.watch}</small>
+              {x.postCents ? <small>Envoi à la famille par Postes Canada : environ {cash(x.postCents)}.</small> : null}
               {order > 0 && order < minOrder(x) ? <small className="sl-warn">Minimum {minOrder(x)}, tu en commandes {order}.</small> : null}
               <a href={x.url} target="_blank" rel="noreferrer">
                 Voir la fiche <ExternalLink size={12} aria-hidden />

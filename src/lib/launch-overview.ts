@@ -5,7 +5,7 @@
 import { STRIPE_PERCENT, dollars } from "@/lib/launch-calculator";
 import { chargeForSeason, type LaunchData, type LaunchMoney, type SectionKey } from "@/lib/season-launch";
 import type { BudgetPost, SeasonTotals } from "@/lib/season-budget";
-import { landed, optionsFor, priceAt } from "@/lib/supplier-options";
+import { landed, optionsFor, priceAt, type SupplierOption } from "@/lib/supplier-options";
 
 export interface OverviewRow {
   label: string;
@@ -136,15 +136,17 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
   const swaps = ["boite", "chandail", "cadeau", "camp-chandail"].flatMap((id): Alternative[] => {
     const r = unit(id);
     if (!r?.product.unitCents || !r.order) return [];
+    // Une boîte plus petite coûte aussi moins cher à poster.
+    const postGain = (x: SupplierOption) => (x.postCents && d.delivery.mode === "postes" && d.delivery.perBoxCents ? (d.delivery.perBoxCents - x.postCents) * m.head.players : 0);
     const best = optionsFor(id)
       .filter((x) => x.url !== r.product.url && (id !== "chandail" || x.includes.length > 0 || !(unit("short")?.product.unitCents === 0)))
       .map((x) => ({ x, p: priceAt(x, r.order) }))
       .filter((y) => y.p !== null)
       // Sous le minimum, il faut payer le minimum au complet.
       .map((y) => ({ x: y.x, cost: landed({ priceCents: y.p!, shipCents: y.x.shipCents, duty: y.x.duty }).totalCents * Math.max(r.order, y.x.tiers[0][0]) }))
-      .sort((a, b) => a.cost - b.cost)[0];
-    const gain = best ? r.costCents! - best.cost : 0;
-    return gain > 0 ? [{ title: `${r.product.name.split(" (")[0]} : passer à ${best.x.supplier}`, why: `${best.x.what}. ${best.x.trust}.`, watch: best.x.watch, effectCents: gain }] : [];
+      .sort((a, b) => a.cost - postGain(a.x) - (b.cost - postGain(b.x)))[0];
+    const gain = best ? r.costCents! - best.cost + postGain(best.x) : 0;
+    return gain > 0 ? [{ title: `${r.product.name.split(" (")[0]} : passer à ${best.x.supplier}`, why: `${best.x.what}. ${best.x.trust}.${best.x.postCents && d.delivery.mode === "postes" ? " L'envoi par la poste est compté." : ""}`, watch: best.x.watch, effectCents: gain }] : [];
   });
   const gift = unit("cadeau");
   const box = unit("boite");
@@ -159,7 +161,7 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
   });
   add({
     key: "livraison", label: "Montage et livraison", side: "out", section: "livraison", cents: post("livraison")?.cents ?? 0,
-    rows: [{ label: "Livraison des boîtes", detail: plural(m.head.players, "boîte"), cents: d.delivery.mode === "pratique" ? 0 : d.delivery.perBoxCents === null ? null : d.delivery.perBoxCents * m.head.players }, ...(d.workshop.hourlyCents ? [{ label: "Montage", detail: `${Math.round(m.workshopHours)} heures`, cents: Math.round(m.workshopHours * d.workshop.hourlyCents) }] : [])],
+    rows: [{ label: d.delivery.mode === "postes" ? "Postes Canada" : "Livraison des boîtes", detail: plural(m.head.players, "boîte"), cents: d.delivery.mode === "pratique" ? 0 : d.delivery.perBoxCents === null ? null : d.delivery.perBoxCents * m.head.players }, ...(d.workshop.hourlyCents ? [{ label: "Montage", detail: `${Math.round(m.workshopHours)} heures`, cents: Math.round(m.workshopHours * d.workshop.hourlyCents) }] : [])],
     options: [
       { title: "Une journée de remise par ville", why: "Toutes les filles ouvrent leur boîte ensemble : un seul déplacement, et de belles vidéos.", watch: "Filmer seulement celles qui ont l'autorisation photo.", effectCents: d.delivery.mode !== "pratique" && d.delivery.perBoxCents ? d.delivery.perBoxCents * m.head.players : null },
       { title: "À la maison pour les nouvelles seulement", why: "La surprise sert surtout au premier contact.", watch: "Les autres la reçoivent à la pratique.", effectCents: d.delivery.mode !== "pratique" && d.delivery.perBoxCents ? d.delivery.perBoxCents * (m.head.players - m.head.newcomers) : null }

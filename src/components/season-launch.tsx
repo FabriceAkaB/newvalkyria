@@ -365,7 +365,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
         ) : null}
         <KitCost products={d.products} deliveryCents={d.delivery.mode === "pratique" ? 0 : d.delivery.perBoxCents} girls={goal.players} rows={kitRows} />
         {kitRows.map((r) => (
-          <Product key={r.product.id} p={r.product} order={r.order} cost={r.costCents} people={r.people} set={(x) => up({ products: d.products.map((y) => (y.id === r.product.id ? { ...y, ...x } : y)) })} remove={() => up({ products: d.products.filter((y) => y.id !== r.product.id) })} choose={(id) => { const x = optionById(id); if (x) up({ products: chooseSupplier(d.products, r.product.id, x, r.order) }); }} />
+          <Product key={r.product.id} p={r.product} order={r.order} cost={r.costCents} people={r.people} set={(x) => up({ products: d.products.map((y) => (y.id === r.product.id ? { ...y, ...x } : y)) })} remove={() => up({ products: d.products.filter((y) => y.id !== r.product.id) })} choose={(id) => { const x = optionById(id); if (x) up({ products: chooseSupplier(d.products, r.product.id, x, r.order), ...(x.postCents && d.delivery.mode === "postes" ? { delivery: { ...d.delivery, perBoxCents: x.postCents, estimate: true } } : {}) }); }} />
         ))}
         <button type="button" className="admin-btn-ghost sl-add" onClick={() => up({ products: [...d.products, { id: uid(), name: "", for: "joueuse", unitCents: null, estimate: false, qty: null, sellCents: null, take: 0, quality: "", supplier: "", url: "", sample: "aucun", note: "" }] })}>
           <Plus size={16} aria-hidden /> Ajouter un article

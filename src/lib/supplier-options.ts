@@ -26,7 +26,17 @@ export interface SupplierOption {
   watch: string;
   /** Autres articles compris dans ce prix. */
   includes: string[];
+  /** Une boîte : ce que coûte son envoi à une famille par Postes Canada (`postalCents`). */
+  postCents?: number;
 }
+/** Postes Canada, Colis accélérés, Solutions pour petites entreprises, niveau 1 : le plus haut des tarifs proches (Laurentides,
+ *  Montréal), par poids facturé en kg. Le carton est facturé au volume (cm³ ÷ 5000), pas au vrai poids. */
+const POST_RATES: Record<string, number> = { "3.5": 1507, "5.5": 1760, "14": 2583 };
+/** Supplément carburant de la semaine du 21 décembre 2026 ; il change chaque semaine. */
+export const FUEL_RATE = 0.36;
+export const postalCents = (kg: "3.5" | "5.5" | "14") => Math.round(POST_RATES[kg] * (1 + FUEL_RATE) * (1 + TAX_RATE));
+/** Concept 1 dans son carton : 54 × 65 × 20 cm. Concept 2 : 44 × 34 × 18 cm. Boîte simple : 40 × 30 × 14 cm. */
+export const BOX_POST = { ecusson: postalCents("14"), rectangle: postalCents("5.5"), simple: postalCents("3.5") };
 const ali = (slug: string) => `https://www.alibaba.com/product-detail/${slug}.html`;
 const o = (x: Pick<SupplierOption, "id" | "product" | "supplier" | "what" | "url" | "tiers"> & Partial<SupplierOption>): SupplierOption => ({ extraCents: 0, shipCents: 0, duty: 0, trust: "", watch: "", includes: [], ...x });
 
@@ -50,12 +60,12 @@ export const SUPPLIER_OPTIONS: SupplierOption[] = [
   o({ id: "novotex", product: "camp-chandail", supplier: "Zhejiang Zhongda Novotex", what: "T-shirt ou polo d'école avec logo", url: ali("High-Quality-Customization-Logo-All-Ages_1601375742994"), tiers: [[10, 552]], shipCents: 120, duty: DUTY.vetement, trust: "4,6 sur 5 (55 avis), 7 ans", watch: "Plus beau tissu, dès 10 pièces. Affiché de 3,20 à 5,52 $." }),
   o({ id: "dreamber", product: "camp-chandail", supplier: "Jinhua Dreamber Clothing", what: "T-shirt blanc uni, à imprimer chez nous", url: ali("Sublimation-Blanks-Tshirts-100-Polyester-t_1601736266504"), tiers: [[2, 109]], shipCents: 120, duty: DUTY.vetement, trust: "4,5 sur 5 (59 avis), 4 ans, 730 vendus", watch: "Le moins cher, mais sans logo : il faut le poser nous-mêmes." }),
 
-  o({ id: "fengsheng", product: "boite", supplier: "Guangzhou Fengsheng Paper Products", what: "Concept 2 : couvercle à charnière et tiroir en bas", url: ali("Custom-Rigid-Gift-Box-with-a_1601966033356"), tiers: [[300, 1453]], shipCents: 700, trust: "4,7 sur 5 (59 avis), 98 % livré à temps", watch: "Fait déjà ce modèle. Affiché de 1,46 à 14,53 $ : le haut est pris, notre boîte est grande." }),
-  o({ id: "hengxinshun", product: "boite", supplier: "Dongguan Hengxinshun Paper", what: "Concept 1 : boîte rigide de forme irrégulière", url: ali("High-End-Custom-Size-Creative-Design_1602035087012"), tiers: [], shipCents: 1400, trust: "9 ans, 4,9 sur 5 (53 avis)", watch: "Prix affiché pour une petite boîte, inutilisable pour la nôtre. Échantillon à 145,23 $." }),
-  o({ id: "brothersbox", product: "boite", supplier: "Dongguan Brothersbox", what: "Concept 1 : boîtes rigides de forme spéciale (cœur)", url: ali("Premium-Oem-Custom-New-Year-Heart_1601981193282"), tiers: [], shipCents: 1400, trust: "10 ans, 4,8 sur 5 (16 avis), expose en Angleterre", watch: "2,18 à 4,36 $ pour un petit cœur. Demander le prix de l'écusson, moule compris." }),
-  o({ id: "fussen", product: "boite", supplier: "Tianjin Fussen Digital Technology", what: "Boîte normale de luxe : rigide noire, aimant, logo", url: ali("Custom-Logo-Luxury-Box-Magnetic-Closure_1601112087040"), tiers: [[100, 805], [500, 483], [1000, 321], [1500, 163]], shipCents: 350, trust: "4,9 sur 5 (529 avis), 6 ans, 100 % livré à temps, 37 000 vendues", watch: "Le plus sûr pour une belle boîte simple dès 100. Prix à confirmer à notre taille." }),
-  o({ id: "inkspirex", product: "boite", supplier: "InkspireX Printing (Shanghai)", what: "Boîte normale : couvercle et base, rigide", url: ali("Custom-Luxury-Logo-Printed-Elegant-Rigid_1601605816819"), tiers: [[300, 509], [500, 436], [5000, 262]], shipCents: 350, trust: "4,9 sur 5 (86 avis), 2 ans, 100 % livré à temps", watch: "Prix à confirmer à notre taille." }),
-  o({ id: "shuanglin", product: "boite", supplier: "Fuzhou Shuanglin Color Printing", what: "Boîte postale ordinaire en carton, avec logo", url: ali("Recycled-Kraft-Paper-Box-Corrugated-Mailer_1601215288142"), tiers: [[500, 57]], shipCents: 100, trust: "4,8 sur 5 (42 avis), 19 ans, 10 000 vendues", watch: "La moins chère, arrive à plat. Prix à confirmer à notre taille." })
+  o({ id: "fengsheng", product: "boite", postCents: BOX_POST.rectangle, supplier: "Guangzhou Fengsheng Paper Products", what: "Concept 2 : couvercle à charnière et tiroir en bas", url: ali("Custom-Rigid-Gift-Box-with-a_1601966033356"), tiers: [[300, 1453]], shipCents: 700, trust: "4,7 sur 5 (59 avis), 98 % livré à temps", watch: "Fait déjà ce modèle. Affiché de 1,46 à 14,53 $ : le haut est pris, notre boîte est grande." }),
+  o({ id: "hengxinshun", product: "boite", postCents: BOX_POST.ecusson, supplier: "Dongguan Hengxinshun Paper", what: "Concept 1 : boîte rigide de forme irrégulière", url: ali("High-End-Custom-Size-Creative-Design_1602035087012"), tiers: [], shipCents: 1400, trust: "9 ans, 4,9 sur 5 (53 avis)", watch: "Prix affiché pour une petite boîte, inutilisable pour la nôtre. Échantillon à 145,23 $." }),
+  o({ id: "brothersbox", product: "boite", postCents: BOX_POST.ecusson, supplier: "Dongguan Brothersbox", what: "Concept 1 : boîtes rigides de forme spéciale (cœur)", url: ali("Premium-Oem-Custom-New-Year-Heart_1601981193282"), tiers: [], shipCents: 1400, trust: "10 ans, 4,8 sur 5 (16 avis), expose en Angleterre", watch: "2,18 à 4,36 $ pour un petit cœur. Demander le prix de l'écusson, moule compris." }),
+  o({ id: "fussen", product: "boite", postCents: BOX_POST.simple, supplier: "Tianjin Fussen Digital Technology", what: "Boîte normale de luxe : rigide noire, aimant, logo", url: ali("Custom-Logo-Luxury-Box-Magnetic-Closure_1601112087040"), tiers: [[100, 805], [500, 483], [1000, 321], [1500, 163]], shipCents: 350, trust: "4,9 sur 5 (529 avis), 6 ans, 100 % livré à temps, 37 000 vendues", watch: "Le plus sûr pour une belle boîte simple dès 100. Prix à confirmer à notre taille." }),
+  o({ id: "inkspirex", product: "boite", postCents: BOX_POST.simple, supplier: "InkspireX Printing (Shanghai)", what: "Boîte normale : couvercle et base, rigide", url: ali("Custom-Luxury-Logo-Printed-Elegant-Rigid_1601605816819"), tiers: [[300, 509], [500, 436], [5000, 262]], shipCents: 350, trust: "4,9 sur 5 (86 avis), 2 ans, 100 % livré à temps", watch: "Prix à confirmer à notre taille." }),
+  o({ id: "shuanglin", product: "boite", postCents: BOX_POST.simple, supplier: "Fuzhou Shuanglin Color Printing", what: "Boîte postale ordinaire en carton, avec logo", url: ali("Recycled-Kraft-Paper-Box-Corrugated-Mailer_1601215288142"), tiers: [[500, 57]], shipCents: 100, trust: "4,8 sur 5 (42 avis), 19 ans, 10 000 vendues", watch: "La moins chère, arrive à plat. Prix à confirmer à notre taille." })
 ];
 
 export const optionsFor = (product: string) => SUPPLIER_OPTIONS.filter((x) => x.product === product);
