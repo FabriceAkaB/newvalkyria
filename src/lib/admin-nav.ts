@@ -221,6 +221,21 @@ export const ADMIN_NAV: AdminNavSection[] = [
     ]
   },
   {
+    // Investir sur moi (JP, 22 déc. 2026) : « il doit y avoir sa propre section dans l'académie ».
+    key: "investissement",
+    label: "Investir sur moi",
+    dotColor: "#e0b45c",
+    hubs: [
+      {
+        key: "investissement",
+        label: "Investir sur moi",
+        icon: "chart",
+        description: "Les formations, les livres et les bons professionnels autour de toi : un budget par domaine, compté dans les dépenses de la saison.",
+        tabs: [{ href: "/admin/investissement", label: "Formations et budget", adminOnly: true }]
+      }
+    ]
+  },
+  {
     key: "communications",
     label: "Communications",
     dotColor: "#c3a6ff",

@@ -2,6 +2,7 @@
  *  2026 : « d'abord par catégorie, et sur chaque palier tu proposes des alternatives »). Tout est recalculé d'après ses
  *  chiffres : chaque effet dit son hypothèse, `null` = effet pas chiffrable sans l'inventer. Règles pures, testées. */
 
+import { INVEST_CHARGE_ID, withoutInvest } from "@/lib/ceo-invest";
 import { SALES_TAX_RATE, STRIPE_PERCENT, dollars } from "@/lib/launch-calculator";
 import { activeDiscounts, CHARGE_EVERY, chargeForSeason, isPercent, launchMoney, type LaunchData, type LaunchMoney, type SectionKey } from "@/lib/season-launch";
 import type { BudgetPost, SeasonTotals } from "@/lib/season-budget";
@@ -222,14 +223,26 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
       { title: "Partager les petits buts entre les villes", why: "Deux villes qui jouent des jours différents n'ont pas besoin de deux ensembles.", watch: "Prévoir qui les transporte.", effectCents: null }
     ]
   });
+  // « Investir sur toi » a sa propre catégorie : elle sort des charges, sans être comptée deux fois.
+  const others = withoutInvest(d.charges);
+  const self = d.charges.find((c) => c.id === INVEST_CHARGE_ID)?.cents ?? 0;
   add({
-    key: "charges", label: "Charges de l'entreprise", side: "out", section: "charges", cents: post("charges")?.cents ?? 0, rows: d.charges.some((x) => x.cents !== null) ? d.charges.map((c) => ({ label: c.label, detail: [isPercent(c.every) && c.cents !== null ? `${String(c.cents / 100).replace(".", ",")} ${CHARGE_EVERY.find((e) => e.key === c.every)!.label}` : c.cents !== null && c.every === "mois" ? `${dollars(c.cents)} par mois` : c.cents !== null && c.every === "an" ? `${dollars(c.cents)} par an` : "", c.note].filter(Boolean).join(". "), cents: chargeForSeason(c, d.months, m.chargeBase) })) : post("charges")?.cents ? [{ label: "Autres charges de la saison", detail: "", cents: post("charges")!.cents }] : d.charges.map((c) => ({ label: c.label, detail: "", cents: null })),
+    key: "charges", label: "Charges de l'entreprise", side: "out", section: "charges", cents: (post("charges")?.cents ?? 0) - self, rows: others.some((x) => x.cents !== null) ? others.map((c) => ({ label: c.label, detail: [isPercent(c.every) && c.cents !== null ? `${String(c.cents / 100).replace(".", ",")} ${CHARGE_EVERY.find((e) => e.key === c.every)!.label}` : c.cents !== null && c.every === "mois" ? `${dollars(c.cents)} par mois` : c.cents !== null && c.every === "an" ? `${dollars(c.cents)} par an` : "", c.note].filter(Boolean).join(". "), cents: chargeForSeason(c, d.months, m.chargeBase) })) : post("charges")?.cents ? [{ label: "Autres charges de la saison", detail: "", cents: post("charges")!.cents }] : others.map((c) => ({ label: c.label, detail: "", cents: null })),
     options: [
       { title: "Payer les abonnements à l'année", why: "Presque toujours moins cher qu'au mois.", watch: "Seulement ceux dont tu te sers chaque semaine.", effectCents: null },
       { title: "Arrêter un outil pendant 30 jours", why: "Si personne ne s'en plaint, il ne servait pas.", watch: "Sauvegarder les données avant.", effectCents: null },
       { title: "Garder un seul outil quand deux font la même chose", why: "Chaque abonnement en double se paie toute l'année.", watch: "Vérifier que rien d'important ne dépend de celui qu'on coupe.", effectCents: null }
     ]
   });
+  if (self)
+    add({
+      key: "pdg", label: "Investir sur toi", side: "out", section: "charges", cents: self, rows: [{ label: "Formations, livres et professionnels", detail: "détail dans la section Investir sur moi", cents: self }],
+      options: [
+        { title: "Une seule formation à la fois", why: "La suivante se paie quand la première a changé quelque chose dans l'académie.", watch: "Écrire ce qui doit changer avant de payer.", effectCents: null },
+        { title: "Le gratuit d'abord", why: "Les outils de pub offrent souvent leur propre formation sans frais.", watch: "Se donner une date pour la finir.", effectCents: null },
+        { title: "Vérifier avec ton comptable ce qui est déductible", why: "Certaines formations liées au travail peuvent être déduites.", watch: "Garder chaque facture au nom de l'académie.", effectCents: null }
+      ]
+    });
   const need = Math.min(m.jpSalaryCents, Math.max(0, -m.leftCents));
   add({
     key: "salaire", label: "Ton salaire", side: "out", section: "argent", cents: m.jpSalaryCents, rows: [{ label: "Ton salaire pour la saison", detail: "réglé dans Plans de saison", cents: m.jpSalaryCents }],

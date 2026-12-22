@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { JerseyPreview } from "@/components/jersey-preview";
 import { SeasonCatchUp } from "@/components/season-catch-up";
+import { INVEST_CHARGE_ID, withoutInvest } from "@/lib/ceo-invest";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
 import { activeDiscounts, CHARGE_EVERY, chargeForSeason, isPercent, DELIVERY_MODES, goalHead, productRow, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
 import { LaunchOverview } from "@/components/launch-overview";
@@ -580,9 +581,10 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
           <Num label="Mois couverts par la saison" value={d.months} onChange={(n) => up({ months: Math.min(12, Math.max(1, Math.round(n ?? 1))) })} />
           <Money label="Minimum à garder dans la compagnie" value={d.reserveCents} onChange={(reserveCents) => up({ reserveCents })} />
         </div>
+        <Link href="/admin/investissement">Tes formations et tes professionnels : voir Investir sur moi</Link>
         <Lines<ChargeLine>
-          lines={d.charges}
-          onChange={(charges) => up({ charges })}
+          lines={withoutInvest(d.charges)}
+          onChange={(charges) => up({ charges: [...charges, ...d.charges.filter((c) => c.id === INVEST_CHARGE_ID)] })}
           add="Ajouter une charge"
           percent={(l) => isPercent(l.every)}
           blank={() => ({ id: uid(), label: "", cents: null, estimate: false, url: "", note: "", every: "mois" })}

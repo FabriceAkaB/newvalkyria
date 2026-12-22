@@ -1,4 +1,6 @@
 import { logAudit } from "@/lib/audit-repo";
+import { withInvest, withoutInvest } from "@/lib/ceo-invest";
+import { getInvest } from "@/lib/ceo-invest-repo";
 import { CLUB_ID } from "@/lib/club";
 import type { LaunchInputs } from "@/lib/launch-calculator";
 import { getScenario, getSeasonSettings, listScenarios, patchScenario, saveSeasonSettings, torontoToday, type LaunchScenario } from "@/lib/launch-scenarios-repo";
@@ -87,7 +89,9 @@ export async function getLaunchView(wanted?: string | null): Promise<LaunchView>
   const seasons = [...new Set([DEFAULT_LAUNCH_SEASON, ...seasonLabels(scenarios).filter((s) => s !== "Sans saison"), "Hiver 2027-2028", "Été 2028"])];
   const season = wanted && seasons.includes(wanted) ? wanted : DEFAULT_LAUNCH_SEASON;
   const row = await readRow(season);
-  const data = normalizeLaunch(row?.data, season);
+  const stored = normalizeLaunch(row?.data, season);
+  // « Investir sur moi » : le montant vient toujours de sa section, jamais d'une copie.
+  const data: LaunchData = { ...stored, charges: withInvest(stored.charges, await getInvest().catch((e) => (console.error("investir sur moi", e), null)), season) };
   const settings = settingsMap[season] ?? DEFAULT_SEASON_SETTINGS;
   const catchUp = await getCatchUpFacts(row?.season_id ?? seasonSlug(season), data.startsOn, today).catch((e) => {
     console.error("rattrapage de la dernière saison", e);
@@ -207,6 +211,7 @@ export async function saveLaunch(season: string, raw: unknown, expectedUpdatedAt
   if ((row?.updated_at ?? null) !== null && expectedUpdatedAt !== null && Date.parse(row!.updated_at) !== Date.parse(expectedUpdatedAt)) throw new LaunchConflictError("Cette page a été changée ailleurs entre-temps : recharge-la pour voir la dernière version.");
   const before = normalizeLaunch(row?.data, season);
   const after = normalizeLaunch(raw, season);
+  after.charges = withoutInvest(after.charges);
   after.validated = keepValidations(before, after);
   return write(season, after, by);
 }
