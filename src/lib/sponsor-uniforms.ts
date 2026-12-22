@@ -43,7 +43,9 @@ export async function getUniformImages(): Promise<UniformImage[]> {
 
 /** Le visuel de la boîte (JP, 22 déc. 2026 : coffret en forme de l'écusson, deux étages), montré dans Prochaine saison. */
 export const BOX_IMAGE_PATH = "2027/boite-ecusson.webp";
-export async function getBoxImageUrl(): Promise<string | null> {
-  const { data, error } = await getSupabaseAdminClient().storage.from(UNIFORMS_BUCKET).createSignedUrl(BOX_IMAGE_PATH, LINK_SECONDS);
+/** La vue éclatée : couvercle, voile, plateau du haut, base (JP, 22 déc. 2026). */
+export const BOX_PLAN_PATH = "2027/boite-vue-eclatee.webp";
+export async function getBoxImageUrl(path: string = BOX_IMAGE_PATH): Promise<string | null> {
+  const { data, error } = await getSupabaseAdminClient().storage.from(UNIFORMS_BUCKET).createSignedUrl(path, LINK_SECONDS);
   return error ? null : (data?.signedUrl ?? null);
 }

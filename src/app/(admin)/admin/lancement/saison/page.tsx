@@ -4,7 +4,7 @@ import { SeasonLaunch } from "@/components/season-launch";
 import { requireAdmin } from "@/lib/admin-auth";
 import { switchBlocker } from "@/lib/season-launch";
 import { getLaunchView } from "@/lib/season-launch-repo";
-import { getBoxImageUrl } from "@/lib/sponsor-uniforms";
+import { BOX_PLAN_PATH, getBoxImageUrl } from "@/lib/sponsor-uniforms";
 
 export const metadata = { title: "Prochaine saison — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ const day = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocale
 export default async function SeasonLaunchPage({ searchParams }: { searchParams: Promise<{ saison?: string }> }) {
   await requireAdmin({ roles: ["admin"] });
   const { saison } = await searchParams;
-  const [view, boxImageUrl] = await Promise.all([getLaunchView(saison), getBoxImageUrl()]);
+  const [view, boxImageUrl, boxPlanUrl] = await Promise.all([getLaunchView(saison), getBoxImageUrl(), getBoxImageUrl(BOX_PLAN_PATH)]);
   const opens = day(view.data.opensOn);
   const days = view.data.opensOn ? Math.round((Date.parse(view.data.opensOn) - Date.parse(view.today)) / 86_400_000) : null;
   return (
@@ -36,7 +36,7 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
             ))}
           </nav>
         </header>
-        <SeasonLaunch key={view.season} view={view} blocker={switchBlocker(view)} boxImageUrl={boxImageUrl} />
+        <SeasonLaunch key={view.season} view={view} blocker={switchBlocker(view)} boxImageUrl={boxImageUrl} boxPlanUrl={boxPlanUrl} />
       </div>
     </div>
   );

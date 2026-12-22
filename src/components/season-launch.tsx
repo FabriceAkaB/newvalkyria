@@ -163,7 +163,7 @@ function Product({ p, order, cost, people, set, remove }: { p: LaunchProduct; or
   );
 }
 
-export function SeasonLaunch({ view, blocker, boxImageUrl = null }: { view: LaunchView; blocker: string | null; boxImageUrl?: string | null }) {
+export function SeasonLaunch({ view, blocker, boxImageUrl = null, boxPlanUrl = null }: { view: LaunchView; blocker: string | null; boxImageUrl?: string | null; boxPlanUrl?: string | null }) {
   const router = useRouter();
   const [d, setD] = useState<LaunchData>(view.data);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -403,6 +403,17 @@ export function SeasonLaunch({ view, blocker, boxImageUrl = null }: { view: Laun
             </a>
             <figcaption className="mda-muted" style={{ marginTop: 6 }}>
               Coffret en forme de l&apos;écusson, prénom devant. En haut : chandail et livre souvenir. En bas : short, bas blancs, imperméable. Son prix est dans la trousse.
+            </figcaption>
+          </figure>
+        ) : null}
+        {boxPlanUrl ? (
+          <figure style={{ margin: 0 }}>
+            <a href={boxPlanUrl} target="_blank" rel="noreferrer" title="Ouvrir en grand">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={boxPlanUrl} alt="La construction du coffret, pièce par pièce : couvercle, voile, plateau du haut, fond du plateau, base" style={{ display: "block", width: "100%", height: "auto", aspectRatio: "3 / 2", borderRadius: 10, border: "1px solid var(--adm-line)" }} />
+            </a>
+            <figcaption className="mda-muted" style={{ marginTop: 6 }}>
+              Prototype : 50 × 60,6 cm, 16,5 cm de profond. 1 couvercle à accrocher au mur, 2 voile, 3 plateau qui se soulève, 4 fond du plateau, 5 base aux séparateurs amovibles.
             </figcaption>
           </figure>
         ) : null}
