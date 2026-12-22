@@ -59,6 +59,12 @@ describe("coûts et entrées par catégorie", () => {
     expect(rect.products.filter((p) => p.id !== "boite")).toEqual(d.products.filter((p) => p.id !== "boite"));
     expect(go(rect, "inconnue")).toEqual(rect);
   });
+  it("les dépenses vont de la plus grosse à la plus petite, le détail aussi", () => {
+    const desc = (xs: number[]) => expect(xs).toEqual([...xs].sort((a, b) => b - a));
+    const spend = list.filter((c) => c.side === "out");
+    desc(spend.map((c) => c.cents));
+    for (const c of spend) desc(c.rows.map((r) => r.cents ?? -1));
+  });
   it("les meilleures idées viennent de catégories différentes", () => {
     const b = bestMoves(list);
     expect(new Set(b.map((x) => x.category)).size).toBe(b.length);

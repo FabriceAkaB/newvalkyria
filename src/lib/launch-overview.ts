@@ -230,7 +230,11 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
       key: "rattrapage", label: "Rattrapage de la dernière saison", side: "out", section: "rattrapage", cents: m.catchUp.totalCents, rows: [{ label: "Ce que la dernière saison laisse à payer", detail: "liste complète dans Rattrapage", cents: m.catchUp.totalCents }],
       options: [{ title: "En payer la moitié cet été, l'autre l'hiver suivant", why: `L'été garde ${dollars(Math.round(m.catchUp.totalCents / 2))} de plus pour ouvrir les nouvelles villes.`, watch: "C'est repoussé, pas effacé. Seulement les factures qui peuvent attendre, jamais les salaires.", effectCents: null }]
     });
-  return out;
+  // Les dépenses de la plus grosse à la plus petite (JP, 22 déc. 2026), détail compris ; un montant à trouver va à la fin.
+  const biggest = (a: number | null, b: number | null) => (b ?? -1) - (a ?? -1);
+  const spend = out.filter((c) => c.side === "out").sort((a, b) => biggest(a.cents, b.cents));
+  for (const c of spend) c.rows.sort((a, b) => biggest(a.cents, b.cents));
+  return [...out.filter((c) => c.side === "in"), ...spend];
 }
 
 export interface BoxSimulation {
