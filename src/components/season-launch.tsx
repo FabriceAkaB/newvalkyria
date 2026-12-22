@@ -187,8 +187,11 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
   const version = useRef(view.updatedAt);
   const dirty = useRef(false);
   const saving = useRef(false);
+  const latest = useRef(view.data);
 
   useEffect(() => {
+    // Une lecture partie avant notre dernier enregistrement arrive en retard : elle ne ramène jamais l'ancien choix.
+    if (saving.current || (version.current && view.updatedAt && Date.parse(view.updatedAt) < Date.parse(version.current))) return;
     version.current = view.updatedAt;
     // Une validation se fait au serveur : on la reprend sans écraser une saisie en cours.
     if (!dirty.current) setD(view.data);
@@ -214,12 +217,13 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
     if (saving.current) return false;
     saving.current = true;
     dirty.current = false;
+    let ok = false;
     setState("saving");
     setErr(null);
     try {
-      await post({ action: "save", data, expectedUpdatedAt: version.current });
-      // Notre propre enregistrement change la version : la prochaine lecture du serveur la rend.
-      version.current = null;
+      const saved = await post({ action: "save", data, expectedUpdatedAt: version.current });
+      version.current = typeof saved.updatedAt === "string" ? saved.updatedAt : null;
+      ok = true;
       setState("saved");
       router.refresh();
       return true;
@@ -230,10 +234,13 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
       return false;
     } finally {
       saving.current = false;
+      // Un changement fait pendant l'enregistrement part à son tour.
+      if (ok && dirty.current) setTimeout(() => void save(latest.current), 0);
     }
   };
 
   useEffect(() => {
+    latest.current = d;
     if (!dirty.current) return;
     const t = setTimeout(() => void save(d), 900);
     return () => clearTimeout(t);

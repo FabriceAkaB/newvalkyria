@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   if (role !== "admin") return jsonError("Réservé à l'administrateur.", 403);
   try {
     const b = schema.parse(await request.json());
-    if (b.action === "save") await saveLaunch(b.season, b.data, b.expectedUpdatedAt, "JP");
+    if (b.action === "save") return NextResponse.json({ ok: true, updatedAt: await saveLaunch(b.season, b.data, b.expectedUpdatedAt, "JP") });
     else if (b.action === "validate") await validateSection(b.season, b.section, b.on, "JP");
     else if (b.action === "create") return NextResponse.json({ ok: true, ...(await createSeason(b.season, b.confirm, "JP")) });
     else await switchSeason(b.season, b.confirm, "JP");

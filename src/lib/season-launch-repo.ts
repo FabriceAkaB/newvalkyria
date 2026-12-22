@@ -182,18 +182,20 @@ export async function getLaunchSummary(season = DEFAULT_LAUNCH_SEASON): Promise<
   return v.saved ? { season: v.season, money: v.money, byFill: v.byFill, fill: v.fill, gates: v.gates } : null;
 }
 
-export async function saveLaunch(season: string, raw: unknown, expectedUpdatedAt: string | null, by: string): Promise<void> {
+export async function saveLaunch(season: string, raw: unknown, expectedUpdatedAt: string | null, by: string): Promise<string> {
   const row = await readRow(season);
   if ((row?.updated_at ?? null) !== null && expectedUpdatedAt !== null && Date.parse(row!.updated_at) !== Date.parse(expectedUpdatedAt)) throw new LaunchConflictError("Cette page a été changée ailleurs entre-temps : recharge-la pour voir la dernière version.");
   const before = normalizeLaunch(row?.data, season);
   const after = normalizeLaunch(raw, season);
   after.validated = keepValidations(before, after);
-  await write(season, after, by);
+  return write(season, after, by);
 }
 
-async function write(season: string, data: LaunchData, by: string, more: Record<string, unknown> = {}): Promise<void> {
-  const { error } = await db().from("season_launches").upsert({ club_id: CLUB_ID, season_label: season, data, updated_by: by, updated_at: new Date().toISOString(), ...more }, { onConflict: "club_id,season_label" });
+async function write(season: string, data: LaunchData, by: string, more: Record<string, unknown> = {}): Promise<string> {
+  const updatedAt = new Date().toISOString();
+  const { error } = await db().from("season_launches").upsert({ club_id: CLUB_ID, season_label: season, data, updated_by: by, updated_at: updatedAt, ...more }, { onConflict: "club_id,season_label" });
   if (error) throw new Error(error.message);
+  return updatedAt;
 }
 
 export async function validateSection(season: string, section: SectionKey, on: boolean, by: string): Promise<void> {
