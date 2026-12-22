@@ -6,6 +6,7 @@ import { SeasonLaunch } from "@/components/season-launch";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getBonusBoard, getBonusPlan } from "@/lib/coach-bonus-repo";
 import { dollars } from "@/lib/launch-calculator";
+import { getFunding } from "@/lib/follow-ups-repo";
 import { getLaunchFiles } from "@/lib/launch-files-repo";
 import { switchBlocker } from "@/lib/season-launch";
 import { getLaunchView } from "@/lib/season-launch-repo";
@@ -27,7 +28,7 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
   const missing = (what: string) => (e: unknown) => (console.error(what, e), null);
   const [trip, plan, board] = [getTrip().catch(missing("voyage")), getBonusPlan().catch(missing("plan de bonus")), getBonusBoard().catch(missing("bonus"))];
   const [view, boxConcepts, christmasBoxUrl, quizFacts] = await Promise.all([getLaunchView(saison), getBoxConcepts(), getChristmasBoxUrl(), getQuizFacts().catch((e) => (console.error("paris de la saison", e), null))]);
-  const files = await getLaunchFiles(view.season);
+  const [files, funding] = await Promise.all([getLaunchFiles(view.season), getFunding().catch(missing("financement"))]);
   const [travel, bonus, coaches] = await Promise.all([trip, plan, board]);
   const cost = travel ? computeTrip(travel.plan) : null;
   const card: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, minHeight: 48, cursor: "pointer" };
@@ -63,7 +64,7 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
               <Link id="voyage" href="/admin/lancement/voyage" className="mda-card" style={{ ...card, margin: 0, color: "var(--adm-text)" }}>
                 <span>
                   <strong>{travel.plan.title}</strong>
-                  <small style={{ display: "block" }}>{cost.girls} filles, {travel.plan.tournaments.length} tournois pour le payer. Argent des familles : hors du résultat de la saison.</small>
+                  <small style={{ display: "block" }}>{cost.girls} filles, {travel.plan.tournaments.length} tournois pour le payer{funding ? `, ${dollars(funding.trip.raisedCents)} ramassés` : ""}. Argent des familles : hors du résultat de la saison.</small>
                 </span>
                 <span style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                   <b>{dollars(cost.parentCents)}</b>

@@ -1,6 +1,7 @@
 "use client";
 
 import { FileText } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
@@ -31,7 +32,7 @@ function N({ label, value, onChange, suffix = "", scale = 1 }: { label: string; 
   );
 }
 
-export function TripPlanView({ plan, documentUrl }: { plan: TripPlan; documentUrl: string | null }) {
+export function TripPlanView({ plan, documentUrl, raisedCents }: { plan: TripPlan; documentUrl: string | null; raisedCents: number }) {
   const router = useRouter();
   const [p, setP] = useState(plan);
   const [dirty, setDirty] = useState(false);
@@ -82,6 +83,15 @@ export function TripPlanView({ plan, documentUrl }: { plan: TripPlan; documentUr
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="mda-card">
+        <h2 className="mda-h2">Vraiment ramassé jusqu&apos;ici</h2>
+        <p className="tp-big">{dollars(raisedCents)}</p>
+        <p style={{ margin: 0 }}>
+          {raisedCents && c.girls ? `Avec cet argent seulement, un parent paierait ${dollars(Math.max(0, c.grossCents - Math.floor(raisedCents / c.girls)))}. ` : ""}
+          <Link href="/admin/financement">Voir le suivi et ajouter un montant</Link>
+        </p>
       </section>
 
       <section className="mda-card">

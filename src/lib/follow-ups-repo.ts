@@ -1,9 +1,11 @@
 import { randomBytes } from "node:crypto";
 
 import { CLUB_ID } from "@/lib/club";
-import { normalizeIdeas, type FundIdea } from "@/lib/fundraising";
+import { fundProject, normalizeIdeas, TOURNAMENTS_IDEA, TRIP_PROJECT, type FundIdea, type FundProject } from "@/lib/fundraising";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { byDue, type TeamTaskStatus } from "@/lib/team-tasks-core";
+import { computeTrip } from "@/lib/trip-plan";
+import { getTrip } from "@/lib/trip-plan-repo";
 
 /** Suivis de Christine (elle, 22 déc. 2026 : « j'aime bien avoir une liste de tâches sur le site pour faire mes suivis ») :
  *  les mêmes tâches confiées (`team_tasks`), avec un fil de nouvelles datées. JP les lit, sans courriel à chaque nouvelle. */
@@ -78,12 +80,35 @@ export async function getFundIdeas(): Promise<FundIdea[]> {
   return normalizeIdeas(data?.value ? (typeof data.value === "string" ? JSON.parse(data.value) : data.value) : []);
 }
 
-/** Une idée à la fois : JP et Christine peuvent écrire en même temps sans s'effacer. */
+/** Les idées et le voyage qu'elles paient. Le montant des tournois vient du plan du voyage, jamais recopié. */
+export async function getFunding(): Promise<{ ideas: FundIdea[]; trip: FundProject }> {
+  const [ideas, trip] = await Promise.all([getFundIdeas(), getTrip()]);
+  const c = trip ? computeTrip(trip.plan) : null;
+  const linked = c?.girls ? ideas.map((x) => (x.id === TOURNAMENTS_IDEA ? { ...x, girls: c.girls, perGirlCents: Math.max(0, Math.round(c.tournamentsCents / c.girls)), costCents: 0 } : x)) : ideas;
+  return { ideas: linked, trip: fundProject(TRIP_PROJECT, linked, c?.girls ?? 0) };
+}
+
+async function writeIdeas(next: FundIdea[]): Promise<void> {
+  const { error } = await db().from("app_settings").upsert({ club_id: CLUB_ID, key: IDEAS, value: JSON.stringify(next), updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
+  if (error) throw new Error(error.message);
+}
+
+export async function addGift(ideaId: string, g: { cents: number; on: string; note: string; by: string }): Promise<void> {
+  const all = await getFundIdeas();
+  if (!all.some((x) => x.id === ideaId)) throw new Error("Cette idée n'existe plus : recharge la page.");
+  await writeIdeas(all.map((x) => (x.id === ideaId ? { ...x, gifts: [{ id: randomBytes(6).toString("hex"), ...g }, ...x.gifts] } : x)));
+}
+
+export async function removeGift(ideaId: string, giftId: string): Promise<void> {
+  await writeIdeas((await getFundIdeas()).map((x) => (x.id === ideaId ? { ...x, gifts: x.gifts.filter((g) => g.id !== giftId) } : x)));
+}
+
+/** Une idée à la fois : JP et Christine peuvent écrire en même temps sans s'effacer. L'argent ramassé ne passe que par
+ *  `addGift` et `removeGift` : une page ouverte depuis longtemps ne peut pas l'effacer. */
 export async function saveFundIdea(raw: unknown): Promise<void> {
   const [idea] = normalizeIdeas([raw]);
   if (!idea) throw new Error("Donne un nom à l'idée.");
   const all = await getFundIdeas();
-  const next = all.some((x) => x.id === idea.id) ? all.map((x) => (x.id === idea.id ? idea : x)) : [...all, idea];
-  const { error } = await db().from("app_settings").upsert({ club_id: CLUB_ID, key: IDEAS, value: JSON.stringify(next), updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
-  if (error) throw new Error(error.message);
+  const next = all.some((x) => x.id === idea.id) ? all.map((x) => (x.id === idea.id ? { ...idea, gifts: x.gifts } : x)) : [...all, { ...idea, gifts: [] }];
+  await writeIdeas(next);
 }

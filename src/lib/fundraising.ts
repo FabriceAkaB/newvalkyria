@@ -10,6 +10,15 @@ export const IDEA_STATUSES: { key: IdeaStatus; label: string }[] = [
   { key: "non", label: "Non" }
 ];
 
+/** Un montant vraiment reçu : combien, quand, par qui ou par quoi. */
+export interface FundGift {
+  id: string;
+  cents: number;
+  on: string;
+  note: string;
+  by: string;
+}
+
 export interface FundIdea {
   id: string;
   title: string;
@@ -24,8 +33,8 @@ export interface FundIdea {
   /** À régler avant de commencer. */
   before: string;
   status: IdeaStatus;
-  /** Vraiment ramassé. */
-  raisedCents: number;
+  /** L'argent vraiment ramassé, montant par montant. */
+  gifts: FundGift[];
 }
 
 const text = (x: unknown, max: number) => (typeof x === "string" ? x.trim().slice(0, max) : "");
@@ -44,7 +53,9 @@ export function normalizeIdeas(raw: unknown): FundIdea[] {
       costCents: num(r?.costCents),
       before: text(r?.before, 600),
       status: IDEA_STATUSES.some((s) => s.key === r?.status) ? (r.status as IdeaStatus) : ("idee" as const),
-      raisedCents: num(r?.raisedCents) ?? 0
+      gifts: (Array.isArray(r?.gifts) ? r.gifts.slice(0, 500) : [])
+        .map((g: Record<string, unknown>, j: number) => ({ id: text(g?.id, 40) || `g${j}`, cents: num(g?.cents) ?? 0, on: /^\d{4}-\d{2}-\d{2}$/.test(String(g?.on)) ? String(g.on) : "", note: text(g?.note, 160), by: text(g?.by, 40) }))
+        .filter((g) => g.cents > 0)
     }))
     .filter((x) => x.title);
 }
@@ -55,7 +66,29 @@ export function ideaPotential(x: FundIdea): { cents: number; atMost: boolean } |
   return { cents: x.perGirlCents * x.girls - (x.costCents ?? 0), atMost: x.costCents === null };
 }
 
-export const raisedTotal = (xs: FundIdea[]) => xs.reduce((s, x) => s + x.raisedCents, 0);
+export const ideaRaised = (x: FundIdea) => x.gifts.reduce((s, g) => s + g.cents, 0);
+export const raisedTotal = (xs: FundIdea[]) => xs.reduce((s, x) => s + ideaRaised(x), 0);
+
+/** Le voyage de 2028 : le projet que ces idées paient, préparé dès la saison d'été. */
+export const TRIP_PROJECT = "Voyage en France 2028";
+export const TOURNAMENTS_IDEA = "trois-tournois";
+
+export interface FundProject {
+  title: string;
+  /** Ce que les idées retenues ou à l'étude visent, sans les refusées. */
+  goalCents: number;
+  raisedCents: number;
+  girls: number;
+  /** Ce que l'argent ramassé enlève déjà au prix de chaque famille. */
+  offPerGirlCents: number;
+  pct: number;
+}
+export function fundProject(title: string, ideas: FundIdea[], girls: number): FundProject {
+  const mine = ideas.filter((x) => x.project === title);
+  const raisedCents = raisedTotal(mine);
+  const goalCents = mine.filter((x) => x.status !== "non").reduce((s, x) => s + Math.max(0, ideaPotential(x)?.cents ?? 0), 0);
+  return { title, goalCents, raisedCents, girls, offPerGirlCents: girls ? Math.floor(raisedCents / girls) : 0, pct: goalCents ? Math.min(100, Math.round((raisedCents / goalCents) * 100)) : 0 };
+}
 
 /** Du plus gros montant possible au plus petit ; pas chiffrées ensuite, refusées à la fin. */
 export function sortIdeas(xs: FundIdea[]): FundIdea[] {
