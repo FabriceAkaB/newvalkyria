@@ -9,6 +9,7 @@ import { JerseyPreview } from "@/components/jersey-preview";
 import { SeasonCatchUp } from "@/components/season-catch-up";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
 import { chargeForSeason, DELIVERY_MODES, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
+import type { BoxConceptView } from "@/lib/sponsor-uniforms";
 import type { LaunchView } from "@/lib/season-launch-repo";
 
 /** Lancement de la prochaine saison : on construit section par section, chaque chiffre se recalcule tout de suite et
@@ -163,7 +164,7 @@ function Product({ p, order, cost, people, set, remove }: { p: LaunchProduct; or
   );
 }
 
-export function SeasonLaunch({ view, blocker, boxImageUrl = null, boxPlanUrl = null }: { view: LaunchView; blocker: string | null; boxImageUrl?: string | null; boxPlanUrl?: string | null }) {
+export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: LaunchView; blocker: string | null; boxConcepts?: BoxConceptView[] }) {
   const router = useRouter();
   const [d, setD] = useState<LaunchData>(view.data);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -395,28 +396,22 @@ export function SeasonLaunch({ view, blocker, boxImageUrl = null, boxPlanUrl = n
     ),
     livraison: (
       <>
-        {boxImageUrl ? (
-          <figure style={{ margin: 0 }}>
-            <a href={boxImageUrl} target="_blank" rel="noreferrer" title="Ouvrir en grand">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={boxImageUrl} alt="La boîte en forme de l'écusson, fermée puis ouverte sur ses deux étages" style={{ display: "block", width: "100%", height: "auto", aspectRatio: "2 / 1", borderRadius: 10, border: "1px solid var(--adm-line)" }} />
-            </a>
-            <figcaption className="mda-muted" style={{ marginTop: 6 }}>
-              Coffret en forme de l&apos;écusson, prénom devant. En haut : chandail et livre souvenir. En bas : short, bas blancs, imperméable. Son prix est dans la trousse.
+        {boxConcepts.map((c) => (
+          <figure key={c.title} style={{ margin: 0 }}>
+            <figcaption style={{ marginBottom: 8 }}>
+              <strong>{c.title}</strong>
+              <span className="mda-muted" style={{ display: "block" }}>{c.text}</span>
             </figcaption>
+            <div style={{ display: "grid", gap: 10 }}>
+              {c.images.map((src) => (
+                <a key={src} href={src} target="_blank" rel="noreferrer" title="Ouvrir en grand">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt={c.title} loading="lazy" style={{ display: "block", width: "100%", height: "auto", borderRadius: 10, border: "1px solid var(--adm-line)" }} />
+                </a>
+              ))}
+            </div>
           </figure>
-        ) : null}
-        {boxPlanUrl ? (
-          <figure style={{ margin: 0 }}>
-            <a href={boxPlanUrl} target="_blank" rel="noreferrer" title="Ouvrir en grand">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={boxPlanUrl} alt="La construction du coffret, pièce par pièce : couvercle, voile, plateau du haut, fond du plateau, base" style={{ display: "block", width: "100%", height: "auto", aspectRatio: "3 / 2", borderRadius: 10, border: "1px solid var(--adm-line)" }} />
-            </a>
-            <figcaption className="mda-muted" style={{ marginTop: 6 }}>
-              Prototype : 50 × 60,6 cm, 16,5 cm de profond. 1 couvercle à accrocher au mur, 2 voile, 3 plateau qui se soulève, 4 fond du plateau, 5 base aux séparateurs amovibles.
-            </figcaption>
-          </figure>
-        ) : null}
+        ))}
         <div className="sl-choice" role="radiogroup" aria-label="Façon de livrer">
           {DELIVERY_MODES.map((x) => (
             <button key={x.key} type="button" role="radio" aria-checked={d.delivery.mode === x.key} onClick={() => up({ delivery: x.key === "postes" && d.delivery.perBoxCents === null ? { mode: x.key, perBoxCents: 1706, estimate: true } : { ...d.delivery, mode: x.key } })}>

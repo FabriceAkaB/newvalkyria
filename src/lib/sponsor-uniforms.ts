@@ -41,11 +41,23 @@ export async function getUniformImages(): Promise<UniformImage[]> {
   });
 }
 
-/** Le visuel de la boîte (JP, 22 déc. 2026 : coffret en forme de l'écusson, deux étages), montré dans Prochaine saison. */
-export const BOX_IMAGE_PATH = "2027/boite-ecusson.webp";
-/** La vue éclatée : couvercle, voile, plateau du haut, base (JP, 22 déc. 2026). */
-export const BOX_PLAN_PATH = "2027/boite-vue-eclatee.webp";
-export async function getBoxImageUrl(path: string = BOX_IMAGE_PATH): Promise<string | null> {
-  const { data, error } = await getSupabaseAdminClient().storage.from(UNIFORMS_BUCKET).createSignedUrl(path, LINK_SECONDS);
-  return error ? null : (data?.signedUrl ?? null);
+/** Les concepts de boîte (JP, 22 déc. 2026) : aucun n'est encore choisi. Images privées, on y voit de vraies joueuses. */
+const BOX_CONCEPTS = [
+  {
+    title: "Concept de boîte 1 : l'écusson",
+    text: "50 × 60,6 cm, 16,5 cm de profond. Couvercle à la forme de l'écusson à accrocher au mur, voile, plateau du haut qui se soulève, base aux séparateurs amovibles.",
+    paths: ["2027/boite-ecusson.webp", "2027/boite-vue-eclatee.webp"]
+  },
+  {
+    title: "Concept de boîte 2 : le coffret rectangulaire",
+    text: "41 × 31 cm, 15 cm de haut. Couvercle qui s'ouvre comme un livre, écusson en relief noir sur noir, voile, étage du haut fixe, tiroir en bas qui sort au complet.",
+    paths: ["2027/boite-concept-2.webp"]
+  }
+];
+export interface BoxConceptView { title: string; text: string; images: string[] }
+export async function getBoxConcepts(): Promise<BoxConceptView[]> {
+  const { data, error } = await getSupabaseAdminClient().storage.from(UNIFORMS_BUCKET).createSignedUrls(BOX_CONCEPTS.flatMap((c) => c.paths), LINK_SECONDS);
+  if (error) return [];
+  const url = new Map((data ?? []).map((d) => [d.path, d.signedUrl]));
+  return BOX_CONCEPTS.map((c) => ({ title: c.title, text: c.text, images: c.paths.map((p) => url.get(p)).filter((u): u is string => Boolean(u)) }));
 }
