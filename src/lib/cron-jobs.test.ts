@@ -13,7 +13,10 @@ describe("tâches automatiques", () => {
     for (const n of CRON_NAMES) {
       const route = fs.readFileSync(`src/app/api/cron/${n}/route.ts`, "utf8");
       expect(route).toContain(`cronGate(request, "${n}"`);
-      expect(CRON_JOBS[n].backup.length).toBe(CRON_JOBS[n].vercel.length);
+      if (CRON_JOBS[n].vercel.length) expect(CRON_JOBS[n].backup.length).toBe(CRON_JOBS[n].vercel.length);
+      else expect(CRON_JOBS[n].backup.length).toBeGreaterThan(0);
+      // Au plus une fois par jour dans vercel.json, sinon Vercel refuse la mise en ligne.
+      for (const s of CRON_JOBS[n].vercel) expect(s).toMatch(/^\d+ \d+ /);
     }
   });
 

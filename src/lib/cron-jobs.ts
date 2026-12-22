@@ -3,8 +3,10 @@
  *  Deux déclencheurs indépendants : Vercel Cron (vercel.json) et, 20 minutes plus tard, Supabase (pg_cron + pg_net,
  *  migration 20261135). Le 2e ne fait rien si le 1er a roulé. Pur, testé (cron-jobs.test.ts). */
 
+/** `vercel: []` (22 déc. 2026) : tâche horaire lancée seulement par le secours Supabase. La formule gratuite de Vercel refuse toute
+ *  mise en ligne qui contient une tâche plus fréquente qu'une fois par jour. */
 export const CRON_JOBS = {
-  "mcs-robot": { label: "Courriels programmés et robot MonClubSportif (chaque heure)", vercel: ["5 * * * *"], backup: ["25 * * * *"], windowMinutes: 50, maxGapHours: 2 },
+  "mcs-robot": { label: "Courriels programmés et robot MonClubSportif (chaque heure)", vercel: [] as string[], backup: ["25 * * * *"], windowMinutes: 50, maxGapHours: 2 },
   "charge-installments": { label: "Prélèvement des versements (chaque nuit)", vercel: ["0 4 * * *"], backup: ["20 4 * * *"], windowMinutes: 600, maxGapHours: 26 },
   "mandalart-lundi": { label: "Courriel Mandalart du lundi", vercel: ["0 11 * * 1"], backup: ["20 11 * * 1"], windowMinutes: 600, maxGapHours: 7 * 24 + 3 },
   pratiques: { label: "Éducateurs d'après MonClubSportif et rappel des pratiques à préparer (8 h et 16 h)", vercel: ["0 13 * * *", "0 21 * * *"], backup: ["20 13 * * *", "20 21 * * *"], windowMinutes: 180, maxGapHours: 15 },
@@ -13,7 +15,7 @@ export const CRON_JOBS = {
   "mcs-sync": { label: "Relecture des calendriers MonClubSportif (chaque matin)", vercel: ["0 10 * * *"], backup: ["20 10 * * *"], windowMinutes: 600, maxGapHours: 26 },
   arbitres: { label: "Invitation des arbitres (chaque jour)", vercel: ["0 15 * * *"], backup: ["20 15 * * *"], windowMinutes: 600, maxGapHours: 26 },
   reseaux: { label: "Lecture des réseaux sociaux pour le tableau de bord du contenu (chaque matin, 7 h)", vercel: ["0 12 * * *"], backup: ["20 12 * * *"], windowMinutes: 600, maxGapHours: 26 },
-  courriels: { label: "Agent des courriels : lecture d'info@ et réponses préparées (chaque heure)", vercel: ["35 * * * *"], backup: ["55 * * * *"], windowMinutes: 50, maxGapHours: 3 }
+  courriels: { label: "Agent des courriels : lecture d'info@ et réponses préparées (chaque heure)", vercel: [] as string[], backup: ["55 * * * *"], windowMinutes: 50, maxGapHours: 3 }
 } as const;
 
 /** Tout ce que fait chaque tâche automatique, en mots simples (JP, 8 déc. 2026 : « toutes les automatisations stockées
