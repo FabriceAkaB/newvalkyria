@@ -40,3 +40,10 @@ export async function getUniformImages(): Promise<UniformImage[]> {
     return u ? [{ ...w, url: u, downloadUrl: `${u}&download=${encodeURIComponent(path.split("/")[1])}` }] : [];
   });
 }
+
+/** Le visuel de la boîte (JP, 22 déc. 2026 : coffret en forme de l'écusson, deux étages), montré dans Prochaine saison. */
+export const BOX_IMAGE_PATH = "2027/boite-ecusson.webp";
+export async function getBoxImageUrl(): Promise<string | null> {
+  const { data, error } = await getSupabaseAdminClient().storage.from(UNIFORMS_BUCKET).createSignedUrl(BOX_IMAGE_PATH, LINK_SECONDS);
+  return error ? null : (data?.signedUrl ?? null);
+}

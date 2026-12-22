@@ -163,7 +163,7 @@ function Product({ p, order, cost, people, set, remove }: { p: LaunchProduct; or
   );
 }
 
-export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: string | null }) {
+export function SeasonLaunch({ view, blocker, boxImageUrl = null }: { view: LaunchView; blocker: string | null; boxImageUrl?: string | null }) {
   const router = useRouter();
   const [d, setD] = useState<LaunchData>(view.data);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -395,6 +395,17 @@ export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: str
     ),
     livraison: (
       <>
+        {boxImageUrl ? (
+          <figure style={{ margin: 0 }}>
+            <a href={boxImageUrl} target="_blank" rel="noreferrer" title="Ouvrir en grand">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={boxImageUrl} alt="La boîte en forme de l'écusson, fermée puis ouverte sur ses deux étages" style={{ display: "block", width: "100%", height: "auto", aspectRatio: "2 / 1", borderRadius: 10, border: "1px solid var(--adm-line)" }} />
+            </a>
+            <figcaption className="mda-muted" style={{ marginTop: 6 }}>
+              Coffret en forme de l&apos;écusson, prénom devant. En haut : chandail et livre souvenir. En bas : short, bas blancs, imperméable. Son prix est dans la trousse.
+            </figcaption>
+          </figure>
+        ) : null}
         <div className="sl-choice" role="radiogroup" aria-label="Façon de livrer">
           {DELIVERY_MODES.map((x) => (
             <button key={x.key} type="button" role="radio" aria-checked={d.delivery.mode === x.key} onClick={() => up({ delivery: x.key === "postes" && d.delivery.perBoxCents === null ? { mode: x.key, perBoxCents: 1706, estimate: true } : { ...d.delivery, mode: x.key } })}>
