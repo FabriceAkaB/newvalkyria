@@ -87,6 +87,11 @@ export interface SeasonLine {
   jpHours: number;
   /** false = reporté, laissé tomber ou autre version d'un projet : jamais compté. */
   live: boolean;
+  /** Ses coûts par poste, au remplissage choisi (absent = pas compté). */
+  posts?: Partial<Record<BudgetPost, number>>;
+  /** Coachs payés en même temps, et enfants présents en même temps quand c'est plein. */
+  staff?: number;
+  group?: number;
 }
 
 export interface SeasonTotals {
@@ -175,7 +180,9 @@ export function seasonTotals(list: { id: string; name: string; inputs: LaunchInp
       grantCents: s.results.grantCents,
       fundingExpectedCents: s.results.fundingExpectedCents,
       jpHours: s.inputs.jpHours,
-      live: projectIsLive(s.inputs)
+      live: projectIsLive(s.inputs),
+      staff: s.inputs.coachLines.filter((x) => x.hourlyCents > 0).length || s.inputs.coachCount,
+      group: s.inputs.format === "camp" ? s.inputs.perWeek : s.inputs.capacity
     };
   });
   const inc = lines.filter((l) => l.included);
@@ -192,18 +199,16 @@ export function seasonTotals(list: { id: string; name: string; inputs: LaunchInp
     const line = lines.find((l) => l.id === s.id);
     if (!line?.included) continue;
     const fixed = (k: string) => s.results.fixedLines.find((f) => f.key === k)?.cents ?? 0;
-    post.field += fixed("field");
-    post.coaches += fixed("coaches");
-    post.equipment += fixed("equipment");
-    post.marketing += fixed("marketing");
-    post.insurance += fixed("insurance");
+    const own = { field: fixed("field"), coaches: fixed("coaches"), equipment: fixed("equipment"), marketing: fixed("marketing"), insurance: fixed("insurance"), other: 0, kit: 0, stripe: 0 };
     // Coûts libres (fixes, par séance, par inscrite) et imprévus.
-    post.other += fixed("other") + fixed("contingency") + line.count * s.results.otherPerSignupCents;
+    own.other = fixed("other") + fixed("contingency") + line.count * s.results.otherPerSignupCents;
     // Ce qui est inclus pour les familles (par inscrite, accueil des nouvelles, pour le groupe) : avec les uniformes et kits.
     const welcome = s.results.welcomeAvgCents ?? 0;
-    post.kit += fixed("included") + line.count * (s.results.includedPerSignupCents + welcome);
+    own.kit = fixed("included") + line.count * (s.results.includedPerSignupCents + welcome);
     // Frais Stripe : le reste des coûts du programme (évite l'écart d'arrondi par inscrite).
-    post.stripe += line.costCents - s.results.fixedCents - line.count * (s.results.includedPerSignupCents + s.results.otherPerSignupCents + welcome);
+    own.stripe = line.costCents - s.results.fixedCents - line.count * (s.results.includedPerSignupCents + s.results.otherPerSignupCents + welcome);
+    line.posts = own;
+    for (const [k, v] of Object.entries(own)) post[k as BudgetPost] += v;
   }
   const budget: BudgetLine[] = BUDGET_POSTS.map((p) => ({ key: p.key, label: p.label, category: p.category, cents: Math.round(post[p.key]) }));
   return {

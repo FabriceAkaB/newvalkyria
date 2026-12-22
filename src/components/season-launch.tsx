@@ -9,6 +9,8 @@ import { JerseyPreview } from "@/components/jersey-preview";
 import { SeasonCatchUp } from "@/components/season-catch-up";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
 import { chargeForSeason, DELIVERY_MODES, goalHead, productRow, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
+import { LaunchOverview } from "@/components/launch-overview";
+import { launchOverview } from "@/lib/launch-overview";
 import { KitCost, SupplierChoices } from "@/components/season-launch-suppliers";
 import { chooseSupplier, landed, optionById } from "@/lib/supplier-options";
 import type { BoxConceptView } from "@/lib/sponsor-uniforms";
@@ -571,60 +573,9 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
     rattrapage: <SeasonCatchUp facts={view.catchUp} choice={d.catchUp} money={m.catchUp} season={view.season} onChange={(catchUp) => up({ catchUp })} />,
     argent: (
       <>
-        <table className="mda-table">
-          <tbody>
-            <tr>
-              <td>Inscriptions</td>
-              <td className="r">{dollars(view.totals.revenueCents)}</td>
-            </tr>
-            {m.salesCents ? (
-              <tr>
-                <td>Articles vendus en plus</td>
-                <td className="r">{dollars(m.salesCents)}</td>
-              </tr>
-            ) : null}
-            {m.discountCents ? (
-              <tr>
-                <td>Rabais</td>
-                <td className="r">−{dollars(m.discountCents)}</td>
-              </tr>
-            ) : null}
-            {m.posts.map((p) => (
-              <tr key={p.key}>
-                <td>
-                  {p.label}
-                  {p.replacesCents ? <small className="mda-muted" style={{ display: "block" }}>Remplace {dollars(p.replacesCents)} mis dans les fiches</small> : null}
-                  {p.missing.length ? <small className="sl-warn" style={{ display: "block" }}>Prix à trouver : {p.missing.join(", ")}</small> : null}
-                </td>
-                <td className="r">−{dollars(p.cents)}</td>
-              </tr>
-            ))}
-            <tr>
-              <td>Ton salaire</td>
-              <td className="r">−{dollars(m.jpSalaryCents)}</td>
-            </tr>
-            {m.catchUp.totalCents ? (
-              <>
-                <tr>
-                  <td>Ce que {view.season} laisse à elle seule</td>
-                  <td className="r">{dollars(m.seasonLeftCents)}</td>
-                </tr>
-                <tr>
-                  <td>Rattrapage de la dernière saison</td>
-                  <td className="r">−{dollars(m.catchUp.totalCents)}</td>
-                </tr>
-              </>
-            ) : null}
-            <tr data-now="true">
-              <td>
-                <strong>Reste dans la compagnie, avant impôts</strong>
-              </td>
-              <td className="r">
-                <strong>{dollars(m.leftCents)}</strong>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <p style={{ margin: 0 }}>
+          Entrées {dollars(m.revenueCents)}, sorties {dollars(m.costCents + m.jpSalaryCents + m.catchUp.totalCents)}. Il reste <strong>{dollars(m.leftCents)}</strong> avant impôts. Le détail par catégorie est en haut de la page.
+        </p>
         <div className="sl-fills">
           {view.byFill.map((f) => (
             <div key={f.key} data-now={f.key === view.fill || undefined}>
@@ -685,6 +636,15 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
           </span>
         </p>
       ) : null}
+
+      <LaunchOverview
+        list={launchOverview(view.totals, d, m)}
+        leftCents={m.leftCents}
+        go={(key) => {
+          setOpen(key);
+          setTimeout(() => document.getElementById(key)?.scrollIntoView({ behavior: "smooth" }), 60);
+        }}
+      />
 
       {SECTIONS.map((s, i) => {
         const gates = view.gates.filter((g) => g.section === s.key && !(s.key === "argent" && g.label.startsWith("Chaque section")));
