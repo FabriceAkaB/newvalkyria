@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { JerseyPreview } from "@/components/jersey-preview";
 import { SeasonCatchUp } from "@/components/season-catch-up";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
-import { chargeForSeason, DELIVERY_MODES, launchMoney, MEDIA_DAY_MODES, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
+import { chargeForSeason, DELIVERY_MODES, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
 import type { LaunchView } from "@/lib/season-launch-repo";
 
 /** Lancement de la prochaine saison : on construit section par section, chaque chiffre se recalcule tout de suite et
@@ -441,6 +441,12 @@ export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: str
               <Money label="Photographe et vidéaste" value={d.mediaDay.photographerCents} onChange={(photographerCents) => media({ photographerCents })} />
               <Money label="Location du lieu" value={d.mediaDay.placeCents} onChange={(placeCents) => media({ placeCents })} />
               <Money label="Retouche et impression, par fille" value={d.mediaDay.perGirlCents} onChange={(perGirlCents) => media({ perGirlCents })} />
+              {d.mediaDay.mode === "groupe" ? (
+                <>
+                  <Num label="Filles invitées" value={d.mediaDay.chosen} onChange={(n) => media({ chosen: n === null ? null : Math.max(0, Math.round(n)) })} />
+                  <Num label="Part des groupes élite" suffix="%" value={Math.round(d.mediaDay.eliteShare * 100)} onChange={(n) => media({ eliteShare: Math.min(1, Math.max(0, n ?? 0) / 100) })} />
+                </>
+              ) : null}
               {d.mediaDay.mode === "option" ? (
                 <>
                   <Money label="Prix pour la famille" value={d.mediaDay.sellCents} onChange={(sellCents) => media({ sellCents })} />
@@ -448,12 +454,13 @@ export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: str
                 </>
               ) : null}
             </div>
+            {d.mediaDay.mode === "groupe" ? <Text label="Comment on choisit les filles" max={300} value={d.mediaDay.pick} onChange={(pick) => media({ pick })} /> : null}
             <Text label="Ce que chaque fille reçoit" max={300} value={d.mediaDay.gets} onChange={(gets) => media({ gets })} />
             <p className="mda-muted" style={{ margin: 0 }}>
-              {m.media.girls} fille{m.media.girls > 1 ? "s" : ""}.{" "}
+              {m.media.girls} fille{m.media.girls > 1 ? "s" : ""}{d.mediaDay.mode === "groupe" && d.mediaDay.chosen ? ` : ${mediaDaySplit(d.mediaDay).elite} des groupes élite, ${mediaDaySplit(d.mediaDay).others} des autres groupes` : ""}.{" "}
               {m.media.missing.length
                 ? "Mets les montants pour voir si ça se paie."
-                : d.mediaDay.mode === "offert"
+                : d.mediaDay.mode !== "option"
                   ? `Coût : ${dollars(m.media.costCents)}.`
                   : `Ventes ${dollars(m.media.salesCents)}, coût ${dollars(m.media.costCents)}. ${m.media.breakEven === null ? "À ce prix, il ne se paie jamais." : `Se paie dès ${m.media.breakEven} fille${m.media.breakEven > 1 ? "s" : ""}.`}`}{" "}
               Seulement les filles dont la famille a donné l&apos;autorisation photo.

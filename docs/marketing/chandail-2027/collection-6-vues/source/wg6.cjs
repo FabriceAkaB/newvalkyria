@@ -15,11 +15,11 @@ const P=[["giard",322,143,126,1,0,0],["ecusson",384,97,31,1,0,2],["anoble",194,1
 ["cabane",703,612,35,1,0,12],["anoble",905,622,34,.4,0,-8],
 ["anoble",1246,600,42,1,0,0]];
 const VIO=[62,30,98];
-for(const [f,x,y,w,sx,sh,rot] of P){const b=await sharp(F[f]).resize({width:w*K*2}).ensureAlpha().png().toBuffer();const t=Math.PI*rot/180,cs=Math.cos(t),sn=Math.sin(t);
+const VIERGE=process.argv[2]==='vierge';for(const [f,x,y,w,sx,sh,rot] of P){if(VIERGE&&f!=='ecusson')continue;const b=await sharp(F[f]).resize({width:w*K*2}).ensureAlpha().png().toBuffer();const t=Math.PI*rot/180,cs=Math.cos(t),sn=Math.sin(t);
  const m=[[(cs*sx-sn*sh)/2,-sn/2],[(sn*sx+cs*sh)/2,cs/2]];const tinte=f!=='ecusson';const L=await sharp(b).affine(m,{background:{r:0,g:0,b:0,alpha:0},interpolator:"bicubic"}).raw().toBuffer({resolveWithObject:true});const lw=L.info.width,lh=L.info.height,x0=Math.round(x*K-lw/2),y0=Math.round(y*K-lh/2);
  // lumière locale : le logo s'assombrit là où le tissu tourne vers l'ombre
  let mx=1;for(let q=0;q<lh;q+=4)for(let p=0;p<lw;p+=4)mx=Math.max(mx,shade[(y0+q)*W+x0+p]);
  for(let q=0;q<lh;q++)for(let p=0;p<lw;p++){const a=L.data[(q*lw+p)*4+3]/255*.96;if(!a)continue;const j=(y0+q)*W+x0+p,g=.55+.45*Math.min(1,shade[j]/225);for(let k=0;k<3;k++)o[j*3+k]=Math.round(o[j*3+k]*(1-a)+(tinte?VIO[k]:L.data[(q*lw+p)*4+k])*g*a)}}
-await sharp(o,{raw:base.info}).jpeg({quality:95}).toFile("fin/valkyria-wing-6-vues-logos.jpg");
-await sharp("fin/valkyria-wing-6-vues-logos.jpg").resize({width:1536}).toFile("v1.jpg");
-const z=[];for(const [l,t] of [[130,0],[610,0]])z.push(await sharp("fin/valkyria-wing-6-vues-logos.jpg").extract({left:l*K,top:t,width:400*K,height:260*K}).toBuffer());await sharp({create:{width:1610,height:520,channels:3,background:"#fff"}}).composite([{input:z[0],left:0,top:0},{input:z[1],left:810,top:0}]).toFile("ee.png")})()
+await sharp(o,{raw:base.info}).jpeg({quality:95}).toFile(`fin/valkyria-wing-6-vues-${VIERGE?"vierge":"logos"}.jpg`);
+await sharp(`fin/valkyria-wing-6-vues-${VIERGE?"vierge":"logos"}.jpg`).resize({width:1536}).toFile("v1.jpg");
+const z=[];for(const [l,t] of [[130,0],[610,0]])z.push(await sharp(`fin/valkyria-wing-6-vues-${VIERGE?"vierge":"logos"}.jpg`).extract({left:l*K,top:t,width:400*K,height:260*K}).toBuffer());await sharp({create:{width:1610,height:520,channels:3,background:"#fff"}}).composite([{input:z[0],left:0,top:0},{input:z[1],left:810,top:0}]).toFile("ee.png")})()

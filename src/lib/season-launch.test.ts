@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chargeForSeason, defaultLaunch, guessDemand, headcount, keepValidations, launchGates, launchLevers, launchMoney, mediaDayMoney, normalizeLaunch, productRow, seasonSlug, seatBar, sessionDates, switchBlocker, type LaunchData } from "@/lib/season-launch";
+import { chargeForSeason, defaultLaunch, guessDemand, headcount, keepValidations, launchGates, launchLevers, launchMoney, mediaDayMoney, mediaDaySplit, normalizeLaunch, productRow, seasonSlug, seatBar, sessionDates, switchBlocker, type LaunchData } from "@/lib/season-launch";
 import type { SeasonTotals } from "@/lib/season-budget";
 
 const budget = { field: 100_000, coaches: 200_000, jp: 0, equipment: 5_000, kit: 24_000, marketing: 10_000, insurance: 1_000, stripe: 2_000, other: 0, charges: 7_000 };
@@ -71,14 +71,22 @@ describe("lancement de saison : rattrapage", () => {
 });
 
 describe("lancement de saison : média day", () => {
-  const md = { ...defaultLaunch("Été 2027").mediaDay, photographerCents: 60_000, placeCents: 20_000, perGirlCents: 1000, sellCents: 6000, take: 0.5 };
+  const md = { ...defaultLaunch("Été 2027").mediaDay, mode: "option" as const, photographerCents: 60_000, placeCents: 20_000, perGirlCents: 1000, sellCents: 6000, take: 0.5 };
   it("en option : ventes, coût et combien de filles pour ne rien perdre", () => {
     const r = mediaDayMoney(md, 100);
     expect([r.girls, r.salesCents, r.costCents, r.missing.length]).toEqual([50, 300_000, 130_000, 0]);
     expect(r.breakEven).toBe(17);
     const m = launchMoney(totals, empty({ mediaDay: md }));
     expect(m.salesCents).toBe(300_000);
-    expect(m.posts.find((x) => x.key === "experience")!.cents).toBe(130_000);
+    expect(m.posts.find((x) => x.key === "mediaday")!.cents).toBe(130_000);
+    expect(m.posts.find((x) => x.key === "experience")!.cents).toBe(0);
+  });
+  it("groupe choisi : moitié élite, moitié autres, offert ; sans nombre de filles, c'est nommé", () => {
+    const g = { ...md, mode: "groupe" as const, chosen: 21, eliteShare: 0.5 };
+    expect(mediaDaySplit(g)).toEqual({ elite: 11, others: 10 });
+    expect(mediaDayMoney(g, 100)).toMatchObject({ girls: 21, costCents: 101_000, salesCents: 0, missing: [], breakEven: null });
+    expect(mediaDayMoney({ ...g, chosen: null }, 100).missing).toEqual(["Média day : nombre de filles"]);
+    expect(normalizeLaunch({ mediaDay: { mode: "groupe", chosen: 20 } }, "Été 2027").mediaDay).toMatchObject({ chosen: 20, eliteShare: 0.5 });
   });
   it("offert : un coût pour toutes, aucune vente ; un prix inconnu est nommé", () => {
     expect(mediaDayMoney({ ...md, mode: "offert" }, 100)).toMatchObject({ girls: 100, costCents: 180_000, salesCents: 0, breakEven: null });

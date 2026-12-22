@@ -3,10 +3,12 @@
 import { useState } from "react";
 
 import { AdminTopbar } from "@/components/admin-topbar";
+import { SponsorUniforms } from "@/components/sponsor-uniforms";
 import { formatMoney } from "@/lib/private-programs";
 import { sponsorshipGoalCents, TIER_BENEFITS } from "@/lib/sponsorship-2027";
 import type { SponsorSlotRow } from "@/app/api/admin/sponsors-2027/route";
 import type { PartnershipOffer } from "@/lib/partnership-offers";
+import type { UniformImage } from "@/lib/sponsor-uniforms";
 
 const OFFER_STATUS: Record<string, [string, string]> = {
   draft: ["Brouillon (non envoyée)", "var(--adm-text-2)"],
@@ -29,7 +31,7 @@ const STATUS_STYLE: Record<string, { label: string; color: string }> = {
   retired: { label: "Retirée de la vente", color: "var(--adm-text-3)" }
 };
 
-export function AdminSponsors2027({ initialSlots, role, initialOffers = [], origin = "" }: { initialSlots: SponsorSlotRow[]; role: "admin" | "gerante"; initialOffers?: PartnershipOffer[]; origin?: string }) {
+export function AdminSponsors2027({ initialSlots, role, initialOffers = [], origin = "", uniforms = [], uniformImages = [] }: { initialSlots: SponsorSlotRow[]; role: "admin" | "gerante"; initialOffers?: PartnershipOffer[]; origin?: string; uniforms?: { key: string; label: string; design: string }[]; uniformImages?: UniformImage[] }) {
   const [offers, setOffers] = useState(initialOffers);
   const [optPrice, setOptPrice] = useState<Record<string, string>>({});
   const offeredOn = (slotKey: string) =>
@@ -104,6 +106,8 @@ export function AdminSponsors2027({ initialSlots, role, initialOffers = [], orig
             <div className="admin-stat-card"><p className="admin-stat-value">{formatMoney(availableCents)}</p><p className="admin-stat-label">Encore disponible ({count("available")})</p></div>
             <div className="admin-stat-card"><p className="admin-stat-value">{formatMoney(sponsorshipGoalCents(slots))}</p><p className="admin-stat-label">Objectif 2027 ({slots.length - count("retired")} places)</p></div>
           </div>
+
+          <SponsorUniforms images={uniformImages} uniforms={uniforms} />
 
           <div style={card}>
             <p style={{ fontWeight: 700, color: "var(--adm-text)", margin: "0 0 0.6rem" }}>Par forfait</p>
