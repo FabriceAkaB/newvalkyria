@@ -10,7 +10,7 @@ import { SeasonCatchUp } from "@/components/season-catch-up";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
 import { chargeForSeason, DELIVERY_MODES, goalHead, productRow, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
 import { LaunchOverview } from "@/components/launch-overview";
-import { launchOverview, simulateBoxes } from "@/lib/launch-overview";
+import { chooseBox, currentBox, launchOverview, simulateBoxes } from "@/lib/launch-overview";
 import { BoxSimulationTable, KitCost, SupplierChoices } from "@/components/season-launch-suppliers";
 import { chooseSupplier, landed, optionById } from "@/lib/supplier-options";
 import type { BoxConceptView } from "@/lib/sponsor-uniforms";
@@ -420,7 +420,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
     ),
     livraison: (
       <>
-        <BoxSimulationTable rows={simulateBoxes(view.totals, d, view.weeks, view.catchUp)} girls={m.head.players} />
+        <BoxSimulationTable rows={simulateBoxes(view.totals, d, view.weeks, view.catchUp)} girls={m.head.players} current={currentBox(d)} choose={(id) => up(chooseBox(d, id, goal.players))} />
         {boxConcepts.map((c) => (
           <figure key={c.title} style={{ margin: 0 }}>
             <figcaption style={{ marginBottom: 8 }}>
@@ -790,7 +790,7 @@ const CSS = `
 .admin-shell .sl-prod[open] > .sl-grid, .admin-shell .sl-prod[open] > .sl-foot { padding: 4px 12px 12px; }
 .admin-shell .sl-sup { display: grid; gap: 8px; padding: 0 12px 12px; margin: 0; list-style: none; }
 .admin-shell .sl-sup > li { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--adm-line); border-radius: 10px; }
-.admin-shell .sl-sup > li[data-on] { border-color: var(--adm-accent); }
+.admin-shell .sl-sup > li[data-on] { border-color: var(--adm-accent); box-shadow: 0 0 0 1px var(--adm-accent); }
 .admin-shell .sl-sup > li > div:first-child { flex: 1 1 260px; min-width: 0; display: grid; gap: 2px; font-size: 0.85rem; }
 .admin-shell .sl-sup small { color: var(--adm-text-3); }
 .admin-shell .sl-kit { width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; }

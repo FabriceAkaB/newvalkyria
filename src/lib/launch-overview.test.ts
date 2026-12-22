@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { computeLaunch, normalizeInputs } from "@/lib/launch-calculator";
-import { bestMoves, launchOverview, simulateBoxes } from "@/lib/launch-overview";
+import { bestMoves, chooseBox, currentBox, launchOverview, simulateBoxes } from "@/lib/launch-overview";
 import { DEFAULT_SEASON_SETTINGS, seasonTotals } from "@/lib/season-budget";
 import { defaultLaunch, launchMoney } from "@/lib/season-launch";
 
@@ -46,6 +46,18 @@ describe("coûts et entrées par catégorie", () => {
     expect(s.map((x) => x.leftCents)).toEqual(s.map((x) => x.leftCents).sort((a, b) => b - a));
     const [a, b] = s;
     expect(a.leftCents - b.leftCents).toBe(b.totalCents - a.totalCents);
+  });
+  it("passe d'une boîte à l'autre et revient sans rien laisser derrière", () => {
+    const go = (from: typeof d, id: string) => ({ ...from, ...chooseBox(from, id, 200) });
+    const box = (x: typeof d) => x.products.find((p) => p.id === "boite")!;
+    const luxe = go(d, "fussen");
+    const rect = go(luxe, "fengsheng");
+    expect([currentBox(rect), box(rect).qty]).toEqual(["fengsheng", 300]);
+    expect(go(rect, "fussen")).toEqual(luxe);
+    const crest = go(rect, "ecusson");
+    expect([currentBox(crest), box(crest).qty, box(crest).supplier]).toEqual(["ecusson", null, ""]);
+    expect(rect.products.filter((p) => p.id !== "boite")).toEqual(d.products.filter((p) => p.id !== "boite"));
+    expect(go(rect, "inconnue")).toEqual(rect);
   });
   it("les meilleures idées viennent de catégories différentes", () => {
     const b = bestMoves(list);

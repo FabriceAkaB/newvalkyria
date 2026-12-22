@@ -41,7 +41,7 @@ export async function getUniformImages(): Promise<UniformImage[]> {
   });
 }
 
-/** Les concepts de boîte (JP, 22 déc. 2026) : aucun n'est encore choisi. Images privées, on y voit de vraies joueuses. */
+/** Les concepts de boîte (JP, 22 déc. 2026) : le 2 est retenu pour l'été 2027. Images privées, on y voit de vraies joueuses. */
 const BOX_CONCEPTS = [
   {
     title: "Concept de boîte 1 : l'écusson",

@@ -5,6 +5,7 @@
 import { STRIPE_PERCENT, dollars } from "@/lib/launch-calculator";
 import { chargeForSeason, launchMoney, type LaunchData, type LaunchMoney, type SectionKey } from "@/lib/season-launch";
 import type { BudgetPost, SeasonTotals } from "@/lib/season-budget";
+import { jerseyOrderQuantity } from "@/lib/season-jersey";
 import { BOX_POST, chooseSupplier, landed, optionsFor, priceAt, type SupplierOption } from "@/lib/supplier-options";
 
 export interface OverviewRow {
@@ -228,27 +229,40 @@ export interface BoxSimulation {
   leftCents: number;
   estimate: boolean;
 }
-/** La même saison avec chaque boîte dont on a un prix, envoyée par Postes Canada (JP, 22 déc. 2026). */
-export function simulateBoxes(t: SeasonTotals, d: LaunchData, weeks: Record<string, number>, facts: Parameters<typeof launchMoney>[3]): BoxSimulation[] {
-  const base = launchMoney(t, d, weeks, facts);
-  const row = base.products.find((r) => r.product.id === "boite");
-  if (!row) return [];
-  // La quantité calculée d'après les joueuses, sans le minimum d'un fournisseur déjà choisi.
-  const free = { ...d, products: d.products.map((p) => (p.id === "boite" ? { ...p, qty: null, buy: null } : p)) };
-  const need = launchMoney(t, free, weeks, facts).products.find((r) => r.product.id === "boite")!.order;
-  const run = (id: string, label: string, products: LaunchData["products"], postCents: number, estimate: boolean): BoxSimulation => {
-    const m = launchMoney(t, { ...d, products, delivery: { mode: "postes", perBoxCents: postCents, estimate: true } }, weeks, facts);
-    const b = m.products.find((r) => r.product.id === "boite")!;
-    return { id, label, boxCents: b.product.unitCents ?? 0, postCents, girlCents: m.kitCents, ordered: b.order, totalCents: (b.costCents ?? 0) + postCents * m.head.players, leftCents: m.leftCents, estimate };
-  };
-  const emblem = free.products.map((p) => (p.id === "boite" ? { ...p, unitCents: EMBLEM_BOX_CENTS } : p));
-  return [
-    ...optionsFor("boite").filter((x) => x.tiers.length && x.postCents).map((x) => run(x.id, `${x.what.split(" :")[0]} (${x.supplier})`, chooseSupplier(free.products, "boite", x, need), x.postCents!, false)),
-    run("ecusson", "Concept 1, l'écusson", emblem, BOX_POST.ecusson, true)
-  ].sort((a, b) => b.leftCents - a.leftCents);
-}
 /** Estimation du 22 déc. 2026, en attendant les soumissions. */
 export const EMBLEM_BOX_CENTS = 4500;
+
+/** La boîte de la saison : un fournisseur, l'écusson (estimation), ou rien de reconnu. */
+export const currentBox = (d: Pick<LaunchData, "products">): string | null => {
+  const p = d.products.find((x) => x.id === "boite");
+  return p?.buy?.optionId ?? (p?.unitCents === EMBLEM_BOX_CENTS ? "ecusson" : null);
+};
+
+/** Passer à une autre boîte : son prix, sa quantité et son envoi suivent ; tout le reste de la trousse ne bouge pas.
+ *  `players` = les joueuses à équiper. */
+export function chooseBox(d: LaunchData, id: string, players: number): Pick<LaunchData, "products" | "delivery"> {
+  // On repart sans le minimum du fournisseur d'avant.
+  const free = d.products.map((p) => (p.id === "boite" ? { ...p, qty: null, buy: null } : p));
+  const x = optionsFor("boite").find((o) => o.id === id);
+  if (!x && id !== "ecusson") return { products: d.products, delivery: d.delivery };
+  const products = x
+    ? chooseSupplier(free, "boite", x, jerseyOrderQuantity(players))
+    : free.map((p) => (p.id === "boite" ? { ...p, unitCents: EMBLEM_BOX_CENTS, estimate: true, supplier: "", url: "", quality: "Concept 1 : coffret en forme de l'écusson, deux étages", note: "Estimation, pas une soumission. Moule du relief en plus, prix inconnu." } : p));
+  return { products, delivery: d.delivery.mode === "pratique" ? d.delivery : { mode: "postes", perBoxCents: x ? (x.postCents ?? null) : BOX_POST.ecusson, estimate: true } };
+}
+
+/** La même saison avec chaque boîte dont on a un prix, envoyée comme choisi (JP, 22 déc. 2026). */
+export function simulateBoxes(t: SeasonTotals, d: LaunchData, weeks: Record<string, number>, facts: Parameters<typeof launchMoney>[3]): BoxSimulation[] {
+  if (!d.products.some((p) => p.id === "boite")) return [];
+  const players = launchMoney(t, d, weeks, facts).head.players;
+  const run = (id: string, label: string): BoxSimulation => {
+    const m = launchMoney(t, { ...d, ...chooseBox(d, id, players) }, weeks, facts);
+    const b = m.products.find((r) => r.product.id === "boite")!;
+    const postCents = d.delivery.mode === "pratique" ? 0 : (chooseBox(d, id, players).delivery.perBoxCents ?? 0);
+    return { id, label, boxCents: b.product.unitCents ?? 0, postCents, girlCents: m.kitCents, ordered: b.order, totalCents: (b.costCents ?? 0) + postCents * m.head.players, leftCents: m.leftCents, estimate: id === "ecusson" };
+  };
+  return [...optionsFor("boite").filter((x) => x.tiers.length && x.postCents).map((x) => run(x.id, `${x.what} (${x.supplier})`)), run("ecusson", "Concept 1 : l'écusson")].sort((a, b) => b.leftCents - a.leftCents);
+}
 
 /** Les idées les plus payantes, une par catégorie. */
 export const bestMoves = (list: OverviewCategory[], n = 3): (Alternative & { category: string })[] =>

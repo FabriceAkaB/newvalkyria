@@ -55,41 +55,38 @@ export function SupplierChoices({ product, order, choose }: { product: LaunchPro
   );
 }
 
-export function BoxSimulationTable({ rows, girls }: { rows: BoxSimulation[]; girls: number }) {
+export function BoxSimulationTable({ rows, girls, current, choose }: { rows: BoxSimulation[]; girls: number; current: string | null; choose: (id: string) => void }) {
   if (!rows.length) return null;
   return (
     <>
-      <h3 className="sl-h3">La même saison avec chaque boîte, {girls} joueuses</h3>
-      <table className="sl-kit">
-        <thead>
-          <tr>
-            <th>Boîte</th>
-            <th data-wide>La boîte</th>
-            <th data-wide>L&apos;envoi</th>
-            <th>Trousse par fille</th>
-            <th data-wide>Boîtes et envois</th>
-            <th>Il reste</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id}>
-              <td>
-                {r.label}
-                <small style={{ display: "block", color: "var(--adm-text-3)" }}>
-                  {r.ordered} à commander{r.estimate ? ", estimation" : ""}
+      <h3 className="sl-h3">La boîte de cette saison, pour {girls} joueuses</h3>
+      <ul className="sl-sup" style={{ padding: 0 }}>
+        {rows.map((r) => {
+          const on = r.id === current;
+          return (
+            <li key={r.id} data-on={on || undefined}>
+              <div>
+                <strong>{r.label}</strong>
+                <span>
+                  {cash(r.girlCents)} par fille, dont {cash(r.boxCents)} la boîte{r.postCents ? ` et ${cash(r.postCents)} l'envoi` : ""}
+                </span>
+                <small>
+                  {r.ordered} à commander, {dollars(r.totalCents)} en tout{r.estimate ? ". Estimation, pas un prix de fournisseur" : ""}
                 </small>
-              </td>
-              <td data-wide>{cash(r.boxCents)}</td>
-              <td data-wide>{cash(r.postCents)}</td>
-              <td>{cash(r.girlCents)}</td>
-              <td data-wide>{dollars(r.totalCents)}</td>
-              <td>{dollars(r.leftCents)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="sl-note">Transport, douane, taxes et Postes Canada compris. Prix publics pour une boîte à notre taille à confirmer. Pour en choisir une : Trousse et articles, puis Boîte.</p>
+              </div>
+              <div className="sl-amt">
+                <span>
+                  Il reste <b>{dollars(r.leftCents)}</b>
+                </span>
+                <button type="button" className="admin-btn-ghost" style={{ minHeight: 44 }} aria-pressed={on} disabled={on} onClick={() => choose(r.id)}>
+                  {on ? "Choisie" : "Choisir"}
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="sl-note">Transport, douane, taxes et Postes Canada compris. Prix publics pour une boîte à notre taille à confirmer. En choisir une change tout le budget ; tu peux revenir en arrière quand tu veux.</p>
     </>
   );
 }
