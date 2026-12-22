@@ -9,6 +9,8 @@ import { JerseyPreview } from "@/components/jersey-preview";
 import { SeasonCatchUp } from "@/components/season-catch-up";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
 import { chargeForSeason, DELIVERY_MODES, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
+import { KitCost, SupplierChoices } from "@/components/season-launch-suppliers";
+import { chooseSupplier, landed, optionById } from "@/lib/supplier-options";
 import type { BoxConceptView } from "@/lib/sponsor-uniforms";
 import type { LaunchView } from "@/lib/season-launch-repo";
 
@@ -115,7 +117,7 @@ function Lines<T extends MoneyLine>({ lines, onChange, blank, extra, add }: { li
   );
 }
 
-function Product({ p, order, cost, people, set, remove }: { p: LaunchProduct; order: number; cost: number | null; people: number; set: (x: Partial<LaunchProduct>) => void; remove: () => void }) {
+function Product({ p, order, cost, people, set, remove, choose }: { choose: (optionId: string) => void; p: LaunchProduct; order: number; cost: number | null; people: number; set: (x: Partial<LaunchProduct>) => void; remove: () => void }) {
   return (
     <details className="sl-prod">
       <summary>
@@ -136,7 +138,14 @@ function Product({ p, order, cost, people, set, remove }: { p: LaunchProduct; or
       <div className="sl-grid">
         <Text label="Article" value={p.name} onChange={(name) => set({ name })} />
         <Pick label="Pour qui" value={p.for} options={PRODUCT_FOR} onChange={(v) => set({ for: v })} />
-        <Money label="Coût d'un, transport compris" value={p.unitCents} estimate={p.estimate} onChange={(unitCents) => set({ unitCents, estimate: false })} />
+        {p.buy ? (
+          <>
+            <Money key={`a${p.buy.optionId}`} label="Prix d'achat d'un" value={p.buy.priceCents} estimate={p.estimate} onChange={(c) => p.buy && set({ buy: { ...p.buy, priceCents: c ?? 0 }, unitCents: landed({ ...p.buy, priceCents: c ?? 0 }).totalCents, estimate: false })} />
+            <Money key={`t${p.buy.optionId}`} label="Transport d'un" value={p.buy.shipCents} onChange={(c) => p.buy && set({ buy: { ...p.buy, shipCents: c ?? 0 }, unitCents: landed({ ...p.buy, shipCents: c ?? 0 }).totalCents })} />
+          </>
+        ) : (
+          <Money key={`u${p.supplier}`} label="Coût d'un, tout compris" value={p.unitCents} estimate={p.estimate} onChange={(unitCents) => set({ unitCents, estimate: false })} />
+        )}
         <Num label="Quantité" value={p.qty} placeholder={`${order} (calculé)`} onChange={(n) => set({ qty: n === null ? null : Math.round(n) })} />
         {p.for === "vente" ? (
           <>
@@ -150,6 +159,7 @@ function Product({ p, order, cost, people, set, remove }: { p: LaunchProduct; or
         <Pick label="Échantillon" value={p.sample} options={SAMPLE_STATES} onChange={(sample) => set({ sample })} />
         <Text label="Note" max={400} value={p.note} onChange={(note) => set({ note })} />
       </div>
+      <SupplierChoices product={p} order={order} choose={choose} />
       <div className="sl-foot">
         {/^https?:\/\//i.test(p.url) ? (
           <a className="admin-btn-ghost sl-add" href={p.url} target="_blank" rel="noreferrer">
@@ -340,8 +350,9 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
     ),
     trousse: (
       <>
+        <KitCost products={d.products} deliveryCents={d.delivery.mode === "pratique" ? 0 : d.delivery.perBoxCents} girls={m.head.players} />
         {m.products.map((r) => (
-          <Product key={r.product.id} p={r.product} order={r.order} cost={r.costCents} people={r.people} set={(x) => up({ products: d.products.map((y) => (y.id === r.product.id ? { ...y, ...x } : y)) })} remove={() => up({ products: d.products.filter((y) => y.id !== r.product.id) })} />
+          <Product key={r.product.id} p={r.product} order={r.order} cost={r.costCents} people={r.people} set={(x) => up({ products: d.products.map((y) => (y.id === r.product.id ? { ...y, ...x } : y)) })} remove={() => up({ products: d.products.filter((y) => y.id !== r.product.id) })} choose={(id) => { const x = optionById(id); if (x) up({ products: chooseSupplier(d.products, r.product.id, x, r.order) }); }} />
         ))}
         <button type="button" className="admin-btn-ghost sl-add" onClick={() => up({ products: [...d.products, { id: uid(), name: "", for: "joueuse", unitCents: null, estimate: false, qty: null, sellCents: null, take: 0, quality: "", supplier: "", url: "", sample: "aucun", note: "" }] })}>
           <Plus size={16} aria-hidden /> Ajouter un article
@@ -805,6 +816,17 @@ const CSS = `
 .admin-shell .sl-prod summary::-webkit-details-marker { display: none; }
 .admin-shell .sl-prod summary > span:first-child { flex: 1; display: grid; }
 .admin-shell .sl-prod[open] > .sl-grid, .admin-shell .sl-prod[open] > .sl-foot { padding: 4px 12px 12px; }
+.admin-shell .sl-sup { display: grid; gap: 8px; padding: 0 12px 12px; margin: 0; list-style: none; }
+.admin-shell .sl-sup > li { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--adm-line); border-radius: 10px; }
+.admin-shell .sl-sup > li[data-on] { border-color: var(--adm-accent); }
+.admin-shell .sl-sup > li > div:first-child { flex: 1 1 260px; min-width: 0; display: grid; gap: 2px; font-size: 0.85rem; }
+.admin-shell .sl-sup small { color: var(--adm-text-3); }
+.admin-shell .sl-kit { width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.admin-shell .sl-kit th, .admin-shell .sl-kit td { padding: 8px 6px; border-bottom: 1px solid var(--adm-line); text-align: right; white-space: nowrap; }
+.admin-shell .sl-kit th:first-child, .admin-shell .sl-kit td:first-child { text-align: left; white-space: normal; }
+.admin-shell .sl-kit th { font-weight: 500; color: var(--adm-text-3); font-size: 0.78rem; }
+.admin-shell .sl-kit tfoot td { font-weight: 600; color: var(--adm-text); border-bottom: 0; }
+@media (max-width: 640px) { .admin-shell .sl-kit [data-wide] { display: none; } .admin-shell .sl-prod summary { flex-wrap: wrap; } .admin-shell .sl-prod summary > span:first-child { flex: 1 1 100%; } .admin-shell .sl-prod summary > .sl-amt { flex: 1; justify-content: flex-start; } }
 .admin-shell .sl-amt { display: flex; gap: 10px; align-items: baseline; justify-content: flex-end; flex-wrap: wrap; font-size: 0.88rem; font-variant-numeric: tabular-nums; text-align: right; }
 .admin-shell .sl-amt em { font-style: normal; color: var(--adm-warn); }
 .admin-shell .sl-legend { display: flex; gap: 8px 6px; flex-wrap: wrap; align-items: center; margin: 0; font-size: 0.82rem; color: var(--adm-text-2); }

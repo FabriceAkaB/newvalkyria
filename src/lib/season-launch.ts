@@ -10,6 +10,7 @@ import { STRIPE_PERCENT, type LaunchInputs } from "@/lib/launch-calculator";
 import { catchUpMoney, type CatchUpChoice, type CatchUpFacts, type CatchUpMoney } from "@/lib/season-catch-up";
 import { jerseyOrderQuantity } from "@/lib/season-jersey";
 import type { SeasonTotals } from "@/lib/season-budget";
+import { landed, type BuyLine } from "@/lib/supplier-options";
 
 export const DEFAULT_LAUNCH_SEASON = "Été 2027";
 
@@ -63,6 +64,8 @@ export interface LaunchProduct {
   url: string;
   sample: SampleState;
   note: string;
+  /** Détail de l'achat (supplier-options.ts) ; présent, il donne `unitCents` : achat, transport, douane et taxes. */
+  buy?: BuyLine | null;
 }
 
 export interface MoneyLine {
@@ -279,11 +282,14 @@ export function normalizeLaunch(raw: unknown, season: string): LaunchData {
     coaches: Math.round(num(r.coaches, 0, 100, d.coaches)),
     newShare: num(r.newShare, 0, 1, d.newShare),
     demand: Object.fromEntries(Object.entries((r.demand ?? {}) as Record<string, unknown>).filter(([, v]) => typeof v === "string").slice(0, 60).map(([k, v]) => [k.slice(0, 60), String(v).slice(0, 160)])),
-    products: arr(r.products, 60).map((x, i) => ({
+    products: arr(r.products, 60).map((x, i) => {
+      const b = x.buy && typeof x.buy === "object" && centsOrNull(x.buy.priceCents) !== null ? { optionId: str(x.buy.optionId, 40), priceCents: centsOrNull(x.buy.priceCents)!, shipCents: centsOrNull(x.buy.shipCents) ?? 0, duty: num(x.buy.duty, 0, 1, 0) } : null;
+      return {
       id: idOf(x.id, i),
       name: str(x.name, 120),
       for: PRODUCT_FOR.some((f) => f.key === x.for) ? x.for : "joueuse",
-      unitCents: centsOrNull(x.unitCents),
+      unitCents: b ? landed(b).totalCents : centsOrNull(x.unitCents),
+      buy: b,
       estimate: x.estimate === true,
       qty: typeof x.qty === "number" && x.qty >= 0 ? Math.min(100_000, Math.round(x.qty)) : null,
       sellCents: centsOrNull(x.sellCents),
@@ -293,7 +299,8 @@ export function normalizeLaunch(raw: unknown, season: string): LaunchData {
       url: link(x.url),
       sample: SAMPLE_STATES.some((s) => s.key === x.sample) ? x.sample : "aucun",
       note: str(x.note, 400)
-    })),
+      };
+    }),
     sizes: arr(r.sizes, 20).map((x) => ({ size: str(x.size, 30), qty: Math.round(num(x.qty, 0, 10_000, 0)) })),
     jersey: {
       body: color(j.body, d.jersey.body),
