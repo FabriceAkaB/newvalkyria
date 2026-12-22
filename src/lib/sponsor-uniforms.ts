@@ -61,3 +61,9 @@ export async function getBoxConcepts(): Promise<BoxConceptView[]> {
   const url = new Map((data ?? []).map((d) => [d.path, d.signedUrl]));
   return BOX_CONCEPTS.map((c) => ({ title: c.title, text: c.text, images: c.paths.map((p) => url.get(p)).filter((u): u is string => Boolean(u)) }));
 }
+
+/** Le visuel de la box de Noël (JP, 22 déc. 2026), montré avec l'offre « rabais ou box ». */
+export async function getChristmasBoxUrl(): Promise<string | null> {
+  const { data, error } = await getSupabaseAdminClient().storage.from(UNIFORMS_BUCKET).createSignedUrl("2027/box-noel.webp", LINK_SECONDS);
+  return error ? null : (data?.signedUrl ?? null);
+}

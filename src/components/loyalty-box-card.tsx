@@ -10,7 +10,7 @@ type MoneyField = (p: { value: number | null; onChange: (c: number | null) => vo
 
 const cash = (c: number) => (c / 100).toLocaleString("fr-CA", { style: "currency", currency: "CAD" });
 
-export function LoyaltyBoxCard({ value: b, onChange, Num, Money }: { value: LoyaltyBox; onChange: (p: Partial<LoyaltyBox>) => void; Num: NumField; Money: MoneyField }) {
+export function LoyaltyBoxCard({ value: b, onChange, Num, Money, imageUrl = null }: { imageUrl?: string | null; value: LoyaltyBox; onChange: (p: Partial<LoyaltyBox>) => void; Num: NumField; Money: MoneyField }) {
   const kept = keptPerFriend(b);
   const pay = installment(b);
   const cases = [
@@ -24,6 +24,12 @@ export function LoyaltyBoxCard({ value: b, onChange, Num, Money }: { value: Loya
       <p className="mda-muted" style={{ margin: 0 }}>
         La box ne s&apos;achète pas. Elle se gagne en amenant une amie, ou en prenant l&apos;été et l&apos;hiver ensemble. Elle est remise en décembre, aux filles encore inscrites, une par fille.
       </p>
+      {imageUrl ? (
+        <a href={imageUrl} target="_blank" rel="noreferrer" title="Ouvrir en grand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={imageUrl} alt="La box de Noël fermée, puis ouverte sur ses 12 boîtes numérotées et son mini-ballon signé" loading="lazy" style={{ display: "block", width: "100%", height: "auto", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 10, border: "1px solid var(--adm-line)" }} />
+        </a>
+      ) : null}
       <label className="sl-check">
         <input type="checkbox" checked={b.on} onChange={(e) => onChange({ on: e.target.checked })} /> Compter cette offre dans le résultat de la saison
       </label>

@@ -12,6 +12,8 @@ import { activeDiscounts, chargeForSeason, DELIVERY_MODES, goalHead, productRow,
 import { LaunchOverview } from "@/components/launch-overview";
 import { chooseBox, currentBox, launchOverview, simulateBoxes } from "@/lib/launch-overview";
 import { LoyaltyBoxCard } from "@/components/loyalty-box-card";
+import { SeasonBets } from "@/components/season-bets";
+import type { QuizFacts } from "@/lib/season-bets";
 import { BoxSimulationTable, KitCost, SupplierChoices } from "@/components/season-launch-suppliers";
 import { chooseSupplier, landed, optionById } from "@/lib/supplier-options";
 import type { BoxConceptView } from "@/lib/sponsor-uniforms";
@@ -177,7 +179,7 @@ function Product({ p, order, cost, people, set, remove, choose }: { choose: (opt
   );
 }
 
-export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: LaunchView; blocker: string | null; boxConcepts?: BoxConceptView[] }) {
+export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl = null, quizFacts = null }: { christmasBoxUrl?: string | null; quizFacts?: QuizFacts | null; view: LaunchView; blocker: string | null; boxConcepts?: BoxConceptView[] }) {
   const router = useRouter();
   const [d, setD] = useState<LaunchData>(view.data);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -530,7 +532,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
           <Money label="Budget de pub" value={d.ads.adsCents} onChange={(adsCents) => up({ ads: { ...d.ads, adsCents } })} />
           <Money label="Reciblage (gens déjà venus)" value={d.ads.retargetCents} onChange={(retargetCents) => up({ ads: { ...d.ads, retargetCents } })} />
         </div>
-        <LoyaltyBoxCard value={d.loyalty} onChange={(p) => up({ loyalty: { ...d.loyalty, ...p } })} Num={Num} Money={Money} />
+        <LoyaltyBoxCard imageUrl={christmasBoxUrl} value={d.loyalty} onChange={(p) => up({ loyalty: { ...d.loyalty, ...p } })} Num={Num} Money={Money} />
         <h3 className="sl-h3">Autres rabais</h3>
         <div className="sl-lines">
           {activeDiscounts(d).map((x) => {
@@ -655,6 +657,8 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
           setTimeout(() => document.getElementById(key)?.scrollIntoView({ behavior: "smooth" }), 60);
         }}
       />
+
+      <SeasonBets quiz={quizFacts} box={d.loyalty} kitCents={m.kitCents} onActual={(actual) => up({ loyalty: { ...d.loyalty, actual } })} Num={Num} Money={Money} />
 
       {SECTIONS.map((s, i) => {
         const gates = view.gates.filter((g) => g.section === s.key && !(s.key === "argent" && g.label.startsWith("Chaque section")));

@@ -1,4 +1,6 @@
+import { markConversions, playerKey, type AcqRecord } from "@/lib/acquisition-core";
 import { logOutreach } from "@/lib/outreach";
+import type { FunnelCount, QuizFacts } from "@/lib/season-bets";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { groupName, isoDay, parseSavedQuiz, postalCode, quizActivities, slotLabel, type QuizActivity, type SavedQuiz } from "@/lib/trial-quiz";
 
@@ -88,3 +90,35 @@ export async function getQuizzes(ids: string[]): Promise<Map<string, SavedQuiz>>
   return new Map(((data ?? []) as any[]).flatMap((r) => { const q = parseSavedQuiz(r.trial_quiz); return q ? [[r.id as string, q] as const] : []; }));
 }
 export const dayOptions = (acts: QuizActivity[]) => [...new Set(acts.map((a) => isoDay(a.date)))].sort();
+
+/** Le quiz contre l'ancien formulaire d'essai, cette saison : demandes, essais passés, inscriptions payées. */
+export async function getQuizFacts(): Promise<QuizFacts> {
+  const { data: season, error: e0 } = await db().from("seasons").select("id").eq("is_active", true).limit(1).maybeSingle();
+  if (e0 || !season) throw new Error(e0?.message ?? "Aucune saison en cours.");
+  const [regs, others, converted] = await Promise.all([
+    db().from("registrations").select("id, season_id, status, is_trial, parent_name, parent_email, player_first_name, player_last_name, created_at, trial_date, trial_quiz").neq("season_id", "demo").order("created_at").limit(5000),
+    db().from("session_program_registrations").select("id, status, parent_name, parent_email, player_first_name, player_last_name, created_at").eq("status", "paid").limit(5000),
+    db().from("audit_log").select("entity_id").eq("action", "trial_converted").limit(5000)
+  ]);
+  for (const r of [regs, others, converted]) if (r.error) throw new Error(r.error.message);
+  const rec = (table: AcqRecord["table"], r: any): AcqRecord => ({ table, id: r.id, program: "", playerFirst: r.player_first_name ?? "", playerLast: r.player_last_name ?? "", parentName: r.parent_name ?? "", parentEmail: r.parent_email ?? "", parentPhone: null, createdAt: String(r.created_at), source: null, detail: null, hasBusiness: null, businessName: null });
+  const rows = (regs.data ?? []) as any[];
+  const fromTrial = new Set(((converted.data ?? []) as any[]).map((x) => String(x.entity_id)));
+  const paid = [...rows.filter((r) => r.status === "paid" && !r.is_trial).map((r) => rec("registrations", r)), ...((others.data ?? []) as any[]).map((r) => rec("session_program_registrations", r))];
+  const today = torontoDay();
+  const mature = new Date(Date.parse(`${today}T12:00:00Z`) - 30 * 86_400_000).toISOString().slice(0, 10);
+  // Une fille une seule fois (sa première demande) ; un essai annulé reste une demande qui n'a pas marché.
+  const seen = new Set<string>();
+  const trials = rows.filter((r) => {
+    const key = playerKey(r.player_first_name, r.player_last_name);
+    if (r.season_id !== season.id || !(r.is_trial || fromTrial.has(String(r.id))) || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const count = (list: any[]): FunnelCount => {
+    const marked = markConversions(list.map((r) => ({ ...rec("registrations", r), trialDate: r.trial_date ? String(r.trial_date).slice(0, 10) : null })), paid);
+    const old = marked.filter((t) => t.createdAt.slice(0, 10) <= mature);
+    return { requests: marked.length, trials: marked.filter((t) => t.trialDate && t.trialDate < today).length, signed: marked.filter((t) => t.converted).length, matureRequests: old.length, matureSigned: old.filter((t) => t.converted).length };
+  };
+  return { quiz: count(trials.filter((r) => r.trial_quiz)), form: count(trials.filter((r) => !r.trial_quiz)) };
+}
