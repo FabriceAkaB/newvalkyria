@@ -44,12 +44,12 @@ export async function getUniformImages(): Promise<UniformImage[]> {
 /** Les concepts de boîte (JP, 22 déc. 2026) : le 2 est retenu pour l'été 2027. Images privées, on y voit de vraies joueuses. */
 const BOX_CONCEPTS = [
   {
-    title: "Concept de boîte 1 : l'écusson",
+    title: "Concept de boîte 1 : l'écusson, gardé pour la box de Noël",
     text: "50 × 60,6 cm, 16,5 cm de profond. Couvercle à la forme de l'écusson à accrocher au mur, voile, plateau du haut qui se soulève, base aux séparateurs amovibles.",
     paths: ["2027/boite-ecusson.webp", "2027/boite-vue-eclatee.webp"]
   },
   {
-    title: "Concept de boîte 2 : le coffret rectangulaire",
+    title: "Concept de boîte 2 : le coffret rectangulaire, la boîte de cette saison",
     text: "41 × 31 cm, 15 cm de haut. Couvercle qui s'ouvre comme un livre, écusson en relief noir sur noir, voile, étage du haut fixe, tiroir en bas qui sort au complet.",
     paths: ["2027/boite-concept-2.webp"]
   }
