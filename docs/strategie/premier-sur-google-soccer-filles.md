@@ -140,7 +140,7 @@ publication (point 5, pas avant le 14 déc.).
 
 ## H. Tous les canaux où une famille (ou une IA) peut nous trouver (9 déc. 2026)
 
-Règle : partout le même nom (« New Valkyria »), le même site, le même téléphone, les mêmes heures (5 h à minuit), la même description courte (#43), **jamais l'adresse 302 rue Joyal** : zone desservie seulement. Lien du site avec `?source=` quand le canal le permet.
+Règle : partout le même nom (« New Valkyria »), le même site, le même téléphone, les mêmes heures (5 h à minuit), la même description courte (#43), **jamais l'adresse adresse personnelle de JP. Lien du site avec `?source=` quand le canal le permet.
 
 | Canal | Pourquoi | État | Qui |
 |---|---|---|---|
