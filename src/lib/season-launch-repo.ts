@@ -5,6 +5,8 @@ import { getSeasonSettings, listScenarios, torontoToday, type LaunchScenario } f
 import { getDemandOverview } from "@/lib/return-intents-repo";
 import { DEFAULT_SEASON_SETTINGS, SEASON_FILLS, seasonLabels, seasonOf, seasonTotals, type SeasonFill, type SeasonTotals } from "@/lib/season-budget";
 import { DEFAULT_LAUNCH_SEASON, guessDemand, keepValidations, launchGates, launchLevers, launchMoney, normalizeLaunch, projectGaps, seasonSlug, sessionDates, switchBlocker, SECTIONS, type Gate, type GateProject, type LaunchData, type LaunchMoney, type Lever, type SectionKey } from "@/lib/season-launch";
+import type { CatchUpFacts } from "@/lib/season-catch-up";
+import { getCatchUpFacts } from "@/lib/season-catch-up-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Lancement de la prochaine saison, côté base (règles pures : season-launch.ts). Les programmes viennent des fiches de
@@ -42,6 +44,8 @@ export interface LaunchView {
   totals: SeasonTotals;
   weeks: Record<string, number>;
   money: LaunchMoney;
+  /** Ce que la dernière saison laisse à payer ; null = lecture impossible (montant manquant, jamais zéro). */
+  catchUp: CatchUpFacts | null;
   byFill: { key: SeasonFill; label: string; leftCents: number; revenueCents: number }[];
   projects: LaunchProjectView[];
   demandOptions: { value: string; label: string }[];
@@ -81,13 +85,17 @@ export async function getLaunchView(wanted?: string | null): Promise<LaunchView>
   const row = await readRow(season);
   const data = normalizeLaunch(row?.data, season);
   const settings = settingsMap[season] ?? DEFAULT_SEASON_SETTINGS;
+  const catchUp = await getCatchUpFacts(row?.season_id ?? seasonSlug(season), data.startsOn, today).catch((e) => {
+    console.error("rattrapage de la dernière saison", e);
+    return null;
+  });
   const list = scenarios.filter((s) => seasonOf(s.inputs) === season);
   const weeks = weeksOf(list);
   const totalsAt = (fill: SeasonFill) => seasonTotals(list, { ...settings, fill });
   const totals = totalsAt(settings.fill);
-  const money = launchMoney(totals, data, weeks);
+  const money = launchMoney(totals, data, weeks, catchUp);
   const byFill = SEASON_FILLS.map((f) => {
-    const m = launchMoney(totalsAt(f.key), data, weeks);
+    const m = launchMoney(totalsAt(f.key), data, weeks, catchUp);
     return { key: f.key, label: f.label, leftCents: m.leftCents, revenueCents: m.revenueCents };
   });
 
@@ -153,6 +161,7 @@ export async function getLaunchView(wanted?: string | null): Promise<LaunchView>
     totals,
     weeks,
     money,
+    catchUp,
     byFill,
     projects,
     demandOptions,

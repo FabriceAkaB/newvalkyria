@@ -17,7 +17,7 @@ const totals = {
   budget: Object.entries(budget).map(([key, cents]) => ({ key, label: key, category: "", cents }))
 } as unknown as SeasonTotals;
 
-const empty = (p: Partial<LaunchData> = {}): LaunchData => ({ ...defaultLaunch("Été 2027"), mediaDay: { ...defaultLaunch("Été 2027").mediaDay, mode: "non" }, products: [], equipment: [], charges: [], experience: [], discounts: [], coaches: 5, newShare: 0.3, workshop: { minutes: 0, people: 4, hourlyCents: 0 }, delivery: { mode: "pratique", perBoxCents: null, estimate: false }, ...p });
+const empty = (p: Partial<LaunchData> = {}): LaunchData => ({ ...defaultLaunch("Été 2027"), mediaDay: { ...defaultLaunch("Été 2027").mediaDay, mode: "non" }, products: [], equipment: [], charges: [], experience: [], discounts: [], coaches: 5, newShare: 0.3, catchUp: { count: false, skip: [] }, workshop: { minutes: 0, people: 4, hourlyCents: 0 }, delivery: { mode: "pratique", perBoxCents: null, estimate: false }, ...p });
 const product = (p: object) => ({ id: "x", name: "X", for: "joueuse", unitCents: 1000, estimate: false, qty: null, sellCents: null, take: 0, quality: "", supplier: "", url: "", sample: "aucun", note: "", ...p }) as LaunchData["products"][number];
 
 describe("lancement de saison : les montants", () => {
@@ -50,6 +50,23 @@ describe("lancement de saison : les montants", () => {
   it("le montage : minutes par boîte, personnes en même temps", () => {
     const m = launchMoney(totals, empty({ workshop: { minutes: 6, people: 4, hourlyCents: 2000 } }));
     expect([m.workshopHours, m.workshopDays, m.posts.find((x) => x.key === "livraison")!.cents]).toEqual([10, 1, 20_000]);
+  });
+});
+
+describe("lancement de saison : rattrapage", () => {
+  const facts = { seasonLabel: "Hiver", endsOn: "2027-04-18", today: "2026-12-21", bank: { cents: 0, on: "2026-12-21" }, lines: [{ key: "a", kind: "facture" as const, label: "Gymnase", cents: 30_000, due: null, estimate: false, detail: "" }] };
+  it("ce que la dernière saison laisse à payer sort du résultat, une seule fois", () => {
+    const off = launchMoney(totals, empty(), {}, facts);
+    const m = launchMoney(totals, empty({ catchUp: { count: true, skip: [] } }), {}, facts);
+    expect(m.leftCents).toBe(off.leftCents - 30_000);
+    expect(m.seasonLeftCents).toBe(off.leftCents);
+    expect(m.costCents).toBe(off.costCents);
+  });
+  it("compté par défaut dans la première saison lancée seulement ; écarter une ligne rouvre la section", () => {
+    expect(normalizeLaunch({ months: 4 }, "Été 2027").catchUp.count).toBe(true);
+    expect(normalizeLaunch({ months: 4 }, "Hiver 2027-2028").catchUp.count).toBe(false);
+    const before = empty({ validated: { rattrapage: "x", charges: "x", argent: "x" } });
+    expect(keepValidations(before, { ...before, catchUp: { count: true, skip: ["a"] } })).toEqual({ charges: "x" });
   });
 });
 

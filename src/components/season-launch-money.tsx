@@ -21,9 +21,15 @@ export function SeasonLaunchMoneyCard({ launch, season }: { launch: Pick<LaunchV
             <p style={{ margin: 0 }}>
               Reste dans la compagnie{m.missing.length ? " (provisoire)" : ""} : <strong style={{ color: m.leftCents >= 0 ? "var(--adm-good)" : "var(--adm-bad)" }}>{dollars(m.leftCents)}</strong>, trousses, charges, pub et ton salaire compris.
             </p>
+            {m.catchUp.totalCents ? (
+              <p style={{ margin: 0 }}>
+                Dont <strong style={{ color: "var(--adm-bad)" }}>−{dollars(m.catchUp.totalCents)}</strong> pour rattraper la dernière saison (sans ça : {dollars(m.seasonLeftCents)}).{" "}
+                <Link href={`/admin/lancement/saison?saison=${encodeURIComponent(season)}#rattrapage`}>Voir le détail</Link>
+              </p>
+            ) : null}
             <p className="mda-muted" style={{ margin: 0, fontSize: "0.8125rem" }}>
               {top.map((p) => `${p.label} ${dollars(p.cents)}`).join(" · ")}
-              {m.missing.length ? `. ${m.missing.length} prix à trouver.` : "."}
+              {m.missing.length ? `. ${m.missing.length} montants à trouver.` : "."}
             </p>
           </>
         ) : (

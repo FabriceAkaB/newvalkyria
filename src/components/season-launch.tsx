@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { JerseyPreview } from "@/components/jersey-preview";
+import { SeasonCatchUp } from "@/components/season-catch-up";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
 import { chargeForSeason, DELIVERY_MODES, launchMoney, MEDIA_DAY_MODES, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
 import type { LaunchView } from "@/lib/season-launch-repo";
@@ -180,6 +181,15 @@ export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: str
     if (!dirty.current) setD(view.data);
   }, [view]);
 
+  // Un lien « #rattrapage » ouvre sa section.
+  useEffect(() => {
+    const key = window.location.hash.slice(1);
+    if (!SECTIONS.some((s) => s.key === key)) return;
+    const t = setTimeout(() => setOpen(key as SectionKey), 0);
+    const s = setTimeout(() => document.getElementById(key)?.scrollIntoView(), 300);
+    return () => (clearTimeout(t), clearTimeout(s));
+  }, []);
+
   const post = async (body: Record<string, unknown>) => {
     const res = await fetch("/api/admin/lancement-saison", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ season: view.season, ...body }) });
     const json = await res.json().catch(() => ({}));
@@ -225,7 +235,7 @@ export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: str
   };
   const jersey = (p: Partial<JerseyDesign>) => up({ jersey: { ...d.jersey, ...p } });
 
-  const m = useMemo(() => launchMoney(view.totals, d, view.weeks), [view.totals, view.weeks, d]);
+  const m = useMemo(() => launchMoney(view.totals, d, view.weeks, view.catchUp), [view.totals, view.weeks, view.catchUp, d]);
   const done = view.gates.filter((g) => g.ok).length;
   const act = async (body: Record<string, unknown>) => {
     setBusy(true);
@@ -254,6 +264,7 @@ export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: str
     acquisition: dollars((m.posts.find((p) => p.key === "pub")?.cents ?? 0) + m.discountCents),
     materiel: dollars(m.posts.find((p) => p.key === "materiel")?.cents ?? 0),
     charges: dollars(m.posts.find((p) => p.key === "charges")?.cents ?? 0),
+    rattrapage: d.catchUp.count ? `−${dollars(m.catchUp.totalCents)}` : "pas compté",
     argent: dollars(m.leftCents)
   };
 
@@ -511,6 +522,7 @@ export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: str
         />
       </>
     ),
+    rattrapage: <SeasonCatchUp facts={view.catchUp} choice={d.catchUp} money={m.catchUp} season={view.season} onChange={(catchUp) => up({ catchUp })} />,
     argent: (
       <>
         <table className="mda-table">
@@ -545,6 +557,18 @@ export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: str
               <td>Ton salaire</td>
               <td className="r">−{dollars(m.jpSalaryCents)}</td>
             </tr>
+            {m.catchUp.totalCents ? (
+              <>
+                <tr>
+                  <td>Ce que {view.season} laisse à elle seule</td>
+                  <td className="r">{dollars(m.seasonLeftCents)}</td>
+                </tr>
+                <tr>
+                  <td>Rattrapage de la dernière saison</td>
+                  <td className="r">−{dollars(m.catchUp.totalCents)}</td>
+                </tr>
+              </>
+            ) : null}
             <tr data-now="true">
               <td>
                 <strong>Reste dans la compagnie, avant impôts</strong>
@@ -586,7 +610,10 @@ export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: str
       <div className="sl-kpis">
         <div className="mda-card">
           <p className="mda-num" style={{ color: m.leftCents >= 0 ? "var(--adm-good)" : "var(--adm-bad)" }}>{dollars(m.leftCents)}</p>
-          <p className="mda-label">Reste dans la compagnie{m.missing.length ? " (provisoire)" : ""}</p>
+          <p className="mda-label">
+            Reste dans la compagnie{m.missing.length ? " (provisoire)" : ""}
+            {m.catchUp.totalCents ? `, après ${dollars(m.catchUp.totalCents)} de rattrapage` : ""}
+          </p>
         </div>
         <div className="mda-card">
           <p className="mda-num">{dollars(m.revenueCents)}</p>
@@ -607,7 +634,7 @@ export function SeasonLaunch({ view, blocker }: { view: LaunchView; blocker: str
         <p className="sl-banner">
           <CircleAlert size={18} aria-hidden />
           <span>
-            Chiffres provisoires : {m.missing.length} prix à trouver{m.estimates ? ` et ${m.estimates} estimation${m.estimates > 1 ? "s" : ""} à confirmer` : ""}. Le vrai résultat sera probablement plus bas.
+            Chiffres provisoires : {m.missing.length} montants à trouver{m.estimates ? ` et ${m.estimates} estimation${m.estimates > 1 ? "s" : ""} à confirmer` : ""}. Le vrai résultat sera probablement plus bas.
             {view.totals.signups > view.surveyed.sure + view.surveyed.probable ? ` Le calcul mise sur ${view.totals.signups} inscriptions ; les sondages en montrent ${view.surveyed.sure} sûres et ${view.surveyed.probable} peut-être.` : ""}
           </span>
         </p>
@@ -738,6 +765,16 @@ const CSS = `
 .admin-shell .sl-x:hover { color: var(--adm-bad); background: var(--adm-surface-2); }
 .admin-shell .sl-note, .admin-shell .sl-part { grid-column: 1 / -1; margin: 0; font-size: 0.8rem; color: var(--adm-text-3); }
 .admin-shell .sl-add { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; justify-self: start; }
+.admin-shell .sl-check { display: flex; gap: 10px; align-items: flex-start; flex: 1; min-width: 0; color: var(--adm-text); }
+.admin-shell .sl-check > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.admin-shell .sl-check input { width: 20px; height: 20px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--adm-accent); }
+.admin-shell .sl-owed { list-style: none; margin: 0; padding: 0; }
+.admin-shell .sl-owed > li { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--adm-line); }
+.admin-shell .sl-owed > li > .sl-check { flex: 1 1 260px; }
+.admin-shell .sl-owed > li[data-off] .sl-amt b { text-decoration: line-through; color: var(--adm-text-3); }
+.admin-shell .sl-owed button, .admin-shell .sl-owed a { min-height: 44px; display: inline-flex; align-items: center; }
+.admin-shell .sl-bank { display: flex; gap: 8px; }
+.admin-shell .sl-bank .admin-input { width: 120px; min-height: 44px; font-size: 1rem; }
 .admin-shell .sl-foot { display: flex; gap: 8px; flex-wrap: wrap; }
 .admin-shell .sl-prod { border: 1px solid var(--adm-line); border-radius: 10px; }
 .admin-shell .sl-prod summary { display: flex; gap: 12px; align-items: center; min-height: 56px; padding: 8px 12px; cursor: pointer; list-style: none; }

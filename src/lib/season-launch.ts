@@ -7,12 +7,13 @@
  *  Règles pures, testées (season-launch.test.ts). */
 
 import { STRIPE_PERCENT, type LaunchInputs } from "@/lib/launch-calculator";
+import { catchUpMoney, type CatchUpChoice, type CatchUpFacts, type CatchUpMoney } from "@/lib/season-catch-up";
 import { jerseyOrderQuantity } from "@/lib/season-jersey";
 import type { SeasonTotals } from "@/lib/season-budget";
 
 export const DEFAULT_LAUNCH_SEASON = "Été 2027";
 
-export type SectionKey = "projets" | "trousse" | "chandail" | "livraison" | "experience" | "acquisition" | "materiel" | "charges" | "argent";
+export type SectionKey = "projets" | "trousse" | "chandail" | "livraison" | "experience" | "acquisition" | "materiel" | "charges" | "rattrapage" | "argent";
 export const SECTIONS: { key: SectionKey; title: string; question: string }[] = [
   { key: "projets", title: "Programmes", question: "Où, quand, avec qui, à quel prix ?" },
   { key: "trousse", title: "Trousse et articles", question: "Qu'est-ce que chacune reçoit, et combien ça coûte ?" },
@@ -22,6 +23,7 @@ export const SECTIONS: { key: SectionKey; title: string; question: string }[] = 
   { key: "acquisition", title: "Rabais et pub", question: "Combien on met pour aller chercher des familles ?" },
   { key: "materiel", title: "Matériel", question: "Qu'est-ce qu'on doit acheter pour le terrain ?" },
   { key: "charges", title: "Charges et réserve", question: "Que paie l'entreprise, avec ou sans élèves ?" },
+  { key: "rattrapage", title: "Rattrapage", question: "Qu'est-ce que la dernière saison laisse à payer ?" },
   { key: "argent", title: "Résultat", question: "Est-ce que la saison tient debout ?" }
 ];
 
@@ -165,6 +167,8 @@ export interface LaunchData {
   months: number;
   /** Le minimum qui doit rester dans la compagnie. */
   reserveCents: number | null;
+  /** Ce que la dernière saison laisse à payer (season-catch-up.ts) : compté ici ou pas, et les lignes écartées. */
+  catchUp: CatchUpChoice;
   /** Section → date de validation par JP. Un changement dans la section l'efface. */
   validated: Partial<Record<SectionKey, string>>;
 }
@@ -236,6 +240,7 @@ export function defaultLaunch(season: string): LaunchData {
     ],
     months: 4,
     reserveCents: null,
+    catchUp: { count: season === DEFAULT_LAUNCH_SEASON, skip: [] },
     validated: {}
   };
 }
@@ -302,6 +307,7 @@ export function normalizeLaunch(raw: unknown, season: string): LaunchData {
     charges: arr(r.charges, 40).map((x, i) => ({ ...line(x, i), every: ["mois", "an", "saison"].includes(x.every) ? x.every : "saison" })),
     months: Math.round(num(r.months, 1, 12, d.months)),
     reserveCents: centsOrNull(r.reserveCents),
+    catchUp: { count: typeof r.catchUp?.count === "boolean" ? r.catchUp.count : d.catchUp.count, skip: Array.isArray(r.catchUp?.skip) ? r.catchUp.skip.filter((x: unknown) => typeof x === "string").slice(0, 200).map((x: string) => x.slice(0, 80)) : [] },
     validated: Object.fromEntries(SECTIONS.map((s) => s.key).filter((k) => typeof r.validated?.[k] === "string").map((k) => [k, String(r.validated[k]).slice(0, 40)]))
   };
 }
@@ -316,6 +322,7 @@ export const SECTION_FIELDS: Record<SectionKey, (keyof LaunchData)[]> = {
   acquisition: ["discounts", "ads"],
   materiel: ["equipment"],
   charges: ["charges", "months", "reserveCents"],
+  rattrapage: ["catchUp"],
   argent: []
 };
 export function keepValidations(before: LaunchData, after: LaunchData): LaunchData["validated"] {
@@ -417,6 +424,10 @@ export interface LaunchMoney {
   discountCents: number;
   costCents: number;
   jpSalaryCents: number;
+  /** Ce que la dernière saison laisse à payer, déjà enlevé de `leftCents`. */
+  catchUp: CatchUpMoney;
+  /** Ce que la saison laisse à elle seule, avant le rattrapage. */
+  seasonLeftCents: number;
   leftCents: number;
   reserveCents: number | null;
   /** Ce qui reste au-dessus de la réserve (négatif = il manque). */
@@ -428,7 +439,7 @@ export interface LaunchMoney {
   workshopDays: number;
 }
 
-export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Record<string, number> = {}): LaunchMoney {
+export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Record<string, number> = {}, facts: CatchUpFacts | null = null): LaunchMoney {
   const head = headcount(t, weeksPerChild, d);
   const products = d.products.map((p) => productRow(p, head));
   const post = (k: string) => t.budget.find((b) => b.key === k)?.cents ?? 0;
@@ -474,7 +485,9 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
   const discountCents = d.discounts.reduce((s, x) => s + (x.cents ?? 0) * x.families, 0);
   const costCents = posts.reduce((s, p) => s + p.cents, 0) + Math.round(salesCents * STRIPE_PERCENT);
   const revenueCents = t.revenueCents + salesCents - discountCents;
-  const leftCents = revenueCents - costCents - t.jpSalaryCents;
+  const seasonLeftCents = revenueCents - costCents - t.jpSalaryCents;
+  const catchUp = catchUpMoney(facts, d.catchUp);
+  const leftCents = seasonLeftCents - catchUp.totalCents;
   const estimates = d.products.filter((p) => p.estimate && p.unitCents !== null).length + d.equipment.filter((p) => p.estimate && p.cents !== null).length + (d.delivery.estimate && d.delivery.perBoxCents !== null ? 1 : 0);
   return {
     head,
@@ -488,10 +501,12 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
     discountCents,
     costCents,
     jpSalaryCents: t.jpSalaryCents,
+    catchUp,
+    seasonLeftCents,
     leftCents,
     reserveCents: d.reserveCents,
     overReserveCents: d.reserveCents === null ? null : leftCents - d.reserveCents,
-    missing: [...posts.flatMap((p) => p.missing), ...d.discounts.filter((x) => x.cents === null).map((x) => `Rabais : ${x.label}`), ...(d.reserveCents === null ? ["Réserve de la compagnie"] : [])],
+    missing: [...posts.flatMap((p) => p.missing), ...d.discounts.filter((x) => x.cents === null).map((x) => `Rabais : ${x.label}`), ...(d.reserveCents === null ? ["Réserve de la compagnie"] : []), ...catchUp.missing],
     estimates,
     workshopHours,
     workshopDays
@@ -580,6 +595,7 @@ export function launchGates(projects: GateProject[], d: LaunchData, m: LaunchMon
     { section: "acquisition", label: "Les rabais et la pub sont décidés", ok: !byPost("acquisition").length && d.discounts.every((x) => x.cents !== null), detail: few([...byPost("acquisition"), ...d.discounts.filter((x) => x.cents === null).map((x) => x.label)]) || "Décidés." },
     { section: "materiel", label: "Le matériel est chiffré", ok: !byPost("materiel").length, detail: byPost("materiel").length ? few(byPost("materiel")) : "Chiffré." },
     { section: "charges", label: "Les charges et la réserve sont connues", ok: !byPost("charges").length && d.reserveCents !== null, detail: few([...byPost("charges"), ...(d.reserveCents === null ? ["réserve minimum"] : [])]) || "Connues." },
+    { section: "rattrapage", label: "On sait ce que la dernière saison laisse à payer", ok: !m.catchUp.missing.length, detail: m.catchUp.missing.length ? `Il manque : ${few(m.catchUp.missing)}` : d.catchUp.count ? "Connu et compté." : "Pas compté dans cette saison." },
     { section: "argent", label: "Après tout, la réserve de la compagnie est là", ok: m.overReserveCents !== null && m.overReserveCents >= 0, detail: m.overReserveCents === null ? "Réserve à fixer." : m.overReserveCents >= 0 ? "Oui." : "Il en manque." },
     { section: "argent", label: "Chaque section est validée par toi", ok: !validated.length, detail: validated.length ? `Reste : ${few(validated.map((s) => s.title))}` : "Tout est validé." }
   ];
