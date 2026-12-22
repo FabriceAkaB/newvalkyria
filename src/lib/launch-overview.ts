@@ -3,9 +3,10 @@
  *  chiffres : chaque effet dit son hypothèse, `null` = effet pas chiffrable sans l'inventer. Règles pures, testées. */
 
 import { STRIPE_PERCENT, dollars } from "@/lib/launch-calculator";
-import { chargeForSeason, launchMoney, type LaunchData, type LaunchMoney, type SectionKey } from "@/lib/season-launch";
+import { activeDiscounts, chargeForSeason, launchMoney, type LaunchData, type LaunchMoney, type SectionKey } from "@/lib/season-launch";
 import type { BudgetPost, SeasonTotals } from "@/lib/season-budget";
 import { jerseyOrderQuantity } from "@/lib/season-jersey";
+import { keptPerFriend, loyaltyCost } from "@/lib/loyalty-box";
 import { BOX_POST, chooseSupplier, landed, optionsFor, priceAt, type SupplierOption } from "@/lib/supplier-options";
 
 export interface OverviewRow {
@@ -90,7 +91,10 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
   });
   add({
     key: "rabais", label: "Rabais", side: "in", section: "acquisition", cents: 0 - m.discountCents,
-    rows: d.discounts.map((x) => ({ label: x.label, detail: x.families ? plural(x.families, "famille") : "", cents: x.cents === null ? null : 0 - x.cents * x.families })),
+    rows: [
+      ...(d.loyalty.on ? [{ label: "Rabais des amies amenées", detail: plural(d.loyalty.friends, "amie"), cents: 0 - loyaltyCost(d.loyalty).welcomeCents }, { label: "Familles qui prennent le rabais au lieu de la box", detail: "", cents: 0 - loyaltyCost(d.loyalty).rebateCents }] : []),
+      ...activeDiscounts(d).map((x) => ({ label: x.label, detail: x.families ? plural(x.families, "famille") : "", cents: x.cents === null ? null : 0 - x.cents * x.families }))
+    ],
     options: [
       { title: "Un cadeau au lieu d'un rabais", why: "Un cadeau de 20 $ peut en valoir 60 aux yeux du parent. Un rabais de 60 $ en coûte 60.", watch: "Le cadeau doit servir à sa fille.", effectCents: null },
       { title: "Récompenser en crédit sur la saison suivante", why: "L'argent reste ici, et la famille revient.", watch: "Noter le crédit dans l'espace famille.", effectCents: null }
@@ -176,6 +180,19 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
       { title: "Média day en option payante", why: "Les familles qui le veulent le paient, les filles choisies restent invitées.", watch: "Fixer un prix qui paie le photographe.", effectCents: null }
     ]
   });
+  if (d.loyalty.on) {
+    const c = loyaltyCost(d.loyalty);
+    const kept = keptPerFriend(d.loyalty);
+    add({
+      key: "fidelite", label: "Box de Noël gagnées", side: "out", section: "acquisition", cents: c.boxesCents,
+      rows: [{ label: "Box remises en décembre", detail: `${c.boxes} box`, cents: d.loyalty.boxCents === null ? null : c.boxesCents }],
+      options: [
+        ...(kept !== null && kept > 0 && d.loyalty.boxShare < 1 ? [{ title: "Toutes les familles prennent la box", why: `Une box coûte ${dollars(kept)} de moins que le rabais de la famille qui amène une amie.`, watch: "Montrer la vraie box au moment du choix, pas une description.", effectCents: loyaltyCost(d.loyalty).rewardCents - loyaltyCost(d.loyalty, 1).rewardCents }] : []),
+        { title: "Un partenaire fournit des surprises", why: "Chaque dollar de surprise fourni baisse le coût de toutes les box.", watch: "Ne rien compter avant une réponse écrite.", effectCents: null },
+        { title: "Remettre la box seulement aux familles encore inscrites", why: "Une famille partie avant décembre a déjà son rabais, mais n'aurait pas la box.", watch: "L'écrire clairement avant l'inscription.", effectCents: null }
+      ]
+    });
+  }
   const adRows: OverviewRow[] = d.ads.adsCents !== null || d.ads.retargetCents !== null ? [{ label: "Pub", detail: "", cents: d.ads.adsCents }, { label: "Reciblage", detail: "", cents: d.ads.retargetCents }] : byProgram("marketing");
   const pub = post("pub")?.cents ?? 0;
   add({

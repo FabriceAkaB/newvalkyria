@@ -8,9 +8,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { JerseyPreview } from "@/components/jersey-preview";
 import { SeasonCatchUp } from "@/components/season-catch-up";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
-import { chargeForSeason, DELIVERY_MODES, goalHead, productRow, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
+import { activeDiscounts, chargeForSeason, DELIVERY_MODES, goalHead, productRow, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
 import { LaunchOverview } from "@/components/launch-overview";
 import { chooseBox, currentBox, launchOverview, simulateBoxes } from "@/lib/launch-overview";
+import { LoyaltyBoxCard } from "@/components/loyalty-box-card";
 import { BoxSimulationTable, KitCost, SupplierChoices } from "@/components/season-launch-suppliers";
 import { chooseSupplier, landed, optionById } from "@/lib/supplier-options";
 import type { BoxConceptView } from "@/lib/sponsor-uniforms";
@@ -529,9 +530,10 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
           <Money label="Budget de pub" value={d.ads.adsCents} onChange={(adsCents) => up({ ads: { ...d.ads, adsCents } })} />
           <Money label="Reciblage (gens déjà venus)" value={d.ads.retargetCents} onChange={(retargetCents) => up({ ads: { ...d.ads, retargetCents } })} />
         </div>
-        <h3 className="sl-h3">Rabais</h3>
+        <LoyaltyBoxCard value={d.loyalty} onChange={(p) => up({ loyalty: { ...d.loyalty, ...p } })} Num={Num} Money={Money} />
+        <h3 className="sl-h3">Autres rabais</h3>
         <div className="sl-lines">
-          {d.discounts.map((x) => {
+          {activeDiscounts(d).map((x) => {
             const set = (p: Partial<typeof x>) => up({ discounts: d.discounts.map((y) => (y.id === x.id ? { ...y, ...p } : y)) });
             return (
               <div key={x.id} className="sl-line">

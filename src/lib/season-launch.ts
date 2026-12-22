@@ -7,6 +7,7 @@
  *  Règles pures, testées (season-launch.test.ts). */
 
 import { STRIPE_PERCENT, type LaunchInputs } from "@/lib/launch-calculator";
+import { DEFAULT_LOYALTY, loyaltyCost, normalizeLoyalty, type LoyaltyBox } from "@/lib/loyalty-box";
 import { catchUpMoney, type CatchUpChoice, type CatchUpFacts, type CatchUpMoney } from "@/lib/season-catch-up";
 import { jerseyOrderQuantity } from "@/lib/season-jersey";
 import type { SeasonTotals } from "@/lib/season-budget";
@@ -173,6 +174,8 @@ export interface LaunchData {
   delivery: { mode: DeliveryMode; perBoxCents: number | null; estimate: boolean };
   experience: ExperienceLine[];
   discounts: DiscountLine[];
+  /** Rabais ou box de Noël (loyalty-box.ts). */
+  loyalty: LoyaltyBox;
   ads: { adsCents: number | null; retargetCents: number | null };
   equipment: MoneyLine[];
   charges: ChargeLine[];
@@ -238,6 +241,7 @@ export function defaultLaunch(season: string): LaunchData {
       { id: "membre", label: "Prix des membres avant le 31 mars", cents: null, families: 0, note: "" },
       { id: "fratrie", label: "Fratrie", cents: null, families: 0, note: "" }
     ],
+    loyalty: DEFAULT_LOYALTY,
     ads: { adsCents: null, retargetCents: null },
     equipment: [
       l("presse", "Presse à chaud pour les noms et numéros", { cents: 86900, estimate: true, url: "https://www.dtfsuppliescanada.ca/en/pages/heat-presses", note: "16 × 20 po, ouverture automatique ; de 220 $ à 2 155 $ selon le modèle." }),
@@ -323,6 +327,7 @@ export function normalizeLaunch(raw: unknown, season: string): LaunchData {
     delivery: { mode: DELIVERY_MODES.some((m) => m.key === r.delivery?.mode) ? r.delivery.mode : d.delivery.mode, perBoxCents: centsOrNull(r.delivery?.perBoxCents), estimate: r.delivery?.estimate === true },
     experience: arr(r.experience, 40).map((x, i) => ({ ...line(x, i), per: ["saison", "joueuse", "coach"].includes(x.per) ? x.per : "saison" })),
     discounts: arr(r.discounts, 20).map((x, i) => ({ id: idOf(x.id, i), label: str(x.label, 120), cents: centsOrNull(x.cents), families: Math.round(num(x.families, 0, 10_000, 0)), note: str(x.note, 400) })),
+    loyalty: normalizeLoyalty(r.loyalty),
     ads: { adsCents: centsOrNull(r.ads?.adsCents), retargetCents: centsOrNull(r.ads?.retargetCents) },
     equipment: arr(r.equipment, 40).map(line),
     charges: arr(r.charges, 40).map((x, i) => ({ ...line(x, i), every: ["mois", "an", "saison"].includes(x.every) ? x.every : "saison" })),
@@ -340,7 +345,7 @@ export const SECTION_FIELDS: Record<SectionKey, (keyof LaunchData)[]> = {
   chandail: ["jersey", "sizes", "workshop"],
   livraison: ["delivery"],
   experience: ["experience", "mediaDay"],
-  acquisition: ["discounts", "ads"],
+  acquisition: ["discounts", "loyalty", "ads"],
   materiel: ["equipment"],
   charges: ["charges", "months", "reserveCents"],
   rattrapage: ["catchUp"],
@@ -401,6 +406,9 @@ export function productRow(p: LaunchProduct, h: Headcount): ProductRow {
 
 /** Les personnes à équiper quand JP vise un nombre de joueuses. */
 export const goalHead = (h: Headcount, d: Pick<LaunchData, "goalPlayers" | "newShare">): Headcount => (d.goalPlayers === null ? h : { ...h, players: d.goalPlayers, newcomers: Math.round(d.goalPlayers * d.newShare) });
+
+/** Les rabais qui comptent : l'offre « rabais ou box » remplace la ligne de parrainage, jamais les deux. */
+export const activeDiscounts = (d: Pick<LaunchData, "discounts" | "loyalty">) => d.discounts.filter((x) => !(d.loyalty.on && x.id === "parrainage"));
 
 export const chargeForSeason = (c: Pick<ChargeLine, "cents" | "every">, months: number): number | null =>
   c.cents === null ? null : c.every === "mois" ? c.cents * months : c.every === "an" ? Math.round((c.cents * months) / 12) : c.cents;
@@ -501,6 +509,8 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
   const charges = d.charges.map((c) => ({ c, cents: chargeForSeason(c, d.months) }));
   const chargesSet = charges.some((x) => x.cents !== null);
 
+  const loyalty = loyaltyCost(d.loyalty);
+
   const posts: LaunchPost[] = [
     { key: "terrain", label: "Terrains et gymnases", cents: post("field"), replacesCents: 0, missing: [], section: "projets" },
     { key: "coachs", label: "Éducateurs", cents: post("coaches"), replacesCents: 0, missing: [], section: "projets" },
@@ -509,13 +519,14 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
     { key: "livraison", label: "Montage et livraison", cents: workCents + boxes * (deliveryCents ?? 0), replacesCents: 0, missing: deliveryCents === null ? ["Livraison d'une boîte"] : [], section: "livraison" },
     { key: "experience", label: "Expérience et bonus", cents: experience.reduce((s, { x, n }) => s + (x.cents ?? 0) * n, 0), replacesCents: 0, missing: [...d.experience.filter((x) => x.cents === null).map((x) => x.label)], section: "experience" },
     ...(d.mediaDay.mode === "non" ? [] : [{ key: "mediaday", label: "Média day", cents: media.costCents, replacesCents: 0, missing: media.missing, section: "experience" as const }]),
+    ...(d.loyalty.on ? [{ key: "fidelite", label: "Box de Noël gagnées", cents: loyalty.boxesCents, replacesCents: 0, missing: d.loyalty.boxCents === null && loyalty.boxes ? ["Box de Noël"] : [], section: "acquisition" as const }] : []),
     { key: "pub", label: "Pub et reciblage", cents: adsSet ? (d.ads.adsCents ?? 0) + (d.ads.retargetCents ?? 0) : post("marketing"), replacesCents: adsSet ? post("marketing") : 0, missing: [...(d.ads.adsCents === null ? ["Pub"] : []), ...(d.ads.retargetCents === null ? ["Reciblage"] : [])], section: "acquisition" },
     { key: "materiel", label: "Matériel", cents: equipSet ? d.equipment.reduce((s, x) => s + (x.cents ?? 0), 0) : post("equipment"), replacesCents: equipSet ? post("equipment") : 0, missing: d.equipment.filter((x) => x.cents === null).map((x) => x.label), section: "materiel" },
     { key: "charges", label: "Charges de l'entreprise", cents: chargesSet ? charges.reduce((s, x) => s + (x.cents ?? 0), 0) : post("charges"), replacesCents: chargesSet ? post("charges") : 0, missing: d.charges.filter((c) => c.cents === null).map((c) => c.label), section: "charges" }
   ];
 
   const salesCents = products.reduce((s, r) => s + r.salesCents, 0) + media.salesCents;
-  const discountCents = d.discounts.reduce((s, x) => s + (x.cents ?? 0) * x.families, 0);
+  const discountCents = activeDiscounts(d).reduce((s, x) => s + (x.cents ?? 0) * x.families, 0) + (d.loyalty.on ? loyalty.welcomeCents + loyalty.rebateCents : 0);
   const costCents = posts.reduce((s, p) => s + p.cents, 0) + Math.round(salesCents * STRIPE_PERCENT);
   const revenueCents = t.revenueCents + salesCents - discountCents;
   const seasonLeftCents = revenueCents - costCents - t.jpSalaryCents;
@@ -539,7 +550,7 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
     leftCents,
     reserveCents: d.reserveCents,
     overReserveCents: d.reserveCents === null ? null : leftCents - d.reserveCents,
-    missing: [...posts.flatMap((p) => p.missing), ...d.discounts.filter((x) => x.cents === null).map((x) => `Rabais : ${x.label}`), ...(d.reserveCents === null ? ["Réserve de la compagnie"] : []), ...catchUp.missing],
+    missing: [...posts.flatMap((p) => p.missing), ...activeDiscounts(d).filter((x) => x.cents === null).map((x) => `Rabais : ${x.label}`), ...(d.reserveCents === null ? ["Réserve de la compagnie"] : []), ...catchUp.missing],
     estimates,
     workshopHours,
     workshopDays
@@ -625,7 +636,7 @@ export function launchGates(projects: GateProject[], d: LaunchData, m: LaunchMon
     { section: "chandail", label: "Les tailles couvrent la commande", ok: jerseys > 0 && sized >= jerseys, detail: `${sized} chandails répartis sur ${jerseys}.` },
     { section: "livraison", label: "Le coût d'une livraison est connu", ok: !byPost("livraison").length, detail: byPost("livraison").length ? "Prix par boîte à mettre." : "Chiffré." },
     { section: "experience", label: "Les bonus et cadeaux sont chiffrés", ok: !byPost("experience").length, detail: byPost("experience").length ? few(byPost("experience")) : "Chiffrés." },
-    { section: "acquisition", label: "Les rabais et la pub sont décidés", ok: !byPost("acquisition").length && d.discounts.every((x) => x.cents !== null), detail: few([...byPost("acquisition"), ...d.discounts.filter((x) => x.cents === null).map((x) => x.label)]) || "Décidés." },
+    { section: "acquisition", label: "Les rabais et la pub sont décidés", ok: !byPost("acquisition").length && activeDiscounts(d).every((x) => x.cents !== null), detail: few([...byPost("acquisition"), ...activeDiscounts(d).filter((x) => x.cents === null).map((x) => x.label)]) || "Décidés." },
     { section: "materiel", label: "Le matériel est chiffré", ok: !byPost("materiel").length, detail: byPost("materiel").length ? few(byPost("materiel")) : "Chiffré." },
     { section: "charges", label: "Les charges et la réserve sont connues", ok: !byPost("charges").length && d.reserveCents !== null, detail: few([...byPost("charges"), ...(d.reserveCents === null ? ["réserve minimum"] : [])]) || "Connues." },
     { section: "rattrapage", label: "On sait ce que la dernière saison laisse à payer", ok: !m.catchUp.missing.length, detail: m.catchUp.missing.length ? `Il manque : ${few(m.catchUp.missing)}` : d.catchUp.count ? "Connu et compté." : "Pas compté dans cette saison." },
