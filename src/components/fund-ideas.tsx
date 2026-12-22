@@ -1,11 +1,14 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { CalendarDays, Lightbulb, Plus, Trash2, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { IDEA_STATUSES, ideaPotential, ideaRaised, sortIdeas, TOURNAMENTS_IDEA, TRIP_PROJECT, type FundIdea, type FundProject, type IdeaStatus } from "@/lib/fundraising";
+import { campaignCalendar, IDEA_STATUSES, ideaPotential, ideaRaised, isActivity, isTournamentIdea, sortIdeas, TRIP_PROJECT, type Campaign, type FundIdea, type FundMeeting, type FundProject, type IdeaStatus, type Pot } from "@/lib/fundraising";
 import { dollars } from "@/lib/launch-calculator";
+
+/** La campagne de financement d'un projet, pour que tout le monde comprenne : la cagnotte et la part de chacune, le
+ *  calendrier (activités et réunions), puis la boîte à idées. */
 
 const show = (n: number | null, scale = 1) => (n === null ? "" : String(n / scale).replace(".", ","));
 const read = (s: string, scale = 1) => {
@@ -13,27 +16,21 @@ const read = (s: string, scale = 1) => {
   const n = Number(t);
   return t && Number.isFinite(n) && n >= 0 ? Math.round(n * scale) : null;
 };
-
-const day = (iso: string) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
+const day = (iso: string) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "");
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
-async function post(body: Record<string, unknown>) {
-  const res = await fetch("/api/admin/suivis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Pas enregistré : réessaie dans un moment.");
-}
+const s = (n: number) => (n > 1 ? "s" : "");
 
-/** L'argent reçu, montant par montant : on ajoute, on voit le total, on corrige. */
-function Gifts({ idea }: { idea: FundIdea }) {
+/** Un geste = un enregistrement, puis la page relit les vrais totaux. */
+function useAct() {
   const router = useRouter();
-  const [amount, setAmount] = useState("");
-  const [on, setOn] = useState(today());
-  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const run = async (body: Record<string, unknown>, after?: () => void) => {
+  const act = async (body: Record<string, unknown>, after?: () => void) => {
     setBusy(true);
     setErr(null);
     try {
-      await post(body);
+      const res = await fetch("/api/admin/suivis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Pas enregistré : réessaie dans un moment.");
       after?.();
       router.refresh();
     } catch (e) {
@@ -42,17 +39,24 @@ function Gifts({ idea }: { idea: FundIdea }) {
       setBusy(false);
     }
   };
+  return { busy, act, error: err ? <p role="alert" style={{ margin: 0, color: "var(--adm-bad)" }}>{err}</p> : null };
+}
+
+function Gifts({ idea }: { idea: FundIdea }) {
+  const { busy, act, error } = useAct();
+  const [amount, setAmount] = useState("");
+  const [on, setOn] = useState(today());
+  const [note, setNote] = useState("");
   const cents = read(amount, 100);
   return (
     <div>
-      <h3>Ramassé : {dollars(ideaRaised(idea))}</h3>
       {idea.gifts.length ? (
-        <ul className="fi-gifts">
+        <ul className="fi-list">
           {idea.gifts.map((g) => (
             <li key={g.id}>
               <span>{g.note || "Montant reçu"}<small>{[day(g.on), g.by && `noté par ${g.by}`].filter(Boolean).join(" · ")}</small></span>
               <b>{dollars(g.cents)}</b>
-              <button type="button" aria-label={`Effacer ${dollars(g.cents)}`} disabled={busy} onClick={() => confirm(`Effacer ce montant de ${dollars(g.cents)} ?`) && run({ action: "gift-remove", ideaId: idea.id, giftId: g.id })}>
+              <button type="button" className="fi-x" aria-label={`Effacer ${dollars(g.cents)}`} disabled={busy} onClick={() => confirm(`Effacer ce montant de ${dollars(g.cents)} ?`) && act({ action: "gift-remove", ideaId: idea.id, giftId: g.id })}>
                 <Trash2 size={16} aria-hidden />
               </button>
             </li>
@@ -63,7 +67,7 @@ function Gifts({ idea }: { idea: FundIdea }) {
         className="fi-grid"
         onSubmit={(e) => {
           e.preventDefault();
-          if (cents) void run({ action: "gift", ideaId: idea.id, cents, on, note }, () => (setAmount(""), setNote("")));
+          if (cents) void act({ action: "gift", ideaId: idea.id, cents, on, note }, () => (setAmount(""), setNote("")));
         }}
       >
         <label><span>Montant reçu ($)</span><input className="admin-input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
@@ -71,122 +75,238 @@ function Gifts({ idea }: { idea: FundIdea }) {
         <label><span>De qui ou de quoi</span><input className="admin-input" maxLength={160} value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <button type="submit" className="admin-btn-primary" disabled={busy || !cents}>Ajouter ce montant</button>
       </form>
-      {err ? <p role="alert" style={{ margin: 0, color: "var(--adm-bad)" }}>{err}</p> : null}
+      {error}
     </div>
   );
 }
 
-function Idea({ idea, isNew, onDone }: { idea: FundIdea; isNew?: boolean; onDone?: () => void }) {
-  const router = useRouter();
+function Idea({ idea }: { idea: FundIdea }) {
+  const { busy, act, error } = useAct();
   const [x, setX] = useState(idea);
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  const dirty = isNew || JSON.stringify(x) !== JSON.stringify(idea);
   const p = ideaPotential(x);
-  const up = (y: Partial<FundIdea>) => (setX({ ...x, ...y }), setMsg(null));
-  const save = async () => {
-    setBusy(true);
-    try {
-      await post({ action: "idea", idea: x });
-      onDone?.();
-      router.refresh();
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Erreur");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const active = isActivity(idea);
+  const up = (y: Partial<FundIdea>) => setX({ ...x, ...y });
   return (
-    <details className="mda-card" open={isNew || undefined}>
+    <details>
       <summary>
         <span>
-          <strong>{x.title || "Nouvelle idée"}</strong>
-          <small>{[IDEA_STATUSES.find((s) => s.key === x.status)?.label, x.project, x.by ? `idée de ${x.by}` : ""].filter(Boolean).join(" · ")}</small>
+          <strong>{idea.title}</strong>
+          <small>{active ? (idea.on ? day(idea.on) : idea.when ? `${idea.when}, date à choisir` : "date à choisir") : [IDEA_STATUSES.find((y) => y.key === idea.status)?.label, idea.by ? `idée de ${idea.by}` : ""].filter(Boolean).join(" · ")}</small>
         </span>
         <span style={{ textAlign: "right" }}>
-          <b>{dollars(ideaRaised(idea))}</b>
-          <small>{p ? `sur ${dollars(p.cents)}${p.atMost ? " au maximum" : ""}` : "objectif à chiffrer"}</small>
+          {active ? <b>{dollars(ideaRaised(idea))}</b> : null}
+          <small>{p ? `${active ? "sur " : ""}${dollars(p.cents)}${p.atMost ? " au maximum" : ""}` : "à chiffrer"}</small>
         </span>
       </summary>
-      {!isNew && x.detail ? <p style={{ margin: 0, whiteSpace: "pre-line" }}>{x.detail}</p> : null}
-      {x.before ? <p className="fi-before"><strong>À régler avant :</strong> {x.before}</p> : null}
-      {isNew ? null : <Gifts idea={idea} />}
-      <details className="fi-edit" open={isNew || undefined}>
-        <summary>Changer l&apos;idée</summary>
-      <div className="fi-grid">
-        <label><span>Idée</span><input className="admin-input" maxLength={120} value={x.title} onChange={(e) => up({ title: e.target.value })} /></label>
-        <label><span>Pour quel projet</span><input className="admin-input" maxLength={80} value={x.project} onChange={(e) => up({ project: e.target.value })} /></label>
-        <label><span>État</span>
-          <select className="admin-input" value={x.status} onChange={(e) => up({ status: e.target.value as IdeaStatus })}>
-            {IDEA_STATUSES.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-          </select>
-        </label>
-        {x.id === TOURNAMENTS_IDEA ? null : <>
-        <label><span>Ramassé par fille ($)</span><input className="admin-input" inputMode="decimal" defaultValue={show(x.perGirlCents, 100)} onChange={(e) => up({ perGirlCents: read(e.target.value, 100) })} /></label>
-        <label><span>Nombre de filles</span><input className="admin-input" inputMode="numeric" defaultValue={show(x.girls)} onChange={(e) => up({ girls: read(e.target.value) })} /></label>
-        <label><span>Ce que ça coûte ($)</span><input className="admin-input" inputMode="decimal" placeholder="à trouver" defaultValue={show(x.costCents, 100)} onChange={(e) => up({ costCents: read(e.target.value, 100) })} /></label>
-        </>}
+      <div className="fi-in">
+        {idea.detail ? <p style={{ margin: 0, whiteSpace: "pre-line" }}>{idea.detail}</p> : null}
+        {idea.before ? <p className="fi-before"><strong>À régler avant :</strong> {idea.before}</p> : null}
+        {active ? <Gifts idea={idea} /> : (
+          <div className="fi-act">
+            <button type="button" className="admin-btn-primary" disabled={busy || (idea.status === "verifier")} onClick={() => act({ action: "idea", idea: { ...idea, status: "oui" } })}>On y va</button>
+            {idea.status !== "non" ? <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => act({ action: "idea", idea: { ...idea, status: "non" } })}>Non</button> : null}
+          </div>
+        )}
+        <details className="fi-edit">
+          <summary>Changer</summary>
+          <div className="fi-grid">
+            <label><span>Nom</span><input className="admin-input" maxLength={120} value={x.title} onChange={(e) => up({ title: e.target.value })} /></label>
+            <label><span>Date</span><input className="admin-input" type="date" value={x.on ?? ""} onChange={(e) => up({ on: e.target.value || null })} /></label>
+            <label><span>État</span>
+              <select className="admin-input" value={x.status} onChange={(e) => up({ status: e.target.value as IdeaStatus })}>
+                {IDEA_STATUSES.map((y) => <option key={y.key} value={y.key}>{y.label}</option>)}
+              </select>
+            </label>
+            {isTournamentIdea(x.id) ? null : (
+              <>
+                <label><span>Ramassé par fille ($)</span><input className="admin-input" inputMode="decimal" defaultValue={show(x.perGirlCents, 100)} onChange={(e) => up({ perGirlCents: read(e.target.value, 100) })} /></label>
+                <label><span>Nombre de filles</span><input className="admin-input" inputMode="numeric" defaultValue={show(x.girls)} onChange={(e) => up({ girls: read(e.target.value) })} /></label>
+                <label><span>Ce que ça coûte ($)</span><input className="admin-input" inputMode="decimal" placeholder="à trouver" defaultValue={show(x.costCents, 100)} onChange={(e) => up({ costCents: read(e.target.value, 100) })} /></label>
+              </>
+            )}
+          </div>
+          <label><span>Comment ça marche</span><textarea className="admin-input" rows={3} maxLength={800} value={x.detail} onChange={(e) => up({ detail: e.target.value })} /></label>
+          <button type="button" className="admin-btn-primary" disabled={busy || !x.title.trim() || JSON.stringify(x) === JSON.stringify(idea)} onClick={() => act({ action: "idea", idea: x })}>Enregistrer</button>
+        </details>
+        {error}
       </div>
-      <label className="fi-wide"><span>Comment ça marche</span><textarea className="admin-input" rows={3} maxLength={800} value={x.detail} onChange={(e) => up({ detail: e.target.value })} /></label>
-      <div className="fi-act">
-        <button type="button" className="admin-btn-primary" disabled={busy || !dirty || !x.title.trim()} onClick={save}>Enregistrer</button>
-        {msg ? <span role="alert" style={{ color: "var(--adm-bad)" }}>{msg}</span> : null}
-      </div>
-      </details>
     </details>
   );
 }
 
-export function FundIdeas({ ideas, trip }: { ideas: FundIdea[]; trip: FundProject }) {
-  const [blank, setBlank] = useState<FundIdea | null>(null);
+function Meeting({ m, onDone }: { m: FundMeeting | null; onDone?: () => void }) {
+  const { busy, act, error } = useAct();
+  const [x, setX] = useState(m ?? { id: "", on: "", time: "", place: "", topic: "", notes: "" });
+  return (
+    <form
+      className="fi-in"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void act({ action: "meeting", ...x, id: x.id || undefined }, onDone);
+      }}
+    >
+      <div className="fi-grid">
+        <label><span>Date</span><input className="admin-input" type="date" required value={x.on} onChange={(e) => setX({ ...x, on: e.target.value })} /></label>
+        <label><span>Heure</span><input className="admin-input" type="time" value={x.time} onChange={(e) => setX({ ...x, time: e.target.value })} /></label>
+        <label><span>Lieu ou lien</span><input className="admin-input" maxLength={120} value={x.place} onChange={(e) => setX({ ...x, place: e.target.value })} /></label>
+        <label><span>Sujet</span><input className="admin-input" maxLength={160} value={x.topic} onChange={(e) => setX({ ...x, topic: e.target.value })} /></label>
+      </div>
+      {m ? <label><span>Ce qui a été décidé</span><textarea className="admin-input" rows={3} maxLength={1000} value={x.notes} onChange={(e) => setX({ ...x, notes: e.target.value })} /></label> : null}
+      <div className="fi-act">
+        <button type="submit" className="admin-btn-primary" disabled={busy || !x.on}>Enregistrer</button>
+        {m ? <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => confirm("Effacer cette réunion ?") && act({ action: "meeting-remove", id: m.id })}>Effacer</button> : null}
+      </div>
+      {error}
+    </form>
+  );
+}
+
+export function FundIdeas({ ideas, trip, pot, campaign, candidates }: { ideas: FundIdea[]; trip: FundProject; pot: Pot; campaign: Campaign; candidates: string[] }) {
+  const { busy, act, error } = useAct();
+  const [newIdea, setNewIdea] = useState("");
+  const [girl, setGirl] = useState("");
+  const [meeting, setMeeting] = useState(false);
+  const calendar = campaignCalendar(ideas, campaign.meetings);
+  const box = sortIdeas(ideas.filter((x) => !isActivity(x)));
+  const staying = campaign.girls.filter((g) => !g.leftOn);
+  const free = candidates.filter((c) => !campaign.girls.some((g) => g.name === c));
+  const missing = Math.max(0, trip.goalCents - trip.raisedCents);
   return (
     <div className="fi">
       <style>{CSS}</style>
       <header>
-        <div>
-          <h1 className="mda-h1">Possibilités de financement</h1>
-        </div>
-        <button type="button" className="admin-btn-primary" onClick={() => setBlank({ id: crypto.randomUUID(), title: "", detail: "", project: TRIP_PROJECT, by: "", perGirlCents: null, girls: trip.girls || null, costCents: null, before: "", status: "idee", gifts: [] })}>
-          <Plus size={16} aria-hidden /> Ajouter une idée
-        </button>
+        <p className="mda-eyebrow">{trip.title}</p>
+        <h1 className="mda-h1">Campagne de financement</h1>
       </header>
+
       <section className="mda-card">
-        <h2 className="mda-h2">{trip.title}</h2>
-        <p className="fi-big">{dollars(trip.raisedCents)} <small>ramassés sur {dollars(trip.goalCents)}</small></p>
-        <div className="fi-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={trip.pct} aria-label="Argent ramassé pour le voyage"><span style={{ width: `${trip.pct}%` }} /></div>
-        <p style={{ margin: 0 }}>{trip.offPerGirlCents ? `Chacune des ${trip.girls} familles paie déjà ${dollars(trip.offPerGirlCents)} de moins.` : `Chaque montant ramassé baisse le prix des ${trip.girls} familles.`}</p>
+        <h2 className="mda-h2">Argent collecté grâce au projet</h2>
+        <p className="fi-big">{dollars(pot.totalCents)}</p>
+        <div className="fi-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={trip.pct} aria-label="Argent collecté sur l'objectif"><span style={{ width: `${trip.pct}%` }} /></div>
+        <p style={{ margin: 0 }}>{trip.goalCents ? (missing ? `Il reste ${dollars(missing)} à ramasser pour atteindre l'objectif de ${dollars(trip.goalCents)}.` : `Objectif de ${dollars(trip.goalCents)} atteint.`) : "L'objectif apparaît dès qu'une activité est retenue."}</p>
+        <dl className="fi-three">
+          <div><dt>Prix du voyage, par joueuse</dt><dd>{dollars(pot.priceCents)}</dd></div>
+          <div><dt>Part de chaque joueuse</dt><dd className="fi-good">−{dollars(pot.shareCents)}</dd></div>
+          <div><dt>Reste à payer par famille</dt><dd>{dollars(pot.leftCents)}</dd></div>
+        </dl>
+        <small>{pot.planned ? `Calculé pour les ${pot.sharing} places prévues, tant qu'aucune joueuse n'est confirmée.` : `Partagé également entre les ${pot.sharing} joueuses confirmées.`}{pot.restCents ? ` ${(pot.restCents / 100).toFixed(2).replace(".", ",")} $ restent dans la cagnotte.` : ""}</small>
       </section>
-      {blank ? <Idea key={blank.id} idea={blank} isNew onDone={() => setBlank(null)} /> : null}
-      {sortIdeas(ideas).map((x) => <Idea key={`${x.id}-${JSON.stringify(x)}`} idea={x} />)}
+
+      <section className="mda-card">
+        <div className="fi-head">
+          <h2 className="mda-h2"><CalendarDays size={18} aria-hidden /> Calendrier</h2>
+          <button type="button" className="admin-btn-ghost" onClick={() => setMeeting(!meeting)}><Plus size={16} aria-hidden /> Ajouter une réunion</button>
+        </div>
+        {meeting ? <Meeting m={null} onDone={() => setMeeting(false)} /> : null}
+        <div className="fi-rows">
+          {calendar.map((c) =>
+            c.kind === "activite" ? (
+              <Idea key={`${c.idea.id}-${JSON.stringify(c.idea)}`} idea={c.idea} />
+            ) : (
+              <details key={`${c.meeting.id}-${JSON.stringify(c.meeting)}`}>
+                <summary>
+                  <span>
+                    <strong>Réunion{c.meeting.topic ? ` : ${c.meeting.topic}` : ""}</strong>
+                    <small>{[day(c.on), c.meeting.time.replace(":", " h "), c.meeting.place].filter(Boolean).join(" · ")}</small>
+                  </span>
+                  <small>{c.on < today() ? "passée" : "à venir"}</small>
+                </summary>
+                <Meeting m={c.meeting} />
+              </details>
+            )
+          )}
+        </div>
+      </section>
+
+      <section className="mda-card">
+        <h2 className="mda-h2"><Lightbulb size={18} aria-hidden /> Boîte à idées</h2>
+        <form
+          className="fi-add"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (newIdea.trim()) void act({ action: "idea", idea: { id: crypto.randomUUID(), title: newIdea, project: TRIP_PROJECT, status: "idee", girls: trip.girls || null } }, () => setNewIdea(""));
+          }}
+        >
+          <input className="admin-input" aria-label="Ton idée" placeholder="Ton idée pour ramasser de l'argent" maxLength={120} value={newIdea} onChange={(e) => setNewIdea(e.target.value)} />
+          <button type="submit" className="admin-btn-primary" disabled={busy || !newIdea.trim()}>Ajouter</button>
+        </form>
+        <div className="fi-rows">{box.map((x) => <Idea key={`${x.id}-${JSON.stringify(x)}`} idea={x} />)}</div>
+      </section>
+
+      <section className="mda-card">
+        <h2 className="mda-h2"><Users size={18} aria-hidden /> Joueuses du voyage ({staying.length})</h2>
+        <p style={{ margin: 0 }}>L&apos;argent est à tout le groupe. Si une joueuse ne continue pas, sa part est partagée également entre les autres.</p>
+        <form
+          className="fi-add"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (girl.trim()) void act({ action: "girl-add", name: girl }, () => setGirl(""));
+          }}
+        >
+          <input className="admin-input" list="fi-girls" aria-label="Joueuse confirmée" placeholder="Prénom et initiale" maxLength={60} value={girl} onChange={(e) => setGirl(e.target.value)} />
+          <datalist id="fi-girls">{free.map((c) => <option key={c} value={c} />)}</datalist>
+          <button type="submit" className="admin-btn-primary" disabled={busy || !girl.trim()}>Confirmer</button>
+        </form>
+        {error}
+        {staying.length ? (
+          <ul className="fi-list">
+            {staying.map((g) => (
+              <li key={g.id}>
+                <span>{g.name}</span>
+                <b>{dollars(pot.shareCents)}</b>
+                <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => confirm(`${g.name} ne continue pas ? Sa part de ${dollars(pot.shareCents)} sera partagée entre les ${staying.length - 1} autres.`) && act({ action: "girl-left", id: g.id, on: today() })}>Ne continue pas</button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {pot.departures.length ? (
+          <ul className="fi-list">
+            {pot.departures.map((d) => (
+              <li key={d.girl.id}>
+                <span>
+                  {d.girl.name} ne continue pas
+                  <small>{day(d.girl.leftOn!)} · sa part de {dollars(d.shareCents)}{d.others ? ` donne ${dollars(d.eachCents)} de plus à chacune des ${d.others} autre${s(d.others)}` : " reste dans la cagnotte"}</small>
+                </span>
+                <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => act({ action: "girl-left", id: d.girl.id, on: null })}>Elle revient</button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
     </div>
   );
 }
 
 const CSS = `
 .admin-shell .fi { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); font-variant-numeric: tabular-nums; }
-.admin-shell .fi header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
-.admin-shell .fi .mda-card { margin: 0; }
-.admin-shell .fi section { display: grid; gap: 12px; }
-.admin-shell .fi h2, .admin-shell .fi h3 { margin: 0; }
-.admin-shell .fi h3 { font-size: 1rem; font-weight: 600; margin-bottom: 8px; }
-.admin-shell .fi-big { margin: 0; font-size: 2.2rem; line-height: 1.2; font-weight: 700; }
-.admin-shell .fi-big small { display: inline; font-size: 1rem; }
-.admin-shell .fi-bar { height: 12px; border-radius: 6px; background: var(--adm-surface-2); border: 1px solid var(--adm-line); overflow: hidden; }
-.admin-shell .fi-bar span { display: block; height: 100%; background: var(--adm-good); }
-.admin-shell .fi-gifts { list-style: none; margin: 0 0 12px; padding: 0; }
-.admin-shell .fi-gifts li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--adm-line); }
-.admin-shell .fi-gifts li span { flex: 1; min-width: 0; }
-.admin-shell .fi-gifts button { width: 44px; justify-content: center; border: 0; background: none; color: var(--adm-text-3); cursor: pointer; }
-.admin-shell .fi form button { align-self: end; justify-content: center; }
-.admin-shell .fi details[open] { display: grid; gap: 14px; }
-.admin-shell .fi summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 48px; cursor: pointer; }
-.admin-shell .fi summary b { white-space: nowrap; }
-.admin-shell .fi details > *:not(summary) { margin-top: 12px !important; }
+.admin-shell .fi .mda-card { display: grid; gap: 14px; margin: 0; grid-template-columns: minmax(0, 1fr); }
+.admin-shell .fi h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
 .admin-shell .fi small { display: block; color: var(--adm-text-3); font-size: 0.82rem; font-weight: 400; }
-.admin-shell .fi-before { padding: 12px 14px; border-radius: 10px; background: var(--adm-surface-2); border: 1px solid var(--adm-line); }
-.admin-shell .fi-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.admin-shell .fi-big { margin: 0; font-size: clamp(2.4rem, 9vw, 3.2rem); line-height: 1.1; font-weight: 700; }
+.admin-shell .fi-bar { height: 14px; border-radius: 7px; background: var(--adm-surface-2); border: 1px solid var(--adm-line); overflow: hidden; }
+.admin-shell .fi-bar span { display: block; height: 100%; background: var(--adm-good); }
+.admin-shell .fi-three { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); margin: 0; padding-top: 14px; border-top: 1px solid var(--adm-line); }
+.admin-shell .fi-three dt { color: var(--adm-text-2); font-size: 0.9rem; }
+.admin-shell .fi-three dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.admin-shell .fi-good { color: var(--adm-good); }
+.admin-shell .fi-head { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+.admin-shell .fi-rows > details { border-top: 1px solid var(--adm-line); }
+.admin-shell .fi summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 56px; padding: 8px 0; cursor: pointer; }
+.admin-shell .fi summary > :first-child { min-width: 0; }
+.admin-shell .fi summary > :last-child { flex-shrink: 0; }
+.admin-shell .fi-in { display: grid; gap: 14px; padding: 4px 0 16px; grid-template-columns: minmax(0, 1fr); }
+.admin-shell .fi-before { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--adm-surface-2); border: 1px solid var(--adm-line); }
+.admin-shell .fi-edit > summary { min-height: 44px; color: var(--adm-text-2); }
+.admin-shell .fi-edit[open] { display: grid; gap: 12px; }
+.admin-shell .fi-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); }
 .admin-shell .fi label { display: grid; gap: 4px; font-size: 0.85rem; }
-.admin-shell .fi input, .admin-shell .fi select, .admin-shell .fi textarea { width: 100%; min-height: 44px; font-size: 1rem; }
-.admin-shell .fi button { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
-.admin-shell .fi-act { display: flex; gap: 12px; align-items: center; }
+.admin-shell .fi input, .admin-shell .fi select, .admin-shell .fi textarea { width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; }
+.admin-shell .fi button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; justify-self: start; }
+.admin-shell .fi-grid button { align-self: end; justify-self: stretch; }
+.admin-shell .fi-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-shell .fi-add { display: flex; gap: 8px; }
+.admin-shell .fi-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.admin-shell .fi-list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--adm-line); }
+.admin-shell .fi-list li > span { flex: 1; min-width: 0; }
+.admin-shell .fi-x { width: 44px; border: 0; background: none; color: var(--adm-text-3); cursor: pointer; }
 `;

@@ -352,7 +352,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [
           { href: "/admin/sponsors-2027", label: "Commandites 2027" },
           { href: "/admin/commandites", label: "Suivi des commanditaires" },
-          { href: "/admin/financement", label: "Possibilités de financement" }
+          { href: "/admin/financement", label: "Campagne de financement" }
         ]
       },
       {

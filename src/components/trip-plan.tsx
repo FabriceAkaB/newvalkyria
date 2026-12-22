@@ -32,7 +32,7 @@ function N({ label, value, onChange, suffix = "", scale = 1 }: { label: string; 
   );
 }
 
-export function TripPlanView({ plan, documentUrl, raisedCents }: { plan: TripPlan; documentUrl: string | null; raisedCents: number }) {
+export function TripPlanView({ plan, documentUrl, raisedCents, leftCents }: { plan: TripPlan; documentUrl: string | null; raisedCents: number; leftCents: number }) {
   const router = useRouter();
   const [p, setP] = useState(plan);
   const [dirty, setDirty] = useState(false);
@@ -89,7 +89,7 @@ export function TripPlanView({ plan, documentUrl, raisedCents }: { plan: TripPla
         <h2 className="mda-h2">Vraiment ramassé jusqu&apos;ici</h2>
         <p className="tp-big">{dollars(raisedCents)}</p>
         <p style={{ margin: 0 }}>
-          {raisedCents && c.girls ? `Avec cet argent seulement, un parent paierait ${dollars(Math.max(0, c.grossCents - Math.floor(raisedCents / c.girls)))}. ` : ""}
+          {raisedCents ? `Avec cet argent seulement, un parent paierait ${dollars(leftCents)}. ` : ""}
           <Link href="/admin/financement">Voir le suivi et ajouter un montant</Link>
         </p>
       </section>

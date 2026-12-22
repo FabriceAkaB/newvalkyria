@@ -1,10 +1,10 @@
 import { randomBytes } from "node:crypto";
 
 import { CLUB_ID } from "@/lib/club";
-import { fundProject, normalizeIdeas, TOURNAMENTS_IDEA, TRIP_PROJECT, type FundIdea, type FundProject } from "@/lib/fundraising";
+import { computePot, fundProject, isTournamentIdea, normalizeCampaign, normalizeIdeas, TOURNAMENT_PREFIX, TRIP_PROJECT, type Campaign, type FundIdea, type FundProject, type Pot } from "@/lib/fundraising";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { byDue, type TeamTaskStatus } from "@/lib/team-tasks-core";
-import { computeTrip } from "@/lib/trip-plan";
+import { computeTrip, tournamentNet } from "@/lib/trip-plan";
 import { getTrip } from "@/lib/trip-plan-repo";
 
 /** Suivis de Christine (elle, 22 déc. 2026 : « j'aime bien avoir une liste de tâches sur le site pour faire mes suivis ») :
@@ -80,12 +80,36 @@ export async function getFundIdeas(): Promise<FundIdea[]> {
   return normalizeIdeas(data?.value ? (typeof data.value === "string" ? JSON.parse(data.value) : data.value) : []);
 }
 
-/** Les idées et le voyage qu'elles paient. Le montant des tournois vient du plan du voyage, jamais recopié. */
-export async function getFunding(): Promise<{ ideas: FundIdea[]; trip: FundProject }> {
-  const [ideas, trip] = await Promise.all([getFundIdeas(), getTrip()]);
+const CAMPAIGN = "financement_campagne";
+export async function getCampaign(): Promise<Campaign> {
+  const { data, error } = await db().from("app_settings").select("value").eq("club_id", CLUB_ID).eq("key", CAMPAIGN).maybeSingle();
+  if (error) throw new Error(error.message);
+  return normalizeCampaign(data?.value ? (typeof data.value === "string" ? JSON.parse(data.value) : data.value) : null);
+}
+
+/** Un geste à la fois sur la dernière version : une joueuse, un départ, une réunion. */
+export async function changeCampaign(change: (c: Campaign) => Campaign): Promise<void> {
+  const next = normalizeCampaign(change(await getCampaign()));
+  const { error } = await db().from("app_settings").upsert({ club_id: CLUB_ID, key: CAMPAIGN, value: JSON.stringify(next), updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
+  if (error) throw new Error(error.message);
+}
+export const newId = () => randomBytes(6).toString("hex");
+
+/** Prénom + initiale des joueuses payées nées en 2015 ou 2016, pour confirmer celles du voyage sans les retaper. */
+async function tripCandidates(): Promise<string[]> {
+  const { data } = await db().from("registrations").select("player_first_name, player_last_name, player_dob").eq("status", "paid").neq("season_id", "demo").gte("player_dob", "2015-01-01").lte("player_dob", "2016-12-31").limit(500);
+  return [...new Set(((data ?? []) as any[]).map((r) => `${String(r.player_first_name ?? "").trim()} ${String(r.player_last_name ?? "").trim().charAt(0).toUpperCase()}.`))].filter((n) => n.length > 3).sort((a, b) => a.localeCompare(b, "fr"));
+}
+
+/** Les idées, la cagnotte et le voyage qu'elles paient. Le montant des tournois vient du plan du voyage, jamais recopié. */
+export async function getFunding(): Promise<{ ideas: FundIdea[]; trip: FundProject; pot: Pot; campaign: Campaign; candidates: string[] }> {
+  const [ideas, trip, campaign, candidates] = await Promise.all([getFundIdeas(), getTrip(), getCampaign(), tripCandidates()]);
   const c = trip ? computeTrip(trip.plan) : null;
-  const linked = c?.girls ? ideas.map((x) => (x.id === TOURNAMENTS_IDEA ? { ...x, girls: c.girls, perGirlCents: Math.max(0, Math.round(c.tournamentsCents / c.girls)), costCents: 0 } : x)) : ideas;
-  return { ideas: linked, trip: fundProject(TRIP_PROJECT, linked, c?.girls ?? 0) };
+  const linked = ideas.map((x) => {
+    const t = isTournamentIdea(x.id) ? trip?.plan.tournaments.find((y) => `${TOURNAMENT_PREFIX}${y.id}` === x.id) : undefined;
+    return t ? { ...x, girls: 1, perGirlCents: Math.max(0, tournamentNet(t)), costCents: 0, when: x.when || t.when } : x;
+  });
+  return { ideas: linked, trip: fundProject(TRIP_PROJECT, linked, c?.girls ?? 0), pot: computePot(linked.filter((x) => x.project === TRIP_PROJECT), campaign, c?.girls ?? 0, c?.grossCents ?? 0), campaign, candidates };
 }
 
 async function writeIdeas(next: FundIdea[]): Promise<void> {

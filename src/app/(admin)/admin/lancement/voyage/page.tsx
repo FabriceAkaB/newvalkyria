@@ -13,7 +13,7 @@ export default async function TripPage() {
   return (
     <div className="admin-content">
       <div className="admin-section mda">
-        {trip ? <TripPlanView plan={trip.plan} documentUrl={trip.documentUrl} raisedCents={funding.trip.raisedCents} /> : <p className="mda-muted">Aucun voyage en préparation.</p>}
+        {trip ? <TripPlanView plan={trip.plan} documentUrl={trip.documentUrl} raisedCents={funding.pot.totalCents} leftCents={funding.pot.leftCents} /> : <p className="mda-muted">Aucun voyage en préparation.</p>}
       </div>
     </div>
   );
