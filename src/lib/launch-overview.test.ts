@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { computeLaunch, normalizeInputs } from "@/lib/launch-calculator";
-import { bestMoves, launchOverview } from "@/lib/launch-overview";
+import { bestMoves, launchOverview, simulateBoxes } from "@/lib/launch-overview";
 import { DEFAULT_SEASON_SETTINGS, seasonTotals } from "@/lib/season-budget";
 import { defaultLaunch, launchMoney } from "@/lib/season-launch";
 
@@ -36,6 +36,16 @@ describe("coûts et entrées par catégorie", () => {
     const warn = get("coachs").options.find((o) => o.title.startsWith("Un coach de plus"))!;
     expect(warn.why).toContain("30 enfants");
     expect(warn.effectCents).toBeLessThan(0);
+  });
+  it("simule chaque boîte : minimum du fournisseur payé, la plus payante en premier, sans changer le plan", () => {
+    const before = JSON.stringify(d);
+    const s = simulateBoxes(totals, d, {}, null);
+    expect(JSON.stringify(d)).toBe(before);
+    expect(s.find((x) => x.id === "fengsheng")!.ordered).toBe(300);
+    expect(s.find((x) => x.id === "fussen")!.ordered).toBeLessThan(300);
+    expect(s.map((x) => x.leftCents)).toEqual(s.map((x) => x.leftCents).sort((a, b) => b - a));
+    const [a, b] = s;
+    expect(a.leftCents - b.leftCents).toBe(b.totalCents - a.totalCents);
   });
   it("les meilleures idées viennent de catégories différentes", () => {
     const b = bestMoves(list);

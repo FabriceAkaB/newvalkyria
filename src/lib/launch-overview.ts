@@ -3,9 +3,9 @@
  *  chiffres : chaque effet dit son hypothèse, `null` = effet pas chiffrable sans l'inventer. Règles pures, testées. */
 
 import { STRIPE_PERCENT, dollars } from "@/lib/launch-calculator";
-import { chargeForSeason, type LaunchData, type LaunchMoney, type SectionKey } from "@/lib/season-launch";
+import { chargeForSeason, launchMoney, type LaunchData, type LaunchMoney, type SectionKey } from "@/lib/season-launch";
 import type { BudgetPost, SeasonTotals } from "@/lib/season-budget";
-import { landed, optionsFor, priceAt, type SupplierOption } from "@/lib/supplier-options";
+import { BOX_POST, chooseSupplier, landed, optionsFor, priceAt, type SupplierOption } from "@/lib/supplier-options";
 
 export interface OverviewRow {
   label: string;
@@ -214,6 +214,41 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
     });
   return out;
 }
+
+export interface BoxSimulation {
+  id: string;
+  label: string;
+  boxCents: number;
+  postCents: number;
+  /** Toute la trousse d'une joueuse, boîte et envoi compris. */
+  girlCents: number;
+  ordered: number;
+  /** Boîtes commandées (minimum du fournisseur compris) et envoi à chaque joueuse. */
+  totalCents: number;
+  leftCents: number;
+  estimate: boolean;
+}
+/** La même saison avec chaque boîte dont on a un prix, envoyée par Postes Canada (JP, 22 déc. 2026). */
+export function simulateBoxes(t: SeasonTotals, d: LaunchData, weeks: Record<string, number>, facts: Parameters<typeof launchMoney>[3]): BoxSimulation[] {
+  const base = launchMoney(t, d, weeks, facts);
+  const row = base.products.find((r) => r.product.id === "boite");
+  if (!row) return [];
+  // La quantité calculée d'après les joueuses, sans le minimum d'un fournisseur déjà choisi.
+  const free = { ...d, products: d.products.map((p) => (p.id === "boite" ? { ...p, qty: null, buy: null } : p)) };
+  const need = launchMoney(t, free, weeks, facts).products.find((r) => r.product.id === "boite")!.order;
+  const run = (id: string, label: string, products: LaunchData["products"], postCents: number, estimate: boolean): BoxSimulation => {
+    const m = launchMoney(t, { ...d, products, delivery: { mode: "postes", perBoxCents: postCents, estimate: true } }, weeks, facts);
+    const b = m.products.find((r) => r.product.id === "boite")!;
+    return { id, label, boxCents: b.product.unitCents ?? 0, postCents, girlCents: m.kitCents, ordered: b.order, totalCents: (b.costCents ?? 0) + postCents * m.head.players, leftCents: m.leftCents, estimate };
+  };
+  const emblem = free.products.map((p) => (p.id === "boite" ? { ...p, unitCents: EMBLEM_BOX_CENTS } : p));
+  return [
+    ...optionsFor("boite").filter((x) => x.tiers.length && x.postCents).map((x) => run(x.id, `${x.what.split(" :")[0]} (${x.supplier})`, chooseSupplier(free.products, "boite", x, need), x.postCents!, false)),
+    run("ecusson", "Concept 1, l'écusson", emblem, BOX_POST.ecusson, true)
+  ].sort((a, b) => b.leftCents - a.leftCents);
+}
+/** Estimation du 22 déc. 2026, en attendant les soumissions. */
+export const EMBLEM_BOX_CENTS = 4500;
 
 /** Les idées les plus payantes, une par catégorie. */
 export const bestMoves = (list: OverviewCategory[], n = 3): (Alternative & { category: string })[] =>

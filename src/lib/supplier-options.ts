@@ -100,7 +100,7 @@ export function landed(b: Pick<BuyLine, "priceCents" | "shipCents" | "duty">): L
   return { priceCents: b.priceCents, shipCents: b.shipCents, dutyCents, taxCents, totalCents: before + taxCents };
 }
 
-type KitItem = { id: string; name: string; for: string; unitCents: number | null; buy?: BuyLine | null };
+type KitItem = { id: string; name: string; for: string; unitCents: number | null; buy?: BuyLine | null; qty?: number | null };
 
 /** Choisir un fournisseur : son prix à cette quantité remplit l'article, et ce qu'il comprend déjà tombe à 0 $. */
 export const INCLUDED = "Compris dans le prix du chandail.";
@@ -109,7 +109,10 @@ export function chooseSupplier<T extends KitItem & { estimate: boolean; supplier
   return products.map((p) => {
     if (p.id === productId) {
       const buy = price === null ? null : { optionId: option.id, priceCents: price, shipCents: option.shipCents, duty: option.duty };
-      return { ...p, buy, unitCents: buy ? landed(buy).totalCents : null, estimate: true, supplier: option.supplier, url: option.url, quality: option.what, note: option.watch };
+      // Sous le minimum du fournisseur, on paie le minimum ; en changeant de fournisseur, son minimum s'en va.
+      const before = p.buy ? optionById(p.buy.optionId) : null;
+      const qtyFixed = before && p.qty === minOrder(before) ? null : (p.qty ?? null);
+      return { ...p, qty: qty < minOrder(option) ? minOrder(option) : qtyFixed, buy, unitCents: buy ? landed(buy).totalCents : null, estimate: true, supplier: option.supplier, url: option.url, quality: option.what, note: option.watch };
     }
     if (option.includes.includes(p.id)) return { ...p, buy: null, unitCents: 0, estimate: false, supplier: option.supplier, url: option.url, note: INCLUDED };
     // L'ancien choix comprenait cet article, le nouveau non : son prix redevient à trouver.

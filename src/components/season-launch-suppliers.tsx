@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 
 import { dollars } from "@/lib/launch-calculator";
+import type { BoxSimulation } from "@/lib/launch-overview";
 import type { LaunchProduct, ProductRow } from "@/lib/season-launch";
 import { INCLUDED, landed, minOrder, optionsFor, priceAt, yearsPlan } from "@/lib/supplier-options";
 
@@ -51,6 +52,45 @@ export function SupplierChoices({ product, order, choose }: { product: LaunchPro
         );
       })}
     </ul>
+  );
+}
+
+export function BoxSimulationTable({ rows, girls }: { rows: BoxSimulation[]; girls: number }) {
+  if (!rows.length) return null;
+  return (
+    <>
+      <h3 className="sl-h3">La même saison avec chaque boîte, {girls} joueuses</h3>
+      <table className="sl-kit">
+        <thead>
+          <tr>
+            <th>Boîte</th>
+            <th data-wide>La boîte</th>
+            <th data-wide>L&apos;envoi</th>
+            <th>Trousse par fille</th>
+            <th data-wide>Boîtes et envois</th>
+            <th>Il reste</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id}>
+              <td>
+                {r.label}
+                <small style={{ display: "block", color: "var(--adm-text-3)" }}>
+                  {r.ordered} à commander{r.estimate ? ", estimation" : ""}
+                </small>
+              </td>
+              <td data-wide>{cash(r.boxCents)}</td>
+              <td data-wide>{cash(r.postCents)}</td>
+              <td>{cash(r.girlCents)}</td>
+              <td data-wide>{dollars(r.totalCents)}</td>
+              <td>{dollars(r.leftCents)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="sl-note">Transport, douane, taxes et Postes Canada compris. Prix publics pour une boîte à notre taille à confirmer. Pour en choisir une : Trousse et articles, puis Boîte.</p>
+    </>
   );
 }
 

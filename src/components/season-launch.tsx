@@ -10,8 +10,8 @@ import { SeasonCatchUp } from "@/components/season-catch-up";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
 import { chargeForSeason, DELIVERY_MODES, goalHead, productRow, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
 import { LaunchOverview } from "@/components/launch-overview";
-import { launchOverview } from "@/lib/launch-overview";
-import { KitCost, SupplierChoices } from "@/components/season-launch-suppliers";
+import { launchOverview, simulateBoxes } from "@/lib/launch-overview";
+import { BoxSimulationTable, KitCost, SupplierChoices } from "@/components/season-launch-suppliers";
 import { chooseSupplier, landed, optionById } from "@/lib/supplier-options";
 import type { BoxConceptView } from "@/lib/sponsor-uniforms";
 import type { LaunchView } from "@/lib/season-launch-repo";
@@ -420,6 +420,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [] }: { view: Launch
     ),
     livraison: (
       <>
+        <BoxSimulationTable rows={simulateBoxes(view.totals, d, view.weeks, view.catchUp)} girls={m.head.players} />
         {boxConcepts.map((c) => (
           <figure key={c.title} style={{ margin: 0 }}>
             <figcaption style={{ marginBottom: 8 }}>
