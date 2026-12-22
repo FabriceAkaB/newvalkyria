@@ -55,7 +55,10 @@ export const TODAY_HUB: AdminHub = {
   label: "Aujourd'hui",
   icon: "sun",
   description: "Ce qui demande une action aujourd'hui.",
-  tabs: [{ href: "/admin/aujourdhui", label: "Aujourd'hui" }]
+  tabs: [
+    { href: "/admin/aujourdhui", label: "Aujourd'hui" },
+    { href: "/admin/suivis", label: "Suivis de Christine" }
+  ]
 };
 
 export const ADMIN_NAV: AdminNavSection[] = [
@@ -348,7 +351,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "Emplacements de commandite 2027, suivi des commanditaires et offres de partenariat.",
         tabs: [
           { href: "/admin/sponsors-2027", label: "Commandites 2027" },
-          { href: "/admin/commandites", label: "Suivi des commanditaires" }
+          { href: "/admin/commandites", label: "Suivi des commanditaires" },
+          { href: "/admin/financement", label: "Possibilités de financement" }
         ]
       },
       {

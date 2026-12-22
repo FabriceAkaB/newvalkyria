@@ -1076,12 +1076,12 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
       sections.push(
         section({
           key: "mes-taches",
-          title: "Tâches que JP t'a confiées",
+          title: "Mes suivis",
           level: mine.some((t) => t.due && t.due <= today) ? "orange" : "info",
-          emptyText: "Aucune tâche de JP en attente.",
-          href: mine[0]?.token ? `/tache/${mine[0].token}` : "/admin/aujourdhui",
-          hrefLabel: "Ouvrir la première",
-          items: mine.map((t) => ({ title: t.title, detail: t.details, meta: t.due ? `${t.due < today ? "En retard · " : ""}pour ${shortDay(`${t.due}T12:00:00Z`)}` : null, href: `/tache/${t.token}` }))
+          emptyText: "Aucun suivi en attente.",
+          href: "/admin/suivis",
+          hrefLabel: "Mes suivis",
+          items: mine.map((t) => ({ title: t.title, detail: t.details, meta: t.due ? `${t.due < today ? "En retard · " : ""}pour ${shortDay(`${t.due}T12:00:00Z`)}` : null, href: "/admin/suivis" }))
         })
       );
     }
