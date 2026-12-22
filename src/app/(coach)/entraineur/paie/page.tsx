@@ -75,7 +75,7 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
                       {l.why ? <span style={{ display: "block", fontSize: "0.78rem", color: "var(--adm-warn)" }}>{l.why} : touche pour le faire</span> : null}
                     </span>
                     <span style={{ textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
-                      {hrs(l.hours)} · {money(l.cents)}
+                      {l.hours ? `${hrs(l.hours)} · ` : ""}{money(l.cents)}
                       <span style={{ display: "block", fontSize: "0.75rem", color: STATE[l.state].c }}>{STATE[l.state].t}</span>
                     </span>
                   </Link>

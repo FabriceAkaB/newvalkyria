@@ -45,6 +45,9 @@ export interface PayrollRow {
   /** L'heure de rapport a disparu : rapports pas finis avant la limite. */
   reportHourExpired?: boolean;
   reportHourCents: number;
+  /** Montant ajouté par JP, déjà compris dans `payCents`, et sa raison. */
+  extraCents?: number;
+  extraLabel?: string | null;
   reminderSentAt: string | null;
   coachHasEmail: boolean;
   /** Heures approuvées par JP (qui, quand), sinon null. */
@@ -167,7 +170,9 @@ export async function getPayrollRows(): Promise<PayrollRow[]> {
       attendance: a.status,
       hours: (hold ? 0 : computed.hours) + (rhCounts ? REPORT_HOUR : 0),
       rateCents: computed.rateCents,
-      payCents: (hold ? 0 : computed.payCents) + (rhCounts ? rhCents : 0),
+      payCents: (hold ? 0 : computed.payCents) + (rhCounts ? rhCents : 0) + (a.extra_pay_cents ?? 0),
+      extraCents: a.extra_pay_cents ?? 0,
+      extraLabel: a.extra_pay_label ?? null,
       fieldHours: computed.hours,
       fieldPayCents: computed.payCents,
       reportHourDue: rh.due,

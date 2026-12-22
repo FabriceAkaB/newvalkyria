@@ -85,6 +85,9 @@ export interface CoachAssignment {
   /** Heure de rapport accordée à la main par JP (ex. William, assistant, qui a rempli des rapports journaliers). */
   report_hour_granted_at?: string | null;
   report_hour_granted_by?: string | null;
+  /** Montant ajouté par JP à la paie de cette séance, avec sa raison (ex. rapport d'après-match). */
+  extra_pay_cents?: number | null;
+  extra_pay_label?: string | null;
   paid: boolean;
   paid_on: string | null;
   payment_method: string | null;
