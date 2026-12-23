@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Barlow_Semi_Condensed, Oswald } from "next/font/google";
 
 import { AnalyticsScripts } from "@/components/analytics-scripts";
+import { MaintenanceWorker } from "@/components/maintenance-worker";
 
 import "./globals.css";
 
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="fr-CA">
       <body className={`${barlowSemiCondensed.variable} ${oswald.variable} bg-ink text-white antialiased`}>
         <AnalyticsScripts />
+        <MaintenanceWorker />
         {children}
       </body>
     </html>

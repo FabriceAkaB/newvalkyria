@@ -865,17 +865,57 @@ async function releaseLock(): Promise<void> {
   await db().from("app_settings").update({ value: new Date(0).toISOString() }).eq("club_id", CLUB_ID).eq("key", LOCK_KEY);
 }
 
+const MARK_KEY = "agent_courriels_repere";
+
+/** Où en est la boîte : change à chaque courriel reçu ou envoyé. null = pas lisible, on fait le passage complet. */
+async function mailboxMark(): Promise<string | null> {
+  const cfg = await getMailConfig().catch(() => null);
+  if (!cfg?.user || !cfg?.password) return null;
+  const { ImapFlow } = await import("imapflow");
+  const client = new ImapFlow({ host: "imap.gmail.com", port: 993, secure: true, auth: { user: cfg.user, pass: cfg.password }, logger: false });
+  try {
+    await client.connect();
+    const all = (await client.list()).find((b: any) => b.specialUse === "\\All")?.path ?? "INBOX";
+    const st = await client.status(all, { uidNext: true, uidValidity: true });
+    return st && st.uidNext ? `${st.uidValidity ?? ""}:${st.uidNext}` : null;
+  } catch {
+    return null;
+  } finally {
+    await client.logout().catch(() => null);
+  }
+}
+
+async function saveMark(mark: string): Promise<void> {
+  await db().from("app_settings").upsert({ club_id: CLUB_ID, key: MARK_KEY, value: mark, updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
+}
+
+/** Un passage complet seulement si la boîte a bougé, ou si une réponse est prête à partir (ou à rédiger avec la clé). */
+async function quickPassNeeded(mark: string): Promise<boolean> {
+  const waiting = canWriteWithClaude() ? ["pret", "nouveau", "a_rediger"] : ["pret", "nouveau"];
+  const [{ data: row }, { count, error }] = await Promise.all([
+    db().from("app_settings").select("value").eq("club_id", CLUB_ID).eq("key", MARK_KEY).maybeSingle(),
+    db().from("inbox_messages").select("id", { count: "exact", head: true }).eq("club_id", CLUB_ID).in("status", waiting)
+  ]);
+  return Boolean(error) || (count ?? 0) > 0 || String(row?.value ?? "") !== mark;
+}
+
 /** Toutes les 2 minutes (pg_cron « nv-courriels-rapide ») : les 2 derniers jours d'info@, brouillons, envoi de ce qui
  *  peut partir (délais de replyDueAt). Rien ne part de minuit à 5 h : le passage horaire relit tout. */
 export async function runInboxQuick(opts: { deadline?: number } = {}) {
   const settings = await getAgentSettings();
   if (settings.paused) return { paused: true };
+  // La nuit, rien ne part : le passage horaire suffit (un site moins occupé coûte moins cher et ne dépasse pas sa limite).
+  if (!sendWindowOpen(new Date())) return { skipped: "Hors des heures d'envoi (5 h à minuit)." };
+  const mark = await mailboxMark();
+  if (mark && !(await quickPassNeeded(mark))) return { skipped: "Rien de nouveau dans la boîte." };
   if (!(await takeLock())) return { skipped: "Un autre passage est en cours." };
   try {
     const sync = await syncInbox({ lookbackDays: 2 }).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
     const drafts = canWriteWithClaude() ? await draftPending({ deadline: opts.deadline, max: 4 }).catch((e) => ({ error: e instanceof Error ? e.message : String(e) })) : { waiting: "tâche programmée" };
     const sent = await sendReadyReplies().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
     if (!("error" in sent) && sent.sent) await syncApprovalTask();
+    // Repère d'avant la lecture : un courriel arrivé pendant le passage sera vu au suivant.
+    if (mark && !("error" in sync)) await saveMark(mark);
     return { sync, drafts, sent };
   } finally {
     await releaseLock();

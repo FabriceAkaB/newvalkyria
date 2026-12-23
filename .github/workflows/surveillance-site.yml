@@ -1,0 +1,27 @@
+# Surveille le site depuis l'extérieur de l'hébergeur (JP, 22 déc. 2026). Si le site ne répond plus après 3 essais,
+# la vérification échoue et GitHub envoie un courriel. Rien n'est changé dans le site.
+name: Le site est-il en ligne
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ouvrir l'accueil et l'espace famille
+        run: |
+          for essai in 1 2 3; do
+            ok=1
+            for page in / /compte; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' -m 40 "https://www.newvalkyria.com$page" || true)
+              echo "essai $essai $page : $code"
+              [ "$code" = 200 ] || ok=0
+            done
+            [ $ok = 1 ] && exit 0
+            sleep 45
+          done
+          echo "::error::Le site newvalkyria.com ne répond plus. Ouvrir Vercel (équipe tews) : Usage, Billing, puis le projet newvalkeyriasite."
+          exit 1

@@ -172,6 +172,7 @@ Le webhook gère aussi `checkout.session.expired` (libère les réservations) et
   (pg_cron + pg_net, 20 min après Vercel, ne refait rien si Vercel a roulé ; migration `20261135_cron_secours.sql` à
   regénérer pour une nouvelle tâche), alerte dans Aujourd'hui si une tâche n'a pas roulé. Une automatisation n'est « faite »
   qu'après une vraie trace en production.
+- **Panne du site** (JP, 22 déc. 2026, 4 h hors ligne : la formule gratuite de Fabrice avait dépassé sa limite de processeur) : le site est dans l'équipe Vercel `tews1` de JP (Pro ; budget de 200 $ US qui **avertit seulement**, « Pause production deployments » doit rester éteint). `public/sw.js` garde `public/maintenance.html` sur l'appareil de toute personne déjà venue et la montre si l'hébergeur répond 402, 502, 503 ou 504 (jamais pour une erreur 500 d'une page) ; une première visite pendant une panne ne la voit pas. `.github/workflows/surveillance-site.yml` ouvre le site toutes les 15 minutes, hors de Vercel : 3 essais ratés = la vérification échoue et GitHub écrit à JP. Le passage rapide des courriels ne lit la boîte que si elle a bougé (`mailboxMark`).
 - Liens dans les courriels : toujours `https://www.newvalkyria.com/…` (`env.publicSiteUrl`), jamais localhost.
 
 ## Règles métier
