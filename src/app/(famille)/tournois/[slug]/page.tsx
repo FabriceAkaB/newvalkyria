@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Container } from "@/components/container";
 import { TournamentCard, TournamentPublicAnswer } from "@/components/tournament-card";
 import { getParentUserId } from "@/lib/parent-auth";
+import { familyHotel } from "@/lib/tournament-hotel";
 import { toView, type GirlAnswer } from "@/lib/tournaments-core";
 import { getFamilyTournaments, getResponseByToken, getTournament } from "@/lib/tournaments-repo";
 
@@ -25,14 +26,14 @@ export default async function TournoiPage({ params, searchParams }: { params: Pr
 
   // Retour de Stripe (?paye=1) : la confirmation du webhook arrive dans les secondes qui suivent ; on n'affiche plus « Payer ».
   const shownStatus = paye && mine?.offerStatus === "offerte" ? "payee" : mine?.offerStatus ?? null;
-  let girls: GirlAnswer[] = mine ? [{ firstName: mine.firstName, lastName: mine.lastName, answer: mine.response, lodging: mine.lodging, offerStatus: shownStatus, payDeadline: mine.payDeadline, token: mine.token }] : [];
+  let girls: GirlAnswer[] = mine ? [{ firstName: mine.firstName, lastName: mine.lastName, answer: mine.response, lodging: mine.lodging, offerStatus: shownStatus, payDeadline: mine.payDeadline, token: mine.token, hotel: found.tournament.settings.cancelled ? null : familyHotel(found.tournament.settings.hotel, mine) }] : [];
   let endpoint: "famille" | "lien" = "lien";
   if (!mine) {
     const userId = await getParentUserId();
     const fam = userId ? (await getFamilyTournaments(userId)).find((x) => x.tournament.slug === slug) : null;
     if (fam) {
       endpoint = "famille";
-      girls = fam.girls.map((g) => ({ firstName: g.firstName, lastName: g.lastName, answer: g.response?.response ?? null, lodging: g.response?.lodging ?? null, offerStatus: g.response?.offerStatus ?? null, payDeadline: g.response?.payDeadline ?? null, token: g.response?.token ?? null }));
+      girls = fam.girls.map((g) => ({ firstName: g.firstName, lastName: g.lastName, answer: g.response?.response ?? null, lodging: g.response?.lodging ?? null, offerStatus: g.response?.offerStatus ?? null, payDeadline: g.response?.payDeadline ?? null, token: g.response?.token ?? null, hotel: familyHotel(found.tournament.settings.hotel, g.response) }));
     }
   }
 

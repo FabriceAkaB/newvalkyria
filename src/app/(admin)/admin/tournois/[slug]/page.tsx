@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import { AdminTournament } from "@/components/admin-tournament";
 import { TournamentFollowup } from "@/components/admin-tournament-followup";
+import { TournamentHotelBoard } from "@/components/tournament-hotel-board";
 import { AdminTopbar } from "@/components/admin-topbar";
 import { requireAdmin } from "@/lib/admin-auth";
 import { env } from "@/lib/env";
@@ -41,6 +42,10 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
       response: { id: r.id, answer: r.response, lodging: r.lodging, source: r.source, respondedAt: r.respondedAt, offerStatus: r.offerStatus, payDeadline: r.payDeadline }
     }))
   ];
+  const hotelRows = [
+    ...data.people.map(({ girl, response }) => ({ girl: `${girl.firstName} ${girl.lastName}`, parentName: response?.parentName || girl.parentName, parentEmail: response?.parentEmail || girl.parentEmail, r: response })),
+    ...data.others.map((r) => ({ girl: `${r.firstName} ${r.lastName}`, parentName: r.parentName ?? "", parentEmail: r.parentEmail ?? "", r }))
+  ].map(({ r, ...x }) => ({ ...x, id: r?.id ?? null, answer: r?.response ?? null, lodging: r?.lodging ?? null, offerStatus: r?.offerStatus ?? null, stay: r?.stay ?? null }));
   return (
     <>
       <AdminTopbar />
@@ -62,6 +67,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
           collectedCents={data.collectedCents}
           rows={rows}
           privateUrl={`${env.publicSiteUrl}/tournois/${slug}`}
+          hotel={t.settings.lodging && !t.settings.cancelled ? <TournamentHotelBoard key={slug} slug={slug} hotel={t.settings.hotel} rows={hotelRows} /> : null}
           followup={<TournamentFollowup slug={slug} followup={readFollowup(t.presentation)} />}
         />
       </div>

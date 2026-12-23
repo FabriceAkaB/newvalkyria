@@ -51,7 +51,10 @@ export default async function Page() {
                           <Link href={`/admin/tournois/${t.slug}`} style={{ color: "var(--adm-text)", fontWeight: 600 }}>{t.name}</Link>
                           {t.settings.teamLabel ? <span style={{ display: "block", color: "var(--adm-text-3)", fontSize: "0.8rem" }}>{t.settings.teamLabel}</span> : null}
                         </td>
-                        <td>{t.datesLabel}</td>
+                        <td>
+                          {t.datesLabel}
+                          {t.settings.lodging && !t.settings.cancelled ? <Link href={`/admin/tournois/${t.slug}#hotel`} style={{ display: "block", fontSize: "0.8rem" }}>{t.settings.hotel.name ? `Hôtel : ${t.settings.hotel.name}` : "Hôtel à noter"} · {t.tally.hotel} avec hôtel</Link> : null}
+                        </td>
                         <td style={{ minWidth: 160 }}>
                           <span className="mda-tnum">{t.progress.count} / {t.minPlayers}</span>
                           <div className="mda-bar mda-bar-thin" style={{ marginTop: 6 }}>

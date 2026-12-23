@@ -8,6 +8,7 @@ import { scheduleEmails } from "@/lib/scheduled-emails";
 import { getStripeClient } from "@/lib/stripe";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { syncRefTask } from "@/lib/team-tasks-repo";
+import { readHotel, readStay } from "@/lib/tournament-hotel";
 import {
   costPerPlayerCents,
   costRange,
@@ -87,6 +88,8 @@ export interface ResponseRow {
   offeredAt: string | null;
   payDeadline: string | null;
   registrationId: string | null;
+  /** Chambres, nuits et réservation à l'hôtel (voir readStay). */
+  stay: unknown;
 }
 
 const toRow = (r: any): ResponseRow => ({
@@ -107,7 +110,8 @@ const toRow = (r: any): ResponseRow => ({
   offerStatus: r.offer_status ?? null,
   offeredAt: r.offered_at ?? null,
   payDeadline: r.pay_deadline ?? null,
-  registrationId: r.registration_id ?? null
+  registrationId: r.registration_id ?? null,
+  stay: r.stay ?? null
 });
 
 const lite = (r: ResponseRow): ResponseLite => ({ id: r.id, response: r.response, lodging: r.lodging, respondedAt: r.respondedAt, offerStatus: r.offerStatus });
@@ -377,17 +381,21 @@ export interface FamilyTournament {
 }
 
 export async function getFamilyTournaments(userId: string): Promise<FamilyTournament[]> {
-  const [regs, tournaments] = await Promise.all([getFamilyRegistrations(userId), listTournaments({ publishedOnly: true, excludeTests: false })]);
+  const [regs, tournaments] = await Promise.all([getFamilyRegistrations(userId), listTournaments()]);
   if (!regs.length || !tournaments.length) return [];
   const all = await seasonGirls();
   const mine = regs.map((r) => all.find((g) => g.key === playerKey(r.firstName, r.lastName))).filter((g): g is RosterGirl => Boolean(g));
   const keys = mine.map((g) => g.key);
   const { data: resp } = keys.length ? await db().from("tournament_responses").select("*").in("player_key", keys).in("program_slug", tournaments.map((t) => t.slug)) : { data: [] };
   const rows = ((resp ?? []) as any[]).map(toRow);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  // Un tournoi en brouillon (proposé par lien personnel) se montre seulement aux filles qui y viennent, tant qu'il n'est pas passé ou annulé.
+  const answered = (t: Tournament, key: string) => rows.some((r) => r.programSlug === t.slug && r.playerKey === key && (t.published || r.offerStatus === "payee" || r.offerStatus === "offerte" || (r.response === "disponible" && !r.offerStatus)));
   return tournaments
+    .filter((t) => t.published || (!t.settings.cancelled && (t.dates.at(-1) ?? "9999") >= today))
     .map((t) => ({
       tournament: t,
-      girls: mine.filter((g) => isEligible(g, t.settings, t.birthYears) || rows.some((r) => r.programSlug === t.slug && r.playerKey === g.key)).map((g) => ({ firstName: g.firstName, lastName: g.lastName, response: rows.find((r) => r.programSlug === t.slug && r.playerKey === g.key) ?? null }))
+      girls: mine.filter((g) => (t.published && isEligible(g, t.settings, t.birthYears)) || answered(t, g.key)).map((g) => ({ firstName: g.firstName, lastName: g.lastName, response: rows.find((r) => r.programSlug === t.slug && r.playerKey === g.key) ?? null }))
     }))
     .filter((x) => x.girls.length > 0);
 }
@@ -398,7 +406,7 @@ export async function setFamilyResponse(userId: string, input: { slug: string; f
   const key = playerKey(input.firstName, input.lastName);
   if (!regs.some((r) => playerKey(r.firstName, r.lastName) === key)) return { ok: false as const, error: "Cette joueuse n'est pas dans votre famille." };
   const found = await getTournament(input.slug);
-  if (!found || !found.tournament.published) return { ok: false as const, error: "Tournoi introuvable." };
+  if (!found || (!found.tournament.published && !found.responses.some((r) => r.playerKey === key))) return { ok: false as const, error: "Tournoi introuvable." };
   const girl = (await seasonGirls()).find((g) => g.key === key);
   if (!girl || (!isEligible(girl, found.tournament.settings, found.tournament.birthYears) && !found.responses.some((r) => r.playerKey === key))) return { ok: false as const, error: "Ce tournoi ne vise pas l'équipe de votre fille." };
   const account = await getParentAccount(userId);
@@ -792,4 +800,29 @@ export async function withdrawOffer(responseId: string): Promise<void> {
   const { data } = await db().from("tournament_responses").update({ offer_status: "retiree", updated_at: new Date().toISOString() }).eq("id", responseId).eq("offer_status", "offerte").select("program_slug").maybeSingle();
   await cancelReminder(responseId);
   if (data?.program_slug) await fillFreedPlaces(data.program_slug);
+}
+
+/* ── Hôtel (JP, 22 déc. 2026) ───────────────────────────────────────────────────────────────── */
+
+/** L'hôtel, son prix et comment réserver. Ne change rien d'autre dans les réglages du tournoi. */
+export async function saveHotel(slug: string, raw: unknown): Promise<void> {
+  const { data: p } = await db().from("session_programs").select("presentation").eq("slug", slug).eq("program_kind", KIND).maybeSingle();
+  if (!p) throw new Error("Tournoi introuvable.");
+  const presentation = ((p as any).presentation ?? {}) as Record<string, any>;
+  const { error } = await db()
+    .from("session_programs")
+    .update({ presentation: { ...presentation, tournament: { ...(presentation.tournament ?? {}), hotel: readHotel(raw) } }, updated_at: new Date().toISOString() })
+    .eq("slug", slug);
+  if (error) throw new Error(error.message);
+}
+
+/** Chambres, nuits, réservation, ou « finalement avec / sans hôtel », même quand la place est déjà payée. */
+export async function saveStay(slug: string, responseIds: string[], input: { stay?: unknown; lodging?: Lodging }): Promise<void> {
+  const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (input.stay !== undefined) patch.stay = readStay(input.stay);
+  if (input.lodging) patch.lodging = input.lodging;
+  if (!responseIds.length) throw new Error("Famille manquante.");
+  const { data, error } = await db().from("tournament_responses").update(patch).eq("program_slug", slug).in("id", responseIds).select("id");
+  if (error) throw new Error(error.message);
+  if (!data?.length) throw new Error("Famille introuvable.");
 }

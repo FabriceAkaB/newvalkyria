@@ -5,6 +5,8 @@
  *  rend le projet possible, et au go chaque famille disponible paie sa part :
  *  (inscription du tournoi + salaire d'un coach) par équipe, divisé par le nombre de joueuses. */
 
+import { readHotel, type FamilyHotel, type TournamentHotel } from "./tournament-hotel";
+
 export type TournamentAnswer = "interessee" | "disponible" | "pas_cette_fois";
 export type OfferStatus = "offerte" | "payee" | "expiree" | "retiree";
 
@@ -70,6 +72,10 @@ export interface TournamentSettings {
   lodging: boolean;
   /** Prix par joueuse annoncé aux familles (ex. 75 $ pour l'Easter Cup) : remplace le calcul frais ÷ joueuses. */
   playerPriceCents: number | null;
+  /** L'hôtel choisi et son prix (JP, 22 déc. 2026). */
+  hotel: TournamentHotel;
+  /** Raison si le tournoi est annulé, sinon null. */
+  cancelled: string | null;
 }
 
 const int = (v: unknown, d = 0) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : d);
@@ -97,7 +103,9 @@ export function readSettings(presentation: unknown): TournamentSettings {
     go,
     test: t.test === true,
     lodging: t.lodging === true,
-    playerPriceCents: int(t.playerPriceCents) || null
+    playerPriceCents: int(t.playerPriceCents) || null,
+    hotel: readHotel(t.hotel),
+    cancelled: t.cancelled?.at ? str(t.cancelled.reason) || "Annulé" : null
   };
 }
 
@@ -286,6 +294,8 @@ export interface GirlAnswer {
   offerStatus: OfferStatus | null;
   payDeadline: string | null;
   token: string | null;
+  /** L'hôtel et son prix, seulement pour une famille qui vient avec hôtel. */
+  hotel?: FamilyHotel | null;
 }
 
 export function toView(t: { slug: string; name: string; dates: string[]; datesLabel: string; minPlayers: number; maxPlayers: number; settings: TournamentSettings; progress: { count: number; reached: boolean; pct: number }; cost: { high: number | null; low: number | null; now: number | null } }): TournamentView {

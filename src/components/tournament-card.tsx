@@ -1,10 +1,11 @@
 "use client";
 
-import { CalendarDays, Check, CircleCheck, Clock, MapPin, Trophy, Users } from "lucide-react";
+import { BedDouble, CalendarDays, Check, CircleCheck, Clock, MapPin, Trophy, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import type { FamilyHotel } from "@/lib/tournament-hotel";
 import { ANSWERS, LODGING_CHOICES, deadlineLabel, money, type GirlAnswer, type Lodging, type TournamentAnswer, type TournamentView } from "@/lib/tournaments-core";
 
 /** Carte d'un tournoi (JP, 25 nov. 2026), la même dans l'espace famille et sur la page à lien privé :
@@ -96,6 +97,38 @@ function Header({ t, href }: { t: TournamentView; href?: string }) {
   );
 }
 
+/** L'hôtel choisi par l'académie, son prix et comment réserver : seulement pour les familles qui prennent l'hôtel. */
+function FamilyHotelBox({ h }: { h: FamilyHotel }) {
+  const n = (x: number, w: string) => `${x} ${w}${x > 1 ? "s" : ""}`;
+  return (
+    <div className="tourn-hotel">
+      <p className="tourn-hotel__name"><BedDouble aria-hidden /> {h.name}</p>
+      {h.address || h.phone ? <p>{[h.address, h.phone].filter(Boolean).join(" · ")}</p> : null}
+      <p>
+        {h.nightCents ? <><strong>{money(h.nightCents)}</strong> la nuit par chambre, taxes comprises</> : "Prix à confirmer"}
+        {h.included ? ` · ${h.included}` : ""}
+      </p>
+      {h.totalCents ? <p>Pour vous : {n(h.stay.rooms, "chambre")}, {n(h.stay.nights, "nuit")} = <strong>{money(h.totalCents)}</strong>, à payer directement à l&apos;hôtel.</p> : null}
+      {h.stay.booked ? (
+        <p className="tourn-paid"><CircleCheck aria-hidden /> Votre chambre est réservée.</p>
+      ) : (
+        <>
+          {h.bookBy ? <p>À réserver avant le <strong>{deadlineLabel(`${h.bookBy}T12:00:00-05:00`)}</strong>.</p> : null}
+          {h.code ? <p>Code du groupe : <strong>{h.code}</strong></p> : null}
+          {h.links.length ? (
+            <div className="tourn-hotel__links">
+              {h.links.map((l) => (
+                <a key={l.url} className="tourn-pay" href={l.url} target="_blank" rel="noopener noreferrer">{l.label ? `Réserver : ${l.label}` : "Réserver ma chambre"}</a>
+              ))}
+            </div>
+          ) : null}
+        </>
+      )}
+      {h.note ? <p style={{ whiteSpace: "pre-line" }}>{h.note}</p> : null}
+    </div>
+  );
+}
+
 /** Les boutons de réponse : avec le choix de l'hôtel si le tournoi le demande. */
 const choicesFor = (t: TournamentView) =>
   t.lodging
@@ -171,6 +204,7 @@ function GirlRow({ girl, t, endpoint, onChange }: { girl: GirlAnswer; t: Tournam
           {girl.answer ? <p className="tourn-note">Réponse enregistrée. Vous pouvez la changer en tout temps avec ce même lien.</p> : null}
         </>
       )}
+      {girl.hotel && girl.lodging === "hotel" && girl.answer !== "pas_cette_fois" ? <FamilyHotelBox h={girl.hotel} /> : null}
       {error ? <p className="tourn-error" role="alert">{error}</p> : null}
     </div>
   );

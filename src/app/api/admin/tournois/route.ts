@@ -6,7 +6,7 @@ import { jsonError } from "@/lib/http";
 import { readLodging, type TournamentAnswer } from "@/lib/tournaments-core";
 import type { TournamentMode } from "@/lib/tournament-followup";
 import { saveFollowup } from "@/lib/tournament-followup-repo";
-import { createTournament, giveGo, importSurveyInterest, setResponse, updateTournament, withdrawOffer, type TournamentInput } from "@/lib/tournaments-repo";
+import { createTournament, giveGo, importSurveyInterest, saveHotel, saveStay, setResponse, updateTournament, withdrawOffer, type TournamentInput } from "@/lib/tournaments-repo";
 
 /** Tournois, côté JP (rôle admin seulement : il y a de l'argent) : créer, régler, reprendre le sondage, noter une
  *  réponse donnée de vive voix, donner le go, retirer une place. */
@@ -30,6 +30,16 @@ export async function POST(request: Request) {
     if (b.action === "suivi") {
       const mode = b.mode === "participe" || b.mode === "organise" ? (b.mode as TournamentMode) : undefined;
       await saveFollowup(b.slug, { mode, step: b.step ? String(b.step) : undefined, done: typeof b.done === "boolean" ? b.done : undefined, note: typeof b.note === "string" ? b.note : undefined, by: "JP" });
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === "hotel") {
+      await saveHotel(b.slug, (b as { hotel?: unknown }).hotel);
+      return NextResponse.json({ ok: true });
+    }
+    if (b.action === "chambre") {
+      const c = b as { ids?: unknown; stay?: unknown; lodging?: unknown };
+      const ids = Array.isArray(c.ids) ? c.ids.filter((x): x is string => typeof x === "string").slice(0, 10) : [];
+      await saveStay(b.slug, ids, { stay: c.stay, lodging: readLodging(c.lodging) ?? undefined });
       return NextResponse.json({ ok: true });
     }
     if (b.action === "sondage") return NextResponse.json({ ok: true, ...(await importSurveyInterest(b.slug)) });

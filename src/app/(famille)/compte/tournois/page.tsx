@@ -5,6 +5,7 @@ import { Container } from "@/components/container";
 import { TournamentCard } from "@/components/tournament-card";
 import { requireParentUserId } from "@/lib/parent-auth";
 import { getVerifiedParentEmail } from "@/lib/parent-repo";
+import { familyHotel } from "@/lib/tournament-hotel";
 import { toView } from "@/lib/tournaments-core";
 import { getFamilyTournaments } from "@/lib/tournaments-repo";
 
@@ -30,7 +31,7 @@ export default async function TournoisPage() {
                 t={toView(tournament)}
                 href={`/tournois/${tournament.slug}`}
                 endpoint="famille"
-                girls={girls.map((g) => ({ firstName: g.firstName, lastName: g.lastName, answer: g.response?.response ?? null, lodging: g.response?.lodging ?? null, offerStatus: g.response?.offerStatus ?? null, payDeadline: g.response?.payDeadline ?? null, token: g.response?.token ?? null }))}
+                girls={girls.map((g) => ({ firstName: g.firstName, lastName: g.lastName, answer: g.response?.response ?? null, lodging: g.response?.lodging ?? null, offerStatus: g.response?.offerStatus ?? null, payDeadline: g.response?.payDeadline ?? null, token: g.response?.token ?? null, hotel: familyHotel(tournament.settings.hotel, g.response) }))}
               />
             ))}
           </div>

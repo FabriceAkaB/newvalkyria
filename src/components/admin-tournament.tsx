@@ -111,6 +111,8 @@ export function AdminTournament(props: {
   privateUrl: string;
   /** Les étapes du suivi (de la décision au bilan). */
   followup?: React.ReactNode;
+  /** L'hôtel et les chambres (JP, 22 déc. 2026). */
+  hotel?: React.ReactNode;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -141,7 +143,7 @@ export function AdminTournament(props: {
   }, [props.rows]);
   const noAnswer = grouped.get("aucune")?.length ?? 0;
 
-  const state = go ? { tone: "good", label: `Go donné le ${shortDate(go.at)}` } : props.progress.reached ? { tone: "accent", label: "Minimum atteint : prêt pour le go" } : props.published ? { tone: undefined, label: "Publié, en attente du minimum" } : { tone: "warn", label: "Brouillon : pas encore visible par les familles" };
+  const state = s.cancelled ? { tone: "warn", label: `Annulé : ${s.cancelled}` } : go ? { tone: "good", label: `Go donné le ${shortDate(go.at)}` } : props.progress.reached ? { tone: "accent", label: "Minimum atteint : prêt pour le go" } : props.published ? { tone: undefined, label: "Publié, en attente du minimum" } : { tone: "warn", label: "Brouillon : pas encore visible par les familles" };
   const fees = s.entryFeeCents + s.coachFeeCents;
 
   const giveGo = () => {
@@ -208,6 +210,8 @@ export function AdminTournament(props: {
           </div>
         ))}
       </div>
+
+      {props.hotel}
 
       {props.followup}
 
