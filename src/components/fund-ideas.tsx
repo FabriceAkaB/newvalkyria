@@ -1,9 +1,10 @@
 "use client";
 
-import { CalendarDays, Lightbulb, Plus, Trash2, Users } from "lucide-react";
+import { CalendarDays, Lightbulb, Plus, Sparkles, Trash2, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { catalogCents, catalogLeft, toFundIdea, type CatalogIdea } from "@/lib/fund-catalog";
 import { campaignCalendar, IDEA_STATUSES, ideaPotential, ideaRaised, isActivity, isTournamentIdea, sortIdeas, TRIP_PROJECT, type Campaign, type FundIdea, type FundMeeting, type FundProject, type IdeaStatus, type Pot } from "@/lib/fundraising";
 import { dollars } from "@/lib/launch-calculator";
 
@@ -134,6 +135,38 @@ function Idea({ idea }: { idea: FundIdea }) {
   );
 }
 
+const EFFORT: Record<CatalogIdea["effort"], string> = { Facile: "peu de travail", Moyen: "travail moyen", Gros: "gros travail" };
+
+function Suggestion({ c, girls }: { c: CatalogIdea; girls: number }) {
+  const { busy, act, error } = useAct();
+  const cents = catalogCents(c, girls);
+  return (
+    <details>
+      <summary>
+        <span>
+          <strong>{c.title}</strong>
+          <small>{c.pitch}</small>
+          {c.pick ? <span className="mda-pill" data-tone="accent" style={{ marginTop: 6 }}>À lancer en premier</span> : null}
+        </span>
+        <span style={{ textAlign: "right" }}>
+          <b>{cents === null ? "Coup de pouce" : dollars(cents)}</b>
+          {cents === null ? null : <small>avant les coûts</small>}
+          <small>{EFFORT[c.effort]}</small>
+        </span>
+      </summary>
+      <div className="fi-in">
+        <ol style={{ margin: 0, paddingLeft: 22, listStyle: "decimal" }}>{c.steps.map((x) => <li key={x}>{x}</li>)}</ol>
+        <p style={{ margin: 0 }}><strong>Pourquoi ça marche :</strong> {c.why}</p>
+        <p style={{ margin: 0 }}><strong>Notre calcul :</strong> {c.math}</p>
+        {c.proof ? <p style={{ margin: 0 }}><strong>Ailleurs :</strong> {c.proof.text} <a href={c.proof.url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--adm-accent)", textDecoration: "underline" }}>{c.proof.site}</a></p> : null}
+        <p className="fi-before"><strong>À régler avant :</strong> {c.before}</p>
+        <div className="fi-act"><button type="button" className="admin-btn-primary" disabled={busy} onClick={() => act({ action: "idea", idea: toFundIdea(c, girls) })}>On la garde</button></div>
+        {error}
+      </div>
+    </details>
+  );
+}
+
 function Meeting({ m, onDone }: { m: FundMeeting | null; onDone?: () => void }) {
   const { busy, act, error } = useAct();
   const [x, setX] = useState(m ?? { id: "", on: "", time: "", place: "", topic: "", notes: "" });
@@ -170,6 +203,7 @@ export function FundIdeas({ ideas, trip, pot, campaign, candidates }: { ideas: F
   const box = sortIdeas(ideas.filter((x) => !isActivity(x)));
   const staying = campaign.girls.filter((g) => !g.leftOn);
   const free = candidates.filter((c) => !campaign.girls.some((g) => g.name === c));
+  const left = catalogLeft(ideas, trip.girls);
   const missing = Math.max(0, trip.goalCents - trip.raisedCents);
   return (
     <div className="fi">
@@ -232,6 +266,25 @@ export function FundIdeas({ ideas, trip, pot, campaign, candidates }: { ideas: F
         </form>
         <div className="fi-rows">{box.map((x) => <Idea key={`${x.id}-${JSON.stringify(x)}`} idea={x} />)}</div>
       </section>
+
+      {left.length ? (
+        <section id="idees" className="mda-card">
+          <div>
+            <h2 className="mda-h2"><Sparkles size={18} aria-hidden /> Idées à essayer</h2>
+            <p style={{ margin: "6px 0 0" }}>« On la garde » met l&apos;idée dans la boîte à idées, où tu choisis la date et le coût. Les montants sont des hypothèses{trip.girls ? ` pour ${trip.girls} filles` : ""}, pas des promesses.</p>
+          </div>
+          {([["prouvee", "Celles qui marchent le mieux ailleurs"], ["originale", "Les originales, à notre image"]] as const).map(([kind, title]) => {
+            const list = left.filter((c) => c.kind === kind);
+            return list.length ? (
+              <div key={kind}>
+                <h3 style={{ margin: "0 0 6px", fontSize: "1rem", fontWeight: 700 }}>{title}</h3>
+                <div className="fi-rows">{list.map((c) => <Suggestion key={c.key} c={c} girls={trip.girls} />)}</div>
+              </div>
+            ) : null;
+          })}
+          <small>L&apos;académie est une entreprise : aucun reçu d&apos;impôt pour un don. Le dire clairement aux donateurs, et écrire que l&apos;argent va au voyage.</small>
+        </section>
+      ) : null}
 
       <section className="mda-card">
         <h2 className="mda-h2"><Users size={18} aria-hidden /> Joueuses du voyage ({staying.length})</h2>
