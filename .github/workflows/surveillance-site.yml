@@ -5,12 +5,22 @@ on:
   schedule:
     - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
+    inputs:
+      essai:
+        description: Faire semblant que le site est en panne (pour recevoir l'alerte)
+        type: boolean
+        default: false
 permissions: {}
 jobs:
   site:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Essai de l'alerte (le site va bien)
+        if: ${{ inputs.essai }}
+        run: |
+          echo "::error::ESSAI : le site va bien. Cette alerte sert seulement à vérifier que le courriel arrive."
+          exit 1
       - name: Ouvrir l'accueil et l'espace famille
         run: |
           for essai in 1 2 3; do
