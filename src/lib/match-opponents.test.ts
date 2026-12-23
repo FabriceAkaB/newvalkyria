@@ -127,6 +127,27 @@ describe("carnet des clubs (Christine, 16 déc. 2026)", () => {
     expect(list[1].reason).toBe("Dernier échange il y a 15 jours");
   });
 
+  it("en attente d'un retour : à relancer d'abord, ceux notés aujourd'hui à la fin", async () => {
+    const { mergeClubBook, awaitingReply, appendNote } = await import("@/lib/match-opponents");
+    const note = (on: string) => ({ id: on, on, by: "Christine", withWho: null, text: "appel", at: `${on}T10:00:00Z` });
+    const row = (key: string, notes: ReturnType<typeof note>[], status: "a-joue" | null = null) => ({ org_key: key, org_name: key.toUpperCase(), contact_name: null, contact_email: null, contact_phone: null, website: null, status, notes, created_at: "2026-12-01" });
+    const list = awaitingReply(mergeClubBook([], [row("fait", [note("2026-12-23")]), row("hier", [note("2026-12-22")]), row("vieux", [note("2026-12-01")]), row("jamais", []), row("joue", [], "a-joue")]), "2026-12-23");
+    expect(list.map((w) => [w.club.key, w.doneToday])).toEqual([["jamais", false], ["vieux", false], ["hier", false], ["fait", true]]);
+    expect(list[2].reason).toBe("Dernier échange hier");
+    // Le même envoi reçu deux fois n'ajoute la note qu'une fois.
+    expect(appendNote(appendNote(null, note("a")), note("a"))).toHaveLength(1);
+  });
+
+  it("clubs déjà au carnet pendant qu'on tape", async () => {
+    const { lookAlikes } = await import("@/lib/match-opponents");
+    const clubs = [{ key: "footstar", name: "Foot Star" }, { key: "atleticoottawajuniors", name: "Atletico Ottawa Juniors" }, { key: "esmcanada", name: "Académie E.S.M. Canada" }];
+    expect(lookAlikes("footstar", clubs).same?.name).toBe("Foot Star");
+    expect(lookAlikes("ESM", clubs).same?.name).toBe("Académie E.S.M. Canada");
+    expect(lookAlikes("ottawa", clubs).same?.name).toBe("Atletico Ottawa Juniors");
+    expect(lookAlikes("fo", clubs)).toEqual({ same: null, others: [] });
+    expect(lookAlikes("Dollard", clubs)).toEqual({ same: null, others: [] });
+  });
+
   it("note propre et site nettoyé", async () => {
     const { normalizeNote, cleanWebsite } = await import("@/lib/match-opponents");
     expect(normalizeNote({ text: "  " }, "2026-12-16", "a", "t")).toBeNull();

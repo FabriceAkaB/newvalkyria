@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Archive, ArchiveRestore, Globe, Handshake, ImagePlus, Info, Link2, Mail, MapPin, MessageSquarePlus, Pencil, Phone, Plus, Search, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, Check, Globe, Handshake, ImagePlus, Info, Link2, Mail, MapPin, MessageSquarePlus, Pencil, Phone, Plus, Search, Send, Trash2, X } from "lucide-react";
 
 import { CityInput } from "@/components/city-input";
 import { ClubInfoForm } from "@/components/club-info-form";
+import { postJson } from "@/lib/admin-post";
 import { girlsLabel } from "@/lib/club-map-core";
 import { PARTNER_STATUS_LABEL, type PartnerStatus } from "@/lib/club-partners";
-import { categoryChips, categoryLabel, CLUB_STATUS_LABEL, CLUB_STATUSES, GENDER_WORD, type CategoryChip, type Club, type ClubStatus } from "@/lib/match-opponents";
+import { awaitingReply, categoryChips, categoryLabel, CLUB_STATUS_LABEL, CLUB_STATUSES, GENDER_WORD, type CategoryChip, type Club, type ClubStatus, lookAlikes } from "@/lib/match-opponents";
 
 /** Carnet des clubs (anciennement « Adversaires », JP 27 nov. 2026 ; carnet : Christine, 16 déc. 2026) : chaque club
  *  adverse, son contact (responsable, courriel, téléphone, site), le statut du lien, les notes datées des échanges,
@@ -19,10 +20,11 @@ const money = (c: number) => `${(c / 100).toLocaleString("fr-CA", { maximumFract
 const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" });
 const LEVELS = ["Récréatif", "Intermédiaire", "Compétitif", "D3", "D2", "D1", "AA", "AAA", "P1", "Élite"];
 
+const API = "/api/admin/matchs/adversaires";
+
 async function post(body: Record<string, unknown>) {
-  const res = await fetch("/api/admin/matchs/adversaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const json = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(json?.error ?? "Erreur");
+  // « Ajouter une équipe » n'a pas d'identifiant d'envoi : un seul essai, pour ne jamais la créer deux fois.
+  await postJson(API, body, { tries: body.action === "add" ? 1 : 2 });
 }
 
 interface Draft {
@@ -200,10 +202,7 @@ function Chips({ chips }: { chips: CategoryChip[] }) {
 const STATUS_TONE: Record<ClubStatus, string> = { discussion: "info", "a-joue": "good", "ne-plus-inviter": "bad" };
 
 async function postClub(body: Record<string, unknown>): Promise<any> {
-  const res = await fetch("/api/admin/matchs/adversaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const json = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(json?.error ?? "Erreur");
-  return json;
+  return postJson(API, body);
 }
 
 const todayLocal = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
@@ -211,8 +210,10 @@ const shortDay = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLoc
 const label = { display: "grid", gap: 4, fontSize: "0.8125rem", color: "var(--adm-text-2)" } as const;
 
 /** Ajouter un club au carnet : nom, contact, statut et la première note. Un club déjà connu n'est jamais créé en double. */
-function ClubForm({ onDone, onCancel }: { onDone: (text: string, key: string) => void; onCancel: () => void }) {
-  const [d, setD] = useState({ orgName: "", contactName: "", contactEmail: "", contactPhone: "", website: "", city: "", status: "discussion", note: "" });
+function ClubForm({ clubs, name, onDone, onOpen, onCancel }: { clubs: Club[]; name: string; onDone: (text: string, key: string) => void; onOpen: (key: string) => void; onCancel: () => void }) {
+  const [noteId] = useState(() => crypto.randomUUID());
+  const [d, setD] = useState({ orgName: name, contactName: "", contactEmail: "", contactPhone: "", website: "", city: "", status: "discussion", note: "" });
+  const { same, others } = lookAlikes(d.orgName, clubs);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const set = (k: keyof typeof d) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }));
@@ -223,7 +224,7 @@ function ClubForm({ onDone, onCancel }: { onDone: (text: string, key: string) =>
         setBusy(true);
         setMsg(null);
         try {
-          const r = await postClub({ action: "club_add", ...d });
+          const r = await postClub({ action: "club_add", ...d, noteId });
           onDone(r.existed ? `${r.name} était déjà connu : rien en double, ses champs vides sont complétés${d.note ? " et votre note est ajoutée" : ""}.` : `${r.name} est ajouté au carnet.`, r.key);
         } catch (err) {
           setMsg(err instanceof Error ? err.message : "Erreur");
@@ -240,6 +241,20 @@ function ClubForm({ onDone, onCancel }: { onDone: (text: string, key: string) =>
           Club *
           <input className="admin-input" required value={d.orgName} onChange={set("orgName")} placeholder="Ex. ESM, VC Soccer" />
         </label>
+        {same || others.length ? (
+          <div role="status" style={{ gridColumn: "1 / -1", display: "grid", gap: 8, padding: 12, borderRadius: 10, background: "var(--adm-info-soft)", color: "var(--adm-text)", fontSize: "0.875rem" }}>
+            <strong>{same ? "Déjà au carnet : pas besoin de l'ajouter" : "Est-ce un de ces clubs, déjà au carnet ?"}</strong>
+            {[...(same ? [same] : []), ...others].map((c) => (
+              <div key={c.key} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+                <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                  {c.name}
+                  <span style={{ display: "block", color: "var(--adm-text-2)", fontSize: "0.8125rem" }}>{c.archived ? "Dans les archives" : c.notes[0] ? `Dernier échange le ${shortDay(c.notes[0].on)}` : "Aucun échange noté"}</span>
+                </span>
+                <button type="button" className="admin-btn-ghost" onClick={() => onOpen(c.key)}>{c.archived ? "Voir les archives" : "Ouvrir sa fiche"}</button>
+              </div>
+            ))}
+          </div>
+        ) : null}
         <label style={label}>
           Ville (pour la carte)
           <CityInput value={d.city} onChange={(city) => setD((x) => ({ ...x, city }))} />
@@ -272,7 +287,7 @@ function ClubForm({ onDone, onCancel }: { onDone: (text: string, key: string) =>
         <textarea className="admin-input" rows={2} value={d.note} onChange={set("note")} placeholder="Ex. Parlé à Marc au téléphone : intéressé par un match en janvier, équipe F2015 AA." />
       </label>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <button className="admin-btn-primary" disabled={busy}>Ajouter au carnet</button>
+        <button className="admin-btn-primary" disabled={busy}>{busy ? "Enregistrement…" : same ? "Compléter sa fiche" : "Ajouter au carnet"}</button>
         <button type="button" className="admin-btn-ghost" onClick={onCancel}>Annuler</button>
         {msg ? <span style={{ color: "var(--adm-bad)", fontSize: "0.8125rem" }} role="alert">{msg}</span> : null}
       </div>
@@ -317,8 +332,28 @@ function ContactForm({ club, onDone, onCancel }: { club: Club; onDone: () => voi
   );
 }
 
+/** Le texte d'une note pas encore enregistrée reste sur l'appareil (page rechargée, connexion expirée). */
+const readDraft = (key: string) => {
+  try {
+    return window.localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+};
+const writeDraft = (key: string, text: string) => {
+  try {
+    if (text) window.localStorage.setItem(key, text);
+    else window.localStorage.removeItem(key);
+  } catch {
+    /* navigation privée */
+  }
+};
+
 function NoteForm({ club, onDone, onCancel }: { club: Club; onDone: () => void; onCancel: () => void }) {
-  const [d, setD] = useState({ on: todayLocal(), withWho: club.contact.name, text: "" });
+  const draft = `nv-note-club-${club.key}`;
+  const [d, setD] = useState(() => ({ on: todayLocal(), withWho: club.contact.name, text: readDraft(draft) }));
+  // Une note = un identifiant : renvoyée après une panne, elle ne s'ajoute pas deux fois.
+  const [noteId] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   return (
@@ -328,7 +363,8 @@ function NoteForm({ club, onDone, onCancel }: { club: Club; onDone: () => void; 
         setBusy(true);
         setMsg(null);
         try {
-          await postClub({ action: "club_note", key: club.key, ...d });
+          await postClub({ action: "club_note", key: club.key, ...d, noteId });
+          writeDraft(draft, "");
           onDone();
         } catch (err) {
           setMsg(err instanceof Error ? err.message : "Erreur");
@@ -344,10 +380,10 @@ function NoteForm({ club, onDone, onCancel }: { club: Club; onDone: () => void; 
       </div>
       <label style={label}>
         Ce qui a été dit *
-        <textarea className="admin-input" rows={3} required value={d.text} onChange={(e) => setD({ ...d, text: e.target.value })} placeholder="Ex. Veut 2 matchs en janvier, me rappelle lundi avec ses disponibilités." />
+        <textarea className="admin-input" rows={3} required value={d.text} onChange={(e) => { setD({ ...d, text: e.target.value }); writeDraft(draft, e.target.value); }} placeholder="Ex. Veut 2 matchs en janvier, me rappelle lundi avec ses disponibilités." />
       </label>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <button className="admin-btn-primary" disabled={busy}>Ajouter la note</button>
+        <button className="admin-btn-primary" disabled={busy}>{busy ? "Enregistrement…" : "Ajouter la note"}</button>
         <button type="button" className="admin-btn-ghost" onClick={onCancel}>Annuler</button>
         {msg ? <span style={{ color: "var(--adm-bad)", fontSize: "0.8125rem" }} role="alert">{msg}</span> : null}
       </div>
@@ -368,13 +404,18 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<ClubStatus | "tous">("tous");
+  const [filter, setFilter] = useState<ClubStatus | "tous" | "attente">("tous");
   const [focus, setFocus] = useState<string | null>(null);
+  const [noted, setNoted] = useState<{ key: string; text: string } | null>(null);
   const active = clubs.filter((o) => !o.archived);
   const archived = clubs.filter((o) => o.archived);
   const base = archives ? archived : active;
   const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-  const list = base.filter((o) => (filter === "tous" || o.status === filter) && (!q.trim() || fold([o.name, o.contact.name, o.contact.email, o.city, o.info, girlsLabel(o.girls), ...categoryChips(o.teams).map((c) => `${c.gender ? GENDER_WORD[c.gender] : ""} ${c.label}`)].filter(Boolean).join(" ")).includes(fold(q.trim()))));
+  const waiting = archives ? [] : awaitingReply(active, todayLocal());
+  const waitingOf = new Map(waiting.map((w) => [w.club.key, w]));
+  const left = waiting.filter((w) => !w.doneToday).length;
+  const shown = filter === "attente" ? waiting.map((w) => w.club) : base;
+  const list = shown.filter((o) => (filter === "tous" || filter === "attente" || o.status === filter) && (!q.trim() || fold([o.name, o.contact.name, o.contact.email, o.city, o.info, girlsLabel(o.girls), ...categoryChips(o.teams).map((c) => `${c.gender ? GENDER_WORD[c.gender] : ""} ${c.label}`)].filter(Boolean).join(" ")).includes(fold(q.trim()))));
 
   // Un lien « Noter l'échange » (#club-<clé>) ouvre la fiche du club et sa note.
   useEffect(() => {
@@ -386,11 +427,25 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const act = async (key: string, body: Record<string, unknown>) => {
+  const openClub = (key: string) => {
+    if (!active.some((c) => c.key === key)) {
+      router.push("/admin/matchs/adversaires?vue=archives");
+      return;
+    }
+    setAdding(false);
+    setQ("");
+    setFilter("tous");
+    setFocus(key);
+    setNoting(key);
+    setTimeout(() => document.getElementById(`club-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+  };
+
+  const act = async (key: string, body: Record<string, unknown>, after?: () => void) => {
     setBusy(key);
     setError(null);
     try {
       await post(body);
+      after?.();
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur");
@@ -424,11 +479,15 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
 
       {adding && !archives ? (
         <ClubForm
+          clubs={clubs}
+          name={list.length ? "" : q.trim()}
+          onOpen={openClub}
           onCancel={() => setAdding(false)}
           onDone={(text, key) => {
             setAdding(false);
             setDone(text);
             setFocus(key);
+            setQ("");
             router.refresh();
           }}
         />
@@ -436,13 +495,24 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
       {done ? <p role="status" style={{ margin: 0, padding: "10px 12px", borderRadius: 10, background: "var(--adm-good-soft)", color: "var(--adm-good)", fontSize: "0.875rem" }}>{done}</p> : null}
       {error ? <p style={{ margin: 0, color: "var(--adm-bad)" }} role="alert">{error}</p> : null}
 
+      {waiting.length ? (
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", borderRadius: 12, background: "var(--adm-surface-2)", fontSize: "0.875rem" }}>
+          <span style={{ minWidth: 0, flex: "1 1 220px", color: "var(--adm-text)" }}>
+            <strong>{left ? `${left} club${left > 1 ? "s" : ""} en attente d'un retour` : "Tous les clubs en attente ont un échange noté aujourd'hui"}</strong>
+            <span style={{ display: "block", color: "var(--adm-text-2)", fontSize: "0.8125rem" }}>{waiting.length - left} noté{waiting.length - left > 1 ? "s" : ""} aujourd&apos;hui. Le plus ancien échange en premier, pas besoin de liste à la main.</span>
+          </span>
+          <button type="button" className="admin-btn-ghost" aria-pressed={filter === "attente"} onClick={() => { setQ(""); setFilter(filter === "attente" ? "tous" : "attente"); }}>{filter === "attente" ? "Voir tous les clubs" : "Voir les clubs à relancer"}</button>
+        </div>
+      ) : null}
+
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <label style={{ position: "relative", flex: "1 1 220px", maxWidth: 360 }}>
           <Search size={15} aria-hidden style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--adm-text-3)" }} />
           <input className="admin-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Club, responsable, ville, catégorie" aria-label="Chercher un club" style={{ paddingLeft: 32, width: "100%" }} />
         </label>
-        <select className="admin-input" value={filter} onChange={(e) => setFilter(e.target.value as ClubStatus | "tous")} aria-label="Filtrer par statut" style={{ flex: "0 0 auto" }}>
+        <select className="admin-input" value={filter} onChange={(e) => setFilter(e.target.value as ClubStatus | "tous" | "attente")} aria-label="Filtrer par statut" style={{ flex: "0 0 auto" }}>
           <option value="tous">Tous les statuts</option>
+          {!archives ? <option value="attente">En attente d&apos;un retour · {waiting.length}</option> : null}
           {CLUB_STATUSES.map((s) => <option key={s} value={s}>{CLUB_STATUS_LABEL[s]} · {base.filter((o) => o.status === s).length}</option>)}
         </select>
         <Link href={archives ? "/admin/matchs/adversaires" : "/admin/matchs/adversaires?vue=archives"} className="admin-btn-ghost" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -453,6 +523,9 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
       {list.length === 0 ? (
         <div className="mda-card">
           <p style={{ margin: 0, color: "var(--adm-text-2)" }}>{archives ? "Aucun club archivé." : q || filter !== "tous" ? "Aucun club ne correspond." : "Le carnet est vide. Ajoutez le premier club avec qui vous parlez."}</p>
+          {!archives && q.trim() && !adding ? (
+            <button type="button" className="admin-btn-primary" onClick={() => setAdding(true)} style={{ marginTop: 12 }}>Ajouter « {q.trim()} » au carnet</button>
+          ) : null}
         </div>
       ) : (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 360px), 1fr))", gap: 16, alignItems: "start" }}>
@@ -532,7 +605,22 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
                   </select>
                 </div>
 
-                {noting === o.key ? <NoteForm club={o} onCancel={() => setNoting(null)} onDone={() => { setNoting(null); setDone(`Échange noté pour ${o.name}.`); router.refresh(); }} /> : null}
+                {waitingOf.has(o.key) && noting !== o.key ? (
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: "0.8125rem" }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: waitingOf.get(o.key)!.doneToday ? "var(--adm-good)" : "var(--adm-text-2)" }}>
+                      {waitingOf.get(o.key)!.doneToday ? <Check size={15} aria-hidden /> : null}
+                      {waitingOf.get(o.key)!.reason}
+                    </span>
+                    {!waitingOf.get(o.key)!.doneToday ? (
+                      <button type="button" className="admin-btn-ghost" disabled={busy === o.key} onClick={() => act(o.key, { action: "club_note", key: o.key, on: todayLocal(), withWho: o.contact.name, text: "Relancé, en attente d'un retour.", noteId: crypto.randomUUID() }, () => setNoted({ key: o.key, text: "Relance notée." }))} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <Send size={15} aria-hidden /> {busy === o.key ? "Enregistrement…" : "Je l'ai relancé aujourd'hui"}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {noting === o.key ? <NoteForm club={o} onCancel={() => setNoting(null)} onDone={() => { setNoting(null); setNoted({ key: o.key, text: "Échange noté." }); router.refresh(); }} /> : null}
+                {noted?.key === o.key ? <p role="status" style={{ margin: 0, color: "var(--adm-good)", fontSize: "0.8125rem" }}>{noted.text}</p> : null}
 
                 {last ? (
                   <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--adm-text-2)", lineHeight: 1.5 }}>

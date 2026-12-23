@@ -40,14 +40,15 @@ const schema = z.discriminatedUnion("action", [
     city: z.string().trim().max(80).default(""),
     status: status.nullable().default(null),
     kind: z.enum(["academie", "federation"]).nullable().default(null),
-    note: z.string().trim().max(2000).default("")
+    note: z.string().trim().max(2000).default(""),
+    noteId: z.string().uuid().optional()
   }),
   z.object({ action: z.literal("club_contact"), key: z.string().min(1).max(120), contactName: z.string().trim().max(120), contactEmail: z.string().trim().max(160), contactPhone: z.string().trim().max(40), website: z.string().trim().max(200) }),
   z.object({ action: z.literal("club_status"), key: z.string().min(1).max(120), status: status.nullable() }),
   // Carte des clubs (JP, 18 déc. 2026) : une ville, ou l'endroit touché sur la carte.
   z.object({ action: z.literal("club_place"), key: z.string().min(1).max(120), city: z.string().trim().max(80).default(""), lat: z.number().min(40).max(63).nullable().default(null), lng: z.number().min(-85).max(-56).nullable().default(null) }),
   z.object({ action: z.literal("club_info"), key: z.string().min(1).max(120), girls: girls.nullable(), info: z.string().trim().max(500) }),
-  z.object({ action: z.literal("club_note"), key: z.string().min(1).max(120), on: z.string().max(10).optional(), withWho: z.string().trim().max(80).optional(), text: z.string().trim().min(1).max(2000) }),
+  z.object({ action: z.literal("club_note"), key: z.string().min(1).max(120), on: z.string().max(10).optional(), withWho: z.string().trim().max(200).optional(), text: z.string().trim().min(1).max(2000), noteId: z.string().uuid().optional() }),
   z.object({ action: z.literal("club_note_remove"), key: z.string().min(1).max(120), id: z.string().min(1).max(60) })
 ]);
 

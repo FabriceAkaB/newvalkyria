@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 
 import { cityByName, nearestCity, type ClubKind, type GirlsLevel } from "@/lib/club-map-core";
 import {
+  appendNote,
   awayMatches,
   cleanWebsite,
   completeFromForm,
@@ -183,6 +184,8 @@ export interface ClubInput {
   website?: string;
   status?: ClubStatus | null;
   note?: string;
+  /** Identifiant de la note choisi par l'écran : le même envoi reçu deux fois ne la double pas. */
+  noteId?: string;
   actor: string;
 }
 
@@ -196,7 +199,7 @@ export async function addClub(input: ClubInput): Promise<{ key: string; name: st
   const email = String(input.contactEmail ?? "").trim();
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Courriel invalide.");
   const now = new Date().toISOString();
-  const note = input.note ? normalizeNote({ text: input.note, by: input.actor }, todayMtl(), randomUUID(), now) : null;
+  const note = input.note ? normalizeNote({ text: input.note, by: input.actor }, todayMtl(), input.noteId ?? randomUUID(), now) : null;
   const fresh = {
     contact_name: String(input.contactName ?? "").trim() || null,
     contact_email: email || null,
@@ -209,7 +212,7 @@ export async function addClub(input: ClubInput): Promise<{ key: string; name: st
     if (input.status && !row.status) patch.status = input.status;
     // Une académie connue pour le partenariat qu'on ajoute aussi comme adversaire : on peut maintenant l'inviter.
     if (input.status && row.partner?.partnerOnly) patch.partner = { ...row.partner, partnerOnly: false };
-    if (note) patch.notes = [...(row.notes ?? []), note];
+    if (note) patch.notes = appendNote(row.notes, note);
     const { error } = await db().from("match_clubs").update(patch).eq("org_key", key);
     if (error) throw new Error(error.message);
   } else {
@@ -267,11 +270,11 @@ export async function setClubStatus(key: string, status: ClubStatus | null, acto
 }
 
 /** Ajoute une note d'échange datée au fil du club. */
-export async function addClubNote(key: string, input: { on?: string; withWho?: string; text: string }, actor: string): Promise<void> {
-  const note = normalizeNote({ ...input, by: actor }, todayMtl(), randomUUID(), new Date().toISOString());
+export async function addClubNote(key: string, input: { on?: string; withWho?: string; text: string; noteId?: string }, actor: string): Promise<void> {
+  const note = normalizeNote({ ...input, by: actor }, todayMtl(), input.noteId ?? randomUUID(), new Date().toISOString());
   if (!note) throw new Error("Écrivez ce qui a été dit.");
   const row = await bookRow(key);
-  await upsertRow(key, { notes: [...(row?.notes ?? []), note], updated_at: new Date().toISOString() }, actor);
+  await upsertRow(key, { notes: appendNote(row?.notes, note), updated_at: new Date().toISOString() }, actor);
 }
 
 /** Retire une note (erreur de saisie). */

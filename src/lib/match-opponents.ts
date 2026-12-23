@@ -3,6 +3,8 @@
  *  formulaire du club (/prive/matchs) ou est ajoutée à la main par JP. Règles pures, testées (match-opponents.test.ts). */
 
 import { KNOWN_PLACES, type ClubKind, type GirlsLevel, type MapClubInput } from "@/lib/club-map-core";
+import { resolveClubKey } from "@/lib/match-faces-core";
+import { orgKey } from "@/lib/match-slots-core";
 
 export interface OpponentTeamRow {
   id: string;
@@ -367,6 +369,38 @@ export function clubsToFollowUp(clubs: Club[], today: string, days = 7): FollowU
     out.push({ club: c, reason, lastOn });
   }
   return out.sort((a, b) => (a.lastOn ?? "").localeCompare(b.lastOn ?? "") || a.club.name.localeCompare(b.club.name, "fr"));
+}
+
+/** Ajoute une note au fil, une seule fois : le même envoi reçu deux fois (site lent, deuxième essai) ne la double pas. */
+export function appendNote(notes: ClubNote[] | null | undefined, note: ClubNote): ClubNote[] {
+  const list = notes ?? [];
+  return list.some((n) => n.id === note.id) ? list : [...list, note];
+}
+
+/** Les clubs en attente d'un retour (Christine, 23 déc. 2026 : « je me fais une liste à la main pour ne pas ajouter les
+ *  mêmes deux fois ») : en discussion, sans match prévu. À faire d'abord, le plus vieil échange en premier ; ceux déjà
+ *  notés aujourd'hui à la fin. */
+export function awaitingReply(clubs: Club[], today: string): { club: Club; reason: string; doneToday: boolean }[] {
+  return clubsToFollowUp(clubs, today, 0)
+    .map(({ club, reason, lastOn }) => {
+      const days = lastOn ? daysBetween(lastOn, today) : null;
+      return { club, doneToday: days === 0, reason: days === 0 ? "Échange noté aujourd'hui" : days === 1 ? "Dernier échange hier" : reason };
+    })
+    .sort((a, b) => Number(a.doneToday) - Number(b.doneToday));
+}
+
+const foldName = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Pendant qu'on tape le nom d'un club : ceux déjà au carnet qui lui ressemblent. `same` = celui auquel le site
+ *  rattacherait ce nom (même règle que l'enregistrement, `resolveClubKey`). */
+export function lookAlikes<T extends { key: string; name: string }>(name: string, clubs: T[]): { same: T | null; others: T[] } {
+  const typed = foldName(name);
+  if (typed.length < 3) return { same: null, others: [] };
+  const key = resolveClubKey(orgKey(name), name, clubs);
+  const same = clubs.find((c) => c.key === key) ?? null;
+  const tight = typed.replace(/ /g, "");
+  const others = clubs.filter((c) => c !== same && foldName(c.name).replace(/ /g, "").includes(tight)).slice(0, 4);
+  return { same, others };
 }
 
 /** Une note propre : texte obligatoire, jour valide (aujourd'hui sinon), noms coupés. */
