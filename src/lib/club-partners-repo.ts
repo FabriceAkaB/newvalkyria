@@ -13,7 +13,7 @@ import {
   guaranteeDue,
   heldSentence,
   messageLate,
-  monthlyAskOn,
+  nextAskOn,
   needsFollowUp,
   newPartner,
   normalizePartner,
@@ -352,7 +352,7 @@ export async function sendPartnerKit(key: string, actor: string): Promise<void> 
   if (two?.error) throw new Error(`Le premier courriel est parti, pas celui pour ses parents : ${two.error.message}`);
 }
 
-/** « C'est demandé » : la question du mois est posée, la prochaine dans 30 jours. */
+/** « C'est demandé » : la question est posée, la prochaine dans 2 semaines. */
 export async function markAsked(key: string, actor: string): Promise<void> {
   const { partner } = await load(key);
   await save(key, { ...partner, askedOn: todayIso() });
@@ -423,10 +423,12 @@ export async function syncPartnerTasks(): Promise<{ due: number; followUp: numbe
       due: today,
       done: owed <= 0
     });
-    const ask = monthlyAskOn(p.partner);
-    await syncRefTask(`partenariat-mois:${p.key}`, {
-      title: `${p.name} : a-t-il de nouvelles filles ? (suivi du mois)`,
-      details: "Le texto est prêt dans /admin/matchs/partenaires. Note sa réponse dans le carnet (« deux filles U9 ») : la liste des filles à aller chercher se met à jour.",
+    const ask = nextAskOn(p.partner);
+    const expected = p.potential?.girls.reduce((n, g) => n + g.count, 0) ?? 0;
+    const missing = p.potential?.girls.reduce((n, g) => n + Math.max(0, g.count - g.came), 0) ?? 0;
+    await syncRefTask(`partenariat-suivi:${p.key}`, {
+      title: missing ? `${p.name} : ${missing} fille${missing > 1 ? "s" : ""} pas encore venue${missing > 1 ? "s" : ""}, demander pourquoi` : `${p.name} : a-t-il de nouvelles filles ?`,
+      details: `Suivi aux 2 semaines. ${expected ? `Il nous a parlé de ${expected} fille${expected > 1 ? "s" : ""}. ` : ""}Le texto est prêt dans /admin/matchs/partenaires. Note sa réponse au même endroit : la raison reste dans le carnet.`,
       due: ask ?? today,
       updateDue: true,
       done: !ask || ask > today

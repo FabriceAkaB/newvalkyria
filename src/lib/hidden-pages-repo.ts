@@ -66,6 +66,14 @@ const EXAMPLES: Record<string, () => Promise<string | null>> = {
     const c = await first(db().from("match_clubs").select("partner_code").not("partner_code", "is", null).eq("partner->>status", "accepte").limit(1), "partner_code");
     return c && `/avec/${c}`;
   },
+  tournoi: async () => {
+    const t = await first(db().from("hosted_tournaments").select("token").eq("data->>open", "true").order("created_at", { ascending: false }).limit(1), "token");
+    return t && `/tournoi/${t}`;
+  },
+  pointage: async () => {
+    const t = await first(latest("hosted_tournaments", "score_token"), "score_token");
+    return t && `/pointage/${t}`;
+  },
   partenariat: async () => {
     const t = await first(latest("partnership_offers", "token"), "token");
     return t && `/partenariat/${t}`;

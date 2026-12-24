@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { promisesFor, addMonths, codeBase, creditTerms, defaultMessageDay, guaranteeDue, heldSentence, messageLate, needsFollowUp, newPartner, normalizePartner, normalizeTerms, parsePartnerCode, partnerResults, pitchEmail, shareSentence, withStatus, type Partner, type PartnerRow } from "@/lib/club-partners";
+import { askText, nextAskOn, promisesFor, addMonths, codeBase, creditTerms, defaultMessageDay, guaranteeDue, heldSentence, messageLate, needsFollowUp, newPartner, normalizePartner, normalizeTerms, parsePartnerCode, partnerResults, pitchEmail, shareSentence, withStatus, type Partner, type PartnerRow } from "@/lib/club-partners";
 import { clubsToFollowUp, mergeClubBook, toMapInput } from "@/lib/match-opponents";
 
 const partner = (o: Partial<Partner> = {}): Partner => ({ ...newPartner(false), status: "accepte", ...o });
@@ -131,5 +131,11 @@ describe("académies partenaires", () => {
     expect(manual).toMatchObject({ partnerOnly: true, partnerStatus: "propose", city: "Pierrefonds" });
     expect(toMapInput(manual)).toMatchObject({ chips: ["Filles · 2015 AV"], teams: [{ gender: "filles", from: 2015, tier: "AV" }] });
     expect(mergeClubBook([opp("formulaire")], [base])[0].partnerOnly).toBe(false);
+  });
+  it("suit l'académie aux 2 semaines, et demande pourquoi une fille n'est pas venue", () => {
+    const p = normalizePartner({ status: "accepte", answeredOn: "2026-12-24" })!;
+    expect([nextAskOn(p), nextAskOn({ ...p, askedOn: "2027-01-07" }), nextAskOn({ ...p, status: "termine" })]).toEqual(["2027-01-07", "2027-01-21", null]);
+    expect(askText("Alex Roy", "u", 4, 1)).toContain("ce qui retient les 3 autres");
+    expect(askText(null, "u", 2, 2)).toContain("de nouvelles filles");
   });
 });

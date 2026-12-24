@@ -12,10 +12,10 @@ describe("les filles potentielles, lues dans nos notes", () => {
     expect(g.girls.map((x) => [x.label, x.year, x.count, x.came])).toEqual([["U8", 2018, 2, 1], ["U11", 2015, 1, 0], ["U12", 2014, 1, 0]]);
     expect(potentialGirls([{ on: "2026-12-24", text: "Ils ont 12 garçons U8 et 3 gars 2014." }], [])).toBeNull();
   });
-  it("la note la plus récente fait foi, et l'année de naissance marche aussi", () => {
-    const g = potentialGirls([{ on: "2026-12-01", text: "5 filles U9" }, { on: "2027-01-10", text: "Maintenant 3 filles 2016 et 2 nées en 2014" }, { on: "2027-01-12", text: "À rappeler lundi" }], [])!;
+  it("pour chaque âge, la note la plus récente fait foi, et l'année de naissance marche aussi", () => {
+    const g = potentialGirls([{ on: "2026-12-01", text: "5 filles U9" }, { on: "2027-01-10", text: "Maintenant 3 filles 2016 et 2 nées en 2014" }, { on: "2027-01-12", text: "À rappeler lundi" }, { on: "2026-11-01", text: "9 filles 2016" }], [])!;
     expect(g.on).toBe("2027-01-10");
-    expect(g.girls.map((x) => [x.year, x.count])).toEqual([[2016, 3], [2014, 2]]);
+    expect(g.girls.map((x) => [x.year, x.count])).toEqual([[2017, 5], [2016, 3], [2014, 2]]);
   });
 });
 

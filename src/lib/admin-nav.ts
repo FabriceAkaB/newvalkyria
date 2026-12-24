@@ -504,6 +504,16 @@ export const ADMIN_NAV: AdminNavSection[] = [
         ]
       },
       {
+        key: "tournois",
+        label: "Tournois",
+        icon: "calendar",
+        description: "Les tournois qu'on organise (équipes, horaire, scores, classements, bénévoles, argent) et ceux où nos filles participent.",
+        tabs: [
+          { href: "/admin/nos-tournois", label: "On l'organise" },
+          { href: "/admin/tournois", label: "On y participe" }
+        ]
+      },
+      {
         key: "matchs",
         label: "Vente de matchs",
         icon: "calendar",
@@ -522,7 +532,6 @@ export const ADMIN_NAV: AdminNavSection[] = [
             ]
           },
           { href: "/admin/arbitres", label: "Arbitres" },
-          { href: "/admin/tournois", label: "Tournois" },
           { href: "/admin/matchs/videos", label: "Vidéos des matchs" }
         ]
       }

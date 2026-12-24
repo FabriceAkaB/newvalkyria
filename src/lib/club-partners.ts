@@ -404,10 +404,18 @@ export const DOWNSELLS = [
   "Un match amical. On les rappelle en mai pour l'hiver."
 ];
 
-/** La question du mois : 30 jours après la dernière fois, ou après son oui. Une entente en cours seulement. */
-export const monthlyAskOn = (p: Partner): string | null => (p.status === "accepte" ? addDays(p.askedOn ?? p.answeredOn ?? "2026-12-24", 30) : null);
-export const monthlyAskText = (contact: string | null, page: string) =>
-  `Bonjour${contact?.trim() ? ` ${contact.trim().split(/\s+/)[0]}` : ""} ! C'est Jean-Paul, de New Valkyria. Petit suivi du mois : avez-vous de nouvelles filles, et de quel âge ? Vos parents ont-ils posé des questions ? Vos messages et vos chiffres sont toujours ici : ${page}`;
+/** Le suivi d'une académie partenaire, aux 2 semaines (JP, 24 déc. 2026) : 14 jours après la dernière question ou son oui. */
+export const ASK_DAYS = 14;
+export const nextAskOn = (p: Partner): string | null => (p.status === "accepte" ? addDays(p.askedOn ?? p.answeredOn ?? "2026-12-24", ASK_DAYS) : null);
+/** Des filles annoncées ne sont pas venues : on demande pourquoi, on ne reste pas à l'aveugle. */
+export function askText(contact: string | null, page: string, expected: number, came: number): string {
+  const missing = Math.max(0, expected - came);
+  const hi = `Bonjour${contact?.trim() ? ` ${contact.trim().split(/\s+/)[0]}` : ""} ! C'est Jean-Paul, de New Valkyria.`;
+  const why = missing
+    ? `Vous m'aviez parlé de ${expected} fille${expected > 1 ? "s" : ""}, et ${came ? `${came} ${came > 1 ? "sont venues" : "est venue"} à l'essai` : "aucune n'est encore venue"}. Savez-vous ce qui retient ${missing > 1 ? `les ${missing} autres` : came ? "l'autre" : "sa famille"} : la distance, l'horaire, le prix, ou leurs parents n'ont pas encore vu le message ? Dites-le-moi franchement, je peux souvent arranger ça.`
+    : "Avez-vous de nouvelles filles depuis la dernière fois, et de quel âge ?";
+  return `${hi} ${why} Vos messages et vos chiffres sont toujours ici : ${page}`;
+}
 
 /** Qui relancer : offre envoyée, pas de réponse depuis 4 jours. */
 export function needsFollowUp(p: Partner, today: string): boolean {

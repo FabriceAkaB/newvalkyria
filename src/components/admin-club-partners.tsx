@@ -8,7 +8,7 @@ import { Check, Copy, ExternalLink, ImagePlus, Plus, Trash2 } from "lucide-react
 import { safeFetch } from "@/lib/admin-post";
 import { CityInput } from "@/components/city-input";
 import { girlsLabel } from "@/lib/club-map-core";
-import { ANSWERS, CALL_SCRIPT, dollars, effectiveTerms, DOWNSELLS, familyLink, followUpText, monthlyAskOn, monthlyAskText, offerLink, PARTNER_STATUS_LABEL, PARTNER_STATUSES, pitchEmail, shareSentence, type PartnerStatus } from "@/lib/club-partners";
+import { ANSWERS, CALL_SCRIPT, dollars, effectiveTerms, DOWNSELLS, familyLink, followUpText, askText, nextAskOn, offerLink, PARTNER_STATUS_LABEL, PARTNER_STATUSES, pitchEmail, shareSentence, type PartnerStatus } from "@/lib/club-partners";
 import { draftGaps, draftLine, partnerButton, unfinishedMessage } from "@/lib/partner-trial";
 import { channelLink } from "@/lib/partner-kit";
 import type { PartnerClub } from "@/lib/club-partners-repo";
@@ -271,14 +271,7 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
 
       {p.potential ? <Potential p={p} /> : null}
       {partner.status === "accepte" ? (
-        <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
-          <strong style={{ fontSize: "0.875rem", color: "var(--adm-text)" }}>Le suivi du mois</strong>
-          <p style={small}>{partner.askedOn ? `Demandé le ${day(partner.askedOn)}. ` : ""}Prochaine fois : {day(monthlyAskOn(partner)!)}. Une tâche arrive ce jour-là.</p>
-          <div style={row}>
-            <CopyButton text={monthlyAskText(p.contactName || null, offer)} label="Copier la question" />
-            <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => run({ action: "asked", key: p.key }, "Noté. Écris sa réponse dans le carnet des clubs.")}>C&apos;est demandé</button>
-          </div>
-        </div>
+        <FollowUp p={p} offer={offer} run={run} busy={busy} />
       ) : null}
       {p.kit ? <Kit p={p} run={run} busy={busy} isAdmin={isAdmin} /> : null}
 
@@ -424,6 +417,45 @@ function Funnel({ p, link }: { p: PartnerView; link: string }) {
           </ul>
         </details>
       ) : null}
+    </div>
+  );
+}
+
+const REASONS = ["Trop loin", "L'horaire", "Le prix", "Les parents n'ont pas vu le message", "Pas intéressée", "Déjà ailleurs"];
+/** Le suivi aux 2 semaines : la question prête, puis sa réponse gardée dans le carnet. */
+function FollowUp({ p, offer, run, busy }: { p: PartnerView; offer: string; run: (body: Record<string, unknown>, done: string) => Promise<void>; busy: boolean }) {
+  const [why, setWhy] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const girls = p.potential?.girls ?? [];
+  const expected = girls.reduce((n, g) => n + g.count, 0);
+  const came = girls.reduce((n, g) => n + Math.min(g.count, g.came), 0);
+  const save = async () => {
+    setErr(null);
+    const note = [why.length ? `Pourquoi elles ne sont pas venues : ${why.join(", ").toLowerCase()}.` : "", text.trim()].filter(Boolean).join(" ");
+    if (note) {
+      const res = await safeFetch("/api/admin/matchs/adversaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "club_note", key: p.key, withWho: p.contactName, text: note, noteId: crypto.randomUUID() }) });
+      if (!res.ok) return setErr((await res.json().catch(() => null))?.error ?? "Pas enregistré. Réessaie.");
+    }
+    setWhy([]);
+    setText("");
+    await run({ action: "asked", key: p.key }, note ? "Réponse notée. On lui redemande dans 2 semaines." : "Noté. On lui redemande dans 2 semaines.");
+  };
+  return (
+    <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
+      <strong style={{ fontSize: "0.875rem", color: "var(--adm-text)" }}>Le suivi aux 2 semaines{expected > came ? ` : ${expected - came} pas encore venue${expected - came > 1 ? "s" : ""}` : ""}</strong>
+      <p style={small}>{p.partner.askedOn ? `Demandé le ${day(p.partner.askedOn)}. ` : ""}Prochaine fois : {day(nextAskOn(p.partner)!)}. Une tâche arrive ce jour-là.</p>
+      <p style={{ ...small, color: "var(--adm-text)", overflowWrap: "anywhere" }}>{askText(p.contactName || null, offer, expected, came)}</p>
+      <div style={row}><CopyButton text={askText(p.contactName || null, offer, expected, came)} label="Copier la question" /></div>
+      <details>
+        <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text)", minHeight: 28 }}>Noter sa réponse</summary>
+        <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
+          <div style={row}>{REASONS.map((r) => <button key={r} type="button" className={why.includes(r) ? "admin-btn-primary" : "admin-btn-ghost"} aria-pressed={why.includes(r)} onClick={() => setWhy((w) => (w.includes(r) ? w.filter((x) => x !== r) : [...w, r]))}>{r}</button>)}</div>
+          <textarea className="admin-input" rows={2} aria-label="Ce qu'il a répondu" value={text} placeholder="Ex. La fille U12 a déjà une équipe. Une nouvelle fille U9." onChange={(e) => setText(e.target.value)} />
+          <div style={row}><button type="button" className="admin-btn-primary" disabled={busy} onClick={save}>C&apos;est demandé</button></div>
+          {err ? <p role="alert" style={{ ...small, color: "var(--adm-bad)" }}>{err}</p> : null}
+        </div>
+      </details>
     </div>
   );
 }

@@ -56,14 +56,16 @@ export function groupFor(year: number): string {
   if (year === 2012 || year === 2013) return "Club des Recrues, samedi";
   return "Pas de groupe pour son âge en ce moment";
 }
-/** « Ils ont deux filles U8… Une fille U11 » → 2 filles 2018, 1 fille 2015. La note la plus récente qui en parle fait foi ;
- *  une phrase sur les garçons ne compte jamais. U8 en 2026 = née en 2018. */
+/** « Ils ont deux filles U8… Une fille U11 » → 2 filles 2018, 1 fille 2015. Pour chaque âge, la note la plus
+ *  récente fait foi ; une phrase sur les garçons ne compte jamais. U8 en 2026 = née en 2018. */
 export function potentialGirls(notes: { text: string; on: string }[], cameYears: number[]): { on: string; girls: PotentialGirls[] } | null {
+  const all = new Map<number, PotentialGirls>();
+  let on = "";
   for (const n of [...notes].sort((a, b) => b.on.localeCompare(a.on))) {
     const found = new Map<number, PotentialGirls>();
     for (const phrase of n.text.split(/[.…;\n!?]+/)) {
       if (!/filles?|joueuses?/i.test(phrase) || /gar[cç]on|\bgars\b/i.test(phrase)) continue;
-      for (const m of phrase.matchAll(/(\d{1,2}|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)\s+(?:filles?\s+|joueuses?\s+)?(?:de\s+|en\s+|du\s+|nées?\s+en\s+)?(U\s?-?\d{1,2}|20[01]\d)\b/gi)) {
+      for (const m of phrase.matchAll(/(\d{1,2}|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)\s+(?:nouvelles?\s+|autres?\s+)?(?:filles?\s+|joueuses?\s+)?(?:de\s+|en\s+|du\s+|nées?\s+en\s+)?(U\s?-?\d{1,2}|20[01]\d)\b/gi)) {
         const u = m[2].match(/^U\s?-?(\d+)/i);
         const year = u ? Number(n.on.slice(0, 4)) - Number(u[1]) : Number(m[2]);
         const count = WORDS[m[1].toLowerCase()] ?? Number(m[1]);
@@ -72,9 +74,10 @@ export function potentialGirls(notes: { text: string; on: string }[], cameYears:
         found.set(year, { label: u ? `U${u[1]}` : m[2], year, count: count + (had?.count ?? 0), came: 0, group: groupFor(year) });
       }
     }
-    if (found.size) return { on: n.on, girls: [...found.values()].map((g) => ({ ...g, came: cameYears.filter((y) => y === g.year).length })).sort((a, b) => b.year - a.year) };
+    if (found.size && !on) on = n.on;
+    for (const [year, g] of found) if (!all.has(year)) all.set(year, g);
   }
-  return null;
+  return all.size ? { on, girls: [...all.values()].map((g) => ({ ...g, came: cameYears.filter((y) => y === g.year).length })).sort((a, b) => b.year - a.year) } : null;
 }
 
 /* ── Les textes ────────────────────────────────────────── */
