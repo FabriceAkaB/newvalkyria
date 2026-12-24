@@ -6,6 +6,11 @@
  *  avaient mis pour ce poste. Un prix inconnu reste `null`, s'affiche « — » et rend le total « au moins ».
  *  Règles pures, testées (season-launch.test.ts). */
 
+import { normalizeDeals, type Deals } from "@/lib/launch-budget";
+import { DEFAULT_CASH, normalizeCash, planFees, type CashSettings } from "@/lib/launch-cash";
+import { DEFAULT_GROUPS, defaultMilestones, normalizeGroups, normalizeMilestones, type GroupPlan, type Milestone } from "@/lib/launch-groups";
+import { DEFAULT_CONCEPTS, normalizeConcepts, type Concept } from "@/lib/launch-concepts";
+import { defaultTeam, normalizeTeam, teamGaps, teamMoney, type TeamPlan } from "@/lib/launch-team";
 import { SALES_TAX_RATE, STRIPE_PERCENT, type LaunchInputs } from "@/lib/launch-calculator";
 import { DEFAULT_LOYALTY, loyaltyCost, normalizeLoyalty, type LoyaltyBox } from "@/lib/loyalty-box";
 import { catchUpMoney, type CatchUpChoice, type CatchUpFacts, type CatchUpMoney } from "@/lib/season-catch-up";
@@ -19,8 +24,13 @@ export const DEFAULT_LAUNCH_SEASON = "Été 2027";
  *  prix (elles sortent de ce qui rentre). Les fiches sont en prix avant taxes : « en plus » par défaut. */
 export type TaxMode = "ajoutees" | "comprises";
 
-export type SectionKey = "projets" | "trousse" | "chandail" | "livraison" | "experience" | "acquisition" | "materiel" | "charges" | "rattrapage" | "argent";
+export type SectionKey = "salaire" | "clients" | "coachs" | "voyage" | "budget" | "projets" | "trousse" | "chandail" | "livraison" | "experience" | "acquisition" | "materiel" | "charges" | "rattrapage" | "argent";
 export const SECTIONS: { key: SectionKey; title: string; question: string }[] = [
+  { key: "clients", title: "Clients", question: "Est-ce qu'on a réglé ce qui les dérange ?" },
+  { key: "coachs", title: "Coachs", question: "Qui, à quelle paie, et comment on les garde ?" },
+  { key: "voyage", title: "Voyage et financement", question: "Comment on paie la France ?" },
+  { key: "budget", title: "Budget à négocier", question: "Jusqu'où aller pour chaque dépense ?" },
+  { key: "salaire", title: "Ton salaire et la banque", question: "Combien par mois, sans jamais vider la compagnie ?" },
   { key: "projets", title: "Programmes", question: "Où, quand, avec qui, à quel prix ?" },
   { key: "trousse", title: "Trousse et articles", question: "Qu'est-ce que chacune reçoit, et combien ça coûte ?" },
   { key: "chandail", title: "Chandail", question: "À quoi il ressemble, et combien de chaque taille ?" },
@@ -198,6 +208,23 @@ export interface LaunchData {
   /** Rabais ou box de Noël (loyalty-box.ts). */
   loyalty: LoyaltyBox;
   ads: { adsCents: number | null; retargetCents: number | null };
+  /** Le reste du marketing : tournage, affiches, outils de contenu. */
+  marketing: MoneyLine[];
+  /** Garder, trouver, former et évaluer les coachs (launch-team.ts). */
+  team: TeamPlan;
+  /** Poste → maximum à négocier et prix confirmé (launch-budget.ts). */
+  deals: Deals;
+  /** La même pratique sert dans toutes les villes : une seule à monter. */
+  sharedPractices: boolean;
+  /** L'argent mois par mois, versements des familles et compte des employés (launch-cash.ts). */
+  cash: CashSettings;
+  /** Groupes de la saison et leur objectif (launch-groups.ts). */
+  groups: GroupPlan;
+  milestones: Milestone[];
+  /** Ce que JP veut se payer sur un an, toutes les saisons ensemble ; null = pas choisi. */
+  yearSalaryCents: number | null;
+  /** Concepts de JP à essayer (launch-concepts.ts) : calculés, jamais dans le résultat. */
+  concepts: Concept[];
   equipment: MoneyLine[];
   charges: ChargeLine[];
   months: number;
@@ -265,6 +292,15 @@ export function defaultLaunch(season: string): LaunchData {
     taxes: "ajoutees",
     loyalty: DEFAULT_LOYALTY,
     ads: { adsCents: null, retargetCents: null },
+    marketing: [l("tournage", "Tournage (caméra et montage)"), l("affiches", "Affiches, dépliants et lettres")],
+    team: defaultTeam(summer ? `${year}-05-01` : null, summer ? `${year}-08-31` : null),
+    deals: {},
+    sharedPractices: true,
+    cash: DEFAULT_CASH,
+    groups: DEFAULT_GROUPS,
+    milestones: defaultMilestones(summer ? `${year}-02-01` : null, summer ? `${year}-05-01` : null),
+    yearSalaryCents: null,
+    concepts: DEFAULT_CONCEPTS,
     equipment: [
       l("presse", "Presse à chaud pour les noms et numéros", { cents: 86900, estimate: true, url: "https://www.dtfsuppliescanada.ca/en/pages/heat-presses", note: "16 × 20 po, ouverture automatique ; de 220 $ à 2 155 $ selon le modèle." }),
       l("ballons", "Ballons"),
@@ -370,6 +406,15 @@ export function normalizeLaunch(raw: unknown, season: string): LaunchData {
     taxes: r.taxes === "comprises" ? "comprises" : "ajoutees",
     loyalty: normalizeLoyalty(r.loyalty),
     ads: { adsCents: centsOrNull(r.ads?.adsCents), retargetCents: centsOrNull(r.ads?.retargetCents) },
+    marketing: Array.isArray(r.marketing) ? arr(r.marketing, 40).map(line) : d.marketing,
+    team: normalizeTeam(r.team, d.team),
+    deals: normalizeDeals(r.deals),
+    sharedPractices: typeof r.sharedPractices === "boolean" ? r.sharedPractices : d.sharedPractices,
+    cash: normalizeCash(r.cash),
+    groups: normalizeGroups(r.groups),
+    milestones: normalizeMilestones(r.milestones, d.milestones),
+    yearSalaryCents: centsOrNull(r.yearSalaryCents),
+    concepts: normalizeConcepts(r.concepts),
     equipment: arr(r.equipment, 40).map(line),
     charges: arr(r.charges, 40).map((x, i) => ({ ...line(x, i), every: CHARGE_EVERY.some((e) => e.key === x.every) ? x.every : "saison" })),
     months: Math.round(num(r.months, 1, 12, d.months)),
@@ -381,12 +426,17 @@ export function normalizeLaunch(raw: unknown, season: string): LaunchData {
 
 /** Champs de chaque section : un changement efface sa validation (et celle du résultat). */
 export const SECTION_FIELDS: Record<SectionKey, (keyof LaunchData)[]> = {
-  projets: ["opensOn", "startsOn", "endsOn", "coaches", "newShare", "demand"],
+  projets: ["opensOn", "startsOn", "endsOn", "coaches", "newShare", "demand", "milestones"],
   trousse: ["products", "goalPlayers"],
   chandail: ["jersey", "sizes", "workshop"],
   livraison: ["delivery"],
   experience: ["experience", "mediaDay"],
-  acquisition: ["discounts", "loyalty", "ads"],
+  clients: [],
+  salaire: ["cash", "yearSalaryCents"],
+  coachs: ["team"],
+  voyage: [],
+  budget: ["deals"],
+  acquisition: ["discounts", "loyalty", "ads", "marketing"],
   materiel: ["equipment"],
   charges: ["charges", "months", "reserveCents", "taxes"],
   rattrapage: ["catchUp"],
@@ -502,6 +552,9 @@ export interface LaunchMoney {
   posts: LaunchPost[];
   revenueCents: number;
   salesCents: number;
+  /** Frais ajoutés aux versements des familles, et combien de versements. */
+  planFeeCents: number;
+  planPayments: number;
   discountCents: number;
   costCents: number;
   /** Ce sur quoi se calculent les charges en pourcentage. */
@@ -528,6 +581,9 @@ export interface LaunchMoney {
   workshopDays: number;
 }
 
+/** Pratiques données dans la saison, toutes les villes ensemble, sans les journées de camp. */
+export const practicesOf = (t: Pick<SeasonTotals, "lines">) => t.lines.filter((l) => l.included && l.format !== "camp").reduce((s, l) => s + (l.sessions ?? 0), 0);
+
 export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Record<string, number> = {}, facts: CatchUpFacts | null = null): LaunchMoney {
   const head = headcount(t, weeksPerChild, d);
   const products = d.products.map((p) => productRow(p, head));
@@ -553,7 +609,8 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
   const experience = d.experience.map((x) => ({ x, n: x.per === "joueuse" ? head.players : x.per === "coach" ? head.coaches : 1 }));
   const media = mediaDayMoney(d.mediaDay, head.players);
   const ads = [d.ads.adsCents, d.ads.retargetCents];
-  const adsSet = ads.some((c) => c !== null);
+  const adsSet = [...ads, ...d.marketing.map((x) => x.cents)].some((c) => c !== null);
+  const team = teamMoney(d.team, head.coaches, t.coachHourlyCents ?? 0, practicesOf(t));
   const equipSet = d.equipment.some((x) => x.cents !== null);
   const chargeBase: ChargeBase = { ventes: t.revenueCents, coachs: post("coaches"), jp: t.jpSalaryCents };
   const charges = d.charges.map((c) => ({ c, cents: chargeForSeason(c, d.months, chargeBase) }));
@@ -564,26 +621,29 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
   const posts: LaunchPost[] = [
     { key: "terrain", label: "Terrains et gymnases", cents: post("field"), replacesCents: 0, missing: [], section: "projets" },
     { key: "coachs", label: "Éducateurs", cents: post("coaches"), replacesCents: 0, missing: [], section: "projets" },
+    { key: "equipe", label: "Formation et fidélisation des coachs", cents: team.cents, replacesCents: 0, missing: team.missing, section: "coachs" },
     { key: "autres", label: "Assurance, Stripe et autres coûts des programmes", cents: post("insurance") + post("stripe") + post("other"), replacesCents: 0, missing: [], section: "projets" },
     { key: "trousse", label: "Trousses, camps, coachs et articles à vendre", cents: kitSet ? trousse : post("kit"), replacesCents: kitSet ? post("kit") : 0, missing: productMissing, section: "trousse" },
     { key: "livraison", label: "Montage et livraison", cents: workCents + boxes * (deliveryCents ?? 0), replacesCents: 0, missing: deliveryCents === null ? ["Livraison d'une boîte"] : [], section: "livraison" },
     { key: "experience", label: "Expérience et bonus", cents: experience.reduce((s, { x, n }) => s + (x.cents ?? 0) * n, 0), replacesCents: 0, missing: [...d.experience.filter((x) => x.cents === null).map((x) => x.label)], section: "experience" },
     ...(d.mediaDay.mode === "non" ? [] : [{ key: "mediaday", label: "Média day", cents: media.costCents, replacesCents: 0, missing: media.missing, section: "experience" as const }]),
     ...(d.loyalty.on ? [{ key: "fidelite", label: "Box de Noël gagnées", cents: loyalty.boxesCents, replacesCents: 0, missing: d.loyalty.boxCents === null && loyalty.boxes ? ["Box de Noël"] : [], section: "acquisition" as const }] : []),
-    { key: "pub", label: "Pub et reciblage", cents: adsSet ? (d.ads.adsCents ?? 0) + (d.ads.retargetCents ?? 0) : post("marketing"), replacesCents: adsSet ? post("marketing") : 0, missing: [...(d.ads.adsCents === null ? ["Pub"] : []), ...(d.ads.retargetCents === null ? ["Reciblage"] : [])], section: "acquisition" },
+    { key: "pub", label: "Pub et contenu", cents: adsSet ? (d.ads.adsCents ?? 0) + (d.ads.retargetCents ?? 0) + d.marketing.reduce((x, y) => x + (y.cents ?? 0), 0) : post("marketing"), replacesCents: adsSet ? post("marketing") : 0, missing: [...(d.ads.adsCents === null ? ["Pub"] : []), ...(d.ads.retargetCents === null ? ["Reciblage"] : []), ...d.marketing.filter((x) => x.cents === null).map((x) => x.label)], section: "acquisition" },
     { key: "materiel", label: "Matériel", cents: equipSet ? d.equipment.reduce((s, x) => s + (x.cents ?? 0), 0) : post("equipment"), replacesCents: equipSet ? post("equipment") : 0, missing: d.equipment.filter((x) => x.cents === null).map((x) => x.label), section: "materiel" },
     { key: "charges", label: "Charges de l'entreprise", cents: chargesSet ? charges.reduce((s, x) => s + (x.cents ?? 0), 0) : post("charges"), replacesCents: chargesSet ? post("charges") : 0, missing: d.charges.filter((c) => c.cents === null).map((c) => c.label), section: "charges" }
   ];
 
   const salesCents = products.reduce((s, r) => s + r.salesCents, 0) + media.salesCents;
   const discountCents = activeDiscounts(d).reduce((s, x) => s + (x.cents ?? 0) * x.families, 0) + (d.loyalty.on ? loyalty.welcomeCents + loyalty.rebateCents : 0);
-  const revenueCents = t.revenueCents + salesCents - discountCents;
+  // Frais des versements : un revenu de plus, comptés seulement quand JP a dit quelle part des familles les prend.
+  const fees = planFees(head.players, d.cash.plan, d.opensOn, d.startsOn);
+  const revenueCents = t.revenueCents + salesCents + fees.cents - discountCents;
   const within = d.taxes === "comprises";
   const taxCents = within ? revenueCents - Math.round(revenueCents / (1 + SALES_TAX_RATE)) : Math.round(revenueCents * SALES_TAX_RATE);
   // Taxes en plus du prix : la carte prend aussi ses frais sur elles. Comprises : les frais sont déjà comptés.
   const taxFeeCents = within ? 0 : Math.round(taxCents * STRIPE_PERCENT);
   const taxOutCents = within ? taxCents : 0;
-  const costCents = posts.reduce((s, p) => s + p.cents, 0) + Math.round(salesCents * STRIPE_PERCENT) + taxFeeCents;
+  const costCents = posts.reduce((s, p) => s + p.cents, 0) + Math.round((salesCents + fees.cents) * STRIPE_PERCENT) + taxFeeCents;
   const seasonLeftCents = revenueCents - costCents - taxOutCents - t.jpSalaryCents;
   const catchUp = catchUpMoney(facts, d.catchUp);
   const leftCents = seasonLeftCents - catchUp.totalCents;
@@ -597,6 +657,8 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
     posts,
     revenueCents,
     salesCents,
+    planFeeCents: fees.cents,
+    planPayments: fees.payments,
     discountCents,
     costCents,
     chargeBase,
@@ -677,7 +739,14 @@ export const projectGaps = (p: GateProject): string[] => [
 
 const few = (list: string[], n = 3) => `${list.slice(0, n).join(", ")}${list.length > n ? ` et ${list.length - n} de plus` : ""}`;
 
-export function launchGates(projects: GateProject[], d: LaunchData, m: LaunchMoney): Gate[] {
+/** Où en sont les problèmes des parents (parent-irritants.ts) ; null = lecture impossible. */
+export interface VoiceProgress {
+  problems: number;
+  settled: number;
+  toRead: number;
+}
+
+export function launchGates(projects: GateProject[], d: LaunchData, m: LaunchMoney, voices: VoiceProgress | null = null, salary: { want: boolean; shortIn: string | null } | null = null): Gate[] {
   const live = projects.filter((p) => p.live && p.included);
   const gaps = live.filter((p) => projectGaps(p).length);
   const noGo = live.filter((p) => p.verdict === "no-go");
@@ -686,7 +755,16 @@ export function launchGates(projects: GateProject[], d: LaunchData, m: LaunchMon
   const sized = d.sizes.reduce((s, x) => s + x.qty, 0);
   const jerseys = m.products.find((r) => r.product.id === "chandail")?.order ?? 0;
   const validated = SECTIONS.filter((s) => !d.validated[s.key]);
+  const team = teamGaps(d.team);
+  // Les trois plus grosses dépenses doivent avoir un prix écrit : c'est là que le salaire se perd.
+  const big = [...m.posts].sort((a, b) => b.cents - a.cents).slice(0, 3).filter((p) => p.cents > 0 && !d.deals[p.key]?.confirmedOn);
   return [
+    { section: "clients", label: "Chaque problème des parents a une réponse", ok: voices !== null && voices.settled === voices.problems, detail: voices ? `${voices.settled} problèmes réglés sur ${voices.problems}.` : "Lecture impossible pour l'instant." },
+    { section: "clients", label: "Chaque commentaire est lu", ok: voices !== null && !voices.toRead, detail: voices ? (voices.toRead ? `${voices.toRead} commentaires à lire.` : "Tout est lu.") : "Lecture impossible pour l'instant." },
+    { section: "coachs", label: "Garder, trouver, former et évaluer : c'est prévu et daté", ok: !team.length, detail: team.length ? `Il manque : ${few(team)}` : "Prévu et daté." },
+    { section: "coachs", label: "Chaque idée retenue a son prix", ok: !byPost("coachs").length, detail: byPost("coachs").length ? few(byPost("coachs")) : "Tout est chiffré." },
+    { section: "salaire", label: "Ton salaire tient chaque mois", ok: Boolean(salary?.want && !salary.shortIn), detail: !salary ? "Choisis l'ouverture, le début et la fin de la saison." : !salary.want ? "Écris ce que tu veux te payer sur un an." : salary.shortIn ? "L'argent manque avant la fin de l'année." : "Il reste toujours assez d'argent en banque." },
+    { section: "budget", label: "Les 3 plus grosses dépenses ont un prix écrit", ok: !big.length, detail: big.length ? `Reste : ${few(big.map((p) => p.label))}` : "Prix confirmés." },
     { section: "projets", label: "Chaque programme a son lieu, ses dates, ses coachs, son prix et ta décision", ok: live.length > 0 && !gaps.length, detail: !live.length ? "Aucun programme compté." : gaps.length ? few(gaps.map((p) => `${p.name} (${projectGaps(p)[0]})`), 2) : `${live.length} programmes complets.` },
     { section: "projets", label: "Aucun programme ne perd d'argent", ok: live.length > 0 && !noGo.length, detail: noGo.length ? few(noGo.map((p) => p.name)) : "Verdicts corrects." },
     { section: "projets", label: "Les dates de la saison", ok: Boolean(d.opensOn && d.startsOn && d.endsOn && d.opensOn <= d.startsOn && d.startsOn < d.endsOn), detail: d.opensOn && d.startsOn && d.endsOn ? "Ouverture, début, fin." : "Ouverture des inscriptions, début ou fin à mettre." },

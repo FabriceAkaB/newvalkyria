@@ -51,9 +51,9 @@ export function ProjectDemandCard({ d, money = true, heading = true }: { d: Proj
           </div>
           <DemandPills d={d} />
         </div>
-      ) : (
+      ) : money ? (
         <DemandPills d={d} />
-      )}
+      ) : null}
 
       <div className="mda-cols-4">
         <div>

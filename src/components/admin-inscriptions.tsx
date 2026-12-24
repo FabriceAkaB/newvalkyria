@@ -654,7 +654,7 @@ function LeadDrawer({ lead, isNew, transferSeasons, onClose, onDeleted, onUpdate
             {parsed.referredBy && parsed.referredBy !== "Non spécifié" && (
               <div className="admin-drawer-field">
                 <p className="admin-drawer-label">Recommandé par</p>
-                <p className="admin-drawer-value" style={{ color: "var(--adm-accent)" }}>👋 {parsed.referredBy}</p>
+                <p className="admin-drawer-value" style={{ color: "var(--adm-accent)" }}>{parsed.referredBy}</p>
               </div>
             )}
           </div>

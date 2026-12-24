@@ -749,7 +749,7 @@ export function AdminSaisonInscriptions({ season, categories, programs, slots, i
             <p className="admin-section-title" style={{ margin: 0 }}>Inscriptions ({registrations.length})</p>
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
               <button onClick={copyEmails} disabled={copyingEmails} className="admin-export-btn" title="Copier tous les courriels des inscriptions actives">
-                {copyingEmails ? "..." : "📋 Copier tous les courriels"}
+                {copyingEmails ? "..." : "Copier tous les courriels"}
               </button>
               <button onClick={handleExportCSV} className="admin-export-btn" title="Exporter la sélection en CSV">↓ Exporter CSV</button>
             </div>

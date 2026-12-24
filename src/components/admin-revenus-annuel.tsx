@@ -71,7 +71,7 @@ function ExpenseDetailList({ expenses }: { expenses: RevenueExpense[] }) {
                 <div style={{ fontSize: "0.75rem", color: "var(--adm-text-2)", display: "flex", flexDirection: "column", gap: "0.2rem" }}>
                   <span>Payé avec : {e.paid_with}</span>
                   {e.tax_rate > 0 && <span>Taxe : {(e.tax_rate * 100).toFixed(2)}%</span>}
-                  {e.is_recurring && <span>🔁 Charge récurrente{e.recurrence_end_date ? ` jusqu'au ${e.recurrence_end_date}` : ""}</span>}
+                  {e.is_recurring && <span>Charge récurrente{e.recurrence_end_date ? ` jusqu'au ${e.recurrence_end_date}` : ""}</span>}
                   {e.due_date && <span>Échéance : {e.due_date}</span>}
                 </div>
                 <div style={{ flex: "1 1 220px" }}>

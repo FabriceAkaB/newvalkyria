@@ -11,6 +11,9 @@ import {
   familyPortrait,
   girlIntents,
   interestWithDates,
+  NOTED_KEY,
+  notedSignals,
+  readNoted,
   referralFamilies,
   RETURN_QUESTION_ID,
   returnSignal,
@@ -20,6 +23,7 @@ import {
   type DemandSignal,
   type FamilyPortrait,
   type GirlIntent,
+  type NotedStatus,
   type ProgramIntent,
   type ProjectDemand,
   type ReferralFamily,
@@ -121,13 +125,14 @@ type Signal = { bucket: DemandSignal["bucket"]; slots: string[] } | null;
 export async function getDemandOverview(): Promise<DemandOverview> {
   const db = getSupabaseAdminClient() as any;
   const seasonId = await getActiveSeasonId();
-  const [{ data: regs }, { data: programs }, { data: surveys }, { data: scenarios }] = await Promise.all([
+  const [{ data: regs }, { data: programs }, { data: surveys }, { data: scenarios }, noted] = await Promise.all([
     seasonId
       ? db.from("registrations").select("player_first_name, player_last_name, parent_email, program_id").eq("season_id", seasonId).eq("status", "paid")
       : Promise.resolve({ data: [] }),
     seasonId ? db.from("programs").select("id, name, price_cents").eq("season_id", seasonId) : Promise.resolve({ data: [] }),
     db.from("surveys").select("id, kind, title, questions").in("kind", ["bulletin", "interet"]),
-    db.from("launch_scenarios").select("name, project_key, inputs").eq("club_id", CLUB_ID).not("project_key", "is", null)
+    db.from("launch_scenarios").select("name, project_key, inputs").eq("club_id", CLUB_ID).not("project_key", "is", null),
+    getNoted()
   ]);
   const prog = new Map<string, any>(((programs ?? []) as any[]).map((p) => [p.id, p]));
   const season: DemandPopulationGirl[] = ((regs ?? []) as any[]).map((r) => ({
@@ -219,7 +224,7 @@ export async function getDemandOverview(): Promise<DemandOverview> {
     const src = sources[p.key];
     return buildDemand(
       { key: p.key, label: p.label, when: p.when, slotWord: SLOT_WORD[p.key] ?? "Plage", sources: src.from, priceCents: price.cents, priceNote: price.note, slotFromProgram: p.key === "saison-2027-2028" },
-      src.signals,
+      [...src.signals, ...notedSignals(noted, p.key)],
       // Seule la réinscription reprend le prix de cette saison de chaque fille ; ailleurs, le prix du projet ou rien.
       p.key === "saison-2027-2028" ? src.population : src.population.map(({ name, familyKey }) => ({ name, familyKey }))
     );
@@ -235,4 +240,19 @@ export async function getDemandOverview(): Promise<DemandOverview> {
     referral,
     bulletin: { responded: new Set(bInv.filter((i) => i.responded_at).map((i) => String(i.parent_email).toLowerCase())).size, invited: new Set(bInv.map((i) => String(i.parent_email).toLowerCase())).size }
   };
+}
+
+export async function getNoted(): Promise<NotedStatus[]> {
+  const db = getSupabaseAdminClient() as any;
+  const { data, error } = await db.from("app_settings").select("value").eq("key", NOTED_KEY).maybeSingle();
+  if (error) throw new Error(error.message);
+  return readNoted(data?.value ?? null);
+}
+
+/** Ce que la famille a dit de vive voix ; `bucket` null = on revient à la réponse du sondage. */
+export async function noteStatus(project: string, girl: { key: string; name: string; familyKey: string }, bucket: NotedStatus["bucket"] | null): Promise<void> {
+  const rest = (await getNoted()).filter((x) => !(x.project === project && x.key === girl.key));
+  const next = bucket ? [...rest, { project, ...girl, bucket, at: new Date().toISOString() }] : rest;
+  const { error } = await (getSupabaseAdminClient() as any).from("app_settings").upsert({ club_id: CLUB_ID, key: NOTED_KEY, value: JSON.stringify(next), updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
+  if (error) throw new Error(error.message);
 }

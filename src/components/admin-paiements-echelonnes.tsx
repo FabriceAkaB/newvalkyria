@@ -25,7 +25,7 @@ function ChargeNowButton({ installmentId, onCharged }: { installmentId: string; 
   return (
     <div style={{ marginTop: "0.3rem" }}>
       <button className="admin-btn-ghost" style={{ fontSize: "0.62rem", padding: "0.2rem 0.5rem" }} onClick={charge} disabled={state === "loading"}>
-        {state === "loading" ? "..." : "💰 Prélever maintenant (carte au dossier)"}
+        {state === "loading" ? "..." : "Prélever maintenant (carte au dossier)"}
       </button>
       {result && <p style={{ fontSize: "0.65rem", color: result.startsWith("✓") ? "var(--adm-good)" : "var(--adm-bad)", margin: "0.2rem 0 0" }}>{result}</p>}
     </div>
@@ -66,7 +66,7 @@ function GenerateLinkButton({ installmentId }: { installmentId: string }) {
   return (
     <div style={{ marginTop: "0.4rem" }}>
       <button className="admin-btn-ghost" style={{ fontSize: "0.62rem", padding: "0.2rem 0.5rem" }} onClick={generate} disabled={state === "loading"}>
-        {state === "loading" ? "..." : "💳 Générer un lien de paiement (autre carte)"}
+        {state === "loading" ? "..." : "Générer un lien de paiement (autre carte)"}
       </button>
       {error && <p className="admin-error" style={{ fontSize: "0.65rem", margin: "0.2rem 0 0" }}>{error}</p>}
     </div>

@@ -15,7 +15,7 @@ export function DocumentViewerModal({ fileName, signedUrl, onClose }: { fileName
         style={{ width: "92vw", height: "88vh", maxWidth: "1100px", background: "var(--adm-surface)", border: "1px solid var(--adm-border)", borderRadius: "10px", display: "flex", flexDirection: "column", overflow: "hidden" }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0.6rem 0.9rem", borderBottom: "1px solid var(--adm-line)" }}>
-          <span style={{ fontSize: "0.8rem", color: "var(--adm-text-2)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>📄 {fileName}</span>
+          <span style={{ fontSize: "0.8rem", color: "var(--adm-text-2)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{fileName}</span>
           <span style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
             {/* Sur téléphone et iPad, l'aperçu intégré ne montre parfois que la 1re page : le plein écran ouvre toutes les diapos. */}
             <a href={signedUrl} target="_blank" rel="noreferrer" style={{ fontSize: "0.78rem", color: "var(--adm-info)" }}>

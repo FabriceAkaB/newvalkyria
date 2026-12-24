@@ -288,7 +288,7 @@ export function AdminEvaluationEventDetail({
             <p style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 0.6rem" }}>Ajouter une athlète</p>
             <input
               className="admin-input"
-              placeholder="🔍 Rechercher par nom, prénom ou année de naissance..."
+              placeholder="Rechercher par nom, prénom ou année de naissance..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               style={{ width: "100%", marginBottom: "0.5rem" }}
@@ -415,7 +415,7 @@ export function AdminEvaluationEventDetail({
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "1rem 0 0.6rem", flexWrap: "wrap", gap: "0.5rem" }}>
             <p style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>Participantes ({participants.length})</p>
             <button className="admin-btn-ghost" onClick={copyEmails} disabled={copyingEmails} style={{ fontSize: "0.7rem", padding: "0.3rem 0.6rem" }}>
-              {copyingEmails ? "..." : "📋 Copier tous les courriels"}
+              {copyingEmails ? "..." : "Copier tous les courriels"}
             </button>
           </div>
           {copyEmailsMessage && <p style={{ fontSize: "0.7rem", color: "var(--adm-good)", margin: "-0.3rem 0 0.6rem" }}>{copyEmailsMessage}</p>}

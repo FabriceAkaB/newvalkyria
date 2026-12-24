@@ -451,7 +451,7 @@ export function AdminEvaluationTerrain({
                 >
                   {isNew && <span style={{ position: "absolute", top: "4px", right: "4px", fontSize: "0.6rem", background: "var(--adm-info)", color: "var(--adm-bg)", borderRadius: "4px", padding: "0.1rem 0.3rem" }}>Nouveau</span>}
                   {p.primary_position_observed === "GK" && (
-                    <span style={{ position: "absolute", top: "4px", left: "4px", fontSize: "0.6rem", background: "var(--adm-warn)", color: "var(--adm-bg)", borderRadius: "4px", padding: "0.1rem 0.3rem", fontWeight: 700 }}>🧤 GK</span>
+                    <span style={{ position: "absolute", top: "4px", left: "4px", fontSize: "0.6rem", background: "var(--adm-warn)", color: "var(--adm-bg)", borderRadius: "4px", padding: "0.1rem 0.3rem", fontWeight: 700 }}>GK</span>
                   )}
                   <Avatar firstName={p.player_first_name} lastName={p.player_last_name} photoUrl={p.player_photo_url} colorHex={team?.color_hex} size={48} />
                   <p style={{ fontSize: "0.78rem", color: "var(--adm-text)", margin: 0, textAlign: "center" }}>{p.player_first_name} {p.player_last_name}</p>

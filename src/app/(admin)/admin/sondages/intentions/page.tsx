@@ -1,10 +1,12 @@
 import Link from "next/link";
 
+import { DemandPills, ProjectDemandCard, ReferralCard } from "@/components/project-demand";
 import { requireAdmin } from "@/lib/admin-auth";
 import { CLUB_ID } from "@/lib/club";
+import { getDemandOverview } from "@/lib/return-intents-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
-export const metadata = { title: "Intentions des familles — Admin New Valkyria", robots: "noindex" };
+export const metadata = { title: "Qui veut quoi — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
 
 const short = (o: string) => o.replace(/\s*\(.*\)\s*$/, "").trim();
@@ -28,6 +30,8 @@ export default async function IntentionsPage({ searchParams }: { searchParams: P
   await requireAdmin();
   const filter = (await searchParams).choix ?? null;
   const db = getSupabaseAdminClient() as any;
+  const demand = await getDemandOverview().catch(() => null);
+  const wanted = (demand?.projects ?? []).filter((d) => d.girls.sure + d.girls.probable > 0);
   const { data: surveys } = await db.from("surveys").select("id, title, questions, status, sent_at").eq("club_id", CLUB_ID).eq("kind", "interet").order("created_at", { ascending: false });
   const ids = ((surveys ?? []) as any[]).map((s) => s.id);
   const [{ data: responses }, { data: invites }] = ids.length
@@ -60,7 +64,7 @@ export default async function IntentionsPage({ searchParams }: { searchParams: P
     <div className="admin-content">
       <div className="admin-section mda">
         <header>
-          <p className="mda-eyebrow">Voix des familles · sondages d&apos;intérêt</p>
+          <p className="mda-eyebrow">Voix des familles · qui veut quoi</p>
           <h1 className="mda-h1">{rows.length} famille{rows.length > 1 ? "s" : ""} ont dit ce qui les intéresse</h1>
           <p className="mda-lead">
             Chaque réponse, famille par famille, avec ce qu&apos;elles ont écrit. Clique un projet pour voir seulement les familles intéressées : ce sont elles qu&apos;on appelle en premier quand il se lance.{" "}
@@ -68,6 +72,25 @@ export default async function IntentionsPage({ searchParams }: { searchParams: P
           </p>
         </header>
 
+        {/* Sondage du bulletin compris (plage d'été, réinscription). Aucun montant ici : ils sont dans Lancer un projet. */}
+        {wanted.length ? (
+          <section className="mda-card">
+            <h2 className="mda-h2" style={{ marginTop: 0 }}>Qui appeler, projet par projet</h2>
+            <p className="mda-sub">Sûre : elle a dit oui et choisi sa plage. Probable : « peut-être », ou pas de plage choisie. Ouvre un projet pour voir les filles.</p>
+            {wanted.map((d) => (
+              <details key={d.key} style={{ borderTop: "1px solid var(--adm-line)", padding: "12px 0" }}>
+                <summary style={{ cursor: "pointer", display: "flex", flexWrap: "wrap", gap: "6px 14px", justifyContent: "space-between", alignItems: "center" }}>
+                  <strong>{d.label}</strong>
+                  <DemandPills d={d} />
+                </summary>
+                <div style={{ marginTop: 14 }}><ProjectDemandCard d={d} money={false} heading={false} /></div>
+              </details>
+            ))}
+          </section>
+        ) : null}
+        {demand?.referral.length ? <ReferralCard list={demand.referral} /> : null}
+
+        <h2 className="mda-h2" style={{ margin: "8px 0 0" }}>Ce que chaque famille a répondu</h2>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
           <Link href="/admin/sondages/intentions" className="mda-pill" data-tone={!filter ? "accent" : undefined}>Toutes ({rows.length})</Link>
           {[...counts.entries()].sort((a, b) => b[1] - a[1]).map(([c, n]) => (

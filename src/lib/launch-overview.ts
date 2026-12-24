@@ -3,8 +3,9 @@
  *  chiffres : chaque effet dit son hypothèse, `null` = effet pas chiffrable sans l'inventer. Règles pures, testées. */
 
 import { INVEST_CHARGE_ID, withoutInvest } from "@/lib/ceo-invest";
+import { teamMoney } from "@/lib/launch-team";
 import { SALES_TAX_RATE, STRIPE_PERCENT, dollars } from "@/lib/launch-calculator";
-import { activeDiscounts, CHARGE_EVERY, chargeForSeason, isPercent, launchMoney, type LaunchData, type LaunchMoney, type SectionKey } from "@/lib/season-launch";
+import { activeDiscounts, CHARGE_EVERY, chargeForSeason, isPercent, launchMoney, practicesOf, type LaunchData, type LaunchMoney, type SectionKey } from "@/lib/season-launch";
 import type { BudgetPost, SeasonTotals } from "@/lib/season-budget";
 import { jerseyOrderQuantity } from "@/lib/season-jersey";
 import { keptPerFriend, loyaltyCost } from "@/lib/loyalty-box";
@@ -81,8 +82,8 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
   });
   const extra = d.products.find((p) => p.for === "vente" && p.sellCents !== null && p.unitCents !== null && p.sellCents > p.unitCents);
   add({
-    key: "ventes", label: "Articles et options vendus en plus", side: "in", section: "trousse", cents: m.salesCents,
-    rows: [...sales.map((r) => ({ label: r.product.name, detail: `${r.people} vendus`, cents: r.salesCents })), ...(m.media.salesCents ? [{ label: "Média day", detail: `${m.media.girls} filles`, cents: m.media.salesCents }] : [])],
+    key: "ventes", label: "Articles et options vendus en plus", side: "in", section: "trousse", cents: m.salesCents + m.planFeeCents,
+    rows: [...(m.planFeeCents ? [{ label: "Frais des versements", detail: `${m.planPayments} versements`, cents: m.planFeeCents }] : []), ...sales.map((r) => ({ label: r.product.name, detail: `${r.people} vendus`, cents: r.salesCents })), ...(m.media.salesCents ? [{ label: "Média day", detail: `${m.media.girls} filles`, cents: m.media.salesCents }] : [])],
     options: [
       extra
         ? { title: `Vendre « ${extra.name} » à 1 joueuse de plus sur 10`, why: "Une case à cocher au moment de payer l'inscription.", watch: "Commander après les ventes, pas avant.", effectCents: Math.round(m.head.players * 0.1) * (net(extra.sellCents!) - extra.unitCents!) }
@@ -127,8 +128,22 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
       { title: "Subvention de salaire pour les jeunes", why: "Emplois d'été Canada paie la moitié du salaire minimum aux petites entreprises.", watch: "Fermé pour 2027 depuis le 3 décembre 2026. À préparer dès octobre 2027 pour l'été 2028.", effectCents: null }
     ] : []
   });
+  const crew = teamMoney(d.team, m.head.coaches, t.coachHourlyCents ?? 0, practicesOf(t));
+  add({
+    key: "equipe", label: "Formation et fidélisation des coachs", side: "out", section: "coachs", cents: post("equipe")?.cents ?? 0,
+    rows: [
+      { label: "Heures de formation et d'évaluation", detail: `${String(crew.hours).replace(".", ",")} h pour toute l'équipe`, cents: crew.hoursCents },
+      { label: "Rapport et analyse après les pratiques", detail: `${String(crew.analysisHours).replace(".", ",")} h à leur propre taux`, cents: d.team.analysis.hourlyCents === null && crew.analysisHours ? null : crew.analysisCents },
+      ...[...d.team.trainings, ...d.team.evaluations, ...d.team.keep.filter((x) => x.on), ...d.team.recruit.filter((x) => x.on)].filter((x) => x.cents !== 0).map((x) => ({ label: x.label, detail: "", cents: x.cents }))
+    ],
+    options: [
+      { title: "Filmer chaque formation une fois", why: "Une nouvelle coach l'écoute chez elle avant sa première pratique. Compté si la moitié des heures payées disparaît.", watch: "Garder au moins une rencontre sur le terrain.", effectCents: Math.round(crew.hoursCents / 2) || null },
+      { title: "Former pendant la pratique", why: "Une coach observe, puis dirige un exercice avec toi : elle apprend sur des heures déjà payées.", watch: "Pas plus d'une coach en formation par groupe.", effectCents: null },
+      { title: "Demander à l'association régionale", why: "Plusieurs formations d'entraîneurs sont remboursées en partie.", watch: "Vérifier avant l'inscription : rien n'est compté ici.", effectCents: null }
+    ]
+  });
   const stripe = t.budget.find((b) => b.key === "stripe")?.cents ?? 0;
-  const salesFee = Math.round(m.salesCents * STRIPE_PERCENT);
+  const salesFee = Math.round((m.salesCents + m.planFeeCents) * STRIPE_PERCENT);
   add({
     key: "autres", label: "Frais de carte, assurance et autres", side: "out", section: "projets", cents: (post("autres")?.cents ?? 0) + salesFee + m.taxFeeCents,
     rows: [
@@ -204,10 +219,12 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
       ]
     });
   }
-  const adRows: OverviewRow[] = d.ads.adsCents !== null || d.ads.retargetCents !== null ? [{ label: "Pub", detail: "", cents: d.ads.adsCents }, { label: "Reciblage", detail: "", cents: d.ads.retargetCents }] : byProgram("marketing");
+  const adRows: OverviewRow[] = [d.ads.adsCents, d.ads.retargetCents, ...d.marketing.map((x) => x.cents)].some((c) => c !== null)
+    ? [{ label: "Pub", detail: "", cents: d.ads.adsCents }, { label: "Reciblage", detail: "", cents: d.ads.retargetCents }, ...d.marketing.map((x) => ({ label: x.label, detail: "", cents: x.cents }))]
+    : byProgram("marketing");
   const pub = post("pub")?.cents ?? 0;
   add({
-    key: "pub", label: "Pub", side: "out", section: "acquisition", cents: pub, rows: adRows,
+    key: "pub", label: "Pub et contenu", side: "out", section: "acquisition", cents: pub, rows: adRows,
     options: [
       { title: "Payer seulement quand une famille s'inscrit", why: "Parrainage et académies partenaires d'abord. Compté si la moitié de la pub devient inutile.", watch: "Leur part se paie sur chaque inscription : pas comptée ici.", effectCents: pub ? Math.round(pub / 2) : null },
       { title: "Une seule ville à la fois dans la pub", why: "Montréal ne te connaît pas encore : mieux vaut un message fort à un endroit que quatre faibles.", watch: "Arrêter la pub d'une ville dès qu'elle est pleine.", effectCents: null },

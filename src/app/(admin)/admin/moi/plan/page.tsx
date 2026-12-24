@@ -128,7 +128,7 @@ export default async function MonPlanPage() {
 
         <section className="mda-card-flush" style={{ borderColor: "rgba(180,155,242,0.5)" }}>
           <div className="mda-card-head">
-            <h2 className="mda-h2">👉 Ta prochaine étape</h2>
+            <h2 className="mda-h2">Ta prochaine étape</h2>
           </div>
           {next ? (
             <ul className="mda-tasks">
@@ -196,7 +196,7 @@ export default async function MonPlanPage() {
                 <li key={l.id} style={{ padding: "14px 20px", borderTop: "1px solid var(--adm-line)", opacity: l.state === "a_venir" ? 0.85 : 1 }}>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
                     <span className="mda-pill" data-tone={l.state === "fait" ? "good" : l.state === "en_cours" ? "accent" : undefined}>
-                      {l.state === "fait" ? "✓ Faite" : l.state === "en_cours" ? "👉 Tu es ici" : "À venir"}
+                      {l.state === "fait" ? "✓ Faite" : l.state === "en_cours" ? "Tu es ici" : "À venir"}
                     </span>
                     <strong>
                       Étape {l.id} · {l.name}

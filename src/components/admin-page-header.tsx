@@ -24,3 +24,16 @@ export function AdminTabs({ tabs, activeHref }: { tabs: { href: string; label: s
     </nav>
   );
 }
+
+/** Les vues d'un même onglet : un petit sélecteur sous les onglets (JP, 22 déc. 2026). */
+export function AdminViews({ views, activeHref, label }: { views: { href: string; label: string }[]; activeHref?: string | null; label: string }) {
+  return (
+    <nav className="admin-views" aria-label={`Vues de ${label}`}>
+      {views.map((v) => (
+        <Link key={v.href} href={v.href} data-active={v.href === activeHref || undefined} aria-current={v.href === activeHref ? "page" : undefined}>
+          {v.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

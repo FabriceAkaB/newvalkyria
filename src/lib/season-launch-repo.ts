@@ -7,6 +7,11 @@ import { getScenario, getSeasonSettings, listScenarios, patchScenario, saveSeaso
 import { getDemandOverview } from "@/lib/return-intents-repo";
 import { DEFAULT_SEASON_SETTINGS, SEASON_FILLS, seasonLabels, seasonOf, seasonTotals, type SeasonFill, type SeasonTotals } from "@/lib/season-budget";
 import { DEFAULT_LAUNCH_SEASON, guessDemand, keepValidations, launchGates, launchLevers, launchMoney, normalizeLaunch, projectGaps, seasonSlug, sessionDates, switchBlocker, SECTIONS, type Gate, type GateProject, type LaunchData, type LaunchMoney, type Lever, type SectionKey } from "@/lib/season-launch";
+import { startOfPeriod, type SeasonPeriod } from "@/lib/launch-cash";
+import { salaryView } from "@/lib/launch-pilot";
+import { payTruth, type PayTruth } from "@/lib/launch-budget";
+import { getLaunchClients, type LaunchClients } from "@/lib/launch-clients-repo";
+import { voiceProgress } from "@/lib/parent-irritants";
 import type { CatchUpFacts } from "@/lib/season-catch-up";
 import { getCatchUpFacts } from "@/lib/season-catch-up-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -30,6 +35,17 @@ export interface LaunchProjectView extends GateProject {
   profitCents: number;
   paymentsPerFamily: number;
   gaps: string[];
+  sessions: number;
+  /** Dates que donnent les jours cochés, congés enlevés ; null = jours pas choisis. */
+  dated: number | null;
+  startDate: string | null;
+  endDate: string | null;
+  /** Éducateurs payés en même temps à une séance, et enfants par éducateur quand c'est plein. */
+  staff: number;
+  perCoach: number | null;
+  pay: { name: string; hours: number; hourlyCents: number; cents: number }[];
+  coachCents: number;
+  field: { hours: number; hourlyCents: number; cents: number; contract: boolean };
   demandKey: string | null;
   /** Lien deviné (pas encore choisi par JP). */
   demandGuessed: boolean;
@@ -52,12 +68,24 @@ export interface LaunchView {
   money: LaunchMoney;
   /** Ce que la dernière saison laisse à payer ; null = lecture impossible (montant manquant, jamais zéro). */
   catchUp: CatchUpFacts | null;
-  byFill: { key: SeasonFill; label: string; leftCents: number; revenueCents: number; devLeftCents: number | null }[];
+  byFill: { key: SeasonFill; label: string; leftCents: number; revenueCents: number; signups: number; devLeftCents: number | null }[];
   projects: LaunchProjectView[];
   demandOptions: { value: string; label: string }[];
+  /** Chapitre Clients : problèmes des parents, statut de chaque fille, familles ; null = lecture impossible. */
+  clients: LaunchClients | null;
+  truth: PayTruth;
+  /** Pratiques de la saison déjà montées (plan ou diapos). */
+  practicesReady: number;
+  /** Chaque saison et ses dates, de l'été dernier à la suivante ; `next` = celle d'après ce lancement. */
+  periods: SeasonPeriod[];
+  next: SeasonPeriod | null;
+  /** Part des familles qui paient en versements cette saison ; null = pas lu. */
+  planShare: number | null;
+  /** Inscriptions payées de la saison en cours, pour comparer ; null = pas lu. */
+  lastSeason: number | null;
   gates: Gate[];
   levers: Lever[];
-  /** Filles sûres et peut-être des sondages, une fois par lien, pour les programmes comptés. */
+  /** Filles sûres et peut-être des sondages, une fois par projet, pour les programmes comptés. */
   surveyed: { sure: number; probable: number };
   createdAt: string | null;
   createdPrograms: { slug: string; name: string }[];
@@ -81,9 +109,57 @@ async function activeSeason(): Promise<LaunchView["active"]> {
   return data ? { id: String(data.id), label: String(data.label), endsOn: data.ends_on ? String(data.ends_on).slice(0, 10) : null } : null;
 }
 
+/** Pratiques de l'académie entre ces dates qui ont un plan ou des diapos. */
+async function practicesReady(from: string | null, to: string | null): Promise<number> {
+  if (!from || !to) return 0;
+  const { data, error } = await db().from("coach_activities").select("id, organization").eq("activity_type", "Pratique").gte("activity_date", from).lte("activity_date", to).limit(1000);
+  if (error) return console.error("pratiques montées", error), 0;
+  const ids = ((data ?? []) as { id: string }[]).map((x) => x.id);
+  if (!ids.length) return 0;
+  const [blocks, decks] = await Promise.all([
+    db().from("activity_session_blocks").select("activity_id").in("activity_id", ids),
+    db().from("documents").select("entity_id").eq("entity_type", "coach_activity").eq("category", "Pratique").in("entity_id", ids)
+  ]);
+  return new Set([...((blocks.data ?? []) as any[]).map((x) => x.activity_id), ...((decks.data ?? []) as any[]).map((x) => x.entity_id)]).size;
+}
+
+/** Les saisons aux mêmes dates d'une année à l'autre : celles déjà vécues (saison ou contrat du terrain), celle-ci, puis la
+ *  suivante calquée sur la même saison de l'an dernier. */
+async function seasonPeriods(season: string, d: LaunchData): Promise<{ periods: SeasonPeriod[]; next: SeasonPeriod | null }> {
+  const [{ data: rows }, { data: venues }] = await Promise.all([
+    db().from("seasons").select("id, label, starts_on, ends_on").neq("id", "demo"),
+    db().from("venue_rentals").select("season_key, period, ends_on")
+  ]);
+  const iso = (v: unknown) => (v ? String(v).slice(0, 10) : null);
+  const known: SeasonPeriod[] = [];
+  for (const s of (rows ?? []) as any[]) {
+    if (s.starts_on && s.ends_on) known.push({ label: String(s.label).replace(/^Saison /, ""), startsOn: iso(s.starts_on)!, endsOn: iso(s.ends_on)!, source: "réglée dans la saison" });
+    else {
+      // L'été 2026 n'a pas de dates en base : celles du contrat du terrain, « 25 mai au 18 septembre 2026 ».
+      const v = ((venues ?? []) as any[]).find((x) => x.season_key === s.id && x.ends_on);
+      const start = v ? startOfPeriod(String(v.period), iso(v.ends_on)!) : null;
+      if (start) known.push({ label: String(s.label).replace(/^Saison /, ""), startsOn: start, endsOn: iso(v.ends_on)!, source: "contrat du terrain" });
+    }
+  }
+  if (!d.startsOn || !d.endsOn) return { periods: known, next: null };
+  const mine: SeasonPeriod = { label: season, startsOn: d.startsOn, endsOn: d.endsOn, source: "ce lancement" };
+  const summer = Number(d.startsOn.slice(5, 7)) >= 4 && Number(d.startsOn.slice(5, 7)) <= 7;
+  const twin = known.filter((k) => (Number(k.startsOn.slice(5, 7)) >= 8) === summer).at(-1);
+  const plus = (x: string, n: number) => `${Number(x.slice(0, 4)) + n}${x.slice(4)}`;
+  let next: SeasonPeriod | null = null;
+  if (twin) {
+    let n = 1;
+    while (plus(twin.startsOn, n) <= d.startsOn) n++;
+    const [a, b] = [plus(twin.startsOn, n), plus(twin.endsOn, n)];
+    next = { label: summer ? `Automne-hiver ${a.slice(0, 4)}-${b.slice(0, 4)}` : `Été ${a.slice(0, 4)}`, startsOn: a, endsOn: b, source: `mêmes dates que ${twin.label}` };
+  }
+  return { periods: [...known.filter((k) => k.label !== season), mine, ...(next ? [next] : [])].sort((a, b) => a.startsOn.localeCompare(b.startsOn)), next };
+}
+
 const weeksOf = (list: LaunchScenario[]) => Object.fromEntries(list.map((s) => [s.id, s.inputs.weeksPerChild]));
 
-export async function getLaunchView(wanted?: string | null): Promise<LaunchView> {
+/** `withClients` : lit aussi chaque commentaire et chaque famille ; inutile pour un résumé d'argent. */
+export async function getLaunchView(wanted?: string | null, withClients = true): Promise<LaunchView> {
   const today = torontoToday();
   const [scenarios, settingsMap, demand, active] = await Promise.all([listScenarios(200, today), getSeasonSettings(), getDemandOverview().catch(() => null), activeSeason()]);
   const seasons = [...new Set([DEFAULT_LAUNCH_SEASON, ...seasonLabels(scenarios).filter((s) => s !== "Sans saison"), "Hiver 2027-2028", "Été 2028"])];
@@ -93,6 +169,9 @@ export async function getLaunchView(wanted?: string | null): Promise<LaunchView>
   // « Investir sur moi » : le montant vient toujours de sa section, jamais d'une copie.
   const data: LaunchData = { ...stored, charges: withInvest(stored.charges, await getInvest().catch((e) => (console.error("investir sur moi", e), null)), season) };
   const settings = settingsMap[season] ?? DEFAULT_SEASON_SETTINGS;
+  const paidRead = active ? db().from("registrations").select("id", { count: "exact", head: true }).eq("season_id", active.id).eq("status", "paid").then((r: { count: number | null }) => r) : null;
+  const readyRead = practicesReady(data.startsOn, data.endsOn);
+  const clientsRead = withClients ? getLaunchClients(season, demand).catch((e) => (console.error("clients du lancement", e), null)) : Promise.resolve(null);
   const catchUp = await getCatchUpFacts(row?.season_id ?? seasonSlug(season), data.startsOn, today).catch((e) => {
     console.error("rattrapage de la dernière saison", e);
     return null;
@@ -105,8 +184,9 @@ export async function getLaunchView(wanted?: string | null): Promise<LaunchView>
   const totalsDev = hasDev ? totalsAt(settings.fill, true) : null;
   const money = launchMoney(totals, data, weeks, catchUp);
   const byFill = SEASON_FILLS.map((f) => {
-    const m = launchMoney(totalsAt(f.key), data, weeks, catchUp);
-    return { key: f.key, label: f.label, leftCents: m.leftCents, revenueCents: m.revenueCents, devLeftCents: hasDev ? launchMoney(totalsAt(f.key, true), data, weeks, catchUp).leftCents : null };
+    const at = totalsAt(f.key);
+    const m = launchMoney(at, data, weeks, catchUp);
+    return { key: f.key, label: f.label, leftCents: m.leftCents, revenueCents: m.revenueCents, signups: at.signups, devLeftCents: hasDev ? launchMoney(totalsAt(f.key, true), data, weeks, catchUp).leftCents : null };
   });
 
   const demandOptions = (demand?.projects ?? []).flatMap((p) => [
@@ -150,6 +230,16 @@ export async function getLaunchView(wanted?: string | null): Promise<LaunchView>
       count: l.count,
       profitCents: l.profitCents,
       paymentsPerFamily: s.inputs.paymentsPerFamily,
+      sessions: s.inputs.sessions,
+      // `sessions` à 0 : toutes les dates possibles, pour voir si la promesse tient.
+      dated: s.inputs.format === "camp" || !s.inputs.days.length || !s.inputs.startDate ? null : sessionDates({ ...s.inputs, sessions: 0 }).length,
+      startDate: s.inputs.startDate,
+      endDate: s.inputs.endDate,
+      staff: l.staff ?? 0,
+      perCoach: l.staff && l.group ? Math.round(l.group / l.staff) : null,
+      pay: s.results.coachPay.filter((x) => x.hourlyCents > 0).map(({ name, hours, hourlyCents, cents }) => ({ name, hours, hourlyCents, cents })),
+      coachCents: s.results.fixedLines.find((x) => x.key === "coaches")?.cents ?? 0,
+      field: { hours: s.inputs.fieldHours ?? s.results.programHours, hourlyCents: s.inputs.fieldHourlyCents, cents: s.results.fixedLines.find((x) => x.key === "field")?.cents ?? 0, contract: s.inputs.fieldMode === "contract" },
       gaps: projectGaps(base),
       demandKey,
       demandGuessed: chosen === undefined && demandKey !== null,
@@ -161,6 +251,25 @@ export async function getLaunchView(wanted?: string | null): Promise<LaunchView>
   const next = byFill[order + 1] ?? null;
   const paid = projects.filter((p) => p.included && p.format === "program" && p.priceCents > 0);
   const average = paid.length ? paid.reduce((t, p) => t + p.priceCents, 0) / paid.length : 0;
+  // Chaque projet des sondages relié à un programme compte une fois, au complet : une plage pas encore reliée ne se perd pas.
+  const asked = new Set(projects.filter((p) => p.included && p.demandKey).map((p) => p.demandKey!.split("|")[0]));
+  const surveyed = (demand?.projects ?? []).filter((p) => asked.has(p.key)).reduce((s, p) => ({ sure: s.sure + p.girls.sure, probable: s.probable + p.girls.probable }), { sure: 0, probable: 0 });
+  const clients = await clientsRead;
+  const voices = clients ? voiceProgress(clients.voices.state, clients.voices.comments) : null;
+  const { periods, next: after } = await seasonPeriods(season, data);
+  const salary = salaryView(data, money, totals, season, after);
+  const gates = launchGates(projects, data, money, voices, salary ? { want: salary.wantMonthlyCents > 0, shortIn: salary.plan.shortIn } : null);
+  const paidNow = (await paidRead)?.count ?? null;
+  const plans = active ? ((await db().from("registration_payment_plans").select("id, registrations!inner(season_id, status)", { count: "exact", head: true }).eq("registrations.season_id", active.id).eq("registrations.status", "paid")) as { count: number | null }).count : null;
+  const truth = payTruth({
+    points: byFill.map((f) => ({ signups: f.signups, leftCents: f.leftCents })),
+    wantCents: money.jpSalaryCents,
+    reserveCents: data.reserveCents,
+    capacity: totals.lines.filter((l) => l.included).reduce((s, l) => s + l.capacity, 0),
+    ...surveyed,
+    missing: money.missing.length,
+    unconfirmed: [...money.posts].sort((a, b) => b.cents - a.cents).slice(0, 3).filter((p) => p.cents > 0 && !data.deals[p.key]?.confirmedOn).length
+  });
   return {
     season,
     seasons,
@@ -177,8 +286,15 @@ export async function getLaunchView(wanted?: string | null): Promise<LaunchView>
     byFill,
     projects,
     demandOptions,
-    gates: launchGates(projects, data, money),
-    surveyed: [...new Map(projects.filter((p) => p.included && p.demandKey).map((p) => [p.demandKey!, p])).values()].reduce((s, p) => ({ sure: s.sure + p.sure, probable: s.probable + p.probable }), { sure: 0, probable: 0 }),
+    gates,
+    clients,
+    truth,
+    practicesReady: await readyRead,
+    lastSeason: paidNow,
+    planShare: paidNow && plans !== null ? plans / paidNow : null,
+    periods,
+    next: after,
+    surveyed,
     levers: launchLevers(totals, data, money, next, average),
     createdAt: row?.created_season_at ?? null,
     createdPrograms: row?.created_programs ?? [],
@@ -190,7 +306,7 @@ export async function getLaunchView(wanted?: string | null): Promise<LaunchView>
 
 /** Pour les finances : le résultat du lancement, seulement s'il a été enregistré au moins une fois. */
 export async function getLaunchSummary(season = DEFAULT_LAUNCH_SEASON): Promise<Pick<LaunchView, "season" | "money" | "byFill" | "fill" | "gates"> | null> {
-  const v = await getLaunchView(season);
+  const v = await getLaunchView(season, false);
   return v.saved ? { season: v.season, money: v.money, byFill: v.byFill, fill: v.fill, gates: v.gates } : null;
 }
 
@@ -204,6 +320,13 @@ export async function setDeveloping(id: string, on: boolean): Promise<void> {
   const s = await getScenario(id);
   if (!s) throw new Error("Ce programme n'existe plus : recharge la page.");
   await patchScenario(id, { inputs: { ...s.inputs, developing: on } });
+}
+
+/** Le taux ou le montant d'un terrain, changé en négociant : écrit dans la fiche du programme, jamais recopié. */
+export async function setFieldPrice(id: string, cents: number): Promise<void> {
+  const s = await getScenario(id);
+  if (!s) throw new Error("Ce programme n'existe plus : recharge la page.");
+  await patchScenario(id, { inputs: s.inputs.fieldMode === "contract" ? { ...s.inputs, fieldContractCents: cents } : { ...s.inputs, fieldHourlyCents: cents } });
 }
 
 export async function saveLaunch(season: string, raw: unknown, expectedUpdatedAt: string | null, by: string): Promise<string> {

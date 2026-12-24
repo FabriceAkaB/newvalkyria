@@ -11952,6 +11952,15 @@ img { max-width: 100%; height: auto; }
 .admin-shell .admin-tab:hover { background: none; color: var(--adm-text); }
 .admin-shell .admin-tab[data-active="true"] { background: none; color: var(--adm-accent); border-bottom-color: var(--adm-accent); font-weight: 600; }
 
+/* Vues d'un onglet (22 déc. 2026) : un sélecteur compact, distinct des onglets soulignés */
+.admin-shell .admin-views { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 10px 0 12px; border-top: 1px solid var(--adm-line); }
+.admin-shell .admin-views::-webkit-scrollbar { display: none; }
+.admin-shell .admin-views a { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 34px; padding: 0 12px; border: 1px solid var(--adm-line); border-radius: 999px; background: var(--adm-surface); color: var(--adm-text-2); font-size: 0.8125rem; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.admin-shell .admin-views a:hover { color: var(--adm-text); }
+.admin-shell .admin-views a[data-active] { background: var(--adm-accent-soft); border-color: var(--adm-accent); color: var(--adm-accent); font-weight: 600; }
+.admin-shell .admin-views a:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 2px; }
+@media (max-width: 760px) { .admin-shell .admin-views a { min-height: 44px; padding: 0 14px; } }
+
 /* Cartes, indicateurs, tableaux */
 .admin-shell .admin-stat-card,
 .admin-shell .mda-card,

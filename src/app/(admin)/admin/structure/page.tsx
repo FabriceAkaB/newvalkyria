@@ -93,8 +93,8 @@ function staffHints(p: Person) {
   };
 }
 
-function PersonRow({ p, today }: { p: Person; today: string }) {
-  const coachHref = p.coachId ? `/admin/entraineurs/${p.coachId}` : null;
+function PersonRow({ p, today, isAdmin }: { p: Person; today: string; isAdmin: boolean }) {
+  const coachHref = isAdmin && p.coachId ? `/admin/entraineurs/${p.coachId}` : null;
   return (
     <li id={`p-${p.key}`} className="mda-task" style={{ display: "block" }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
@@ -161,7 +161,7 @@ function PersonRow({ p, today }: { p: Person; today: string }) {
             Fiche entraîneur et certifications
           </Link>
         ) : null}
-        {p.contract ? (
+        {isAdmin && p.contract ? (
           <Link href="/admin/contrats" className="mda-task-more">
             Contrat
           </Link>
@@ -175,7 +175,7 @@ function PersonRow({ p, today }: { p: Person; today: string }) {
 /** « Qui travaille avec nous, et qui dois-je recruter ? » : organigramme, diplômes et certifications, contrats,
  *  taux et assignations ; plan de recrutement calculé à partir des vrais groupes ; suivi des candidats. */
 export default async function StructurePage() {
-  await requireAdmin({ roles: ["admin", "gerante"] });
+  const isAdmin = (await requireAdmin({ roles: ["admin", "gerante"] })) === "admin";
   const s = await getStructure();
   const active = s.people.filter((p) => p.active);
   const inactive = s.people.filter((p) => !p.active);
@@ -270,7 +270,7 @@ export default async function StructurePage() {
                     <a href={`#p-${p.key}`} className="mda-task-title" style={{ fontWeight: 600, textDecoration: "none" }}>
                       {p.name}
                     </a>
-                    {p.coachId ? (
+                    {isAdmin && p.coachId ? (
                       <Link href={`/admin/entraineurs/${p.coachId}`} className="mda-task-more">
                         Ajouter une preuve dans sa fiche
                       </Link>
@@ -311,7 +311,7 @@ export default async function StructurePage() {
                     </p>
                     <ul className="mda-tasks">
                       {members.map((p) => (
-                        <PersonRow key={p.key} p={p} today={s.today} />
+                        <PersonRow isAdmin={isAdmin} key={p.key} p={p} today={s.today} />
                       ))}
                     </ul>
                   </>
@@ -349,7 +349,7 @@ export default async function StructurePage() {
               <summary style={{ cursor: "pointer", padding: "12px 20px", fontSize: "0.82rem", color: "var(--adm-text-3)" }}>Anciens et inactifs · {inactive.length}</summary>
               <ul className="mda-tasks">
                 {inactive.map((p) => (
-                  <PersonRow key={p.key} p={p} today={s.today} />
+                  <PersonRow isAdmin={isAdmin} key={p.key} p={p} today={s.today} />
                 ))}
               </ul>
             </details>
@@ -596,7 +596,7 @@ export default async function StructurePage() {
                                 ) : null}
                                 <span>Depuis le {dayLabelShort(since, s.today)}</span>
                                 {c.interviewOn ? <span style={{ color: c.interviewOn >= s.today ? "var(--adm-accent)" : undefined }}>Entrevue le {dayLabelShort(c.interviewOn, s.today)}</span> : null}
-                                {c.stage === "contrat" ? (
+                                {isAdmin && c.stage === "contrat" ? (
                                   <>
                                     <Link href="/admin/contrats" className="mda-task-more">
                                       Contrats

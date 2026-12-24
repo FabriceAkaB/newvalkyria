@@ -44,7 +44,8 @@ function rowState(r: PayrollRow): { tone: "good" | "warn" | "bad" | undefined; l
 
 /** « Mes éducateurs ont-ils un contrat signé, un accès au portail, et remplissent-ils leurs rapports ? » */
 export default async function CoachFollowUpPage() {
-  await requireAdmin({ roles: ["admin", "gerante"] });
+  // La fiche, la paie et les contrats sont à JP : la gérante voit les noms sans lien.
+  const isAdmin = (await requireAdmin({ roles: ["admin", "gerante"] })) === "admin";
   const t = today();
   const from = addDays(t, -21);
   const [coaches, contracts, rows, practices, satisfaction, { data: goals }] = await Promise.all([
@@ -86,11 +87,11 @@ export default async function CoachFollowUpPage() {
           <section className="mda-cols-3">
             <div className="mda-card">
               <p className="mda-num">{contracts.filter((k) => k.status === "signed").length}/{contracts.filter((k) => k.status !== "cancelled").length}</p>
-              <p className="mda-label">Contrats signés · <Link href="/admin/contrats" style={{ color: "var(--adm-accent)" }}>Contrats de travail</Link></p>
+              <p className="mda-label">Contrats signés{isAdmin ? <> · <Link href="/admin/contrats" style={{ color: "var(--adm-accent)" }}>Contrats de travail</Link></> : null}</p>
             </div>
             <div className="mda-card">
               <p className="mda-num">{active.filter((c) => accounts.get(c.id)?.activated).length}/{active.length}</p>
-              <p className="mda-label">Comptes activés (mot de passe choisi) · <Link href="/admin/entraineurs" style={{ color: "var(--adm-accent)" }}>Entraîneurs</Link></p>
+              <p className="mda-label">Comptes activés (mot de passe choisi){isAdmin ? <> · <Link href="/admin/entraineurs" style={{ color: "var(--adm-accent)" }}>Entraîneurs</Link></> : null}</p>
             </div>
             <div className="mda-card" style={incomplete.length ? { boxShadow: "inset 3px 0 0 var(--adm-warn)" } : undefined}>
               <p className="mda-num">{recent.length ? Math.round(((recent.length - incomplete.length) / recent.length) * 100) : 0} %</p>
@@ -120,7 +121,7 @@ export default async function CoachFollowUpPage() {
                     const pct = a && a.pastTotal ? a.readBefore / a.pastTotal : null;
                     return (
                       <tr key={c.id}>
-                        <td><Link href={`/admin/entraineurs/${c.id}`} style={{ color: "var(--adm-text)", fontWeight: 600, textDecoration: "none" }}>{c.first_name} {c.last_name}</Link></td>
+                        <td>{isAdmin ? <Link href={`/admin/entraineurs/${c.id}`} style={{ color: "var(--adm-text)", fontWeight: 600, textDecoration: "none" }}>{c.first_name} {c.last_name}</Link> : <strong>{c.first_name} {c.last_name}</strong>}</td>
                         <td>
                           <Pill tone={a?.activated ? "good" : a?.invitedAt ? "warn" : "bad"}>
                             {a?.activated ? "Activé" : a?.invitedAt ? `Invité le ${when(a.invitedAt)}, pas encore activé` : "Pas invité"}
@@ -298,8 +299,8 @@ export default async function CoachFollowUpPage() {
                     </div>
                   </div>
                   <span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }}>
-                    <Link href={`/admin/entraineurs/${c.id}`} className="admin-btn-ghost" style={{ textDecoration: "none", padding: "6px 12px" }}>Fiche</Link>
-                    {k ? (
+                    {isAdmin ? <Link href={`/admin/entraineurs/${c.id}`} className="admin-btn-ghost" style={{ textDecoration: "none", padding: "6px 12px" }}>Fiche</Link> : null}
+                    {isAdmin && k ? (
                       <Link href="/admin/contrats" className="admin-btn-ghost" style={{ textDecoration: "none", padding: "6px 12px" }}>Contrat</Link>
                     ) : null}
                   </span>

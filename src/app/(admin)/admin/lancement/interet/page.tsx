@@ -71,7 +71,7 @@ export default async function ProjectsPage() {
             Chaque réponse des sondages range la fille dans une case. <strong>Sûre</strong> : réinscription « Oui », ou intérêt « Oui » avec une plage (ou une date) choisie ; pour l&apos;été, une plage choisie et « Oui » à la réinscription.{" "}
             <strong>Probable</strong> : « Peut-être », ou intéressée sans plage choisie. <strong>Sans réponse</strong> : fille de la saison ou famille sondée qui n&apos;a pas encore répondu.
             Une fille compte une seule fois par projet ; le revenu promis = les sûres × le prix. Ces chiffres nourrissent le verdict de chaque fiche.
-            {bulletin ? ` Sondage du bulletin : ${bulletin.responded} famille${bulletin.responded > 1 ? "s" : ""} sur ${bulletin.invited} ont répondu, les rappels partent le 18 et le 22 décembre.` : ""}
+            {bulletin ? ` Sondage du bulletin : ${bulletin.responded} famille${bulletin.responded > 1 ? "s" : ""} sur ${bulletin.invited} ont répondu.` : ""}
           </p>
           {ranked.length ? (
             <div style={{ display: "grid", gap: 28 }}>

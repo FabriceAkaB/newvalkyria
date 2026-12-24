@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** « Que dit notre consultant de nos matchs, de nos pratiques et de nos joueuses ? » */
 export default async function ConsultantAdminPage() {
-  await requireAdmin({ roles: ["admin", "gerante"] });
+  const role = await requireAdmin({ roles: ["admin", "gerante"] });
   const [consultants, reviews, { data: pw }] = await Promise.all([getConsultants(), listReviews(), (getSupabaseAdminClient() as any).from("coaches").select("id, password_hash").eq("status", "consultant")]);
   const activated = new Set(((pw ?? []) as any[]).filter((c) => c.password_hash).map((c) => c.id));
   const n = new Set(reviews.map((r) => r.activityId)).size;
@@ -33,7 +33,7 @@ export default async function ConsultantAdminPage() {
                     <p className="mda-task-title" style={{ fontWeight: 600 }}>{c.first_name} {c.last_name}</p>
                     <div className="mda-task-meta"><span>{c.email}</span><span>{activated.has(c.id) ? "Compte activé" : "N'a pas encore créé son mot de passe"}</span></div>
                   </div>
-                  <a href={`/api/admin/apercu/coach/${c.id}`} className="admin-btn-ghost" style={{ textDecoration: "none" }}>Voir son espace</a>
+                  {role === "admin" ? <a href={`/api/admin/apercu/coach/${c.id}`} className="admin-btn-ghost" style={{ textDecoration: "none" }}>Voir son espace</a> : null}
                   <InviteConsultant id={c.id} again={activated.has(c.id)} />
                 </li>
               ))}

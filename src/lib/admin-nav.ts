@@ -14,6 +14,9 @@ export interface AdminTab {
   label: string;
   /** Réservé au rôle "admin" (finances, RH) — la page le vérifie aussi côté serveur. */
   adminOnly?: boolean;
+  /** Vues d'un même sujet (JP, 22 déc. 2026 : regrouper et simplifier) : un seul onglet, un petit sélecteur en dessous.
+   *  La première est celle qui s'ouvre ; chaque page garde son adresse. Pas plus de 6 onglets par rubrique (testé). */
+  views?: Omit<AdminTab, "views">[];
 }
 
 export interface AdminHub {
@@ -73,13 +76,31 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "gauge",
         description: "1 500 000 $ encaissés en 2028 : ce qu'il faut faire ce mois-ci, les 8 piliers, les niveaux, les chiffres et les agents.",
         tabs: [
-          { href: "/admin/mandalart", label: "Ce mois-ci" },
-          { href: "/admin/mandalart/semaine", label: "Bilan de la semaine" },
-          { href: "/admin/mandalart/piliers", label: "Les 8 piliers" },
-          { href: "/admin/mandalart/arbre", label: "L'arbre" },
-          { href: "/admin/mandalart/niveaux", label: "Niveaux" },
-          { href: "/admin/mandalart/trajectoire", label: "Trajectoire $" },
-          { href: "/admin/mandalart/indicateurs", label: "Indicateurs" },
+          {
+            href: "/admin/mandalart",
+            label: "Ce mois-ci",
+            views: [
+              { href: "/admin/mandalart", label: "Ce mois-ci" },
+              { href: "/admin/mandalart/semaine", label: "Bilan de la semaine" }
+            ]
+          },
+          {
+            href: "/admin/mandalart/piliers",
+            label: "Le plan",
+            views: [
+              { href: "/admin/mandalart/piliers", label: "Les 8 piliers" },
+              { href: "/admin/mandalart/arbre", label: "L'arbre" },
+              { href: "/admin/mandalart/niveaux", label: "Niveaux" }
+            ]
+          },
+          {
+            href: "/admin/mandalart/trajectoire",
+            label: "Les chiffres",
+            views: [
+              { href: "/admin/mandalart/trajectoire", label: "Trajectoire $" },
+              { href: "/admin/mandalart/indicateurs", label: "Indicateurs" }
+            ]
+          },
           { href: "/admin/mandalart/agents", label: "Agents IA" },
           { href: "/admin/mandalart/journal", label: "Journal" }
         ]
@@ -99,9 +120,15 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [
           { href: "/admin/saison/{saison}", label: "Vue d'ensemble" },
           { href: "/admin/saison/{saison}/inscriptions", label: "Inscriptions" },
-          { href: "/admin/saison/{saison}/horaire", label: "Horaire" },
-          { href: "/admin/saison/{saison}/capacite", label: "Capacité" },
-          { href: "/admin/saison/{saison}/solo", label: "Groupes solo" },
+          {
+            href: "/admin/saison/{saison}/horaire",
+            label: "Horaire et places",
+            views: [
+              { href: "/admin/saison/{saison}/horaire", label: "Horaire" },
+              { href: "/admin/saison/{saison}/capacite", label: "Places" },
+              { href: "/admin/saison/{saison}/solo", label: "Groupes solo" }
+            ]
+          },
           { href: "/admin/promesses", label: "Promesses tenues" }
         ]
       },
@@ -111,14 +138,26 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "flask",
         description: "Toutes les filles pas encore inscrites (liste des prospects, date d'essai envoyée à la famille et confirmée), qui appeler ou relancer aujourd'hui (entonnoir des essais : contact en 24 h, offre, relances jour 3, 7, 14, et les filles à suivre hors plateforme), les joueuses inscrites à un essai, les dates offertes et le calendrier.",
         tabs: [
-          { href: "/admin/relances/prospects", label: "Liste des prospects" },
+          {
+            href: "/admin/relances/prospects",
+            label: "Prospects",
+            views: [
+              { href: "/admin/relances/prospects", label: "Liste des prospects" },
+              { href: "/admin/relances/lettres", label: "Quiz et lettres" }
+            ]
+          },
           { href: "/admin/relances/essais", label: "Entonnoir des essais" },
-          { href: "/admin/relances/lettres", label: "Quiz et lettres" },
           { href: "/admin/relances/contacts", label: "Contacts du jour" },
-          { href: "/admin/relances/amene-ton-amie", label: "Amène ton amie" },
-          { href: "/admin/saison/{saison}/essais", label: "Inscriptions aux essais" },
-          { href: "/admin/essais-dates", label: "Dates d'essai" },
-          { href: "/admin/essais-calendrier", label: "Calendrier des essais" }
+          {
+            href: "/admin/saison/{saison}/essais",
+            label: "Horaire des essais",
+            views: [
+              { href: "/admin/saison/{saison}/essais", label: "Inscriptions aux essais" },
+              { href: "/admin/essais-dates", label: "Dates d'essai" },
+              { href: "/admin/essais-calendrier", label: "Calendrier des essais" }
+            ]
+          },
+          { href: "/admin/relances/amene-ton-amie", label: "Amène ton amie" }
         ]
       },
       {
@@ -135,13 +174,31 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "Commandes à préparer et à remettre, problèmes à régler et produits en vente.",
         tabs: [
           { href: "/admin/uniformes", label: "Tableau de bord" },
-          { href: "/admin/uniformes/a-remettre", label: "À remettre" },
-          { href: "/admin/uniformes/aujourdhui", label: "Distribution du jour" },
-          { href: "/admin/uniformes/problemes", label: "Problèmes" },
-          { href: "/admin/uniformes/kit-inscription", label: "Kit d'inscription" },
-          { href: "/admin/uniformes/boites", label: "Boîtes à livrer" },
-          { href: "/admin/boutique/commandes", label: "Commandes boutique" },
-          { href: "/admin/boutique", label: "Produits" }
+          {
+            href: "/admin/uniformes/a-remettre",
+            label: "Remises",
+            views: [
+              { href: "/admin/uniformes/a-remettre", label: "À remettre" },
+              { href: "/admin/uniformes/aujourdhui", label: "Distribution du jour" },
+              { href: "/admin/uniformes/problemes", label: "Problèmes" }
+            ]
+          },
+          {
+            href: "/admin/uniformes/kit-inscription",
+            label: "Trousse et boîtes",
+            views: [
+              { href: "/admin/uniformes/kit-inscription", label: "Kit d'inscription" },
+              { href: "/admin/uniformes/boites", label: "Boîtes à livrer" }
+            ]
+          },
+          {
+            href: "/admin/boutique/commandes",
+            label: "Boutique",
+            views: [
+              { href: "/admin/boutique/commandes", label: "Commandes boutique" },
+              { href: "/admin/boutique", label: "Produits" }
+            ]
+          }
         ]
       }
     ]
@@ -158,10 +215,16 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "Inscriptions, places et liens d'inscription de chaque programme garçons et du Sport-Études.",
         tabs: [
           { href: "/admin/inscriptions-garcons", label: "Toutes les inscriptions" },
-          { href: "/admin/programme/intensif-garcons", label: "Intensif 2015" },
-          { href: "/admin/programme/garcons-2014", label: "Intensif 2014" },
-          { href: "/admin/programme/garcons-2018", label: "Garçons 2018" },
-          { href: "/admin/garcons-prives", label: "Programmes privés" },
+          {
+            href: "/admin/programme/intensif-garcons",
+            label: "Groupes garçons",
+            views: [
+              { href: "/admin/programme/intensif-garcons", label: "Intensif 2015" },
+              { href: "/admin/programme/garcons-2014", label: "Intensif 2014" },
+              { href: "/admin/programme/garcons-2018", label: "Garçons 2018" },
+              { href: "/admin/garcons-prives", label: "Programmes privés" }
+            ]
+          },
           { href: "/admin/sport-etudes", label: "Sport-Études" }
         ]
       },
@@ -252,11 +315,17 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/communications", label: "Envoyer un message" },
           { href: "/admin/relances", label: "Relances et suivi" },
           { href: "/admin/relances/carnet", label: "Carnet des familles" },
-          { href: "/admin/communications/programmes", label: "Messages et tâches programmés" },
-          { href: "/admin/communications/message-hebdo", label: "Message de la semaine" },
-          { href: "/admin/communications/accueil-30-jours", label: "Accueil des nouvelles familles" },
-          { href: "/admin/communications/anniversaires", label: "Anniversaires" },
-          { href: "/admin/communications/collaborateurs", label: "Collaborateurs et vœux" },
+          {
+            href: "/admin/communications/programmes",
+            label: "Envois automatiques",
+            views: [
+              { href: "/admin/communications/programmes", label: "Messages et tâches programmés" },
+              { href: "/admin/communications/message-hebdo", label: "Message de la semaine" },
+              { href: "/admin/communications/accueil-30-jours", label: "Accueil des nouvelles familles" },
+              { href: "/admin/communications/anniversaires", label: "Anniversaires" },
+              { href: "/admin/communications/collaborateurs", label: "Collaborateurs et vœux" }
+            ]
+          },
           { href: "/admin/references", label: "Références & crédits" }
         ]
       },
@@ -266,13 +335,25 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "chart",
         description: "Sondages avec un lien par famille (qui a répondu quoi, satisfaction, familles à rappeler) et la boîte à idées du site et des espaces parents.",
         tabs: [
-          { href: "/admin/sondages", label: "Sondages" },
-          { href: "/admin/sondages/intentions", label: "Intentions des familles" },
-          { href: "/admin/idees", label: "Boîte à idées" },
-          { href: "/admin/avis", label: "Avis des parents" },
-          { href: "/admin/avis/solutions", label: "Problèmes des parents" },
-          { href: "/admin/sondages/bulletins", label: "Avis sur les bulletins" },
-          { href: "/admin/sondages/programmes", label: "Satisfaction par programme" }
+          {
+            href: "/admin/sondages",
+            label: "Sondages",
+            views: [
+              { href: "/admin/sondages", label: "Sondages" },
+              { href: "/admin/sondages/bulletins", label: "Avis sur les bulletins" },
+              { href: "/admin/sondages/programmes", label: "Satisfaction par programme" }
+            ]
+          },
+          { href: "/admin/sondages/intentions", label: "Qui veut quoi" },
+          {
+            href: "/admin/avis",
+            label: "Avis des parents",
+            views: [
+              { href: "/admin/avis", label: "Avis des parents" },
+              { href: "/admin/avis/solutions", label: "Problèmes des parents" }
+            ]
+          },
+          { href: "/admin/idees", label: "Boîte à idées" }
         ]
       }
     ]
@@ -288,16 +369,40 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "chart",
         description: "Revenus par saison, paiements échelonnés, trésorerie et budget.",
         tabs: [
-          { href: "/admin/revenus", label: "Vue d'ensemble", adminOnly: true },
+          {
+            href: "/admin/revenus",
+            label: "Revenus",
+            views: [
+              { href: "/admin/revenus", label: "Vue d'ensemble", adminOnly: true },
+              { href: "/admin/revenus/annuel", label: "Vue annuelle", adminOnly: true },
+              { href: "/admin/revenus/budget", label: "Budget annuel", adminOnly: true }
+            ]
+          },
           { href: "/admin/revenus/responsable", label: "Responsable financier", adminOnly: true },
-          { href: "/admin/revenus/dettes", label: "Dettes et charges", adminOnly: true },
-          { href: "/admin/revenus/rapprochement", label: "Rapprochement Stripe", adminOnly: true },
-          { href: "/admin/revenus/paiements", label: "Paiements échelonnés", adminOnly: true },
-          { href: "/admin/revenus/tresorerie", label: "Trésorerie", adminOnly: true },
-          { href: "/admin/revenus/budget", label: "Budget annuel", adminOnly: true },
-          { href: "/admin/inventaire", label: "Inventaire du matériel", adminOnly: true },
-          { href: "/admin/registre-contrats", label: "Échéances des contrats", adminOnly: true },
-          { href: "/admin/revenus/annuel", label: "Vue annuelle", adminOnly: true }
+          {
+            href: "/admin/revenus/paiements",
+            label: "Paiements",
+            views: [
+              { href: "/admin/revenus/paiements", label: "Paiements échelonnés", adminOnly: true },
+              { href: "/admin/revenus/rapprochement", label: "Rapprochement Stripe", adminOnly: true }
+            ]
+          },
+          {
+            href: "/admin/revenus/tresorerie",
+            label: "Trésorerie et dettes",
+            views: [
+              { href: "/admin/revenus/tresorerie", label: "Trésorerie", adminOnly: true },
+              { href: "/admin/revenus/dettes", label: "Dettes et charges", adminOnly: true }
+            ]
+          },
+          {
+            href: "/admin/inventaire",
+            label: "Matériel et contrats",
+            views: [
+              { href: "/admin/inventaire", label: "Inventaire du matériel", adminOnly: true },
+              { href: "/admin/registre-contrats", label: "Échéances des contrats", adminOnly: true }
+            ]
+          }
         ]
       }
     ]
@@ -315,12 +420,24 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "flask",
         description: "Avant de lancer quoi que ce soit : l'idée, ce que ça coûte, qui paie, si les familles en veulent, puis on décide.",
         tabs: [
-          { href: "/admin/lancement/saison", label: "Prochaine saison", adminOnly: true },
-          { href: "/admin/lancement/voyage", label: "Voyage 2028", adminOnly: true },
-          { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
-          { href: "/admin/lancement/calendrier", label: "Calendrier", adminOnly: true },
+          {
+            href: "/admin/lancement/saison",
+            label: "Prochaine saison",
+            views: [
+              { href: "/admin/lancement/saison", label: "Prochaine saison", adminOnly: true },
+              { href: "/admin/lancement/saisons", label: "Plans de saison", adminOnly: true }
+            ]
+          },
+          {
+            href: "/admin/lancement",
+            label: "Mes projets",
+            views: [
+              { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
+              { href: "/admin/lancement/calendrier", label: "Calendrier", adminOnly: true }
+            ]
+          },
           { href: "/admin/lancement/interet", label: "Intérêt des familles", adminOnly: true },
-          { href: "/admin/lancement/saisons", label: "Plans de saison", adminOnly: true }
+          { href: "/admin/lancement/voyage", label: "Voyage 2028", adminOnly: true }
         ]
       }
     ]
@@ -336,11 +453,23 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "users",
         description: "Les éducateurs côté employeur : fiches, tout leur argent (paie et bonus), contrats d'embauche et statistiques. Le terrain est dans l'espace Coaching.",
         tabs: [
-          { href: "/admin/entraineurs", label: "Entraîneurs", adminOnly: true },
-          { href: "/admin/entraineurs/argent", label: "Argent des employés", adminOnly: true },
-          { href: "/admin/entraineurs/paie", label: "Paie", adminOnly: true },
+          {
+            href: "/admin/entraineurs",
+            label: "Entraîneurs",
+            views: [
+              { href: "/admin/entraineurs", label: "Fiches", adminOnly: true },
+              { href: "/admin/entraineurs/statistiques", label: "Statistiques", adminOnly: true }
+            ]
+          },
+          {
+            href: "/admin/entraineurs/argent",
+            label: "Argent et paie",
+            views: [
+              { href: "/admin/entraineurs/argent", label: "Argent des employés", adminOnly: true },
+              { href: "/admin/entraineurs/paie", label: "Paie", adminOnly: true }
+            ]
+          },
           { href: "/admin/contrats", label: "Contrats", adminOnly: true },
-          { href: "/admin/entraineurs/statistiques", label: "Statistiques", adminOnly: true },
           { href: "/admin/structure", label: "Structure et recrutement" }
         ]
       },
@@ -364,9 +493,15 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [
           { href: "/admin/matchs", label: "À faire aujourd'hui" },
           { href: "/admin/matchs/plages", label: "Plages et réservations" },
-          { href: "/admin/matchs/adversaires", label: "Carnet des clubs" },
-          { href: "/admin/matchs/carte", label: "Carte des clubs" },
-          { href: "/admin/matchs/partenaires", label: "Académies partenaires" },
+          {
+            href: "/admin/matchs/adversaires",
+            label: "Clubs",
+            views: [
+              { href: "/admin/matchs/adversaires", label: "Carnet" },
+              { href: "/admin/matchs/carte", label: "Carte" },
+              { href: "/admin/matchs/partenaires", label: "Académies partenaires" }
+            ]
+          },
           { href: "/admin/arbitres", label: "Arbitres" },
           { href: "/admin/tournois", label: "Tournois" },
           { href: "/admin/matchs/videos", label: "Vidéos des matchs" }
@@ -397,15 +532,39 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "calendar",
         description: "Chaque pratique préparée 2 semaines d'avance (pratique du jour bloc par bloc), le calendrier des entraînements et le thème de chaque semaine.",
         tabs: [
-          { href: "/admin/coaching/calendrier", label: "Calendrier" },
-          { href: "/admin/pratiques", label: "À préparer" },
-          { href: "/admin/pratiques/saison", label: "Toute la saison" },
-          { href: "/admin/coaching/historique", label: "Historique" },
-          { href: "/admin/coaching/journaux", label: "Rapports journaliers" },
-          { href: "/admin/coaching/rapports-joueuses", label: "Rapports des joueuses" },
-          { href: "/admin/coaching/plan", label: "Plan de l'année" },
-          { href: "/admin/entraineurs/activites", label: "Entraînements" },
-          { href: "/admin/themes", label: "Thèmes" }
+          {
+            href: "/admin/coaching/calendrier",
+            label: "Calendrier",
+            views: [
+              { href: "/admin/coaching/calendrier", label: "Calendrier" },
+              { href: "/admin/entraineurs/activites", label: "Liste des entraînements" }
+            ]
+          },
+          {
+            href: "/admin/pratiques",
+            label: "Préparer",
+            views: [
+              { href: "/admin/pratiques", label: "À préparer" },
+              { href: "/admin/pratiques/saison", label: "Toute la saison" }
+            ]
+          },
+          {
+            href: "/admin/coaching/journaux",
+            label: "Rapports",
+            views: [
+              { href: "/admin/coaching/journaux", label: "Rapports journaliers" },
+              { href: "/admin/coaching/rapports-joueuses", label: "Rapports des joueuses" },
+              { href: "/admin/coaching/historique", label: "Historique" }
+            ]
+          },
+          {
+            href: "/admin/coaching/plan",
+            label: "Plan de l'année",
+            views: [
+              { href: "/admin/coaching/plan", label: "Plan de l'année" },
+              { href: "/admin/themes", label: "Thèmes" }
+            ]
+          }
         ]
       },
       {
@@ -437,8 +596,14 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "flask",
         description: "Les exercices Valkyria, leur fiche, la note des éducateurs et leur statut (à tester, approuvé, à changer).",
         tabs: [
-          { href: "/admin/exercices", label: "Exercices" },
-          { href: "/admin/exercices/diapos", label: "Ajouter des diapos" },
+          {
+            href: "/admin/exercices",
+            label: "Exercices",
+            views: [
+              { href: "/admin/exercices", label: "Exercices" },
+              { href: "/admin/exercices/diapos", label: "Ajouter des diapos" }
+            ]
+          },
           { href: "/admin/exercices/bible", label: "La Bible (éducateurs)" },
           { href: "/admin/exercices/galerie", label: "Galerie en diapos" }
         ]
@@ -457,19 +622,49 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "chart",
         description: "Ce que les évaluations après chaque pratique disent de chaque fille : moyennes, évolution, note des pratiques et fatigue.",
         tabs: [
-          { href: "/admin/coaching/joueuses", label: "Progression" },
-          { href: "/admin/coaching/prise-en-charge", label: "Prises en charge" },
-          { href: "/admin/coaching/tests", label: "Tests et passeport" },
-          { href: "/admin/coaching/points", label: "Points et récompenses" },
-          { href: "/admin/coaching/capitaines", label: "Capitaines et leadership" },
-          { href: "/admin/coaching/progression-video", label: "Vidéos de progression" },
-          { href: "/admin/coaching/progression-video/demandes", label: "Demandes de vidéos du jour" },
-          { href: "/admin/coaching/progression-video/extraits", label: "Extraits des vidéos 360" },
-          { href: "/admin/coaching/invitations", label: "Invitations à l'avancé" },
+          {
+            href: "/admin/coaching/joueuses",
+            label: "Progression",
+            views: [
+              { href: "/admin/coaching/joueuses", label: "Progression" },
+              { href: "/admin/coaching/prise-en-charge", label: "Prises en charge" },
+              { href: "/admin/coaching/invitations", label: "Invitations à l'avancé" }
+            ]
+          },
+          {
+            href: "/admin/coaching/tests",
+            label: "Tests et évaluations",
+            views: [
+              { href: "/admin/coaching/tests", label: "Tests et passeport" },
+              { href: "/admin/evaluations", label: "Journées d'évaluation" }
+            ]
+          },
+          {
+            href: "/admin/coaching/progression-video",
+            label: "Vidéos",
+            views: [
+              { href: "/admin/coaching/progression-video", label: "Vidéos de progression" },
+              { href: "/admin/coaching/progression-video/demandes", label: "Demandes de vidéos du jour" },
+              { href: "/admin/coaching/progression-video/extraits", label: "Extraits des vidéos 360" }
+            ]
+          },
+          {
+            href: "/admin/coaching/points",
+            label: "Points et leadership",
+            views: [
+              { href: "/admin/coaching/points", label: "Points et récompenses" },
+              { href: "/admin/coaching/capitaines", label: "Capitaines et leadership" }
+            ]
+          },
           { href: "/admin/coaching/blessures", label: "Blessures" },
-          { href: "/admin/photos", label: "Photos des joueuses" },
-          { href: "/admin/photos/galerie", label: "Galerie des familles" },
-          { href: "/admin/evaluations", label: "Journées d'évaluation" }
+          {
+            href: "/admin/photos",
+            label: "Photos",
+            views: [
+              { href: "/admin/photos", label: "Photos des joueuses" },
+              { href: "/admin/photos/galerie", label: "Galerie des familles" }
+            ]
+          }
         ]
       },
       {
@@ -510,13 +705,6 @@ export const ADMIN_NAV: AdminNavSection[] = [
     space: "contenu",
     hubs: [
       {
-        key: "contenu-portee",
-        label: "Portée et réseaux",
-        icon: "chart",
-        description: "Est-ce que nos réseaux grandissent et quel contenu amène des familles : abonnés, vidéos par semaine, publications, organique ou payant.",
-        tabs: [{ href: "/admin/reseaux", label: "Réseaux sociaux" }]
-      },
-      {
         key: "marketing",
         label: "D'où viennent nos familles",
         icon: "chart",
@@ -542,7 +730,14 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [
           { href: "/admin/contenu/tableau", label: "Tableau de bord" },
           { href: "/admin/contenu/tableau/publications", label: "Mes publications" },
-          { href: "/admin/contenu/tableau/branchements", label: "Branchements", adminOnly: true }
+          {
+            href: "/admin/reseaux",
+            label: "Nos réseaux",
+            views: [
+              { href: "/admin/reseaux", label: "Entrer à la main" },
+              { href: "/admin/contenu/tableau/branchements", label: "Branchements", adminOnly: true }
+            ]
+          }
         ]
       },
       {
@@ -552,9 +747,15 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "Scripts du jour, monteur, reels d'essai sur les 4 réseaux, vigie internationale, rapport du lundi, recycleur et pubs : rien ne part sans ton clic.",
         tabs: [
           { href: "/admin/contenu/agents", label: "Les agents" },
-          { href: "/admin/contenu/agents/scripts", label: "Scripts et reels d'essai" },
-          { href: "/admin/contenu/agents/monteur", label: "Monteur" },
-          { href: "/admin/contenu/agents/avant-apres", label: "Avant-après" },
+          {
+            href: "/admin/contenu/agents/scripts",
+            label: "Scripts et montage",
+            views: [
+              { href: "/admin/contenu/agents/scripts", label: "Scripts et reels d'essai" },
+              { href: "/admin/contenu/agents/monteur", label: "Monteur" },
+              { href: "/admin/contenu/agents/avant-apres", label: "Avant-après" }
+            ]
+          },
           { href: "/admin/contenu/agents/vigie", label: "Vigie internationale" },
           { href: "/admin/contenu/agents/communaute", label: "Commentaires et messages" },
           { href: "/admin/contenu/agents/pubs", label: "Pubs" }
@@ -590,17 +791,13 @@ export const ADMIN_NAV: AdminNavSection[] = [
       },
       {
         key: "contenu-identite",
-        label: "Identité visuelle",
+        label: "Notre marque",
         icon: "tag",
         description: "La charte de New Valkyria au même endroit : couleurs, polices, lettrage Valkyria Rune, la promesse, les règles, le texte de chaque réseau prêt à copier et les images prêtes à déposer.",
-        tabs: [{ href: "/admin/contenu/identite", label: "Identité visuelle" }]
-      },
-      {
-        key: "contenu-marchandisage",
-        label: "Marchandisage",
-        icon: "tag",
-        description: "Les articles aux couleurs de New Valkyria, offerts ou vendus, de l'idée à la remise : dessin de chaque article, couleurs de la charte, prochaines étapes.",
-        tabs: [{ href: "/admin/contenu/marchandisage", label: "Marchandisage" }]
+        tabs: [
+          { href: "/admin/contenu/identite", label: "Identité visuelle" },
+          { href: "/admin/contenu/marchandisage", label: "Marchandisage" }
+        ]
       }
     ]
   },
@@ -668,10 +865,14 @@ export const ADMIN_NAV: AdminNavSection[] = [
     hubs: [
       {
         key: "historique",
-        label: "Historique de l'académie",
+        label: "Historique et exports",
         icon: "list",
-        description: "Récit, chiffres clés et chronologie de l'académie.",
-        tabs: [{ href: "/admin/historique", label: "Historique", adminOnly: true }]
+        description: "Le récit et les chiffres de l'académie, chaque modification faite dans l'admin, et les fichiers à télécharger.",
+        tabs: [
+          { href: "/admin/historique", label: "Historique", adminOnly: true },
+          { href: "/admin/audit", label: "Journal d'audit", adminOnly: true },
+          { href: "/admin/exports", label: "Exports complets" }
+        ]
       },
       {
         key: "codes",
@@ -702,31 +903,29 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [{ href: "/admin/pages-cachees", label: "Pages cachées", adminOnly: true }]
       },
       {
-        key: "audit",
-        label: "Journal d'audit",
-        icon: "shield",
-        description: "Toutes les modifications faites dans l'admin.",
-        tabs: [{ href: "/admin/audit", label: "Journal d'audit", adminOnly: true }]
-      },
-      {
-        key: "exports",
-        label: "Exports",
-        icon: "list",
-        description: "Les fichiers d'export complets (membres et activités pour MonClubSportif).",
-        tabs: [{ href: "/admin/exports", label: "Exports complets" }]
-      },
-      {
         key: "ete-2026",
         label: "Été 2026 (saison passée)",
         icon: "archive",
         description: "Archives de la saison Été 2026 : inscriptions, joueuses, groupes, essais et clubs.",
         tabs: [
           { href: "/admin/dashboard", label: "Vue d'ensemble" },
-          { href: "/admin/inscriptions", label: "Inscriptions" },
-          { href: "/admin/joueuses", label: "Joueuses" },
-          { href: "/admin/plages", label: "Plages" },
-          { href: "/admin/capacite", label: "Capacité" },
-          { href: "/admin/essais", label: "Essais" },
+          {
+            href: "/admin/inscriptions",
+            label: "Joueuses et inscriptions",
+            views: [
+              { href: "/admin/inscriptions", label: "Inscriptions" },
+              { href: "/admin/joueuses", label: "Joueuses" },
+              { href: "/admin/essais", label: "Essais" }
+            ]
+          },
+          {
+            href: "/admin/plages",
+            label: "Plages et places",
+            views: [
+              { href: "/admin/plages", label: "Plages" },
+              { href: "/admin/capacite", label: "Capacité" }
+            ]
+          },
           { href: "/admin/clubs", label: "Clubs" }
         ]
       }
@@ -747,16 +946,37 @@ export function resolveHref(href: string, seasonId: string | null): string {
   return vue ? `/admin/saison?vue=${vue}` : "/admin/saison";
 }
 
-export const visibleTabs = (hub: AdminHub, role: string | null) => hub.tabs.filter((t) => !t.adminOnly || role === "admin");
+/** Onglets visibles pour ce rôle. Un onglet à plusieurs vues s'ouvre sur la première que la personne peut voir ; s'il ne
+ *  lui en reste qu'une, c'est un onglet ordinaire. */
+export function visibleTabs(hub: AdminHub, role: string | null): AdminTab[] {
+  const can = (t: { adminOnly?: boolean }) => !t.adminOnly || role === "admin";
+  return hub.tabs.flatMap((t) => {
+    if (!t.views) return can(t) ? [t] : [];
+    const views = t.views.filter(can);
+    if (!views.length) return [];
+    return [views.length === 1 ? views[0] : { href: views[0].href, label: t.label, adminOnly: views[0].adminOnly, views }];
+  });
+}
 
-/** Onglet (et son hub) le plus précis qui correspond à l'URL affichée. */
-export function findActive(pathname: string, role: string | null): { hub: AdminHub; tab: AdminTab; href: string } | null {
+/** Toutes les pages d'une rubrique, vues comprises, avec l'onglet où elles sont rangées. */
+export const hubPages = (hub: AdminHub, role: string | null) => visibleTabs(hub, role).flatMap((tab) => (tab.views ?? [tab]).map((page) => ({ tab, page })));
+
+export interface ActivePage {
+  hub: AdminHub;
+  tab: AdminTab;
+  /** La page elle-même : une vue de l'onglet, ou l'onglet. */
+  page: Omit<AdminTab, "views">;
+  href: string;
+}
+
+/** Page (avec son onglet et son hub) la plus précise qui correspond à l'URL affichée. */
+export function findActive(pathname: string, role: string | null): ActivePage | null {
   const seasonId = seasonFromPath(pathname);
-  let best: { hub: AdminHub; tab: AdminTab; href: string } | null = null;
+  let best: ActivePage | null = null;
   for (const hub of [TODAY_HUB, ...ADMIN_NAV.flatMap((s) => s.hubs)]) {
-    for (const tab of visibleTabs(hub, role)) {
-      const href = resolveHref(tab.href, seasonId);
-      if ((pathname === href || pathname.startsWith(`${href}/`)) && (!best || href.length > best.href.length)) best = { hub, tab, href };
+    for (const { tab, page } of hubPages(hub, role)) {
+      const href = resolveHref(page.href, seasonId);
+      if ((pathname === href || pathname.startsWith(`${href}/`)) && (!best || href.length > best.href.length)) best = { hub, tab, page, href };
     }
   }
   return best;
@@ -785,9 +1005,9 @@ export function searchPages(query: string, role: string | null, limit = 8): Page
   const seen = new Set<string>();
   for (const section of [{ label: "Aujourd'hui", space: "academie" as AdminSpace, hubs: [TODAY_HUB] }, ...ADMIN_NAV]) {
     for (const hub of section.hubs) {
-      for (const tab of visibleTabs(hub, role)) {
+      for (const { tab: group, page: tab } of hubPages(hub, role)) {
         if (seen.has(tab.href)) continue;
-        const title = fold(`${tab.label} ${hub.label}`);
+        const title = fold(`${tab.label} ${group.label} ${hub.label}`);
         const all = `${title} ${fold(section.label)} ${fold(hub.description)}`;
         if (!words.every((w) => all.includes(w))) continue;
         seen.add(tab.href);

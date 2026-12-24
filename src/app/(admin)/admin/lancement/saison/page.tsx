@@ -1,11 +1,11 @@
 import Link from "next/link";
 
 import { BonusPlanBody } from "@/components/bonus-plan-body";
+import { LaunchTrip } from "@/components/launch-trip";
 import { LaunchFiles } from "@/components/launch-files";
 import { SeasonLaunch } from "@/components/season-launch";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getBonusBoard, getBonusPlan } from "@/lib/coach-bonus-repo";
-import { dollars } from "@/lib/launch-calculator";
 import { getFunding } from "@/lib/follow-ups-repo";
 import { getLaunchFiles } from "@/lib/launch-files-repo";
 import { switchBlocker } from "@/lib/season-launch";
@@ -42,7 +42,7 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
             {opens ? `Inscriptions le ${opens}${days !== null && days > 0 ? `, dans ${days} jours` : ""}` : "Date d'ouverture à choisir"}
           </p>
           <h1 className="mda-h1">Lancement {view.season}</h1>
-          <p className="mda-lead">Ouvre chaque section, remplis ce qui manque, valide. Quand tout est vert, tu crées la saison d&apos;un clic.</p>
+          <p className="mda-lead">Dix chapitres, dans l&apos;ordre. D&apos;abord les clients ; à la fin, ce que tu peux vraiment te verser.</p>
           <nav aria-label="Saisons" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
             {view.seasons.map((s) => (
               <Link key={s} href={`/admin/lancement/saison?saison=${encodeURIComponent(s)}`} aria-current={s === view.season ? "page" : undefined} className={s === view.season ? "admin-btn-primary" : "admin-btn-ghost"} style={{ minHeight: 40, display: "inline-flex", alignItems: "center" }}>
@@ -51,8 +51,8 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
             ))}
           </nav>
         </header>
-        <SeasonLaunch key={view.season} view={view} blocker={switchBlocker(view)} boxConcepts={boxConcepts} christmasBoxUrl={christmasBoxUrl} quizFacts={quizFacts} together={
-          <>
+        <SeasonLaunch key={view.season} view={view} blocker={switchBlocker(view)} boxConcepts={boxConcepts} christmasBoxUrl={christmasBoxUrl} quizFacts={quizFacts}
+          files={
             <details id="fichiers" className="mda-card" style={{ margin: 0 }}>
               <summary style={card}>
                 <strong>Les fichiers de la saison</strong>
@@ -60,29 +60,20 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
               </summary>
               <LaunchFiles season={view.season} files={files} />
             </details>
-            {travel && cost ? (
-              <Link id="voyage" href="/admin/lancement/voyage" className="mda-card" style={{ ...card, margin: 0, color: "var(--adm-text)" }}>
-                <span>
-                  <strong>{travel.plan.title}</strong>
-                  <small style={{ display: "block" }}>{cost.girls} filles, {travel.plan.tournaments.length} tournois pour le payer{funding ? `, ${dollars(funding.trip.raisedCents)} ramassés` : ""}. Argent des familles : hors du résultat de la saison.</small>
-                </span>
-                <span style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                  <b>{dollars(cost.parentCents)}</b>
-                  <small style={{ display: "block" }}>par parent</small>
-                </span>
-              </Link>
-            ) : null}
-            {bonus && coaches && bonus.season === view.season ? (
-              <details id="bonus-coachs" className="mda-card" style={{ margin: 0 }}>
+          }
+          voyage={travel && cost ? <LaunchTrip title={travel.plan.title} cost={cost} funding={funding} startsOn={view.data.startsOn} endsOn={view.data.endsOn} /> : null}
+          bonus={
+            bonus && coaches && bonus.season === view.season ? (
+              <details id="bonus-coachs">
                 <summary style={card}>
-                  <strong>Bonus des coachs</strong>
+                  <strong>Plan de bonus {bonus.season}</strong>
                   <span>{bonus.approvedAt ? "Approuvé" : "À approuver"}</span>
                 </summary>
                 <BonusPlanBody plan={bonus} board={coaches} />
               </details>
-            ) : null}
-          </>
-        } />
+            ) : null
+          }
+        />
       </div>
     </div>
   );

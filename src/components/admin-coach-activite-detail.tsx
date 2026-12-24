@@ -251,7 +251,7 @@ function AssignmentRow({
         <div>
           <p style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>{assignment.coach.first_name} {assignment.coach.last_name}</p>
           <p style={{ fontSize: "0.7rem", color: "var(--adm-text-3)", margin: "0.1rem 0 0" }}>{assignment.coach.role}</p>
-          {read ? <p style={{ fontSize: "0.72rem", margin: "0.25rem 0 0", color: read.confirmed ? "var(--adm-good)" : "var(--adm-warn)" }}>📖 {read.label}</p> : null}
+          {read ? <p style={{ fontSize: "0.72rem", margin: "0.25rem 0 0", color: read.confirmed ? "var(--adm-good)" : "var(--adm-warn)" }}>{read.label}</p> : null}
         </div>
         <button onClick={() => onRemove(assignment.id)} className="admin-btn-danger" style={{ padding: "0.25rem 0.5rem", fontSize: "0.65rem" }}>Retirer</button>
       </div>

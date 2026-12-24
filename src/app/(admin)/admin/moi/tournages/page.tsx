@@ -48,7 +48,7 @@ export default async function TournagesPage() {
         </header>
 
         <section className="mda-card" style={{ borderColor: "rgba(180,155,242,0.5)" }}>
-          <h2 className="mda-h2" style={{ marginTop: 0 }}>🎬 Demain, {longDay(tomorrow)}</h2>
+          <h2 className="mda-h2" style={{ marginTop: 0 }}>Demain, {longDay(tomorrow)}</h2>
           {g.tomorrow.length ? (
             <List items={g.tomorrow} tomorrow={tomorrow} open />
           ) : (

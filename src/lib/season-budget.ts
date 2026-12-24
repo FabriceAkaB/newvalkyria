@@ -93,6 +93,8 @@ export interface SeasonLine {
   posts?: Partial<Record<BudgetPost, number>>;
   /** Coachs payés en même temps, et enfants présents en même temps quand c'est plein. */
   staff?: number;
+  /** Séances du programme (camp : jours). */
+  sessions?: number;
   group?: number;
 }
 
@@ -123,6 +125,8 @@ export interface SeasonTotals {
   overOpportunityCents: number;
   /** Le budget de la saison par poste, au remplissage choisi. */
   budget: BudgetLine[];
+  /** Taux horaire moyen des éducateurs des programmes comptés (0 = aucun taux). */
+  coachHourlyCents?: number;
 }
 
 /** Postes du budget, rangés dans les catégories de dépenses de Revenus (revenue_expenses.category). */
@@ -185,6 +189,7 @@ export function seasonTotals(list: { id: string; name: string; inputs: LaunchInp
       live: projectIsLive(s.inputs),
       developing: s.inputs.developing,
       staff: s.inputs.coachLines.filter((x) => x.hourlyCents > 0).length || s.inputs.coachCount,
+      sessions: s.inputs.sessions,
       group: s.inputs.format === "camp" ? s.inputs.perWeek : s.inputs.capacity
     };
   });
@@ -232,6 +237,14 @@ export function seasonTotals(list: { id: string; name: string; inputs: LaunchInp
     margin: revenueCents > 0 ? programProfitCents / revenueCents : null,
     opportunityCents,
     overOpportunityCents: programProfitCents - opportunityCents,
-    budget
+    budget,
+    coachHourlyCents: averageRate(list.filter((s) => lines.find((l) => l.id === s.id)?.included).flatMap((s) => s.results.coachPay))
   };
+}
+
+/** Taux moyen pondéré par les heures ; une ligne sans taux ne baisse pas la moyenne. */
+export function averageRate(pay: { hours: number; hourlyCents: number }[]): number {
+  const paid = pay.filter((x) => x.hourlyCents > 0 && x.hours > 0);
+  const hours = paid.reduce((t, x) => t + x.hours, 0);
+  return hours ? Math.round(paid.reduce((t, x) => t + x.hours * x.hourlyCents, 0) / hours) : 0;
 }

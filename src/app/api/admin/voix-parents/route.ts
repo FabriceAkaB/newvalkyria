@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getCurrentAdminRole, isAdminRequest } from "@/lib/admin-auth";
 import { jsonError } from "@/lib/http";
 import { isAxis, isChoice, isWhen } from "@/lib/parent-irritants";
-import { addCustomSolution, pickSolution, removeCustomSolution } from "@/lib/parent-irritants-repo";
+import { addCustomSolution, addProblem, linkComment, pickSolution, removeCustomSolution } from "@/lib/parent-irritants-repo";
 
 /** Problèmes des parents : choisir une solution, ajouter ou retirer une idée (JP ou la gérante). */
 export async function POST(request: Request) {
@@ -28,6 +28,11 @@ export async function POST(request: Request) {
     }
     if (b?.action === "remove" && typeof b.id === "string") {
       return NextResponse.json({ ok: true, state: await removeCustomSolution(b.id) });
+    }
+    if (b?.action === "problem" && typeof b.title === "string") return NextResponse.json({ ok: true, state: await addProblem(b.title) });
+    if (b?.action === "link" && typeof b.id === "string" && b.id.length <= 120 && Array.isArray(b.to)) {
+      await linkComment(b.id, b.to.filter((x): x is string => typeof x === "string"));
+      return NextResponse.json({ ok: true });
     }
     return jsonError("Paramètres invalides", 400);
   } catch (e) {

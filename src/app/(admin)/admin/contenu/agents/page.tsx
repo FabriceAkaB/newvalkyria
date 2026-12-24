@@ -39,7 +39,7 @@ export default async function AgentsPage() {
             <h1>Tes agents travaillent pour toi</h1>
             <p className="sb-lead">
               Chaque matin, 3 scripts prêts à filmer ; chaque soir, la leçon des reels d&apos;essai ; toute la journée, une réponse prête pour chaque commentaire et 10 familles à joindre.{" "}
-              <strong>Rien ne part sans ton clic</strong>, et rien ne se publie avant le lundi 14 décembre.
+              <strong>Rien ne part sans ton clic.</strong>
             </p>
           </div>
           <div className="sb-row">
@@ -135,7 +135,7 @@ export default async function AgentsPage() {
                   kind="publish"
                   on={settings.publish}
                   label="Publier mes reels d'essai sur Instagram"
-                  help={`Seulement les reels que tu as approuvés, jamais avant le 14 décembre. ${settings.publish && !canPublish ? "À faire : Branchements › Rebrancher Instagram pour accorder « publier »." : canPublish ? "Permission accordée par Meta." : ""}`}
+                  help={`Seulement les reels que tu as approuvés. ${settings.publish && !canPublish ? "À faire : Branchements › Rebrancher Instagram pour accorder « publier »." : canPublish ? "Permission accordée par Meta." : ""}`}
                 />
                 <MachineSwitch
                   kind="community"

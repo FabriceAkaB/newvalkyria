@@ -120,7 +120,7 @@ describe("lancement de saison : valider", () => {
     const d = defaultLaunch("Été 2027");
     const p = { id: "a", name: "Pré-académie", live: true, included: true, decided: true, priceCents: 1, capacity: 10, hasPlace: false, hasDates: true, hasCoaches: true, verdict: "go" as const };
     const g = launchGates([p], d, launchMoney(totals, d));
-    expect(g[0]).toMatchObject({ ok: false, detail: "Pré-académie (le lieu)" });
+    expect(g.find((x) => x.section === "projets")).toMatchObject({ ok: false, detail: "Pré-académie (le lieu)" });
     expect(g.every((x) => x.ok)).toBe(false);
   });
 });

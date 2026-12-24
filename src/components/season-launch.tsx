@@ -9,7 +9,15 @@ import { JerseyPreview } from "@/components/jersey-preview";
 import { SeasonCatchUp } from "@/components/season-catch-up";
 import { INVEST_CHARGE_ID, withoutInvest } from "@/lib/ceo-invest";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
-import { activeDiscounts, CHARGE_EVERY, chargeForSeason, isPercent, DELIVERY_MODES, goalHead, productRow, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
+import { activeDiscounts, CHARGE_EVERY, chargeForSeason, isPercent, practicesOf, DELIVERY_MODES, goalHead, productRow, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
+import { BudgetChapter, BUDGET_CSS, ConceptsChapter, FinalPrograms, MarketingPlan, OfficerBar, PayTruthCard, PracticesToBuild, ProgramFacts } from "@/components/launch-budget";
+import { ClientFamilies, ClientStatus, ClientVoices, CLIENTS_CSS } from "@/components/launch-clients";
+import { FamilyPayments, GroupBoard, KeyDates, PayrollAccount, SalaryChapter, SALARY_CSS } from "@/components/launch-salary";
+import { TeamChapter, TEAM_CSS } from "@/components/launch-team";
+import { officerNote, practiceCount, salaryView } from "@/lib/launch-pilot";
+import { splitPay } from "@/lib/season-cash";
+import { SEASON_FILLS } from "@/lib/season-budget";
+import { chapterOf, CHAPTER_GROUPS, CHAPTERS, payTruth, type ChapterKey } from "@/lib/launch-budget";
 import { LaunchOverview } from "@/components/launch-overview";
 import { chooseBox, currentBox, launchOverview, simulateBoxes } from "@/lib/launch-overview";
 import { LoyaltyBoxCard } from "@/components/loyalty-box-card";
@@ -17,6 +25,7 @@ import { SeasonCash } from "@/components/season-cash";
 import { SeasonBets } from "@/components/season-bets";
 import type { QuizFacts } from "@/lib/season-bets";
 import { BoxSimulationTable, KitCost, SupplierChoices } from "@/components/season-launch-suppliers";
+import { voiceProgress } from "@/lib/parent-irritants";
 import { chooseSupplier, landed, optionById } from "@/lib/supplier-options";
 import type { BoxConceptView } from "@/lib/sponsor-uniforms";
 import type { LaunchView } from "@/lib/season-launch-repo";
@@ -185,12 +194,14 @@ function Product({ p, order, cost, people, set, remove, choose }: { choose: (opt
   );
 }
 
-export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl = null, quizFacts = null, together = null }: { together?: React.ReactNode; christmasBoxUrl?: string | null; quizFacts?: QuizFacts | null; view: LaunchView; blocker: string | null; boxConcepts?: BoxConceptView[] }) {
+export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl = null, quizFacts = null, files = null, voyage = null, bonus = null }: { files?: React.ReactNode; voyage?: React.ReactNode; bonus?: React.ReactNode; christmasBoxUrl?: string | null; quizFacts?: QuizFacts | null; view: LaunchView; blocker: string | null; boxConcepts?: BoxConceptView[] }) {
   const router = useRouter();
   const [d, setD] = useState<LaunchData>(view.data);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<SectionKey | null>(null);
+  const [part, setPart] = useState<"voix" | "statut" | "groupes" | "carte">("voix");
+  const [chapter, setChapter] = useState<ChapterKey>("clients");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
   const version = useRef(view.updatedAt);
@@ -206,11 +217,13 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
     if (!dirty.current) setD(view.data);
   }, [view]);
 
-  // Un lien « #rattrapage » ouvre sa section.
+  // Un lien « #rattrapage » ouvre sa section, « #rapport » son chapitre.
   useEffect(() => {
     const key = window.location.hash.slice(1);
-    if (!SECTIONS.some((s) => s.key === key)) return;
-    const t = setTimeout(() => setOpen(key as SectionKey), 0);
+    const c = CHAPTERS.find((x) => x.key === key);
+    if (!c && !SECTIONS.some((s) => s.key === key)) return;
+    const t = setTimeout(() => (setChapter(c?.key ?? chapterOf(key as SectionKey)), setOpen((c?.sections[0] ?? key) as SectionKey)), 0);
+    if (c) return () => clearTimeout(t);
     const s = setTimeout(() => document.getElementById(key)?.scrollIntoView(), 300);
     return () => (clearTimeout(t), clearTimeout(s));
   }, []);
@@ -282,15 +295,44 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
     }
   };
 
+  const live0 = view.projects.filter((p) => p.live);
+  const go = (key: SectionKey) => {
+    setChapter(chapterOf(key));
+    setOpen(key);
+    setTimeout(() => document.getElementById(key)?.scrollIntoView({ behavior: "smooth" }), 60);
+  };
+  const toChapter = (key: ChapterKey) => {
+    setChapter(key);
+    setOpen(CHAPTERS.find((c) => c.key === key)!.sections[0]);
+    window.history.replaceState(null, "", `#${key}`);
+    setTimeout(() => document.getElementById("chapitres")?.scrollIntoView({ behavior: "smooth" }), 60);
+  };
+  const points = useMemo(() => view.byFill.map((f) => ({ signups: f.signups, leftCents: f.leftCents })), [view.byFill]);
+  const truth = useMemo(
+    () => payTruth({ points, wantCents: view.money.jpSalaryCents, reserveCents: d.reserveCents, capacity: view.totals.lines.filter((l) => l.included).reduce((s, l) => s + l.capacity, 0), ...view.surveyed, missing: m.missing.length, unconfirmed: [...m.posts].sort((a, b) => b.cents - a.cents).slice(0, 3).filter((p) => p.cents > 0 && !d.deals[p.key]?.confirmedOn).length }),
+    [points, view, d, m]
+  );
+  const voices = view.clients ? voiceProgress(view.clients.voices.state, view.clients.voices.comments) : null;
+
+  const salary = salaryView(d, m, view.totals, view.season, view.next);
+  const cash = (p: Partial<LaunchData["cash"]>) => up({ cash: { ...d.cash, ...p } });
+  const fillPct = Math.round(SEASON_FILLS.find((f) => f.key === view.fill)!.rate * 100);
+  const priced = live0.filter((p) => p.included && p.format === "program" && p.priceCents > 0);
+  const usualPrice = priced.length ? Math.round(priced.reduce((x, p) => x + p.priceCents, 0) / priced.length) : 0;
+
   const goal = goalHead(m.head, d);
   const kitRows = d.products.map((p) => productRow(p, goal));
-  const live = view.projects.filter((p) => p.live);
+  const live = live0;
   const seats = live.filter((p) => (p.included || p.developing) && p.format !== "camp").reduce((s, p) => s + p.capacity, 0);
   const jerseys = m.products.find((r) => r.product.id === "chandail")?.order ?? 0;
   const sized = d.sizes.reduce((s, x) => s + x.qty, 0);
   const amount: Partial<Record<SectionKey, string>> = {
-    projets: `${live.filter((p) => p.included).length} programmes, ${view.totals.signups} inscriptions`,
-    trousse: `${m.kitMissing.length ? "au moins " : ""}${dollars(m.kitCents)} par joueuse`,
+    clients: voices ? `${voices.settled} sur ${voices.problems} réglés` : undefined,
+    coachs: dollars((m.posts.find((p) => p.key === "coachs")?.cents ?? 0) + (m.posts.find((p) => p.key === "equipe")?.cents ?? 0)),
+    budget: dollars(m.costCents),
+    salaire: salary ? `${dollars(salary.plan.safeMonthlyCents)} / mois` : undefined,
+    projets: `${live.filter((p) => p.included).length} programmes`,
+    trousse: `${m.kitMissing.length ? "dès " : ""}${dollars(m.kitCents)} par fille`,
     chandail: `${sized} sur ${jerseys} répartis`,
     livraison: DELIVERY_MODES.find((x) => x.key === d.delivery.mode)?.label,
     experience: dollars(m.posts.find((p) => p.key === "experience")?.cents ?? 0),
@@ -302,6 +344,64 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
   };
 
   const body: Record<SectionKey, React.ReactNode> = {
+    clients: view.clients ? (
+      <>
+        <div className="lc-seg" role="group" aria-label="Partie du chapitre">
+          {(
+            [
+              ["voix", "Ce qui les dérange"],
+              ["statut", "Qui sera là"],
+              ["groupes", "Les groupes"],
+              ["carte", "Nos familles et la carte"]
+            ] as const
+          ).map(([k, label]) => (
+            <button key={k} type="button" aria-pressed={part === k} onClick={() => setPart(k)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {part === "voix" ? <ClientVoices clients={view.clients} onChange={() => router.refresh()} /> : null}
+        {part === "statut" ? <ClientStatus status={view.clients.status} busy={busy} onNote={(project, g, bucket) => act({ action: "girl", project, girl: { key: g.key, name: `${g.first} ${g.last}`.trim(), familyKey: g.familyKey }, bucket })} /> : null}
+        {part === "groupes" && view.clients.status[0] ? <GroupBoard girls={view.clients.status[0].girls} plan={d.groups} onChange={(groups) => up({ groups })} Num={Num} /> : null}
+        {part === "carte" ? <ClientFamilies families={view.clients.families} /> : null}
+      </>
+    ) : (
+      <p className="sl-warn">Les clients ne se lisent pas pour l&apos;instant. Recharge la page.</p>
+    ),
+    coachs: (
+      <TeamChapter plan={d.team} coaches={m.head.coaches} hourlyCents={view.totals.coachHourlyCents ?? 0} projects={live} onChange={(team) => up({ team })} practices={practicesOf(view.totals)} account={<PayrollAccount v={salary} cash={d.cash} onCash={cash} Money={Money} Num={Num} />} bonus={bonus} Money={Money} Num={Num} Text={Text} />
+    ),
+    salaire: (
+      <SalaryChapter
+        v={salary}
+        cash={d.cash}
+        yearCents={d.yearSalaryCents}
+        reserveCents={d.reserveCents}
+        periods={view.periods}
+        next={view.next}
+        bank={view.catchUp?.bank ?? null}
+        fillPct={fillPct}
+        onCash={cash}
+        onYear={(yearSalaryCents) => up({ yearSalaryCents })}
+        onReserve={(reserveCents) => up({ reserveCents })}
+        Money={Money}
+        Num={Num}
+      />
+    ),
+    voyage: voyage ?? <p className="mda-muted">Aucun voyage prévu pour cette saison.</p>,
+    budget: (
+      <BudgetChapter
+        m={m}
+        d={d}
+        projects={live}
+        today={view.today}
+        busy={busy}
+        onDeal={(key, p) => up({ deals: { ...d.deals, [key]: { ...(d.deals[key] ?? { capCents: null, confirmedOn: null, note: "" }), ...p } } })}
+        onField={(id, cents) => act({ action: "field", id, cents })}
+        go={go}
+        Money={Money}
+      />
+    ),
     projets: (
       <>
         <div className="sl-grid">
@@ -311,11 +411,16 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
           <Num label="Coachs dans la saison" value={d.coaches} onChange={(n) => up({ coaches: Math.round(n ?? 0) })} />
           <Num label="Part de nouvelles joueuses" suffix="%" value={Math.round(d.newShare * 100)} onChange={(n) => up({ newShare: Math.min(1, (n ?? 0) / 100) })} />
         </div>
+        <PracticesToBuild
+          c={practiceCount(live.filter((p) => p.included).map((p) => ({ id: p.id, name: p.name, camp: p.format === "camp", sessions: p.sessions, dated: p.dated })), { shared: d.sharedPractices, ready: view.practicesReady, today: view.today, startsOn: d.startsOn })}
+          shared={d.sharedPractices}
+          onShared={(sharedPractices) => up({ sharedPractices })}
+        />
         <p className="sl-legend">
           <i data-k="sure" /> déjà sûres (sondages) <i data-k="probable" /> peut-être <i data-k="free" /> places libres
         </p>
         <ul className="sl-projects">
-          {view.projects.map((p) => {
+          {[...view.projects].sort((a, b) => Number(b.included) - Number(a.included) || Number(b.live) - Number(a.live)).map((p) => {
             const b = seatBar(p.capacity, p.sure, p.probable);
             const pct = (n: number) => `${p.capacity ? (n / p.capacity) * 100 : 0}%`;
             return (
@@ -343,6 +448,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
                     </small>
                   </>
                 ) : null}
+                <ProgramFacts p={p} />
                 <div className="sl-ph" style={{ marginTop: 8 }}>
                   <select className="admin-input sl-dem" aria-label={`Demande des sondages pour ${p.name}`} value={d.demand[p.id] ?? p.demandKey ?? ""} onChange={(e) => up({ demand: { ...d.demand, [p.id]: e.target.value } })}>
                     <option value="">Sondage : pas relié</option>
@@ -363,15 +469,16 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
             );
           })}
         </ul>
+        <h3 className="sl-h3">Comment les familles paient</h3>
+        <FamilyPayments cash={d.cash} opensOn={d.opensOn} startsOn={d.startsOn} priceCents={usualPrice} feesCents={m.planFeeCents} payments={m.planPayments} actualShare={view.planShare} onCash={cash} Money={Money} Num={Num} />
+        <h3 className="sl-h3">Dates clés et rencontres</h3>
+        <KeyDates list={d.milestones} today={view.today} onChange={(milestones) => up({ milestones })} Text={Text} />
         <div className="sl-foot">
           <Link className="admin-btn-ghost sl-add" href="/admin/lancement/projet">
             <Plus size={16} aria-hidden /> Ajouter un programme
           </Link>
           <Link className="admin-btn-ghost sl-add" href={`/admin/lancement/saisons?saison=${encodeURIComponent(view.season)}#sp-settings`}>
             Remplissage, salaire, programmes comptés
-          </Link>
-          <Link className="admin-btn-ghost sl-add" href="/admin/avis/solutions">
-            Ce que les parents demandent
           </Link>
         </div>
       </>
@@ -541,10 +648,20 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
     ),
     acquisition: (
       <>
+        <MarketingPlan d={d} points={points} t={truth} />
         <div className="sl-grid">
           <Money label="Budget de pub" value={d.ads.adsCents} onChange={(adsCents) => up({ ads: { ...d.ads, adsCents } })} />
           <Money label="Reciblage (gens déjà venus)" value={d.ads.retargetCents} onChange={(retargetCents) => up({ ads: { ...d.ads, retargetCents } })} />
         </div>
+        <h3 className="sl-h3">Contenu et outils</h3>
+        <Lines<MoneyLine> lines={d.marketing} onChange={(marketing) => up({ marketing })} add="Ajouter une dépense de marketing" blank={() => ({ id: uid(), label: "", cents: null, estimate: false, url: "", note: "" })} />
+        <div className="sl-foot">
+          <Link className="admin-btn-ghost sl-add" href="/admin/contenu/calendrier">Calendrier de contenu</Link>
+          <Link className="admin-btn-ghost sl-add" href="/admin/contenu/agents/pubs">Pubs</Link>
+          <Link className="admin-btn-ghost sl-add" href="/admin/acquisition/avatar">À qui on parle</Link>
+        </div>
+        <h3 className="sl-h3">Tes concepts à essayer</h3>
+        <ConceptsChapter list={d.concepts} onChange={(concepts) => up({ concepts })} Money={Money} Num={Num} Text={Text} Pick={Pick} />
         <LoyaltyBoxCard imageUrl={christmasBoxUrl} value={d.loyalty} onChange={(p) => up({ loyalty: { ...d.loyalty, ...p } })} Num={Num} Money={Money} />
         <h3 className="sl-h3">Autres rabais</h3>
         <div className="sl-lines">
@@ -601,7 +718,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
     argent: (
       <>
         <p style={{ margin: 0 }}>
-          Entrées {dollars(m.revenueCents)}, sorties {dollars(m.costCents + m.jpSalaryCents + m.catchUp.totalCents)}. Il reste <strong>{dollars(m.leftCents)}</strong> avant impôts. Le détail par catégorie est en haut de la page.
+          Entrées {dollars(m.revenueCents)}, sorties {dollars(m.costCents + m.jpSalaryCents + m.catchUp.totalCents)}. Il reste <strong>{dollars(m.leftCents)}</strong> avant impôts. Le détail par catégorie est dans Budget à négocier.
         </p>
         <div className="sl-fills">
           {view.byFill.map((f) => (
@@ -628,69 +745,122 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
   };
 
   const ready = view.gates.every((g) => g.ok);
+  const overview = launchOverview(view.totals, d, m);
+  const at = CHAPTERS.findIndex((c) => c.key === chapter);
+  const current = CHAPTERS[at];
+  const stateOf = (c: (typeof CHAPTERS)[number]) => {
+    const left = c.sections.filter((k) => !d.validated[k]).length;
+    const cost = officerNote(c.key, overview).costCents;
+    if (left && cost !== null && c.key !== "programmes") return dollars(cost);
+    return left ? (amount[c.sections[0]] ?? `${left} à valider`) : "Validé";
+  };
   return (
     <div className="sl">
-      <style>{CSS}</style>
-      <SeasonCash
-        key={`${m.jpSalaryCents}`}
-        base={m}
-        dev={mDev}
-        devNames={live.filter((p) => p.developing).map((p) => p.name)}
-        fill={view.fill}
-        byFill={view.byFill}
-        signups={view.totals.signups}
-        devSignups={view.totalsDev?.signups ?? null}
-        taxes={d.taxes}
-        onTaxes={(taxes) => up({ taxes })}
-        busy={busy}
-        onSettings={(x) => act({ action: "settings", ...x })}
+      <style>{CSS + SALARY_CSS + CLIENTS_CSS + TEAM_CSS + BUDGET_CSS}</style>
+      <OfficerBar
+        t={truth}
+        payCents={splitPay(m.leftCents, m.jpSalaryCents).payCents}
+        rate={fillPct}
+        yearCents={d.yearSalaryCents}
+        onYear={(yearSalaryCents) => up({ yearSalaryCents })}
+        Money={Money}
+        title={current.title}
+        note={officerNote(chapter, overview)}
+        next={view.gates.find((g) => current.sections.includes(g.section) && !g.ok)?.label ?? null}
+        go={() => toChapter("rapport")}
       />
-      {m.missing.length || m.estimates ? (
-        <details className="mda-card" style={{ margin: 0 }}>
-          <summary style={{ minHeight: 48, display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
-            <CircleAlert size={18} aria-hidden style={{ color: "var(--adm-warn)", flexShrink: 0 }} />
-            <span>
-              <strong>{m.missing.length} montants à trouver</strong>
-              <small style={{ display: "block" }}>Tant qu&apos;ils manquent, il restera moins que ce qui est affiché.{m.estimates ? ` ${m.estimates} autres sont des estimations.` : ""}</small>
-            </span>
-          </summary>
-          <ul style={{ margin: "8px 0 0", paddingLeft: 20, columnWidth: 260 }}>
-            {m.missing.map((x) => (
-              <li key={x} style={{ padding: "4px 0", breakInside: "avoid" }}>{x}</li>
-            ))}
-          </ul>
-        </details>
+      <nav id="chapitres" aria-label="Chapitres du lancement" style={{ scrollMarginTop: 80 }}>
+        <div className="lb-groups">
+          {CHAPTER_GROUPS.map((g) => (
+            <div key={g}>
+              <h2>{g}</h2>
+              <ol className="lb-nav">
+                {CHAPTERS.map((c, i) => {
+                  if (c.group !== g) return null;
+                  const ok = c.sections.every((k) => d.validated[k]);
+                  return (
+                    <li key={c.key}>
+                      <button type="button" aria-current={c.key === chapter ? "step" : undefined} onClick={() => toChapter(c.key)}>
+                        <i data-ok={ok || undefined}>{ok ? <Check size={13} aria-hidden /> : i + 1}</i>
+                        <strong>{c.title}</strong>
+                        <small>{c.key === "rapport" ? `${done} sur ${view.gates.length}` : stateOf(c)}</small>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          ))}
+        </div>
+      </nav>
+      <header>
+        <h2 className="mda-h2" style={{ margin: "8px 0 2px" }}>
+          {at + 1}. {current.title}
+        </h2>
+        <p className="mda-muted" style={{ margin: 0 }}>{current.question}</p>
+      </header>
+
+      {chapter === "programmes" ? (
+        <>
+          {view.totals.signups > view.surveyed.sure + view.surveyed.probable ? (
+            <p className="sl-banner">
+              <CircleAlert size={18} aria-hidden />
+              <span>
+                Le calcul mise sur {view.totals.signups} inscriptions. Les sondages en montrent {view.surveyed.sure} sûres et {view.surveyed.probable} peut-être.{view.lastSeason ? ` Cette saison, tu en as eu ${view.lastSeason}.` : ""}
+              </span>
+            </p>
+          ) : null}
+        </>
       ) : null}
-      {view.totals.signups > view.surveyed.sure + view.surveyed.probable ? (
-        <p className="sl-banner">
-          <CircleAlert size={18} aria-hidden />
-          <span>
-            Le calcul mise sur {view.totals.signups} inscriptions. Les sondages en montrent {view.surveyed.sure} sûres et {view.surveyed.probable} peut-être.
-          </span>
-        </p>
+      {chapter === "rapport" ? (
+        <>
+          <PayTruthCard t={truth} camps={live.some((p) => p.included && p.format === "camp")} />
+          <SeasonCash
+            key={`${m.jpSalaryCents}`}
+            base={m}
+            dev={mDev}
+            devNames={live.filter((p) => p.developing).map((p) => p.name)}
+            fill={view.fill}
+            byFill={view.byFill}
+            signups={view.totals.signups}
+            devSignups={view.totalsDev?.signups ?? null}
+            taxes={d.taxes}
+            onTaxes={(taxes) => up({ taxes })}
+            busy={busy}
+            onSettings={(x) => act({ action: "settings", ...x })}
+          />
+          {m.missing.length || m.estimates ? (
+            <details className="mda-card" style={{ margin: 0 }}>
+              <summary style={{ minHeight: 48, display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+                <CircleAlert size={18} aria-hidden style={{ color: "var(--adm-warn)", flexShrink: 0 }} />
+                <span>
+                  <strong>{m.missing.length} montants à trouver</strong>
+                  <small style={{ display: "block" }}>Tant qu&apos;ils manquent, il restera moins que ce qui est affiché.{m.estimates ? ` ${m.estimates} autres sont des estimations.` : ""}</small>
+                </span>
+              </summary>
+              <ul style={{ margin: "8px 0 0", paddingLeft: 20, columnWidth: 260 }}>
+                {m.missing.map((x) => (
+                  <li key={x} style={{ padding: "4px 0", breakInside: "avoid" }}>{x}</li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          <section className="mda-card" style={{ margin: 0 }}>
+            <h2 className="mda-h2">Les programmes tels qu&apos;ils partiront</h2>
+            <FinalPrograms projects={live.filter((p) => p.included)} />
+          </section>
+        </>
       ) : null}
 
-      <LaunchOverview
-        list={launchOverview(view.totals, d, m)}
-        leftCents={m.leftCents}
-        go={(key) => {
-          setOpen(key);
-          setTimeout(() => document.getElementById(key)?.scrollIntoView({ behavior: "smooth" }), 60);
-        }}
-      />
-
-      <SeasonBets quiz={quizFacts} box={d.loyalty} kitCents={m.kitCents} onActual={(actual) => up({ loyalty: { ...d.loyalty, actual } })} Num={Num} Money={Money} />
-
-      {together}
-
-      {SECTIONS.map((s, i) => {
+      {SECTIONS.filter((s) => current.sections.includes(s.key)).map((s, i) => {
         const gates = view.gates.filter((g) => g.section === s.key && !(s.key === "argent" && g.label.startsWith("Chaque section")));
         const bad = gates.filter((g) => !g.ok);
         const at = d.validated[s.key];
-        const isOpen = open === s.key;
+        const alone = current.sections.length === 1;
+        const isOpen = alone || open === s.key;
         return (
           <section key={s.key} id={s.key} className="mda-card sl-sec">
-            <button type="button" className="sl-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.key)}>
+            {alone ? null : <button type="button" className="sl-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.key)}>
               <span className="sl-dot" data-s={at ? "ok" : bad.length ? "todo" : "ready"}>{at ? <Check size={16} aria-hidden /> : i + 1}</span>
               <span className="sl-t">
                 <strong>{s.title}</strong>
@@ -698,10 +868,10 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
               </span>
               <span className="sl-a">{amount[s.key]}</span>
               <ChevronDown size={18} aria-hidden style={{ transform: isOpen ? "rotate(180deg)" : undefined }} />
-            </button>
+            </button>}
             {isOpen ? (
-              <div className="sl-body">
-                <p className="mda-muted" style={{ margin: 0 }}>{s.question}</p>
+              <div className="sl-body" data-alone={alone || undefined}>
+                {alone ? null : <p className="mda-muted" style={{ margin: 0 }}>{s.question}</p>}
                 {body[s.key]}
                 <div className="sl-validate">
                   <ul>
@@ -721,55 +891,75 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
         );
       })}
 
-      <section className="mda-card sl-launch" id="lancer">
-        <h2 className="mda-h2">
-          <Rocket size={18} aria-hidden /> Lancer {view.season}
-        </h2>
-        <ol>
-          <li data-done={Boolean(view.createdAt) || undefined}>
-            <strong>Créer la saison</strong>
-            <p>
-              {view.createdAt
-                ? "La saison est dans l'admin. Chaque programme est en brouillon : relis sa page, puis publie-la pour ouvrir ses inscriptions."
-                : "Ajoute la saison et ses programmes dans l'admin, en brouillon, avec les dates, les lieux et les prix. Rien n'est en vente et aucun courriel ne part."}
-            </p>
-            {view.createdAt ? (
-              <ul>
-                {view.createdPrograms.map((p) => (
-                  <li key={p.slug}>
-                    <Link href={`/admin/programme/${p.slug}`}>{p.name}</Link>
-                  </li>
-                ))}
-              </ul>
-            ) : ready ? (
-              <div className="sl-confirm">
-                <Text label={`Écris « ${view.season} » pour confirmer`} value={confirm} onChange={setConfirm} />
-                <button type="button" className="admin-btn-primary" disabled={busy || !confirm} onClick={() => act({ action: "create", confirm })}>
-                  Créer la saison
-                </button>
-              </div>
-            ) : (
-              <p className="sl-warn">Encore {view.gates.length - done} point{view.gates.length - done > 1 ? "s" : ""} à régler dans les sections au-dessus.</p>
-            )}
-          </li>
-          <li data-done={Boolean(view.switchedAt) || undefined}>
-            <strong>
-              <Archive size={15} aria-hidden /> Passer à la nouvelle saison
-            </strong>
-            <p>Tout l&apos;admin suit {view.season}. {view.active ? `« ${view.active.label} » va aux archives, toujours consultable.` : ""}</p>
-            {view.createdAt && !blocker ? (
-              <div className="sl-confirm">
-                <Text label={`Écris « ${view.season} » pour confirmer`} value={confirm} onChange={setConfirm} />
-                <button type="button" className="admin-btn-primary" disabled={busy || !confirm} onClick={() => act({ action: "switch", confirm })}>
-                  Passer à {view.season}
-                </button>
-              </div>
-            ) : (
-              <p className="mda-muted">{blocker}</p>
-            )}
-          </li>
-        </ol>
-      </section>
+      {chapter === "budget" ? <LaunchOverview list={overview} leftCents={m.leftCents} go={go} /> : null}
+      {chapter === "marketing" ? <SeasonBets quiz={quizFacts} box={d.loyalty} kitCents={m.kitCents} onActual={(actual) => up({ loyalty: { ...d.loyalty, actual } })} Num={Num} Money={Money} /> : null}
+      {chapter === "rapport" ? (
+        <>
+          {files}
+          <section className="mda-card sl-launch" id="lancer">
+            <h2 className="mda-h2">
+              <Rocket size={18} aria-hidden /> Lancer {view.season}
+            </h2>
+            <ol>
+              <li data-done={Boolean(view.createdAt) || undefined}>
+                <strong>Créer la saison</strong>
+                <p>
+                  {view.createdAt
+                    ? "La saison est dans l'admin. Chaque programme est en brouillon : relis sa page, puis publie-la pour ouvrir ses inscriptions."
+                    : "Ajoute la saison et ses programmes dans l'admin, en brouillon, avec les dates, les lieux et les prix. Rien n'est en vente et aucun courriel ne part."}
+                </p>
+                {view.createdAt ? (
+                  <ul>
+                    {view.createdPrograms.map((p) => (
+                      <li key={p.slug}>
+                        <Link href={`/admin/programme/${p.slug}`}>{p.name}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : ready ? (
+                  <div className="sl-confirm">
+                    <Text label={`Écris « ${view.season} » pour confirmer`} value={confirm} onChange={setConfirm} />
+                    <button type="button" className="admin-btn-primary" disabled={busy || !confirm} onClick={() => act({ action: "create", confirm })}>
+                      Créer la saison
+                    </button>
+                  </div>
+                ) : (
+                  <p className="sl-warn">Encore {view.gates.length - done} point{view.gates.length - done > 1 ? "s" : ""} à régler dans les chapitres.</p>
+                )}
+              </li>
+              <li data-done={Boolean(view.switchedAt) || undefined}>
+                <strong>
+                  <Archive size={15} aria-hidden /> Passer à la nouvelle saison
+                </strong>
+                <p>Tout l&apos;admin suit {view.season}. {view.active ? `« ${view.active.label} » va aux archives, toujours consultable.` : ""}</p>
+                {view.createdAt && !blocker ? (
+                  <div className="sl-confirm">
+                    <Text label={`Écris « ${view.season} » pour confirmer`} value={confirm} onChange={setConfirm} />
+                    <button type="button" className="admin-btn-primary" disabled={busy || !confirm} onClick={() => act({ action: "switch", confirm })}>
+                      Passer à {view.season}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mda-muted">{blocker}</p>
+                )}
+              </li>
+            </ol>
+          </section>
+        </>
+      ) : null}
+
+      <div className="lb-next">
+        {at > 0 ? (
+          <button type="button" className="admin-btn-ghost" onClick={() => toChapter(CHAPTERS[at - 1].key)}>
+            {CHAPTERS[at - 1].title}
+          </button>
+        ) : <span />}
+        {at < CHAPTERS.length - 1 ? (
+          <button type="button" className="admin-btn-ghost" onClick={() => toChapter(CHAPTERS[at + 1].key)}>
+            Chapitre suivant : {CHAPTERS[at + 1].title}
+          </button>
+        ) : null}
+      </div>
       <p className="sl-state" role="status" data-err={err ? true : undefined}>
         {err ?? (state === "saving" ? "Enregistrement…" : state === "saved" ? "Enregistré." : "Tout s'enregistre tout seul.")}
       </p>
@@ -794,6 +984,7 @@ const CSS = `
 .admin-shell .sl-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .admin-shell .sl-a { font-size: 0.9rem; font-variant-numeric: tabular-nums; color: var(--adm-text-2); text-align: right; }
 .admin-shell .sl-body { display: grid; gap: 16px; padding: 4px 16px 16px; grid-template-columns: minmax(0, 1fr); }
+.admin-shell .sl-body[data-alone] { padding: 16px; }
 .admin-shell .sl-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); }
 .admin-shell .sl-sizes { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 .admin-shell .sl-f { display: grid; gap: 4px; min-width: 0; font-size: 0.82rem; color: var(--adm-text-2); align-content: end; }

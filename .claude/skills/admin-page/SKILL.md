@@ -10,7 +10,7 @@ Chaque ajout doit garder cette structure.
 
 ## 1. D'abord : réutiliser
 1. Chercher l'écran existant le plus proche dans `src/lib/admin-nav.ts` (source unique du menu et des onglets).
-2. Si un hub existant couvre le sujet, **ajouter un onglet** ou une carte dans sa page, pas une nouvelle section.
+2. Si un hub existant couvre le sujet, **ajouter une vue** (`views`) à l'onglet le plus proche, ou une carte dans sa page, pas une nouvelle section. Jamais plus de 6 onglets par hub (testé dans `admin-nav.test.ts`).
 3. Une nouvelle page n'est créée que si aucun hub ne convient ; elle va alors dans un hub existant comme onglet.
 
 ## 2. Où ranger (sections de `ADMIN_NAV`)

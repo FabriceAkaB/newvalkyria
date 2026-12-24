@@ -1,11 +1,9 @@
 import Link from "next/link";
 
 import { TrialFunnelRow } from "@/components/admin-trial-funnel";
-import { TrialProspects } from "@/components/admin-trial-prospects";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getTrialFunnel } from "@/lib/acquisition-goals-repo";
 import { localDay, OPEN_STAGES, STAGES, stageLabel, type FunnelRow } from "@/lib/trial-funnel";
-import { getProspectOwners } from "@/lib/trial-prospects-repo";
 
 export const metadata = { title: "Entonnoir des essais — Admin", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -16,7 +14,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? man
  *  étape. Chaque bouton note l'étape dans le journal des relances (/admin/relances). Admin et gérante. */
 export default async function TrialFunnelPage() {
   const role = await requireAdmin();
-  const [f, owners] = await Promise.all([getTrialFunnel(), getProspectOwners()]);
+  const f = await getTrialFunnel();
   const extra = (r: FunnelRow) => ({ fiche: f.ficheByRef[r.ref] ?? null, scheduled: f.scheduledByRef[r.ref] ?? null });
   const planHref = (r: FunnelRow) =>
     r.table === "registrations" ? `/admin/saison/${f.seasonId}/essais` : r.table === "boys_trials" ? "/admin/inscriptions-garcons" : "/admin/sport-etudes";
@@ -78,7 +76,10 @@ export default async function TrialFunnelPage() {
           )}
         </section>
 
-        <TrialProspects items={f.prospects} owners={owners} today={localDay(new Date())} />
+        {/* Les filles sans formulaire vivent dans la liste des prospects (22 déc. 2026) ; l'ancre sert les anciens liens. */}
+        <p id="suivre" className="mda-sub" style={{ margin: 0, scrollMarginTop: 80 }}>
+          Les filles à suivre hors plateforme sont dans la <Link href="/admin/relances/prospects#suivre" style={{ color: "var(--adm-accent)" }}>liste des prospects</Link>.
+        </p>
 
         <section className="mda-card">
           <h2 className="mda-h2">L&apos;entonnoir</h2>

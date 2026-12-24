@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, Clock, Plus, Sparkles, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { Check, CheckCheck, ChevronDown, Clock, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { useMemo, useState } from "react";
 
 import {
   AXIS_HELP,
@@ -9,19 +9,26 @@ import {
   CHOICE_LABEL,
   COST_KIND_LABEL,
   COST_LABEL,
-  PARENT_IRRITANTS,
   WHEN_LABEL,
-  bangForBuck,
+  COST_BAND,
+  SOLUTION_SORTS,
+  sortSolutions,
+  type SolutionSort,
   commitments,
   costOf,
+  irritantsOf,
   isGrandSlam,
+  isSettled,
   solutionsOf,
   stats,
+  voiceProgress,
   type Choice,
   type Cost,
   type CostInfo,
   type CostKind,
+  type Irritant,
   type IrritantState,
+  type ParentComment,
   type Solution,
   type SolutionAxis,
   type When
@@ -29,6 +36,7 @@ import {
 
 const CHOICE_STYLE: Record<Choice, { bg: string; fg: string; icon: typeof Check }> = {
   oui: { bg: "var(--adm-good-soft)", fg: "var(--adm-good)", icon: Check },
+  deja: { bg: "var(--adm-good-soft)", fg: "var(--adm-good)", icon: CheckCheck },
   "plus-tard": { bg: "var(--adm-warn-soft)", fg: "var(--adm-warn)", icon: Clock },
   non: { bg: "var(--adm-surface-3)", fg: "var(--adm-text-2)", icon: X }
 };
@@ -40,143 +48,278 @@ async function post(body: Record<string, unknown>): Promise<IrritantState> {
   return j.state as IrritantState;
 }
 
-/** Problèmes des parents : chaque problème, ses solutions par axe, et le choix de JP pour chacune. */
-export function ParentIrritants({ initial }: { initial: IrritantState }) {
+async function send(body: Record<string, unknown>): Promise<void> {
+  const res = await fetch("/api/admin/voix-parents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Pas enregistré : réessaie dans un moment.");
+}
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Toronto" });
+const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
+
+type View = "a-regler" | "regles" | "a-lire" | "tous";
+
+/** Problèmes des parents : chaque problème, les mots exacts des familles, ses solutions par axe et le choix de JP.
+ *  `comments` = tout ce que les parents ont écrit ; un commentaire pas encore lu attend dans « À lire ». */
+export function ParentIrritants({ initial, comments = [], onChange }: { initial: IrritantState; comments?: ParentComment[]; onChange?: () => void }) {
   const [state, setState] = useState(initial);
+  const [notes, setNotes] = useState(comments);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<"fiche" | "rapport">("fiche");
+  const [view, setView] = useState<View>("a-regler");
+  const [open, setOpen] = useState<string | null>(null);
+  const [sort, setSort] = useState<SolutionSort>("meilleures");
+  const [more, setMore] = useState(false);
+  const [title, setTitle] = useState("");
   const s = stats(state);
-  const commit = commitments(state);
-  const retained = commit.flatMap((c) => c.items.map((i) => i.solution));
-  const heavy = retained.filter((x) => costOf(x)?.cost === "eleve" && costOf(x)?.kind === "recurrent").length;
-  const slams = retained.filter(isGrandSlam).length;
+  const retained = commitments(state);
+  const progress = voiceProgress(state, notes);
 
-  const run = async (key: string, body: Record<string, unknown>) => {
+  const byProblem = useMemo(() => {
+    const m = new Map<string, ParentComment[]>();
+    for (const c of notes) for (const id of c.links ?? []) m.set(id, [...(m.get(id) ?? []), c]);
+    return m;
+  }, [notes]);
+  const all = irritantsOf(state);
+  // Le nombre de commentaires reliés, ou celui de la fiche quand il est plus grand : le plus nommé en premier.
+  const weight = (i: Irritant) => Math.max(new Set((byProblem.get(i.id) ?? []).map((c) => c.id.split(":")[0])).size, i.parents);
+  const unread = notes.filter((c) => c.links === null);
+  const list = [...all].sort((a, b) => weight(b) - weight(a)).filter((i) => (view === "tous" ? true : view === "regles" ? isSettled(i, state) : !isSettled(i, state) || i.id === open));
+
+  const guard = async (key: string, work: () => Promise<void>) => {
     setBusy(key);
     setError(null);
     try {
-      setState(await post(body));
+      await work();
+      onChange?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur");
     } finally {
       setBusy(null);
     }
   };
+  const run = (key: string, body: Record<string, unknown>) => guard(key, async () => setState(await post(body)));
+  const link = (c: ParentComment, to: string[]) =>
+    guard(c.id, async () => {
+      await send({ action: "link", id: c.id, to });
+      setNotes((xs) => xs.map((x) => (x.id === c.id ? { ...x, links: to } : x)));
+    });
+
+  const tabs: [View, string, number][] = [
+    ["a-regler", "À régler", progress.problems - progress.settled],
+    ["regles", "Réglés", progress.settled],
+    ["a-lire", "Commentaires à lire", progress.toRead],
+    ["tous", "Tous", progress.problems]
+  ];
 
   return (
-    <>
-      <section className="mda-card" style={{ display: "grid", gap: 16 }}>
-        <div style={{ display: "flex", gap: 24, flexWrap: "wrap", alignItems: "baseline" }}>
-          <div>
-            <p style={{ margin: 0, fontSize: "2.25rem", fontWeight: 600, color: "var(--adm-text)", fontVariantNumeric: "tabular-nums" }}>{s.oui}</p>
-            <p className="mda-muted" style={{ margin: 0 }}>solution{s.oui > 1 ? "s" : ""} qu&apos;on s&apos;engage à faire</p>
-          </div>
-          <p className="mda-muted" style={{ margin: 0 }}>
-            {s.plusTard} plus tard · {s.non} non · <strong style={{ color: "var(--adm-text)" }}>{s.open} à décider</strong> sur {s.total}
-          </p>
+    <div className="pi">
+      <style>{CSS}</style>
+      <div className="pi-top">
+        <p className="pi-num">
+          <strong>{progress.settled}</strong> sur {progress.problems} problèmes réglés
+        </p>
+        <div className="pi-meter" role="img" aria-label={`${progress.settled} problèmes réglés sur ${progress.problems}`}>
+          <span style={{ width: `${(progress.settled / Math.max(1, progress.problems)) * 100}%` }} />
         </div>
-        {s.oui ? (
-          <div style={{ display: "grid", gap: 12 }}>
-            {commit
-              .filter((c) => c.items.length)
-              .map((c) => (
-                <div key={c.when}>
-                  <p style={{ margin: "0 0 6px", fontWeight: 600, fontSize: "0.875rem", color: "var(--adm-text)" }}>{WHEN_LABEL[c.when]} ({c.items.length})</p>
-                  <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4, fontSize: "0.875rem", color: "var(--adm-text-2)", lineHeight: 1.5 }}>
-                    {c.items.map(({ irritant, solution }) => (
-                      <li key={solution.id}>
-                        {solution.text} <span style={{ color: "var(--adm-text-3)" }}>({irritant.title.toLowerCase()})</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--adm-text-2)" }}>
-              Dans ce que vous avez retenu : <strong style={{ color: "var(--adm-text)" }}>{slams}</strong> à grand impact et petit coût
-              {heavy ? (
-                <>
-                  , et <strong style={{ color: "var(--adm-bad)" }}>{heavy}</strong> à coût élevé à payer chaque saison (à chiffrer dans la fiche du projet)
-                </>
-              ) : null}
-              .
-            </p>
-            <p className="mda-muted" style={{ margin: 0, fontSize: "0.8125rem" }}>Chaque solution retenue devient une tâche dans Mes tâches, due avant l&apos;ouverture des inscriptions de sa saison.</p>
-          </div>
-        ) : (
-          <p className="mda-muted" style={{ margin: 0 }}>Rien de retenu pour l&apos;instant. Pour chaque idée plus bas, choisissez « On le fait », « Plus tard » ou « Non ».</p>
-        )}
-      </section>
+        <small>
+          {notes.length ? `${notes.length} réponses écrites de parents, ${progress.toRead ? `${progress.toRead} à lire` : "toutes lues"}. ` : ""}
+          {plural(s.oui, "solution")} à faire, {s.deja} déjà en place.
+        </small>
+      </div>
 
+      {s.oui ? (
+        <details className="pi-keep">
+          <summary>Ce qu&apos;on s&apos;engage à faire ({s.oui})</summary>
+          {retained
+            .filter((c) => c.items.length)
+            .map((c) => (
+              <div key={c.when}>
+                <strong>{WHEN_LABEL[c.when]}</strong>
+                <ul>
+                  {c.items.map(({ irritant, solution }) => (
+                    <li key={solution.id}>
+                      {solution.text} <small>({irritant.title.toLowerCase()})</small>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          <small>Chacune est déjà dans tes tâches, avec sa date.</small>
+        </details>
+      ) : null}
+
+      <div className="pi-tabs" role="group" aria-label="Quels problèmes montrer">
+        {tabs.map(([k, label, n]) => (
+          <button key={k} type="button" aria-pressed={view === k} onClick={() => setView(k)}>
+            {label} <b>{n}</b>
+          </button>
+        ))}
+      </div>
       {error ? (
-        <p role="alert" style={{ margin: "12px 0 0", color: "var(--adm-bad)" }}>
+        <p role="alert" style={{ margin: 0, color: "var(--adm-bad)" }}>
           {error}
         </p>
       ) : null}
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginTop: 24 }}>
-        <span className="mda-muted" style={{ fontSize: "0.8125rem" }}>Ordre des idées :</span>
-        {(
-          [
-            ["fiche", "Comme dans la fiche"],
-            ["rapport", "Grand impact, petit coût d'abord"]
-          ] as const
-        ).map(([k, label]) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={sortBy === k}
-            onClick={() => setSortBy(k)}
-            className={sortBy === k ? "admin-btn-primary" : "admin-btn-ghost"}
-            style={{ minHeight: 36 }}
-          >
-            {label}
-          </button>
-        ))}
-        <span className="mda-muted" style={{ fontSize: "0.8125rem" }}>
-          Payé une fois puis réutilisé à l&apos;infini (une vidéo, une routine, une page) vaut souvent mieux qu&apos;un coût à chaque séance.
-        </span>
-      </div>
+      {view === "a-lire" ? (
+        unread.length ? (
+          <ul className="pi-list">
+            {unread.map((c) => (
+              <CommentLine key={c.id} c={c} all={all} busy={busy === c.id} onLink={(to) => link(c, to)} />
+            ))}
+          </ul>
+        ) : (
+          <p className="mda-muted" style={{ margin: 0 }}>Tous les commentaires sont lus. Un nouveau sondage ajoutera les siens ici.</p>
+        )
+      ) : (
+        <ul className="pi-list">
+          {(more ? list : list.slice(0, 8)).map((irritant) => {
+            const said = byProblem.get(irritant.id) ?? [];
+            const isOpen = open === irritant.id;
+            const solutions = sortSolutions(solutionsOf(irritant, state), sort);
+            const kept = solutions.filter((x) => ["oui", "deja"].includes(state.picks[x.id]?.choice ?? ""));
+            const done = isSettled(irritant, state);
+            return (
+              <li key={irritant.id} id={irritant.id} className="pi-item">
+                <button type="button" className="pi-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : irritant.id)}>
+                  <span className="pi-dot" data-ok={done || undefined}>{done ? <Check size={14} aria-hidden /> : null}</span>
+                  <span className="pi-t">
+                    <strong>{irritant.title}</strong>
+                    <small>{done ? (kept.length ? `Réglé : ${plural(kept.length, "solution")}` : "Tu as dit non à tout") : `${plural(solutions.length, "solution")} à choisir`}</small>
+                  </span>
+                  <span className="pi-n">{weight(irritant) ? plural(weight(irritant), "parent") : ""}</span>
+                  <ChevronDown size={18} aria-hidden style={{ transform: isOpen ? "rotate(180deg)" : undefined, flexShrink: 0 }} />
+                </button>
+                {isOpen ? (
+                  <div className="pi-body">
+                    {said.length ? (
+                      <details className="pi-said" open={said.length <= 4}>
+                        <summary>Leurs mots ({said.length})</summary>
+                        <ul>
+                          {said.map((c) => (
+                            <li key={c.id}>
+                              « {c.text} »
+                              <small>
+                                {c.who} · {day(c.at)}
+                              </small>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : irritant.words.length ? (
+                      <p style={{ margin: 0, color: "var(--adm-text-2)", fontSize: "0.875rem" }}>{irritant.words.map((w) => `« ${w} »`).join(" · ")}</p>
+                    ) : null}
+                    <label className="pi-sort">
+                      {solutions.length} solutions
+                      <select className="admin-input" value={sort} onChange={(e) => setSort(e.target.value as SolutionSort)} aria-label="Ordre des solutions">
+                        {SOLUTION_SORTS.map((x) => (
+                          <option key={x.key} value={x.key}>
+                            {x.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+                      {solutions.map((sol) => (
+                        <SolutionRow
+                          key={sol.id}
+                          sol={sol}
+                          custom={sol.id.startsWith("perso-")}
+                          pick={state.picks[sol.id]}
+                          busy={busy === sol.id}
+                          onPick={(choice, when) => run(sol.id, { action: "pick", id: sol.id, choice, when })}
+                          onRemove={() => run(sol.id, { action: "remove", id: sol.id })}
+                        />
+                      ))}
+                    </ul>
+                    <AddIdea busy={busy === `add-${irritant.id}`} onAdd={(axis, text, cost) => run(`add-${irritant.id}`, { action: "add", irritantId: irritant.id, axis, text, cost })} />
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+          {!more && list.length > 8 ? (
+            <li>
+              <button type="button" className="admin-btn-ghost" style={{ minHeight: 44 }} onClick={() => setMore(true)}>
+                Voir les {list.length - 8} autres
+              </button>
+            </li>
+          ) : null}
+        </ul>
+      )}
 
-      <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
-        {PARENT_IRRITANTS.map((irritant, n) => {
-          const base = solutionsOf(irritant, state);
-          const list = sortBy === "rapport" ? [...base].sort((a, b) => bangForBuck(b) - bangForBuck(a)) : base;
-          const decided = list.filter((x) => state.picks[x.id]).length;
-          return (
-            <section key={irritant.id} id={irritant.id} className="mda-card" style={{ display: "grid", gap: 12 }}>
-              <header style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
-                <h2 className="mda-h" style={{ margin: 0 }}>
-                  {n + 1}. {irritant.title}
-                </h2>
-                <span className="mda-muted" style={{ fontSize: "0.8125rem", fontVariantNumeric: "tabular-nums" }}>
-                  {irritant.parents} parent{irritant.parents > 1 ? "s" : ""} · {decided} sur {list.length} décidé{decided > 1 ? "s" : ""}
-                </span>
-              </header>
-              {irritant.words.length ? (
-                <p style={{ margin: 0, fontStyle: "italic", color: "var(--adm-text-2)", fontSize: "0.875rem" }}>{irritant.words.map((w) => `« ${w} »`).join(" · ")}</p>
-              ) : null}
-              <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
-                {list.map((sol) => (
-                  <SolutionRow
-                    key={sol.id}
-                    sol={sol}
-                    custom={sol.id.startsWith("perso-")}
-                    pick={state.picks[sol.id]}
-                    busy={busy === sol.id}
-                    onPick={(choice, when) => run(sol.id, { action: "pick", id: sol.id, choice, when })}
-                    onRemove={() => run(sol.id, { action: "remove", id: sol.id })}
-                  />
-                ))}
-              </ul>
-              <AddIdea busy={busy === `add-${irritant.id}`} onAdd={(axis, text, cost) => run(`add-${irritant.id}`, { action: "add", irritantId: irritant.id, axis, text, cost })} />
-            </section>
-          );
-        })}
-      </div>
-    </>
+      <form
+        className="pi-add"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (title.trim()) void run("problem", { action: "problem", title }).then(() => setTitle(""));
+        }}
+      >
+        <input className="admin-input" aria-label="Nouveau problème" placeholder="Un problème qui manque" maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <button type="submit" className="admin-btn-ghost" disabled={busy === "problem" || !title.trim()}>
+          <Plus size={16} aria-hidden /> Ajouter
+        </button>
+      </form>
+    </div>
   );
 }
+
+function CommentLine({ c, all, busy, onLink }: { c: ParentComment; all: Irritant[]; busy: boolean; onLink: (to: string[]) => void }) {
+  return (
+    <li className="pi-item" style={{ padding: 14, display: "grid", gap: 10, opacity: busy ? 0.6 : 1 }}>
+      <p style={{ margin: 0 }}>
+        « {c.text} »
+        <small style={{ display: "block" }}>
+          {c.who} · {c.source} · {day(c.at)}
+        </small>
+      </p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <select className="admin-input" aria-label="Relier à un problème" value="" disabled={busy} onChange={(e) => onLink([e.target.value])} style={{ minHeight: 44, flex: "1 1 220px", maxWidth: 420 }}>
+          <option value="">Relier à un problème…</option>
+          {all.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.title}
+            </option>
+          ))}
+        </select>
+        <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => onLink([])} style={{ minHeight: 44 }}>
+          Rien à régler
+        </button>
+      </div>
+    </li>
+  );
+}
+
+const CSS = `
+.admin-shell .pi { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.admin-shell .pi small { color: var(--adm-text-3); font-size: 0.8rem; }
+.admin-shell .pi-top { display: grid; gap: 8px; }
+.admin-shell .pi-num { margin: 0; color: var(--adm-text-2); }
+.admin-shell .pi-num strong { font-size: 1.75rem; font-weight: 600; color: var(--adm-text); font-variant-numeric: tabular-nums; }
+.admin-shell .pi-meter { height: 8px; border-radius: 999px; background: var(--adm-surface-3); overflow: hidden; }
+.admin-shell .pi-meter span { display: block; height: 100%; background: var(--adm-good); }
+.admin-shell .pi-keep summary, .admin-shell .pi-said summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; font-size: 0.9rem; color: var(--adm-text); }
+.admin-shell .pi-keep ul { margin: 4px 0 12px; padding-left: 18px; display: grid; gap: 6px; font-size: 0.9rem; line-height: 1.5; }
+.admin-shell .pi-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.admin-shell .pi-tabs button { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--adm-border); background: var(--adm-surface); color: var(--adm-text-2); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.admin-shell .pi-tabs button b { font-variant-numeric: tabular-nums; color: var(--adm-text-3); font-weight: 500; }
+.admin-shell .pi-tabs button[aria-pressed="true"] { border-color: var(--adm-accent); color: var(--adm-accent); font-weight: 600; }
+.admin-shell .pi-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.admin-shell .pi-item { border: 1px solid var(--adm-line); border-radius: 10px; background: var(--adm-surface); scroll-margin-top: 80px; }
+.admin-shell .pi-head { width: 100%; min-height: 60px; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border: 0; background: transparent; color: var(--adm-text); font: inherit; text-align: left; cursor: pointer; }
+.admin-shell .pi-dot { width: 22px; height: 22px; border-radius: 999px; border: 1px solid var(--adm-border); display: grid; place-items: center; flex-shrink: 0; }
+.admin-shell .pi-dot[data-ok] { background: var(--adm-good); border-color: transparent; color: var(--adm-surface); }
+.admin-shell .pi-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.admin-shell .pi-n { font-size: 0.85rem; color: var(--adm-text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.admin-shell .pi-body { display: grid; gap: 12px; padding: 0 14px 14px; }
+.admin-shell .pi-said ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: 340px; overflow-y: auto; font-size: 0.9rem; line-height: 1.5; color: var(--adm-text-2); }
+.admin-shell .pi-said li small { display: block; }
+.admin-shell .pi-sort { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 600; font-size: 0.9rem; }
+.admin-shell .pi-sort select { width: auto; min-height: 44px; font-weight: 400; }
+.admin-shell .pi-add { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-shell .pi-add .admin-input { flex: 1 1 220px; min-height: 44px; font-size: 1rem; }
+.admin-shell .pi-add button { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+`;
 
 function SolutionRow({
   sol,
@@ -215,7 +358,7 @@ function SolutionRow({
         <CostLine sol={sol} />
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-        {(["oui", "plus-tard", "non"] as Choice[]).map((c) => {
+        {(["oui", "deja", "plus-tard", "non"] as Choice[]).map((c) => {
           const on = pick?.choice === c;
           const Icon = CHOICE_STYLE[c].icon;
           return (
@@ -229,7 +372,7 @@ function SolutionRow({
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 6,
-                minHeight: 36,
+                minHeight: 44,
                 padding: "0 12px",
                 borderRadius: 8,
                 border: `1px solid ${on ? CHOICE_STYLE[c].fg : "var(--adm-border)"}`,
@@ -347,7 +490,7 @@ function CostLine({ sol }: { sol: Solution }) {
         </span>
       ) : null}
       <span>
-        <strong style={{ color: COST_COLOR[c.cost] }}>{COST_LABEL[c.cost]}</strong>, {COST_KIND_LABEL[c.kind]}
+        <strong style={{ color: COST_COLOR[c.cost] }}>{COST_LABEL[c.cost]}</strong>, {COST_BAND[c.cost]} (estimation), {COST_KIND_LABEL[c.kind]}
       </span>
       <span>· Valeur pour les parents : {"●".repeat(c.value)}{"○".repeat(3 - c.value)}</span>
       {c.note ? <span style={{ color: "var(--adm-text-3)" }}>· {c.note}</span> : null}

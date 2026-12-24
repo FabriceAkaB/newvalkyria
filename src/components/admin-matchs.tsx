@@ -325,7 +325,7 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
                           <td style={cell}>
                             <strong style={{ color: "var(--adm-text)" }}>{s.match_format ?? "Format à préciser"}</strong>
                             <br />Adversaire : {s.opponent ?? <em style={{ color: "var(--adm-warn)" }}>à préciser</em>}
-                            <br /><strong style={{ color: "var(--adm-text)" }}>📍 {placeName(s.location)}</strong>{s.field_label ? ` · ${s.field_label}` : ""}
+                            <br /><strong style={{ color: "var(--adm-text)" }}>{placeName(s.location)}</strong>{s.field_label ? ` · ${s.field_label}` : ""}
                           </td>
                           <td style={cell}>{restr ?? <span style={{ color: "var(--adm-text-3)" }}>Aucune restriction</span>}{s.preferred_note ? <><br /><span style={{ color: "var(--adm-good)" }}>{s.preferred_note}</span></> : null}</td>
                           <td style={cell}>Acompte {formatMoney(s.price_cents)}<br />Solde {formatMoney(s.balance_due_cents)}</td>
@@ -333,9 +333,9 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
                             {b ? <span style={{ color: STATUS[b.status][1], fontWeight: 700 }}>{logoImg(logoOf(b.org_key), 22)}{b.status === "paid" ? "Vendue" : "En paiement"} — {b.org_name}</span> : reservedOf(s as any) ? <span style={{ color: "var(--adm-accent-strong)", fontWeight: 700 }}>{logoImg(logoOf(reservedOf(s as any)!), 22)}{reservationLabel(clubNameOf(reservedOf(s as any)!, data.profiles, data.book ?? []), s.reserved_until)}</span> : s.on_hold ? <span style={{ color: "var(--adm-warn)", fontWeight: 700 }}>En attente{s.hold_note ? <span style={{ fontWeight: 400, color: "var(--adm-text-2)" }}> · {s.hold_note}</span> : null}</span> : <span style={{ color: "var(--adm-good)" }}>Libre</span>}
                             {data.links?.[s.id] && (
                               <span style={{ display: "flex", gap: "0.25rem", flexWrap: "wrap", marginTop: "0.35rem" }}>
-                                {!b && <button className="admin-btn-ghost" style={{ fontSize: "0.62rem" }} title={s.active ? "La plage est déjà choisie : le club remplit son équipe et paie, même hors de la catégorie prévue." : "Plage masquée de la page publique : seul le club qui reçoit ce lien peut la payer."} onClick={() => copy(data.links[s.id].pay, "Lien de paiement copié : envoyez-le au club qui veut ce match.")}>🔗 Lien de paiement</button>}
-                                {data.links[s.id].opponent && <button className="admin-btn-ghost" style={{ fontSize: "0.62rem" }} title="La page de son match : date, lieu, itinéraire, ce qui est payé." onClick={() => copy(data.links[s.id].opponent!, "Lien de l'adversaire copié.")}>🔗 Adversaire</button>}
-                                {(s.active || b?.status === "paid") && <button className="admin-btn-ghost" style={{ fontSize: "0.62rem" }} title="La page du match pour les arbitres : paie, inscription, lien personnel." onClick={() => copy(data.links[s.id].referee, "Lien des arbitres copié.")}>🔗 Arbitres</button>}
+                                {!b && <button className="admin-btn-ghost" style={{ fontSize: "0.62rem" }} title={s.active ? "La plage est déjà choisie : le club remplit son équipe et paie, même hors de la catégorie prévue." : "Plage masquée de la page publique : seul le club qui reçoit ce lien peut la payer."} onClick={() => copy(data.links[s.id].pay, "Lien de paiement copié : envoyez-le au club qui veut ce match.")}>Lien de paiement</button>}
+                                {data.links[s.id].opponent && <button className="admin-btn-ghost" style={{ fontSize: "0.62rem" }} title="La page de son match : date, lieu, itinéraire, ce qui est payé." onClick={() => copy(data.links[s.id].opponent!, "Lien de l'adversaire copié.")}>Adversaire</button>}
+                                {(s.active || b?.status === "paid") && <button className="admin-btn-ghost" style={{ fontSize: "0.62rem" }} title="La page du match pour les arbitres : paie, inscription, lien personnel." onClick={() => copy(data.links[s.id].referee, "Lien des arbitres copié.")}>Arbitres</button>}
                               </span>
                             )}
                           </td>

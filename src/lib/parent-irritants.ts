@@ -1,3 +1,5 @@
+import { MORE_COSTS, moreFor } from "@/lib/parent-irritants-more";
+
 /** Les problèmes nommés par les parents et les solutions possibles (JP, 18 déc. 2026). Tiré de la fiche permanente
  *  docs/strategie/voix-des-parents-irritants-et-solutions.md et du cahier de l'été 2027. JP coche, pour chaque idée,
  *  ce qu'on est prêts à faire : « On le fait » (et pour quand), « Plus tard » ou « Non ». Pur, sans base. */
@@ -54,7 +56,7 @@ export interface Irritant {
   solutions: Solution[];
 }
 
-export const PARENT_IRRITANTS: Irritant[] = [
+const BASE_IRRITANTS: Irritant[] = [
   {
     id: "groupes",
     title: "Le groupe avancé est trop gros, et le niveau y est inégal",
@@ -352,13 +354,142 @@ export const PARENT_IRRITANTS: Irritant[] = [
       { id: "conges-maison", axis: "perception", text: "Un défi à la maison pendant chaque congé, avec un classement au retour." },
       { id: "conges-membre", axis: "avantage", text: "Les filles de l'académie ont la priorité et un prix membre sur chaque camp." }
     ]
+  },
+  {
+    id: "individuel",
+    title: "Pas assez de temps individuel pour chaque fille",
+    parents: 31,
+    words: ["un retour individuel avec les filles", "un coach surplus pour aider avec gros groupe"],
+    solutions: [
+      { id: "individuel-30-secondes", axis: "chose", text: "À chaque pratique, chaque coach sort 3 filles, 45 secondes chacune, pour corriger un geste ; la liste tourne, donc chaque fille passe au moins aux deux semaines." },
+      { id: "individuel-ratio", axis: "chose", text: "Un coach pour 10 filles au plus, écrit dans la fiche de chaque programme avant de vendre." },
+      { id: "individuel-rencontre", axis: "controle", text: "Une rencontre de 10 minutes fille, parent et coach à la mi-saison, à réserver dans l'espace famille." },
+      { id: "individuel-objectif", axis: "perception", text: "Chaque fille connaît son objectif du mois, et le coach lui en parle par son nom : l'attention qu'elle reçoit déjà devient visible." },
+      { id: "individuel-solo", axis: "avantage", text: "Vendre des blocs de séances solo ou en petit groupe (6 à 8) à celles qui en veulent plus." },
+      { id: "individuel-million", axis: "million", text: "Un coach attitré par fille, qui l'appelle une fois par mois." }
+    ]
+  },
+  {
+    id: "defi",
+    title: "Celles qui progressent vite veulent plus de défis",
+    parents: 8,
+    words: ["qu'elles ne plafonnent pas en restant avec un groupe plus hétérogène", "constamment mise au défi"],
+    solutions: [
+      { id: "defi-double", axis: "chose", text: "Invitation à une pratique du groupe au-dessus quand une place se libère." },
+      { id: "defi-deux-vitesses", axis: "chose", text: "Dans chaque exercice, une version plus dure prête d'avance pour les plus rapides." },
+      { id: "defi-criteres", axis: "controle", text: "Afficher ce qu'il faut réussir pour monter de groupe, et la prochaine date où c'est revu." },
+      { id: "defi-elite", axis: "avantage", text: "Un groupe élite sur sélection, vendu comme le sommet du parcours." },
+      { id: "defi-million", axis: "million", text: "Une journée par saison contre une équipe plus vieille ou plus forte, filmée." }
+    ]
+  },
+  {
+    id: "gestes",
+    title: "Travailler plus les tirs, les frappes et les coups de coin",
+    parents: 15,
+    words: ["pratique de tir, corner, frappe", "quelques techniques au niveau des kicks"],
+    solutions: [
+      { id: "gestes-theme", axis: "chose", text: "Une semaine sur quatre avec la frappe comme thème : tir, dégagement, coup de coin." },
+      { id: "gestes-dix", axis: "chose", text: "Dix frappes par fille à la fin de chaque pratique d'été, sur grand but." },
+      { id: "gestes-annonce", axis: "attente", text: "Montrer aux parents le plan des thèmes de la saison : ils voient quand la frappe arrive." },
+      { id: "gestes-clinique", axis: "avantage", text: "Une clinique de tir et de coups de pied arrêtés, un samedi, offerte aux membres d'abord." },
+      { id: "gestes-million", axis: "million", text: "La vitesse de frappe de chaque fille mesurée au début et à la fin de la saison." }
+    ]
+  },
+  {
+    id: "formule",
+    title: "Pouvoir venir une seule fois par semaine",
+    parents: 7,
+    words: ["il faut avoir l'option de 1 pratique par semaine", "ne pas s'engager sur de trop longues périodes"],
+    solutions: [
+      { id: "formule-une", axis: "chose", text: "Garder une formule à une pratique par semaine dans chaque ville, à côté de la formule à deux." },
+      { id: "formule-reprise", axis: "controle", text: "Deux reprises par saison dans un autre groupe quand la fille manque une pratique." },
+      { id: "formule-pause", axis: "controle", text: "Écrire d'avance la règle de pause (blessure, ski, examens) : la famille sait ce qu'elle perd et ce qu'elle garde." },
+      { id: "formule-bloc", axis: "chose", text: "Des blocs de 5 ou 8 pratiques pendant l'école." },
+      { id: "formule-million", axis: "million", text: "Une carte de membre à l'année : la fille choisit ses pratiques chaque semaine." }
+    ]
+  },
+  {
+    id: "gardiennes",
+    title: "Rien pour les gardiennes",
+    parents: 2,
+    words: ["cours pour les gardiens de buts, que ce soit privé ou non"],
+    solutions: [
+      { id: "gardiennes-bloc", axis: "chose", text: "Quinze minutes de gardienne par pratique pour celles qui le demandent, avec un coach." },
+      { id: "gardiennes-clinique", axis: "avantage", text: "Une clinique de gardiennes par saison avec une spécialiste invitée." },
+      { id: "gardiennes-formulaire", axis: "controle", text: "Demander à l'inscription : « Joue-t-elle dans les buts ? », pour savoir combien elles sont." }
+    ]
+  },
+  {
+    id: "fierte",
+    title: "Un esprit d'équipe et une fierté à afficher",
+    parents: 7,
+    words: ["ça soude une équipe", "vêtements avec effigie afin de les porter fièrement"],
+    solutions: [
+      { id: "fierte-souper", axis: "chose", text: "Un souper d'équipe au début de la saison : présenter les filles et dire les attentes." },
+      { id: "fierte-boite", axis: "avantage", text: "La boîte de la saison remise à chaque fille, avec son chandail et son livre souvenir." },
+      { id: "fierte-semaine", axis: "perception", text: "La joueuse de la semaine sur nos réseaux, avec l'autorisation photo." },
+      { id: "fierte-invitee", axis: "chose", text: "Une joueuse universitaire ou professionnelle invitée une fois par saison." },
+      { id: "fierte-parents", axis: "avantage", text: "Un chandail ou un coton ouaté pour les parents, en vente à la boutique." },
+      { id: "fierte-million", axis: "million", text: "Une soirée de fin de saison avec remise de prix et film de l'année." }
+    ]
+  },
+  {
+    id: "transparence",
+    title: "Dire la vraie raison d'une annulation ou d'un changement de groupe",
+    parents: 1,
+    words: ["le manque de transparence"],
+    solutions: [
+      { id: "transparence-raison", axis: "chose", text: "Chaque annulation donne la vraie raison, même quand c'est un match d'une autre équipe." },
+      { id: "transparence-groupe", axis: "chose", text: "Aucun essai à l'avancé sans dire d'avance à la famille : c'est un essai, jusqu'à telle date, et voici ce qu'on regarde." },
+      { id: "transparence-fin-essai", axis: "attente", text: "À la fin de l'essai, une réponse écrite avec deux points forts et un point à travailler, oui ou non." },
+      { id: "transparence-intermediaire", axis: "avantage", text: "Une pratique de l'intermédiaire ne s'annule plus jamais pour un match de l'avancé : on l'écrit comme promesse." }
+    ]
+  },
+  {
+    id: "jeux",
+    title: "Plus de jeux et de petits matchs pendant la pratique",
+    parents: 10,
+    words: ["plus de simulation de jeu", "faire des tournois pendant les pratiques"],
+    solutions: [
+      { id: "jeux-tournoi", axis: "chose", text: "Un tournoi de fin de pratique à chaque séance, 15 minutes au moins." },
+      { id: "jeux-accueil", axis: "chose", text: "Un jeu prêt dès l'arrivée, pour celles qui sont en avance." },
+      { id: "jeux-match", axis: "chose", text: "Une séance par mois entièrement en matchs." },
+      { id: "jeux-vote", axis: "controle", text: "Les filles votent pour le jeu de la fin une fois par mois, sur la borne." },
+      { id: "jeux-million", axis: "million", text: "Une ligue interne tout l'été : chaque fille a son équipe, son classement et sa finale." }
+    ]
+  },
+  {
+    id: "physique",
+    title: "Préparer le corps : vitesse, puissance, explosivité",
+    parents: 1,
+    words: ["des séances de conditionnement physique"],
+    solutions: [
+      { id: "physique-bloc", axis: "chose", text: "Dix minutes de vitesse et de coordination dans l'échauffement de chaque pratique." },
+      { id: "physique-clinique", axis: "avantage", text: "Une clinique de vitesse avec une préparatrice physique, payée à part." },
+      { id: "physique-test", axis: "perception", text: "Un test de vitesse au début et à la fin de la saison, avec le résultat dans le bulletin." }
+    ]
+  },
+  {
+    id: "ton",
+    title: "Le ton du coach",
+    parents: 1,
+    words: [],
+    solutions: [
+      { id: "ton-prenom", axis: "chose", text: "Une consigne criée est toujours suivie du prénom et d'un mot d'encouragement dans la minute." },
+      { id: "ton-sifflet", axis: "chose", text: "Un micro ou un sifflet pour les consignes de groupe, la voix normale pour les corrections." },
+      { id: "ton-dire", axis: "attente", text: "Dire aux filles et aux parents au premier jour : « je parle fort pour être entendu dans le gymnase, jamais contre toi »." }
+    ]
   }
 ];
+
+/** La fiche, complétée pour que chaque problème ait au moins 10 solutions. */
+export const PARENT_IRRITANTS: Irritant[] = BASE_IRRITANTS.map((i) => ({ ...i, solutions: [...i.solutions, ...moreFor(i.id)] }));
 
 const C = (cost: Cost, kind: CostKind, value: 1 | 2 | 3, note?: string): CostInfo => ({ cost, kind, value, note });
 
 /** Coût et valeur de chaque solution de la fiche (estimation de départ, JP, 18 déc. 2026). */
 export const SOLUTION_COSTS: Record<string, CostInfo> = {
+  ...MORE_COSTS,
   "groupes-12": C("eleve", "recurrent", 3, "Une 2e plage = un gymnase et un éducateur de plus. Deux groupes de 10 sur la même plage coûtent bien moins que deux plages de 12."),
   "groupes-mauve-noir": C("faible", "recurrent", 3, "Même entraînement : seules les convocations aux matchs changent."),
   "groupes-ball-mastery": C("faible", "unique", 3, "Routines écrites une fois, réutilisées toute la saison."),
@@ -480,7 +611,52 @@ export const SOLUTION_COSTS: Record<string, CostInfo> = {
   "voyages-million": C("moyen", "recurrent", 2),
   "conges-camp": C("moyen", "recurrent", 2, "Un camp payant : il rapporte."),
   "conges-maison": C("faible", "unique", 2),
-  "conges-membre": C("faible", "unique", 2)
+  "conges-membre": C("faible", "unique", 2),
+  "individuel-30-secondes": C("faible", "recurrent", 3, "Même personnel : seule l'organisation change."),
+  "individuel-ratio": C("eleve", "recurrent", 3, "Un éducateur de plus à chaque séance dès que le groupe dépasse 10 par coach."),
+  "individuel-rencontre": C("moyen", "recurrent", 3, "10 minutes de coach par famille."),
+  "individuel-objectif": C("faible", "recurrent", 3),
+  "individuel-solo": C("moyen", "recurrent", 3, "Payé par les familles : ça rapporte."),
+  "individuel-million": C("eleve", "recurrent", 3),
+  "defi-double": C("faible", "recurrent", 3, "Le système d'invitations à l'avancé existe déjà."),
+  "defi-deux-vitesses": C("faible", "unique", 3, "Écrit une fois dans la banque d'exercices."),
+  "defi-criteres": C("faible", "unique", 3),
+  "defi-elite": C("moyen", "recurrent", 3, "Une plage de plus, au prix plus élevé."),
+  "defi-million": C("moyen", "recurrent", 2),
+  "gestes-theme": C("faible", "recurrent", 3, "À placer dans la planification de la saison."),
+  "gestes-dix": C("faible", "recurrent", 2),
+  "gestes-annonce": C("faible", "unique", 3),
+  "gestes-clinique": C("moyen", "unique", 2, "Payée par les familles."),
+  "gestes-million": C("moyen", "unique", 2, "Un radar à acheter une fois."),
+  "formule-une": C("faible", "unique", 3, "Compter la formule dans la fiche de prix avant l'ouverture."),
+  "formule-reprise": C("faible", "recurrent", 3, "Seulement s'il reste de la place."),
+  "formule-pause": C("faible", "unique", 2),
+  "formule-bloc": C("moyen", "recurrent", 2, "Moins de revenu garanti : à chiffrer avant."),
+  "formule-million": C("eleve", "recurrent", 3),
+  "gardiennes-bloc": C("moyen", "recurrent", 2),
+  "gardiennes-clinique": C("moyen", "recurrent", 3, "Payée par les familles."),
+  "gardiennes-formulaire": C("faible", "unique", 3),
+  "fierte-souper": C("moyen", "recurrent", 3, "Chaque famille paie son repas."),
+  "fierte-boite": C("moyen", "recurrent", 3, "Déjà comptée dans Matériel et trousse."),
+  "fierte-semaine": C("faible", "recurrent", 3),
+  "fierte-invitee": C("moyen", "recurrent", 3),
+  "fierte-parents": C("faible", "unique", 2, "Commandé seulement quand c'est payé."),
+  "fierte-million": C("eleve", "recurrent", 3),
+  "transparence-raison": C("faible", "recurrent", 3),
+  "transparence-groupe": C("faible", "recurrent", 3),
+  "transparence-fin-essai": C("faible", "recurrent", 3),
+  "transparence-intermediaire": C("moyen", "recurrent", 3, "Il faut un éducateur de plus ces jours-là."),
+  "jeux-tournoi": C("faible", "recurrent", 3, "L'outil existe déjà sur la borne."),
+  "jeux-accueil": C("faible", "unique", 2),
+  "jeux-match": C("faible", "recurrent", 3),
+  "jeux-vote": C("faible", "unique", 2),
+  "jeux-million": C("moyen", "recurrent", 3),
+  "physique-bloc": C("faible", "recurrent", 3),
+  "physique-clinique": C("moyen", "recurrent", 2, "Payée par les familles."),
+  "physique-test": C("faible", "recurrent", 3),
+  "ton-prenom": C("faible", "recurrent", 3),
+  "ton-sifflet": C("faible", "unique", 2),
+  "ton-dire": C("faible", "unique", 3)
 };
 
 export function costOf(sol: Solution): CostInfo | null {
@@ -497,15 +673,34 @@ export function bangForBuck(sol: Solution): number {
 }
 
 /** « Grand impact, petit coût » : ce qui rend l'offre irrésistible sans gruger la marge. */
+/** Ordre des solutions : la meilleure d'abord (valeur contre coût), la moins chère ou la plus chère d'abord. */
+export type SolutionSort = "meilleures" | "moins-cher" | "plus-cher";
+export const SOLUTION_SORTS: { key: SolutionSort; label: string }[] = [
+  { key: "meilleures", label: "Meilleures d'abord" },
+  { key: "moins-cher", label: "Moins chères d'abord" },
+  { key: "plus-cher", label: "Plus chères d'abord" }
+];
+const priceRank = (s: Solution) => {
+  const c = costOf(s);
+  return c ? COST_RANK[c.cost] * 2 + (c.kind === "recurrent" ? 1 : 0) : 9;
+};
+export function sortSolutions(list: Solution[], by: SolutionSort): Solution[] {
+  const best = (a: Solution, b: Solution) => bangForBuck(b) - bangForBuck(a);
+  return [...list].sort((a, b) => (by === "meilleures" ? best(a, b) : (by === "moins-cher" ? priceRank(a) - priceRank(b) : priceRank(b) - priceRank(a)) || best(a, b)));
+}
+/** Ordre de grandeur pour une saison : une estimation, jamais un prix. */
+export const COST_BAND: Record<Cost, string> = { faible: "moins de 200 $", moyen: "200 à 1 500 $", eleve: "plus de 1 500 $" };
+
 export const isGrandSlam = (sol: Solution): boolean => {
   const c = costOf(sol);
   return !!c && c.value === 3 && c.cost === "faible";
 };
 
-export type Choice = "oui" | "plus-tard" | "non";
+/** « deja » (JP, 23 déc. 2026) : on a déjà cette solution, le problème est réglé sans nouvelle tâche. */
+export type Choice = "oui" | "deja" | "plus-tard" | "non";
 export type When = "maintenant" | "pratiques" | "ete-2027" | "hiver-2027-2028";
 
-export const CHOICE_LABEL: Record<Choice, string> = { oui: "On le fait", "plus-tard": "Plus tard", non: "Non" };
+export const CHOICE_LABEL: Record<Choice, string> = { oui: "On le fait", deja: "On l'a déjà", "plus-tard": "Plus tard", non: "Non" };
 export const WHEN_LABEL: Record<When, string> = { maintenant: "Dès maintenant", pratiques: "Pratiques du reste de la saison (refaites aux Fêtes)", "ete-2027": "Été 2027", "hiver-2027-2028": "Hiver 2027-2028" };
 
 /** Tâche unique des Fêtes : refaire les pratiques de janvier à la fin de la saison avec tout ce qui est coché « pratiques ». */
@@ -526,11 +721,16 @@ export interface CustomSolution extends Solution {
 export interface IrritantState {
   picks: Record<string, Pick>;
   custom: CustomSolution[];
+  /** Problèmes ajoutés par JP, en plus de ceux de la fiche. */
+  problems: { id: string; title: string }[];
 }
+
+/** Tous les problèmes : ceux de la fiche, puis ceux ajoutés par JP. */
+export const irritantsOf = (state: { problems: IrritantState["problems"] }): Irritant[] => [...PARENT_IRRITANTS, ...state.problems.map((p) => ({ ...p, parents: 0, words: [], solutions: [] }))];
 
 export const IRRITANTS_KEY = "voix_parents_solutions";
 
-const CHOICES: Choice[] = ["oui", "plus-tard", "non"];
+const CHOICES: Choice[] = ["oui", "deja", "plus-tard", "non"];
 const WHENS: When[] = ["maintenant", "pratiques", "ete-2027", "hiver-2027-2028"];
 const AXES = Object.keys(AXIS_LABEL) as SolutionAxis[];
 
@@ -553,8 +753,12 @@ export function readIrritantState(raw: unknown): IrritantState {
     if (!p || !isChoice(p.choice)) continue;
     picks[id] = { choice: p.choice, when: isWhen(p.when) ? p.when : undefined, at: String(p.at ?? ""), by: String(p.by ?? "") };
   }
+  const problems = ((Array.isArray(v?.problems) ? v.problems : []) as any[])
+    .filter((p) => p && typeof p.id === "string" && typeof p.title === "string" && p.title.trim())
+    .map((p) => ({ id: p.id, title: String(p.title).trim().slice(0, 160) }));
+  const known = new Set(irritantsOf({ problems }).map((i) => i.id));
   const custom: CustomSolution[] = ((v?.custom ?? []) as any[])
-    .filter((c) => c && typeof c.id === "string" && typeof c.text === "string" && c.text.trim() && isAxis(c.axis) && PARENT_IRRITANTS.some((i) => i.id === c.irritantId))
+    .filter((c) => c && typeof c.id === "string" && typeof c.text === "string" && c.text.trim() && isAxis(c.axis) && known.has(c.irritantId))
     .map((c) => ({
       id: c.id,
       irritantId: c.irritantId,
@@ -562,7 +766,7 @@ export function readIrritantState(raw: unknown): IrritantState {
       text: String(c.text).trim().slice(0, 400),
       costInfo: c.costInfo && ["faible", "moyen", "eleve"].includes(c.costInfo.cost) ? { cost: c.costInfo.cost, kind: c.costInfo.kind === "unique" ? "unique" : "recurrent", value: ([1, 2, 3].includes(c.costInfo.value) ? c.costInfo.value : 2) as 1 | 2 | 3 } : undefined
     }));
-  return { picks, custom };
+  return { picks, custom, problems };
 }
 
 /** Les solutions d'un problème : celles de la fiche, puis celles ajoutées par JP. */
@@ -571,7 +775,7 @@ export function solutionsOf(irritant: Irritant, state: IrritantState): Solution[
 }
 
 export function findSolution(id: string, state: IrritantState): { irritant: Irritant; solution: Solution } | null {
-  for (const irritant of PARENT_IRRITANTS) {
+  for (const irritant of irritantsOf(state)) {
     const solution = solutionsOf(irritant, state).find((s) => s.id === id);
     if (solution) return { irritant, solution };
   }
@@ -581,7 +785,7 @@ export function findSolution(id: string, state: IrritantState): { irritant: Irri
 /** Ce qu'on s'engage à faire, rangé par moment. */
 export function commitments(state: IrritantState): { when: When; items: { irritant: Irritant; solution: Solution }[] }[] {
   const out = WHENS.map((when) => ({ when, items: [] as { irritant: Irritant; solution: Solution }[] }));
-  for (const irritant of PARENT_IRRITANTS) {
+  for (const irritant of irritantsOf(state)) {
     for (const solution of solutionsOf(irritant, state)) {
       const p = state.picks[solution.id];
       if (p?.choice !== "oui") continue;
@@ -599,13 +803,54 @@ export function taskDueFor(when: When | undefined, today: string): string {
   return "2027-01-15";
 }
 
-export function stats(state: IrritantState): { total: number; oui: number; plusTard: number; non: number; open: number } {
-  const all = PARENT_IRRITANTS.flatMap((i) => solutionsOf(i, state));
+export function stats(state: IrritantState): { total: number; oui: number; deja: number; plusTard: number; non: number; open: number } {
+  const all = irritantsOf(state).flatMap((i) => solutionsOf(i, state));
   const count = (c: Choice) => all.filter((s) => state.picks[s.id]?.choice === c).length;
   const oui = count("oui");
+  const deja = count("deja");
   const plusTard = count("plus-tard");
   const non = count("non");
-  return { total: all.length, oui, plusTard, non, open: all.length - oui - plusTard - non };
+  return { total: all.length, oui, deja, plusTard, non, open: all.length - oui - deja - plusTard - non };
+}
+
+/** Un problème est réglé quand une solution est retenue ou déjà en place, ou quand JP a dit non à toutes. */
+export function isSettled(irritant: Irritant, state: IrritantState): boolean {
+  const all = solutionsOf(irritant, state).map((s) => state.picks[s.id]?.choice);
+  return all.some((c) => c === "oui" || c === "deja") || (all.length > 0 && all.every((c) => c === "non"));
+}
+
+/* ── Chaque commentaire d'un parent, relié à un problème ─────────────── */
+
+export const COMMENTS_KEY = "voix_parents_commentaires";
+
+/** Un commentaire écrit par une famille. `links` null = pas encore lu ; [] = lu, rien à régler. */
+export interface ParentComment {
+  id: string;
+  text: string;
+  source: string;
+  who: string;
+  at: string;
+  links: string[] | null;
+}
+
+export function readLinks(raw: unknown): Record<string, string[]> {
+  let v: any = raw;
+  if (typeof v === "string") {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      v = null;
+    }
+  }
+  const out: Record<string, string[]> = {};
+  for (const [id, l] of Object.entries((v?.links ?? {}) as Record<string, unknown>)) if (Array.isArray(l)) out[id] = l.filter((x): x is string => typeof x === "string").slice(0, 12);
+  return out;
+}
+
+/** Où on en est : problèmes réglés, et commentaires que personne n'a encore reliés. */
+export function voiceProgress(state: IrritantState, comments: { links: string[] | null }[]): { problems: number; settled: number; toRead: number } {
+  const all = irritantsOf(state);
+  return { problems: all.length, settled: all.filter((i) => isSettled(i, state)).length, toRead: comments.filter((c) => c.links === null).length };
 }
 
 /** Le texte de la tâche des Fêtes : chaque idée à mettre dans les pratiques, avec le problème qu'elle règle. */

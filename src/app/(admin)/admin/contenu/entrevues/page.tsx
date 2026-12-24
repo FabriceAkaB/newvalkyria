@@ -113,7 +113,7 @@ export default async function EntrevuesPage() {
             </section>
           ))}
           <section className="mda-card">
-            <h2 className="mda-h2" style={{ marginTop: 0 }}>🎬 Installer l&apos;entrevue</h2>
+            <h2 className="mda-h2" style={{ marginTop: 0 }}>Installer l&apos;entrevue</h2>
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.88rem", display: "grid", gap: 5, lineHeight: 1.5 }}>
               {INTERVIEW_SETUP.map((q) => (
                 <li key={q}>{q}</li>

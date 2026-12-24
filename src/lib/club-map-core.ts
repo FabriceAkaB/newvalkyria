@@ -67,7 +67,12 @@ export const QC_CITIES: City[] = [
   { name: "Trois-Rivières", lat: 46.3432, lng: -72.5428 },
   { name: "Varennes", lat: 45.6835, lng: -73.4363 },
   { name: "Vaudreuil-Dorion", lat: 45.3972, lng: -74.0255 },
-  { name: "Victoriaville", lat: 46.0555, lng: -71.9599 }
+  { name: "Victoriaville", lat: 46.0555, lng: -71.9599 },
+  { name: "Pointe-Calumet", lat: 45.5001, lng: -73.9666 },
+  { name: "Saint-Joseph-du-Lac", lat: 45.5334, lng: -74.0001 },
+  { name: "Morin-Heights", lat: 45.9002, lng: -74.249 },
+  { name: "Saint-Hippolyte", lat: 45.9284, lng: -74.0 },
+  { name: "Saint-Colomban", lat: 45.7268, lng: -74.1334 }
 ];
 
 /** Nos lieux, choisis par JP pour la carte. */

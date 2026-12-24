@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Plan90SeedButton } from "@/components/content-admin";
 import { ShootForm } from "@/components/jp-shoots";
 import { requireAdmin } from "@/lib/admin-auth";
-import { addDaysIso, ANGLES, calendarWeeks, filterAccount, NETWORK_LINKS, POST_KINDS, postKindLabel, weekStart, type CalendarAccount, type CalendarItem } from "@/lib/content-core";
+import { addDaysIso, ANGLES, calendarWeeks, filterAccount, POST_KINDS, postKindLabel, weekStart, type CalendarAccount, type CalendarItem } from "@/lib/content-core";
 import { shortDate } from "@/lib/content-format";
 import { BRING_A_FRIEND, buildPlan90, FAMILIES, familyOf, FUNNELS, HOLIDAYS, PILLARS, PUBLIC_PROMISE, PROMISE_FROM, REALIGN_FROM, VERSION_RAMP, funnelLabel, HOOK_BANK, hooksOf, MIN_TESTS_PER_WEEK, plan90ForSeed, PLAN90_END, PLAN90_START, POSTS_PER_DAY, POSTS_PER_WEEK, SHOOT_DAYS, weekBalance, WINNER_REUSES_PER_WEEK, WINNER_RULE } from "@/lib/content-plan-90";
 import { getCalendarItems, plan90Count } from "@/lib/content-repo";
@@ -252,35 +252,6 @@ export default async function CalendrierPage({ searchParams }: { searchParams: P
             Chaque publication prévue est un tournage avec un jour de publication. Angles suggérés : {ANGLES.join(" · ")}.
           </p>
           <ShootForm endpoint="/api/admin/contenu" calendar />
-        </section>
-
-        <section className="mda-card">
-          <h2 className="mda-h2" style={{ marginTop: 0 }}>🔌 Brancher nos réseaux (à venir)</h2>
-          <p style={{ margin: "0 0 10px", fontSize: "0.85rem", color: "var(--adm-text-2)" }}>
-            Pour l&apos;instant les vues et les abonnés s&apos;entrent à la main. Une fois les comptes reliés, la portée de chaque publication arrivera toute seule ici.
-          </p>
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Réseau</th>
-                  <th>Ce qu&apos;on irait chercher</th>
-                  <th>Ce qu&apos;il faut</th>
-                </tr>
-              </thead>
-              <tbody>
-                {NETWORK_LINKS.map((n) => (
-                  <tr key={n.network}>
-                    <td>
-                      <strong>{n.network}</strong>
-                    </td>
-                    <td style={{ fontSize: "0.84rem" }}>{n.how}</td>
-                    <td style={{ fontSize: "0.84rem" }}>{n.needs}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         </section>
       </div>
     </div>

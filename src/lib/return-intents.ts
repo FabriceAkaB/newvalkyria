@@ -196,6 +196,8 @@ export interface DemandSignal {
   slots: string[];
   at: string;
   source: string;
+  /** Réponse notée à la main : la plage choisie dans le sondage reste. */
+  keepSlots?: boolean;
 }
 
 /** Une fille attendue (inscrite de la saison, ou nommée dans une invitation du sondage du projet). */
@@ -343,7 +345,8 @@ export function buildDemand(project: DemandProjectInput, signals: DemandSignal[]
       const match = exact ?? sameFamily ?? null;
       const k = match ? girlKey(match.name) : girlKey(name);
       if (!k) continue;
-      chosen.set(k, { name: match?.name ?? name, signal: { ...s, familyKey: fam }, pop: match });
+      const slots = s.keepSlots ? (chosen.get(k)?.signal.slots ?? s.slots) : s.slots;
+      chosen.set(k, { name: match?.name ?? name, signal: { ...s, slots, familyKey: fam }, pop: match });
     }
   }
 
@@ -498,3 +501,34 @@ export function referralFamilies(signals: ReferralSignal[], summer: ProjectDeman
   }
   return out.sort((a, b) => RANK[a.summer] - RANK[b.summer] || (a.girls[0] ?? "").localeCompare(b.girls[0] ?? "", "fr"));
 }
+
+/* ── Le statut noté par JP (JP, 23 déc. 2026) : une famille l'a dit de vive voix. Il passe par le même calcul que les
+   sondages : la réponse la plus récente compte, partout où la demande se lit. ── */
+
+export const NOTED_KEY = "clientes_statut_note";
+export const NOTED_SOURCE = "Noté par toi";
+export interface NotedStatus {
+  project: string;
+  key: string;
+  name: string;
+  familyKey: string;
+  bucket: Exclude<DemandBucket, "sans-reponse">;
+  at: string;
+}
+
+export function readNoted(raw: unknown): NotedStatus[] {
+  let v: unknown = raw;
+  if (typeof v === "string") {
+    try {
+      v = JSON.parse(v);
+    } catch {
+      v = null;
+    }
+  }
+  return (Array.isArray(v) ? v : [])
+    .map((x: any) => ({ project: String(x?.project ?? ""), key: String(x?.key ?? ""), name: String(x?.name ?? ""), familyKey: String(x?.familyKey ?? "").toLowerCase(), bucket: x?.bucket, at: String(x?.at ?? "") }))
+    .filter((x) => x.project && x.key && x.name && ["sure", "probable", "non"].includes(x.bucket));
+}
+
+export const notedSignals = (list: NotedStatus[], project: string): DemandSignal[] =>
+  list.filter((x) => x.project === project).map((x) => ({ familyKey: x.familyKey, playerNames: x.name, bucket: x.bucket, slots: [], at: x.at, source: NOTED_SOURCE, keepSlots: true }));

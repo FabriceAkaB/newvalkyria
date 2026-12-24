@@ -175,7 +175,7 @@ export function prospectTask(p: TrialProspect): ProspectTask {
     p.parentName || p.parentEmail || p.parentPhone ? `Parent : ${[p.parentName, p.parentPhone, p.parentEmail].filter(Boolean).join(" · ")}` : null,
     p.trialOn ? `Essai prévu le ${p.trialOn}${p.trialDetail ? ` : ${p.trialDetail}` : ""}` : null,
     p.notes.length ? `Dernière note : ${p.notes[p.notes.length - 1].text}` : null,
-    "Noter la suite dans Filles à suivre : https://www.newvalkyria.com/admin/relances/essais#suivre"
+    "Noter la suite dans Filles à suivre : https://www.newvalkyria.com/admin/relances/prospects#suivre"
   ].filter(Boolean);
   return {
     ref: prospectTaskRef(p.id),

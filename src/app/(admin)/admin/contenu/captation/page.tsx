@@ -53,7 +53,7 @@ export default async function CaptationPage({ searchParams }: { searchParams: Pr
                     {shortDate(p.date)} · {hm(p.start)} · {p.title}
                   </strong>
                   <span style={{ fontSize: "0.78rem", color: "var(--adm-text-3)" }}>
-                    {p.type === "Match" ? "📸 Photos des joueuses" : "🔄 Ball mastery 360°"}
+                    {p.type === "Match" ? "Photos des joueuses" : "Ball mastery 360°"}
                     {p.veo ? " · 🎥 Veo reçue" : ""}
                   </span>
                 </div>
@@ -71,7 +71,7 @@ export default async function CaptationPage({ searchParams }: { searchParams: Pr
 
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))" }}>
           <section className="mda-card">
-            <h2 className="mda-h2" style={{ marginTop: 0 }}>🔄 Tutoriel : le ball mastery à 360°</h2>
+            <h2 className="mda-h2" style={{ marginTop: 0 }}>Tutoriel : le ball mastery à 360°</h2>
             <p style={{ margin: "0 0 6px", fontSize: "0.85rem", color: "var(--adm-text-2)" }}>Matériel</p>
             <ul style={{ margin: "0 0 10px", paddingLeft: 18, fontSize: "0.88rem", display: "grid", gap: 3 }}>
               {BALL_MASTERY_360.gear.map((g) => (
@@ -86,7 +86,7 @@ export default async function CaptationPage({ searchParams }: { searchParams: Pr
           </section>
 
           <section className="mda-card">
-            <h2 className="mda-h2" style={{ marginTop: 0 }}>📸 Jours de match : les joueuses en photo</h2>
+            <h2 className="mda-h2" style={{ marginTop: 0 }}>Jours de match : les joueuses en photo</h2>
             <ol style={{ margin: 0, paddingLeft: 18, fontSize: "0.88rem", display: "grid", gap: 6, lineHeight: 1.5 }}>
               {MATCH_PHOTOS.map((s) => (
                 <li key={s}>{s}</li>
@@ -95,7 +95,7 @@ export default async function CaptationPage({ searchParams }: { searchParams: Pr
           </section>
 
           <section className="mda-card">
-            <h2 className="mda-h2" style={{ marginTop: 0 }}>🎥 La pratique au complet avec la Veo</h2>
+            <h2 className="mda-h2" style={{ marginTop: 0 }}>La pratique au complet avec la Veo</h2>
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.88rem", display: "grid", gap: 6, lineHeight: 1.5 }}>
               {BALL_MASTERY_360.veo.map((s) => (
                 <li key={s}>{s}</li>

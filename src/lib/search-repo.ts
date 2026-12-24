@@ -46,9 +46,13 @@ export interface GlobalSearchResults {
   families: FamilySearchResult[];
   clubs: ClubSearchResult[];
   exercises: ExerciseSearchResult[];
+  /** Filles notées à la main, sans formulaire. */
+  prospects: { id: string; name: string; detail: string }[];
+  tournaments: { slug: string; name: string }[];
+  sponsors: { id: string; name: string; status: string | null }[];
 }
 
-const EMPTY: GlobalSearchResults = { players: [], coaches: [], families: [], clubs: [], exercises: [] };
+const EMPTY: GlobalSearchResults = { players: [], coaches: [], families: [], clubs: [], exercises: [], prospects: [], tournaments: [], sponsors: [] };
 
 /** Recherche transversale (section 35 de l'audit) — s'appuie sur l'entité
  *  joueuse canonique (players) pour retrouver en une fois toutes les
@@ -98,10 +102,15 @@ export async function globalSearch(query: string): Promise<GlobalSearchResults> 
   const coaches: CoachSearchResult[] = (coachRows ?? []).map((c: any) => ({ id: c.id, firstName: c.first_name, lastName: c.last_name, email: c.email, status: c.status }));
 
   // Familles (parent par nom ou courriel), clubs adverses et exercices (JP, 8 déc. 2026 : un vrai espace recherche).
-  const [{ data: famRows }, { data: clubRows }, { data: exRows }] = await Promise.all([
+  const [{ data: famRows }, { data: clubRows }, { data: exRows }, { data: bookRows }, { data: prospectRows }, { data: tournamentRows }, { data: sponsorRows }] = await Promise.all([
     supabase.from("registrations").select("parent_name, parent_email, player_first_name, season_id, created_at").or(`parent_name.ilike.%${q}%,parent_email.ilike.%${q}%`).neq("season_id", "demo").order("created_at", { ascending: false }).limit(40),
     supabase.from("match_team_profiles").select("org_key, org_name, team_label, archived_at").ilike("org_name", `%${q}%`).is("archived_at", null).limit(30),
-    supabase.from("exercises").select("id, title, category").ilike("title", `%${q}%`).limit(8)
+    supabase.from("exercises").select("id, title, category").ilike("title", `%${q}%`).limit(8),
+    // Le carnet des clubs (même sans équipe), les filles hors plateforme, les tournois et les commanditaires (22 déc. 2026).
+    supabase.from("match_clubs").select("org_key, org_name, contact_name").or(`org_name.ilike.%${q}%,contact_name.ilike.%${q}%`).limit(8),
+    supabase.from("trial_prospects").select("id, first_name, last_name, birth_year, origin, via, parent_name").is("linked_ref", null).or(["first_name", "last_name", "parent_name", "origin", "via"].map((c) => `${c}.ilike.%${q}%`).join(",")).limit(6),
+    supabase.from("session_programs").select("slug, name").eq("program_kind", "tournoi").ilike("name", `%${q}%`).limit(5),
+    supabase.from("sponsors").select("id, company_name, contact_name, status").or(`company_name.ilike.%${q}%,contact_name.ilike.%${q}%`).limit(5)
   ]);
   const fam = new Map<string, FamilySearchResult>();
   for (const r of (famRows ?? []) as any[]) {
@@ -118,11 +127,19 @@ export async function globalSearch(query: string): Promise<GlobalSearchResults> 
     if (r.team_label && !c.teams.includes(r.team_label)) c.teams.push(r.team_label);
     club.set(r.org_key, c);
   }
+  for (const r of (bookRows ?? []) as any[]) if (!club.has(r.org_key)) club.set(r.org_key, { orgKey: r.org_key, orgName: r.org_name, teams: r.contact_name ? [r.contact_name] : [] });
   return {
     players,
     coaches,
     families: [...fam.values()].slice(0, 8),
     clubs: [...club.values()].slice(0, 6),
-    exercises: ((exRows ?? []) as any[]).map((x) => ({ id: x.id, title: x.title, category: x.category ?? null }))
+    exercises: ((exRows ?? []) as any[]).map((x) => ({ id: x.id, title: x.title, category: x.category ?? null })),
+    prospects: ((prospectRows ?? []) as any[]).map((p) => ({
+      id: p.id,
+      name: [p.first_name, p.last_name].filter(Boolean).join(" ") || `Nouvelle fille${p.origin ? ` de ${p.origin}` : ""}`,
+      detail: [p.birth_year ? `née en ${p.birth_year}` : null, p.via ? `par ${p.via}` : null, p.parent_name].filter(Boolean).join(" · ")
+    })),
+    tournaments: ((tournamentRows ?? []) as any[]).map((t) => ({ slug: t.slug, name: t.name })),
+    sponsors: ((sponsorRows ?? []) as any[]).map((x) => ({ id: x.id, name: x.company_name, status: x.status ?? null }))
   };
 }

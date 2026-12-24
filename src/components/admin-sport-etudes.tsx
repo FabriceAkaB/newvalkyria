@@ -553,7 +553,7 @@ export function AdminSportEtudes({
             <p style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--adm-text)", margin: 0 }}>Inscrits ({registrations.length})</p>
             <div style={{ display: "flex", gap: "0.5rem" }}>
               <button className="admin-btn-ghost" onClick={copyEmails} disabled={copyingEmails} style={{ fontSize: "0.7rem", padding: "0.3rem 0.6rem" }}>
-                {copyingEmails ? "..." : "📋 Copier tous les courriels"}
+                {copyingEmails ? "..." : "Copier tous les courriels"}
               </button>
               <button className="admin-btn-ghost" onClick={exportCsv} disabled={registrations.length === 0} style={{ fontSize: "0.7rem", padding: "0.3rem 0.6rem" }}>
                 ↓ Exporter CSV

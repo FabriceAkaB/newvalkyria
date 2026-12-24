@@ -46,7 +46,7 @@ export default async function ContenuPage() {
         </section>
 
         <section className="mda-card">
-          <h2 className="mda-h2" style={{ marginTop: 0 }}>🎥 À capter cette semaine ({toCapture.length})</h2>
+          <h2 className="mda-h2" style={{ marginTop: 0 }}>À capter cette semaine ({toCapture.length})</h2>
           {toCapture.length ? (
             <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4, fontSize: "0.9rem" }}>
               {toCapture.map((p) => (
@@ -65,7 +65,7 @@ export default async function ContenuPage() {
 
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))" }}>
           <section className="mda-card">
-            <h2 className="mda-h2" style={{ marginTop: 0 }}>🎙️ Entrevues avant/après</h2>
+            <h2 className="mda-h2" style={{ marginTop: 0 }}>Entrevues avant/après</h2>
             <p style={{ margin: "0 0 8px", fontSize: "0.95rem" }}>
               <strong>{d.interviews.filmed}</strong> filmées sur {d.interviews.goal} · {d.interviews.confirmed} avec une heure · {d.interviews.invited} invitées sans réponse
             </p>
@@ -88,7 +88,7 @@ export default async function ContenuPage() {
           </section>
 
           <section className="mda-card">
-            <h2 className="mda-h2" style={{ marginTop: 0 }}>📅 À publier (14 prochains jours)</h2>
+            <h2 className="mda-h2" style={{ marginTop: 0 }}>À publier (14 prochains jours)</h2>
             {d.calendar.filter((c) => c.kind === "prevu").length ? (
               <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4, fontSize: "0.88rem" }}>
                 {d.calendar
@@ -110,26 +110,14 @@ export default async function ContenuPage() {
           </section>
 
           <section className="mda-card">
-            <h2 className="mda-h2" style={{ marginTop: 0 }}>📈 Portée (30 derniers jours)</h2>
-            <p style={{ margin: "0 0 8px", fontSize: "0.95rem" }}>
-              <strong>{fmtInt(d.reach.views30)}</strong> vues · {d.reach.posts30} publication{d.reach.posts30 > 1 ? "s" : ""}
-            </p>
-            <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4, fontSize: "0.88rem" }}>
-              {d.reach.followers.map((f) => (
-                <li key={f.network}>
-                  {f.network} : {f.followers === null ? "pas encore de relevé" : `${fmtInt(f.followers)} abonnés`}
-                  {f.gained30 !== null ? ` (${f.gained30 >= 0 ? "+" : ""}${f.gained30} en 30 jours)` : ""}
-                </li>
-              ))}
-            </ul>
-            <p style={{ margin: "10px 0 0", fontSize: "0.82rem", color: "var(--adm-text-3)" }}>
-              Les réseaux branchés se lisent tout seuls chaque matin (<Link href="/admin/contenu/tableau">Tableau de bord</Link>) ; les autres s&apos;entrent à la main{role === "admin" ? <> dans <Link href="/admin/reseaux">Réseaux sociaux</Link></> : null}.
-            </p>
+            <h2 className="mda-h2" style={{ marginTop: 0 }}>Nos réseaux</h2>
+            <p style={{ margin: "0 0 10px", fontSize: "0.92rem", color: "var(--adm-text-2)" }}>Abonnés, vues et meilleurs reels sont au même endroit.</p>
+            <Link href="/admin/contenu/tableau" className="admin-btn-ghost" style={{ textDecoration: "none" }}>Ouvrir le Tableau de bord</Link>
           </section>
         </div>
 
         <section className="mda-card">
-          <h2 className="mda-h2" style={{ marginTop: 0 }}>🗺️ Le plan (Mandalart) : tâches de contenu ouvertes</h2>
+          <h2 className="mda-h2" style={{ marginTop: 0 }}>Le plan (Mandalart) : tâches de contenu ouvertes</h2>
           {d.tasks.length ? (
             <ul style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 4, fontSize: "0.88rem" }}>
               {d.tasks.map((t) => (

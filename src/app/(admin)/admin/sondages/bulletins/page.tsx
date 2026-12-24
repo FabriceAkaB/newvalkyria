@@ -92,7 +92,7 @@ export default async function BulletinFeedbackPage() {
               </div>
               {g.responded ? null : (
                 <p className="mda-muted" style={{ margin: 0 }}>
-                  Questions à valider avant le 8 décembre : elles se modifient dans le sondage jusqu&apos;à la première réponse.
+                  Les questions se modifient dans le sondage jusqu&apos;à la première réponse.
                 </p>
               )}
               <div className="mda-cols-3">

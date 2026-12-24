@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { AdminPageHeader, AdminTabs } from "@/components/admin-page-header";
+import { AdminPageHeader, AdminTabs, AdminViews } from "@/components/admin-page-header";
 import { AdminThemeToggle } from "@/components/admin-theme-toggle";
 import { ADMIN_NAV, SPACE_HINT, SPACE_HOME, SPACE_LABEL, TODAY_HUB, findActive, resolveHref, searchPages, seasonFromPath, spaceOfHub, visibleTabs, type AdminHub, type AdminNavIcon, type AdminSpace } from "@/lib/admin-nav";
 
@@ -54,6 +54,9 @@ type SearchResults = {
   families: { parentName: string; parentEmail: string; players: string[]; seasonId: string }[];
   clubs: { orgKey: string; orgName: string; teams: string[] }[];
   exercises: { id: string; title: string; category: string | null }[];
+  prospects: { id: string; name: string; detail: string }[];
+  tournaments: { slug: string; name: string }[];
+  sponsors: { id: string; name: string; status: string | null }[];
 };
 
 /** L'espace recherche (JP, 8 déc. 2026) : les pages de l'admin, les joueuses, les familles, les éducateurs, les clubs
@@ -88,7 +91,7 @@ function GlobalSearchBox({ role }: { role: string | null }) {
       fetch(`/api/admin/search?q=${encodeURIComponent(q)}`)
         .then((r) => r.json())
         .then((data) => live && setResults({ ...data, q }))
-        .catch(() => live && setResults({ players: [], coaches: [], families: [], clubs: [], exercises: [], q }));
+        .catch(() => live && setResults({ players: [], coaches: [], families: [], clubs: [], exercises: [], prospects: [], tournaments: [], sponsors: [], q }));
     }, 250);
     return () => {
       live = false;
@@ -106,8 +109,11 @@ function GlobalSearchBox({ role }: { role: string | null }) {
       return { key: `j${p.playerId}`, href: reg ? `/admin/saison/${reg.seasonId}/inscriptions` : "/admin/inscriptions", title: `${p.firstName} ${p.lastName}`, detail: p.registrations.map((x) => `${x.seasonId} · ${REG_STATUS[x.status] ?? x.status}`).join(" ; ") || "aucune inscription", group: "Joueuses" };
     }),
     ...(r?.families ?? []).map((f) => ({ key: `f${f.parentEmail}`, href: `/admin/saison/${f.seasonId}/inscriptions`, title: f.parentName || f.parentEmail, detail: [f.players.join(", "), f.parentEmail].filter(Boolean).join(" · "), group: "Familles" })),
-    ...(r?.coaches ?? []).map((c) => ({ key: `c${c.id}`, href: `/admin/entraineurs/${c.id}`, title: `${c.firstName} ${c.lastName}`, detail: c.status, group: "Éducateurs" })),
-    ...(r?.clubs ?? []).map((c) => ({ key: `a${c.orgKey}`, href: "/admin/matchs/adversaires", title: c.orgName, detail: c.teams.slice(0, 3).join(" · "), group: "Clubs adverses" })),
+    ...(r?.coaches ?? []).map((c) => ({ key: `c${c.id}`, href: role === "admin" ? `/admin/entraineurs/${c.id}` : "/admin/entraineurs/suivi", title: `${c.firstName} ${c.lastName}`, detail: c.status, group: "Éducateurs" })),
+    ...(r?.clubs ?? []).map((c) => ({ key: `a${c.orgKey}`, href: `/admin/matchs/adversaires#club-${c.orgKey}`, title: c.orgName, detail: c.teams.slice(0, 3).join(" · "), group: "Clubs adverses" })),
+    ...(r?.prospects ?? []).map((p) => ({ key: `t${p.id}`, href: "/admin/relances/prospects#suivre", title: p.name, detail: p.detail || undefined, group: "Filles à suivre" })),
+    ...(r?.tournaments ?? []).map((t) => ({ key: `n${t.slug}`, href: `/admin/tournois/${t.slug}`, title: t.name, group: "Tournois" })),
+    ...(r?.sponsors ?? []).map((x) => ({ key: `s${x.id}`, href: "/admin/commandites", title: x.name, group: "Commanditaires" })),
     ...(r?.exercises ?? []).map((x) => ({ key: `e${x.id}`, href: `/admin/exercices/${x.id}`, title: x.title, detail: x.category ?? undefined, group: "Exercices" }))
   ];
   const go = (href: string) => {
@@ -210,6 +216,14 @@ function AdminChromeInner({ pathname }: { pathname: string }) {
       .catch(() => setRole(null));
   }, []);
 
+  // L'onglet et la vue affichés restent visibles, même au bout d'une rangée au téléphone.
+  useEffect(() => {
+    for (const el of document.querySelectorAll<HTMLElement>('.admin-tab[data-active="true"], .admin-views a[data-active]')) {
+      const row = el.parentElement;
+      if (row) row.scrollLeft = el.offsetLeft - row.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
+    }
+  }, [pathname, role]);
+
   const seasonId = seasonFromPath(pathname);
   // Repérage sur tous les onglets : une page réservée à l'admin garde son en-tête
   // même avant que le rôle soit connu (la gérante, elle, est redirigée côté serveur).
@@ -245,8 +259,11 @@ function AdminChromeInner({ pathname }: { pathname: string }) {
 
   // Rôle encore inconnu sur une page réservée à l'admin : le serveur a déjà
   // vérifié le rôle, donc on affiche tout de suite les onglets de l'admin.
-  const headerRole = role ?? (active?.tab.adminOnly ? "admin" : null);
-  const headerTabs = active ? visibleTabs(active.hub, headerRole).map((t) => ({ href: resolveHref(t.href, seasonId), label: t.label })) : [];
+  const headerRole = role ?? (active?.page.adminOnly ? "admin" : null);
+  const shownTabs = active ? visibleTabs(active.hub, headerRole) : [];
+  const headerTabs = shownTabs.map((t) => ({ href: resolveHref(t.href, seasonId), label: t.label }));
+  const activeTab = shownTabs.find((t) => (t.views ?? [t]).some((v) => v.href === active?.page.href));
+  const headerViews = (activeTab?.views ?? []).map((v) => ({ href: resolveHref(v.href, seasonId), label: v.label }));
 
   if (sessionRole === "borne") return null;
 
@@ -330,10 +347,11 @@ function AdminChromeInner({ pathname }: { pathname: string }) {
         </div>
       </aside>
 
-      {active && headerTabs.length > 1 && (
+      {active && headerTabs.length + headerViews.length > 1 && (
         <div className="admin-hub">
           <AdminPageHeader title={active.hub.label} description={active.hub.description}>
-            <AdminTabs tabs={headerTabs} activeHref={active.href} />
+            {headerTabs.length > 1 ? <AdminTabs tabs={headerTabs} activeHref={activeTab ? resolveHref(activeTab.href, seasonId) : active.href} /> : null}
+            {headerViews.length ? <AdminViews views={headerViews} activeHref={active.href} label={activeTab!.label} /> : null}
           </AdminPageHeader>
         </div>
       )}

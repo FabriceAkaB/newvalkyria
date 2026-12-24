@@ -31,7 +31,7 @@ est une pièce du même système, jamais une page isolée : toute nouvelle fonct
 
 1. **Menu latéral** (fixe) : marque « New Valkyria / Académie active », sélecteur d'espace, recherche, puis
    les groupes du menu en petites capitales grises, un lien par hub avec son icône Lucide.
-2. **En-tête de page** : titre (une question de JP en clair) + une phrase grise ; les onglets du hub dessous, soulignés.
+2. **En-tête de page** : titre (une question de JP en clair) + une phrase grise ; les onglets du hub dessous, soulignés (6 au plus). Un onglet qui réunit plusieurs pages les montre en vues (`views` de `admin-nav.ts`) : un sélecteur en pastilles sous les onglets.
 3. **3 ou 4 indicateurs** en cartes (chiffre en grand, libellé en petit, variation en vert ou rouge).
 4. **Le détail** : une carte par sujet (tableau, liste, graphique), titre de carte à gauche, action discrète à droite.
 

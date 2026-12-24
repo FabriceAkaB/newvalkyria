@@ -258,7 +258,7 @@ export function BoysRegistrationsTable({
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1rem", flexWrap: "wrap", gap: "0.75rem" }}>
         <p className="admin-section-title" style={{ margin: 0 }}>{title} ({counts.all})</p>
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-          <button onClick={copyEmails} className="admin-export-btn" title="Copier tous les courriels des inscriptions actives">📋 Copier tous les courriels</button>
+          <button onClick={copyEmails} className="admin-export-btn" title="Copier tous les courriels des inscriptions actives">Copier tous les courriels</button>
           <button onClick={exportCsv} className="admin-export-btn" title="Exporter la sélection en CSV">↓ Exporter CSV</button>
         </div>
       </div>

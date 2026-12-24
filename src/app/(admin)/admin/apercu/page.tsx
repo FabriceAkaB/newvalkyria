@@ -13,7 +13,7 @@ const fr = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("fr-C
 /** « De quoi a l'air le portail quand un éducateur ou une famille se connecte ? » Un bouton par personne ouvre son
  *  portail exactement comme elle le voit (aperçu de 2 h, noté au journal d'audit). */
 export default async function PortalPreviewPage() {
-  await requireAdmin({ roles: ["admin", "gerante"] });
+  const role = await requireAdmin({ roles: ["admin", "gerante"] });
   const [{ data: coaches }, families, access] = await Promise.all([
     (getSupabaseAdminClient() as any).from("coaches").select("id, first_name, last_name, role").eq("status", "active").order("first_name"),
     listFamilyAccounts().catch(() => []),
@@ -38,6 +38,8 @@ export default async function PortalPreviewPage() {
           </p>
           <FamilyAccessTable rows={access.rows} />
 
+          {/* Le portail d'un éducateur montre sa paie : à JP seulement. */}
+          {role === "admin" ? (
           <section className="mda-card-flush">
             <div className="mda-card-head">
               <h2 className="mda-h2">Portail des éducateurs</h2>
@@ -54,6 +56,7 @@ export default async function PortalPreviewPage() {
               ))}
             </ul>
           </section>
+          ) : null}
 
           <section className="mda-card-flush">
             <div className="mda-card-head">

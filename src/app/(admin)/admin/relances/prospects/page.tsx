@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { TrialProspects } from "@/components/admin-trial-prospects";
 import { TrialDateButton, TrialStateLine } from "@/components/admin-trial-date";
 import { sourceLabel } from "@/lib/acquisition-core";
 import { requireAdmin } from "@/lib/admin-auth";
@@ -7,7 +6,7 @@ import { getTrialFunnel } from "@/lib/acquisition-goals-repo";
 import { localDay, stageLabel, type FunnelRow } from "@/lib/trial-funnel";
 import { RETARGET_LABEL } from "@/lib/retarget-prospects";
 import { getRetargetGirls } from "@/lib/retarget-prospects-repo";
-import { PROSPECT_STATUS_DEFS } from "@/lib/trial-prospects";
+import { getProspectOwners } from "@/lib/trial-prospects-repo";
 import { dayFr } from "@/lib/trial-schedule";
 import { getTrialInfos } from "@/lib/trial-schedule-repo";
 import { quizLine } from "@/lib/trial-quiz";
@@ -23,7 +22,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? man
  *  envoyé à la famille et sa confirmation. Admin et gérante. */
 export default async function ProspectsPage() {
   await requireAdmin();
-  const [f, retarget] = await Promise.all([getTrialFunnel(), getRetargetGirls()]);
+  const [f, retarget, owners] = await Promise.all([getTrialFunnel(), getRetargetGirls(), getProspectOwners()]);
   const girls = f.rows.filter((r) => r.table === "registrations" && r.stage !== "inscrite");
   const open = girls.filter((r) => r.stage !== "perdue");
   const lost = girls.filter((r) => r.stage === "perdue");
@@ -98,30 +97,7 @@ export default async function ProspectsPage() {
           })}
         </section>
 
-        <section className="mda-card" style={{ display: "grid", gap: 0, padding: 0 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "16px 20px 8px", gap: 12, flexWrap: "wrap" }}>
-            <h2 className="mda-h2" style={{ margin: 0 }}>Hors plateforme (sans formulaire)</h2>
-            <Link href="/admin/relances/essais#suivre" className="admin-btn-ghost">Ajouter ou modifier une fiche</Link>
-          </div>
-          {!fiches.length ? <p className="admin-empty-text" style={{ padding: "0 20px 16px" }}>Aucune fille à suivre hors plateforme.</p> : null}
-          {fiches.map((p) => (
-            <div key={p.fiche.id} style={{ display: "grid", gap: 4, padding: "14px 20px", borderTop: "1px solid var(--adm-line)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "baseline" }}>
-                <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-text)" }}>
-                  {p.name}
-                  {p.fiche.birthYear ? <span style={{ color: "var(--adm-text-3)", fontWeight: 400 }}> · née en {p.fiche.birthYear}</span> : null}
-                </p>
-                <span style={{ fontSize: "0.75rem", padding: "2px 10px", borderRadius: 999, background: "var(--adm-surface-3)", color: "var(--adm-text-2)" }}>{PROSPECT_STATUS_DEFS[p.fiche.status].label}</span>
-              </div>
-              <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--adm-text-3)" }}>
-                {[p.fiche.via ? `par ${p.fiche.via}` : null, p.fiche.origin, `suivi : ${p.fiche.owner}`, p.fiche.parentName, p.fiche.parentPhone].filter(Boolean).join(" · ")}
-              </p>
-              {p.fiche.trialOn ? <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--adm-text-2)" }}>Essai prévu : {dayFr(p.fiche.trialOn)}{p.fiche.trialDetail ? ` · ${p.fiche.trialDetail}` : ""}</p> : null}
-              {p.fiche.nextStep ? <p style={{ margin: 0, fontSize: "0.8rem", color: p.alert?.tone === "bad" ? "var(--adm-bad)" : "var(--adm-text-2)" }}>Prochaine étape : {p.fiche.nextStep}{p.fiche.nextStepOn ? ` (${dayFr(p.fiche.nextStepOn)})` : ""}</p> : null}
-              <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--adm-text-3)" }}>Quand la famille remplit le formulaire d&apos;essai, la fiche s&apos;y relie toute seule et la date se donne ici.</p>
-            </div>
-          ))}
-        </section>
+        <TrialProspects items={f.prospects} owners={owners} today={today} />
 
         <section id="recibler" className="mda-card" style={{ display: "grid", gap: 0, padding: 0, scrollMarginTop: 80 }}>
           <div style={{ padding: "16px 20px 8px" }}>
