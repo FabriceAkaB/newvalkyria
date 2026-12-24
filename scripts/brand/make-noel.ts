@@ -1,4 +1,4 @@
-// Carte de Noël de l'école (JP, 24 déc. 2026) : un sapin taillé dans la langue du lettrage Valkyria Rune, des ballons en
+// Cartes de Noël et de la nouvelle année (JP, 24 déc. 2026) : un sapin taillé dans la langue du lettrage Valkyria Rune, des ballons en
 // guise de boules, l'écusson au sommet. Aucune photo de fille. Deux formats : publication / courriel et story.
 // Lancer : node --experimental-strip-types scripts/brand/make-noel.ts (Playwright et Chromium requis)
 import fs from "node:fs";
@@ -64,10 +64,40 @@ function card(W: number, H: number, top: number, foot: number) {
   ${foot ? `<text x="${cx}" y="${H - foot}" font-size="30" fill="${C.lavande}">newvalkyria.com</text>` : ""}</svg>`;
 }
 
+/** Bonne année : 2027 en lettrage, un ballon à la place du zéro, des feux d'artifice en traits droits. */
+function yearCard(W: number, H: number, top: number, foot: number) {
+  const cx = W / 2, rnd = random(1012027), mid = top + 560;
+  const burst = (x: number, y: number, r: number, n: number, color: string) => Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2, k = i % 2 ? 0.68 : 1, c = Math.cos(a), s = Math.sin(a);
+    const ex = x + c * r * k, ey = y + s * r * k, d = i % 2 ? 6 : 9;
+    return `<path d="M${x + c * r * 0.26} ${y + s * r * 0.26}L${x + c * r * k * 0.86} ${y + s * r * k * 0.86}" stroke="${color}" stroke-width="${i % 2 ? 4 : 6}"/><path d="M${ex} ${ey - d}L${ex + d} ${ey}L${ex} ${ey + d}L${ex - d} ${ey}Z" fill="#fff"/>`;
+  }).join("");
+  const dust = Array.from({ length: Math.round((W * H) / 9000) }, () => {
+    const x = rnd() * W, y = rnd() * H, r = 1.5 + rnd() ** 3 * 5;
+    return `<path d="M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z" fill="${rnd() > 0.5 ? "#fff" : C.lavande}" opacity="${(0.2 + rnd() * 0.5).toFixed(2)}"/>`;
+  }).join("");
+  const S = 300, digit = (t: string, x: number) => rune(t, { x, y: mid - S / 2, size: S, weight: 0.15, anchor: "middle" });
+  const title = mid + 245, crestH = 210, crestW = (crestH * 707.52) / 771.16;
+  return `<!doctype html><meta charset="utf-8"><style>@font-face{font-family:Oswald;src:url(${oswald});font-weight:200 700}*{margin:0}svg{display:block}text{font-family:Oswald;text-anchor:middle}</style>
+  <svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+  <defs><radialGradient id="sky" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${mid - 60}" r="${W * 0.8}"><stop offset="0" stop-color="${C.mauve}"/><stop offset=".45" stop-color="#3F2361"/><stop offset="1" stop-color="${C.nuit}"/></radialGradient>
+  <radialGradient id="glow"><stop offset=".4" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="shade" cx=".35" cy=".3" r=".8"><stop offset=".5" stop-color="${C.nuit}" stop-opacity="0"/><stop offset="1" stop-color="${C.nuit}" stop-opacity=".4"/></radialGradient></defs>
+  <rect width="${W}" height="${H}" fill="url(#sky)"/>${dust}
+  ${burst(205, top + 190, 165, 20, C.lavande)}${burst(W - 205, top + 170, 185, 20, C.douce)}
+  <circle cx="${cx}" cy="${top + 130}" r="225" fill="url(#glow)" opacity=".95"/>
+  <image href="${logo}" x="${cx - crestW / 2}" y="${top + 20}" width="${crestW}" height="${crestH}"/>
+  ${digit("2", cx - 375)}${ball(cx - 118, mid, 138)}${digit("2", cx + 145)}${digit("7", cx + 385)}
+  ${rune("BONNE ANNÉE", { x: cx, y: title, size: 100, weight: 0.13, tracking: 2.6, anchor: "middle" })}
+  <text x="${cx}" y="${title + 188}" font-size="42" font-weight="500" fill="${C.douce}">De toute l’équipe New Valkyria</text>
+  <text x="${cx}" y="${title + 244}" font-size="32" fill="#fff">À nos joueuses, à nos familles et à notre staff</text>
+  ${foot ? `<text x="${cx}" y="${H - foot}" font-size="30" fill="${C.lavande}">newvalkyria.com</text>` : ""}</svg>`;
+}
+
 const browser = await chromium.launch();
-for (const [file, W, H, top, foot] of [["noel-2026.jpg", 1080, 1350, 118, 0], ["noel-2026-story.jpg", 1080, 1920, 380, 290]] as const) {
+for (const [file, W, H, top, foot, draw] of [["noel-2026.jpg", 1080, 1350, 118, 0, card], ["noel-2026-story.jpg", 1080, 1920, 380, 290, card], ["bonne-annee-2027.jpg", 1080, 1350, 90, 0, yearCard], ["bonne-annee-2027-story.jpg", 1080, 1920, 340, 290, yearCard]] as const) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
-  await page.setContent(card(W, H, top, foot));
+  await page.setContent(draw(W, H, top, foot));
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: path.join(ROOT, "public/brand/reseaux", file), type: "jpeg", quality: 90 });
   console.log("✓", file);

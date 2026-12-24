@@ -52,12 +52,16 @@ export function toEmail(body: string): { html: string; text: string } {
   return { html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1d1730;line-height:1.6;max-width:620px">${paras.map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>`, text: paras.join("\n\n") };
 }
 
-/** Carte de Noël en haut des vœux des Fêtes (scripts/brand/make-noel.ts) ; la bonne année part sans image. */
-export const NOEL_CARD = "/brand/reseaux/noel-2026.jpg";
-export function wishEmail(kind: WishKind, body: string, siteUrl: string): { html: string; text: string } {
+/** La carte en haut de chaque vœu (scripts/brand/make-noel.ts). Celle de la nouvelle année porte 2027 : à refaire chaque année. */
+export const WISH_CARDS: Record<WishKind, { src: string; alt: string }> = {
+  fetes: { src: "/brand/reseaux/noel-2026.jpg", alt: "Joyeux Noël de toute l'équipe New Valkyria" },
+  annee: { src: "/brand/reseaux/bonne-annee-2027.jpg", alt: "Bonne année 2027 de toute l'équipe New Valkyria" }
+};
+export function wishEmail(kind: WishKind, body: string, siteUrl: string, year: number): { html: string; text: string } {
   const mail = toEmail(body);
-  if (kind !== "fetes") return mail;
-  const img = `<img src="${siteUrl.replace(/\/$/, "")}${NOEL_CARD}" alt="Joyeux Noël de toute l'équipe New Valkyria" width="540" style="display:block;width:100%;max-width:540px;height:auto;border-radius:12px;margin:0 0 20px">`;
+  const card = WISH_CARDS[kind];
+  if (kind === "annee" && !card.src.includes(String(year))) return mail;
+  const img = `<img src="${siteUrl.replace(/\/$/, "")}${card.src}" alt="${card.alt}" width="540" style="display:block;width:100%;max-width:540px;height:auto;border-radius:12px;margin:0 0 20px">`;
   return { ...mail, html: img + mail.html };
 }
 
@@ -85,7 +89,7 @@ export function wishText(kind: WishKind, group: WishGroup, year: number): { subj
   if (group === "coachs") {
     return kind === "fetes"
       ? { subject: "Joyeux Noël, et merci pour tout", body: "Salut {prénom},\n\nMerci pour cet automne. Que tu sois sur le terrain ou derrière, tout ce que tu fais pour nos filles, ça se voit et ça compte.\n\nRepose-toi, profite de ta famille, et reviens-nous en forme en janvier. Joyeux Noël !\n\nL'équipe New Valkyria" }
-      : { subject: `Bonne année ${year} !`, body: `Salut {prénom},\n\nBonne année ${year} ! On te souhaite la santé, du plaisir sur le terrain et de belles réussites.\n\nMerci de faire partie de l'équipe. On a hâte de continuer avec toi !\n\nL'équipe New Valkyria` };
+      : { subject: `Bonne année ${year} !`, body: `Salut {prénom},\n\nBonne année ${year} ! On te souhaite la santé, du plaisir avec nos filles et de belles réussites.\n\nMerci de faire partie de l'équipe. On a hâte de continuer avec toi !\n\nL'équipe New Valkyria` };
   }
   if (group === "familles") {
     return kind === "fetes"

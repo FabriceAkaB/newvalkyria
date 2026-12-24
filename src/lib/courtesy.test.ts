@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { needsContact, NOEL_CARD, personalize, thanksEmail, thanksState, uniqueRecipients, wishCampaign, wishDate, wishEmail, WISH_GROUPS, WISH_KINDS, wishText, type VenueContract } from "@/lib/courtesy";
+import { needsContact, personalize, thanksEmail, thanksState, uniqueRecipients, wishCampaign, wishDate, wishEmail, WISH_CARDS, WISH_GROUPS, WISH_KINDS, wishText, type VenueContract } from "@/lib/courtesy";
 
 const v = (p: Partial<VenueContract>): VenueContract => ({ id: "1", venue: "Gymnase X", space: null, endsOn: "2027-01-01", contactName: "Marc Roy", contactEmail: "m@x.ca", thanksSentAt: null, ...p });
 
@@ -34,10 +34,12 @@ describe("courtoisie", () => {
     for (const k of WISH_KINDS) for (const g of WISH_GROUPS) expect(wishText(k.id, g.id, 2027).body).not.toMatch(/\$|inscri|offre|rabais/i);
     expect(wishCampaign("annee", "coachs", 2027)).toBe("Bonne année 2027 : coachs");
   });
-  it("la carte de Noël est en haut des vœux des Fêtes seulement, et l'image existe", () => {
-    expect(wishEmail("fetes", "Bonjour", "https://www.newvalkyria.com/").html).toContain('src="https://www.newvalkyria.com/brand/reseaux/noel-2026.jpg"');
-    expect(wishEmail("annee", "Bonjour", "https://www.newvalkyria.com").html).not.toContain("<img");
-    expect(existsSync(`public${NOEL_CARD}`)).toBe(true);
+  it("chaque vœu a sa carte, l'image existe, et une carte d'une autre année ne part pas", () => {
+    const site = "https://www.newvalkyria.com/";
+    expect(wishEmail("fetes", "Bonjour", site, 2026).html).toContain('src="https://www.newvalkyria.com/brand/reseaux/noel-2026.jpg"');
+    expect(wishEmail("annee", "Bonjour", site, 2027).html).toContain("bonne-annee-2027.jpg");
+    expect(wishEmail("annee", "Bonjour", site, 2028).html).not.toContain("<img");
+    for (const k of WISH_KINDS) expect(existsSync(`public${WISH_CARDS[k.id].src}`)).toBe(true);
   });
   it("une personne, un seul courriel", () => {
     expect(uniqueRecipients([{ email: "A@x.ca", name: "A", why: "" }, { email: "a@x.ca ", name: "B", why: "" }, { email: "pas-un-courriel", name: null, why: "" }])).toHaveLength(1);

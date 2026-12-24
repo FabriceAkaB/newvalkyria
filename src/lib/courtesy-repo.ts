@@ -164,7 +164,7 @@ export async function scheduleWishes(input: { kind: WishKind; group: WishGroup; 
   const already = new Set((await rowsOf(db().from("scheduled_emails").select("to_email, status").eq("club_id", CLUB_ID).eq("campaign", campaign).in("status", ["en_attente", "envoye"]))).map((r) => String(r.to_email).toLowerCase()));
   const chosen = new Set(input.emails.map((e) => e.toLowerCase()));
   const list = allowed.filter((r) => chosen.has(r.email) && !already.has(r.email));
-  await scheduleEmails(list.map((r) => ({ sendAt: at.toISOString(), to: r.email, subject: input.subject.trim(), ...wishEmail(input.kind, personalize(input.body, r.name), env.publicSiteUrl), campaign, parentName: r.name, ref: `voeux:${input.kind}:${year}` })));
+  await scheduleEmails(list.map((r) => ({ sendAt: at.toISOString(), to: r.email, subject: input.subject.trim(), ...wishEmail(input.kind, personalize(input.body, r.name), env.publicSiteUrl, year), campaign, parentName: r.name, ref: `voeux:${input.kind}:${year}` })));
   // La tâche se ferme quand les trois groupes ont leur envoi.
   const boards = (await getWishBoards()).filter((b) => b.kind === input.kind && b.recipients.length);
   if (boards.every((b) => b.pending + b.sent > 0)) await syncRefTask(`voeux:${input.kind}:${year}`, { title: "Vœux validés", done: true });
