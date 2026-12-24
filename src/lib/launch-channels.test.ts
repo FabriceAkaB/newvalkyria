@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { ACQUISITION_SOURCE_IDS } from "@/lib/acquisition-core";
 import { attentionMoney, attentionStatusFor, canSpend, readAttentionBudget, withAttentions } from "@/lib/attentions";
-import { channelRows, CHANNELS, commissionCents, DEFAULT_CHANNELS, normalizeChannels, programMargin } from "@/lib/launch-channels";
+import { channelOf, channelRows, CHANNELS, commissionCents, DEFAULT_CHANNELS, normalizeChannels, programMargin } from "@/lib/launch-channels";
 
 describe("canaux d'acquisition de la saison", () => {
   const plan = normalizeChannels({ goals: { academies: 10, employes: 4, pubs: 10, x: 5 }, referrals: [{ coach: "A", girl: "B", invoiceCents: 60_000 }] });
   it("chaque réponse du formulaire tombe dans un seul canal", () => {
-    expect(CHANNELS.flatMap((c) => c.sources).sort()).toEqual([...ACQUISITION_SOURCE_IDS].sort());
+    expect([...new Set(CHANNELS.flatMap((c) => c.sources))].sort()).toEqual([...ACQUISITION_SOURCE_IDS].sort());
+    expect(ACQUISITION_SOURCE_IDS.every((id) => channelOf(id, null))).toBe(true);
+    expect([channelOf("reseaux", "Instagram"), channelOf("reseaux", "Facebook"), channelOf("reseaux", "YouTube"), channelOf(null, null)]).toEqual(["instagram", "facebook", "tiktok", null]);
+    expect(normalizeChannels({ goals: { contenu: 12 } }).goals.instagram).toBe(12);
   });
   it("commissions : 50 % aux académies (plafonné), 30 % aux employés, jamais moins que les vraies références", () => {
     expect(commissionCents(plan, 60_000)).toEqual({ academies: 300_000, employes: 72_000, total: 372_000 });
@@ -15,11 +18,11 @@ describe("canaux d'acquisition de la saison", () => {
     expect(commissionCents(DEFAULT_CHANNELS, 60_000).total).toBe(0);
   });
   it("compte les vraies inscriptions, garde les réponses inconnues à part, et ne juge qu'à la fin", () => {
-    const facts = [{ source: "publicite", returning: false }, { source: null, returning: false }, { source: "reseaux", returning: true }];
+    const facts = [{ source: "publicite", detail: null, returning: false }, { source: null, detail: null, returning: false }, { source: "reseaux", detail: "Instagram", returning: true }];
     const i = { priceCents: 60_000, perSignupCents: 30_000, adsCents: 40_000, contentCents: 0, referralCents: 0, facts, ended: false };
     const r = channelRows(plan, i);
     const row = (id: string) => r.rows.find((x) => x.id === id)!;
-    expect([r.actual, r.unknown, row("membres").actual, row("employes").actual, row("contenu").actual]).toEqual([3, 1, 1, 1, 0]);
+    expect([r.actual, r.unknown, row("membres").actual, row("employes").actual, row("instagram").actual]).toEqual([3, 1, 1, 1, 0]);
     expect(row("pubs")).toMatchObject({ actual: 1, eachCents: 40_000, leavesCents: -10_000, verdict: "tot" });
     expect(channelRows(plan, { ...i, ended: true }).rows.find((x) => x.id === "pubs")!.verdict).toBe("non");
     expect(row("google").verdict).toBe("tot");

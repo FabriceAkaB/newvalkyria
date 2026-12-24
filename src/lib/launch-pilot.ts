@@ -52,6 +52,7 @@ export function practiceCount(programs: PracticeProgram[], o: { shared: boolean;
 
 const POSTS: Record<ChapterKey, string[]> = {
   clients: [],
+  experience: [],
   programmes: ["terrain", "autres"],
   coachs: ["coachs", "equipe"],
   voyage: [],
@@ -99,8 +100,11 @@ export interface SalaryView {
   payroll: ReturnType<typeof payrollAccount>;
 }
 
+/** Après un été, l'hiver du même duo : ses chiffres viennent de son propre lancement dès qu'il est rempli. */
+export const nextMoney = (season: string, duo: { empty: boolean; revenueCents: number; costCents: number } | null) => (/été|ete/i.test(season) && duo && !duo.empty ? { inCents: duo.revenueCents, outCents: duo.costCents } : null);
+
 /** null = l'ouverture, le début ou la fin de la saison n'est pas choisi. */
-export function salaryView(d: Pick<LaunchData, "opensOn" | "startsOn" | "endsOn" | "cash" | "yearSalaryCents" | "reserveCents" | "experience" | "charges" | "months" | "channels" | "catchUp">, m: LaunchMoney, t: SeasonTotals, season: string, next: SeasonPeriod | null, today: string, facts: CatchUpFacts | null = null): SalaryView | null {
+export function salaryView(d: Pick<LaunchData, "opensOn" | "startsOn" | "endsOn" | "cash" | "yearSalaryCents" | "reserveCents" | "experience" | "charges" | "months" | "channels" | "catchUp">, m: LaunchMoney, t: SeasonTotals, season: string, next: SeasonPeriod | null, today: string, facts: CatchUpFacts | null = null, auto: { inCents: number; outCents: number } | null = null): SalaryView | null {
   if (!d.opensOn || !d.startsOn || !d.endsOn || d.opensOn > d.startsOn || d.startsOn >= d.endsOn) return null;
   const payFrom = d.cash.payFrom ?? d.opensOn.slice(0, 7);
   // Dès ce mois-ci : les factures de janvier comptent aussi, même avant l'ouverture.
@@ -124,7 +128,7 @@ export function salaryView(d: Pick<LaunchData, "opensOn" | "startsOn" | "endsOn"
     opensOn: d.opensOn,
     startsOn: d.startsOn,
     endsOn: d.endsOn,
-    settings: d.cash,
+    settings: { ...d.cash, nextInCents: d.cash.nextInCents ?? auto?.inCents ?? null, nextOutCents: d.cash.nextOutCents ?? auto?.outCents ?? null },
     next,
     staffExtraCents,
     seasonLabel: season

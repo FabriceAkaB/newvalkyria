@@ -426,23 +426,15 @@ export const BUDGET_CSS = `
 .admin-shell .lb-practice { display: grid; gap: 10px; padding: 14px; border-radius: 10px; background: var(--adm-surface-2); }
 .admin-shell .lb-practice p strong { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .admin-shell .lb-practice p small { display: block; }
-.admin-shell .lb-groups { display: grid; gap: 16px 28px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.admin-shell .lb-groups h2 { margin: 0 0 4px; padding: 0 10px; font-size: 0.8rem; font-weight: 600; color: var(--adm-text-3); }
-.admin-shell .lb-nav { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.admin-shell .lb-nav button { width: 100%; min-height: 48px; display: flex; gap: 10px; align-items: center; padding: 6px 10px; text-align: left; border: 0; border-radius: 8px; background: transparent; color: var(--adm-text); font: inherit; font-size: 0.92rem; cursor: pointer; }
-.admin-shell .lb-nav button:hover { background: var(--adm-surface-2); }
-.admin-shell .lb-nav button[aria-current="step"] { background: var(--adm-accent-soft); color: var(--adm-accent); }
-.admin-shell .lb-nav strong { font-weight: 600; }
-.admin-shell .lb-nav i { font-style: normal; width: 22px; height: 22px; flex-shrink: 0; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--adm-border); font-size: 0.75rem; color: var(--adm-text-2); }
-.admin-shell .lb-nav i[data-ok] { background: var(--adm-good); border-color: transparent; color: var(--adm-surface); }
-.admin-shell .lb-nav small { margin-left: auto; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.admin-shell .lb-crumb { display: flex; gap: 10px 12px; align-items: center; flex-wrap: wrap; font-size: 0.88rem; color: var(--adm-text-3); }
+.admin-shell .lb-crumb button, .admin-shell .lb-crumb select { min-height: 44px; }
+.admin-shell .lb-crumb select { width: auto; max-width: 100%; font-size: 1rem; font-weight: 600; }
 .admin-shell .lb-next { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .admin-shell .lb-next button { min-height: 44px; }
 @media (max-width: 820px) {
   .admin-shell .lb-env > li, .admin-shell .lb-sites > li { grid-template-columns: 1fr 1fr; }
   .admin-shell .lb-env .lb-name, .admin-shell .lb-sites > li > * { grid-column: 1 / -1; }
 }
-@media (max-width: 1180px) { .admin-shell .lb-groups { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
 @media (max-width: 720px) {
   .admin-shell .lb-officer { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .admin-shell .lb-year { grid-template-columns: minmax(0, 1fr); gap: 8px; }

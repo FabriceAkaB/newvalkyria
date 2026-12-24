@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 
+import { acquisitionMissing } from "@/lib/acquisition-core";
 import { acquisitionField, saveAcquisition } from "@/lib/acquisition";
 import { attachPartner } from "@/lib/club-partners-repo";
 import { sendLeadNotificationEmail, sendWaitlistConfirmationEmail } from "@/lib/email";
@@ -15,6 +16,8 @@ const waitlistSchema = seasonWaitlistSchema.extend(acquisitionField);
 export async function POST(request: Request) {
   try {
     const payload = waitlistSchema.parse(await request.json());
+    const unanswered = acquisitionMissing(payload.acquisition);
+    if (unanswered) return jsonError(unanswered, 422);
 
     const programs = await getSeasonPrograms(SEASON_DB_ID);
     const program = programs.find((p) => p.id === payload.programCode);

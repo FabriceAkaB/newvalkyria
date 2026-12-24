@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { z, ZodError } from "zod";
 
+import { acquisitionMissing } from "@/lib/acquisition-core";
 import { acquisitionField, saveAcquisition } from "@/lib/acquisition";
 import { sendBoysTrialConfirmationEmail, sendBoysTrialNotification } from "@/lib/email";
 import { createTrial, getTrialSessions, TrialError } from "@/lib/boys-trials-repo";
@@ -33,6 +34,8 @@ const schema = z.object({
 export async function POST(request: Request) {
   try {
     const p = schema.parse(await request.json());
+    const unanswered = acquisitionMissing(p.acquisition);
+    if (unanswered) return jsonError(unanswered, 422);
     const { trial, session, programName } = await createTrial({
       slug: p.slug,
       dateId: p.dateId,

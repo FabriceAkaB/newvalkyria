@@ -18,7 +18,9 @@ export const ACQUISITION_SOURCE_IDS = [
   "google",
   "publicite",
   "bouche_a_oreille",
-  "autre"
+  "autre",
+  "courrier",
+  "programme_specialise"
 ] as const;
 
 export type AcquisitionSource = (typeof ACQUISITION_SOURCE_IDS)[number];
@@ -61,6 +63,8 @@ export const ACQUISITION_SOURCES: readonly SourceDef[] = [
   { id: "club_partenaire", label: "Club partenaire", short: "Club partenaire", detail: { label: "Quel club ? (facultatif)", required: false } },
   { id: "google", label: "Recherche Google", short: "Recherche Google" },
   { id: "publicite", label: "Publicité", short: "Publicité", detail: { label: "Où avez-vous vu la publicité ? (facultatif)", required: false, placeholder: "Facebook, Google, affiche…" } },
+  { id: "courrier", label: "Une lettre reçue par la poste", short: "Lettre par la poste" },
+  { id: "programme_specialise", label: "Programme spécialisé (solo, semi-privé, sport-études)", short: "Programme spécialisé", detail: { label: "Lequel ? (facultatif)", required: false } },
   { id: "bouche_a_oreille", label: "Bouche-à-oreille", short: "Bouche-à-oreille" },
   { id: "autre", label: "Autre", short: "Autre", detail: { label: "Précisez", required: true } }
 ];
@@ -149,6 +153,15 @@ export interface AcquisitionColumns {
   acquisition_detail: string | null;
   has_business: boolean | null;
   business_name: string | null;
+}
+
+/** Vérifié aussi par le serveur (JP, 23 déc. 2026 : « il faut que ça soit obligatoire ») : le message à montrer au parent, ou
+ *  null quand la réponse est là. La précision du parrainage peut venir d'un autre bloc : elle ne bloque pas ici. */
+export function acquisitionMissing(input: unknown): string | null {
+  const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  if (!isAcquisitionSource(raw.source)) return "Dites-nous comment vous nous avez connus : c'est la question « Comment nous avez-vous connus ? » du formulaire.";
+  if (raw.source === "reseaux" && !clip(raw.detail, 200)) return "Dites-nous sur quel réseau vous nous avez vus.";
+  return null;
 }
 
 const clip = (s: unknown, max: number): string | null => {

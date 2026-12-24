@@ -25,9 +25,10 @@ export const DEFAULT_LAUNCH_SEASON = "Été 2027";
  *  prix (elles sortent de ce qui rentre). Les fiches sont en prix avant taxes : « en plus » par défaut. */
 export type TaxMode = "ajoutees" | "comprises";
 
-export type SectionKey = "salaire" | "clients" | "coachs" | "voyage" | "budget" | "projets" | "trousse" | "chandail" | "livraison" | "experience" | "acquisition" | "materiel" | "charges" | "rattrapage" | "argent";
+export type SectionKey = "vecu" | "salaire" | "clients" | "coachs" | "voyage" | "budget" | "projets" | "trousse" | "chandail" | "livraison" | "experience" | "acquisition" | "materiel" | "charges" | "rattrapage" | "argent";
 export const SECTIONS: { key: SectionKey; title: string; question: string }[] = [
   { key: "clients", title: "Clients", question: "Est-ce qu'on a réglé ce qui les dérange ?" },
+  { key: "vecu", title: "Expérience client", question: "Qu'est-ce que chacun va vivre de mieux cette saison ?" },
   { key: "coachs", title: "Coachs", question: "Qui, à quelle paie, et comment on les garde ?" },
   { key: "voyage", title: "Voyage et financement", question: "Comment on paie la France ?" },
   { key: "budget", title: "Budget à négocier", question: "Jusqu'où aller pour chaque dépense ?" },
@@ -437,6 +438,7 @@ export const SECTION_FIELDS: Record<SectionKey, (keyof LaunchData)[]> = {
   livraison: ["delivery"],
   experience: ["experience", "mediaDay"],
   clients: [],
+  vecu: [],
   salaire: ["cash", "yearSalaryCents"],
   coachs: ["team"],
   voyage: [],

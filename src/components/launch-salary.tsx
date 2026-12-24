@@ -18,7 +18,9 @@ type TextField = (p: { value: string; onChange: (s: string) => void; label: stri
 const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("fr-CA", { month: "long", year: "numeric", timeZone: "UTC" });
 const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-export function SalaryChapter({ v, cash, yearCents, reserveCents, periods, next, bank, fillPct, onCash, onYear, onReserve, onCatchUp, Money, Num }: {
+export function SalaryChapter({ v, cash, yearCents, reserveCents, periods, next, bank, fillPct, onCash, onYear, onReserve, onCatchUp, auto, Money, Num }: {
+  /** Saison d'où viennent les chiffres de la suivante ; null = à écrire. */
+  auto: string | null;
   onCatchUp: () => void;
   Num: NumField;
   v: SalaryView | null;
@@ -153,7 +155,7 @@ export function SalaryChapter({ v, cash, yearCents, reserveCents, periods, next,
       {next ? (
         <>
           <p style={{ margin: 0 }}>
-            <strong>{next.label}</strong> n&apos;est pas compté tant que tu n&apos;as pas mis ses chiffres.
+            <strong>{next.label}</strong> {auto && cash.nextInCents === null ? <>: chiffres repris du lancement « {auto} ». Écris un montant pour le remplacer.</> : <>n&apos;est pas compté tant que tu n&apos;as pas mis ses chiffres.</>}
           </p>
           <div className="sl-grid">
             <Money label="Ce qui rentrera en tout" value={cash.nextInCents} onChange={(nextInCents) => onCash({ nextInCents })} />

@@ -3,6 +3,7 @@
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
 
+import { ChannelIcon } from "@/components/channel-icon";
 import { dollars } from "@/lib/launch-calculator";
 import { channelRows, referralCommission, VERDICTS, type ChannelFact, type ChannelPlan, type EmployeeReferral } from "@/lib/launch-channels";
 
@@ -24,6 +25,7 @@ export function ChannelBoard({ plan, input, needed, onChange, Num }: { plan: Cha
       <ul className="ch-list">
         {r.rows.map((c) => (
           <li key={c.id}>
+            <ChannelIcon id={c.id} />
             <div className="ch-name">
               <Link href={c.href}>{c.label}</Link>
               <small>{c.how}</small>
@@ -111,7 +113,7 @@ export function EmployeeReferrals({ plan, names, priceCents, perSignupCents, onC
 
 export const CHANNELS_CSS = `
 .admin-shell .ch-list { list-style: none; margin: 0; padding: 0; }
-.admin-shell .ch-list > li { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(280px, 0.9fr); gap: 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--adm-line); }
+.admin-shell .ch-list > li { display: grid; grid-template-columns: 36px minmax(0, 1fr) 96px minmax(280px, 0.9fr); gap: 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--adm-line); }
 .admin-shell .ch-name { display: grid; gap: 2px; min-width: 0; }
 .admin-shell .ch-name a { color: var(--adm-text); font-weight: 600; }
 .admin-shell .ch-list dl { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; margin: 0; }
@@ -120,7 +122,7 @@ export const CHANNELS_CSS = `
 .admin-shell .ch-ref { display: grid; grid-template-columns: 150px minmax(0, 1fr) 130px 150px 44px; gap: 10px; align-items: end; padding-bottom: 10px; border-bottom: 1px solid var(--adm-line); }
 .admin-shell .ch-ref .sl-check { padding-bottom: 12px; }
 @media (max-width: 820px) {
-  .admin-shell .ch-list > li { grid-template-columns: minmax(0, 1fr) 84px; }
+  .admin-shell .ch-list > li { grid-template-columns: 36px minmax(0, 1fr) 84px; }
   .admin-shell .ch-list dl { grid-column: 1 / -1; }
   .admin-shell .ch-ref { grid-template-columns: 1fr 1fr; }
 }

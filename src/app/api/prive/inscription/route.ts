@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { ZodError } from "zod";
 
+import { acquisitionMissing } from "@/lib/acquisition-core";
 import { acquisitionField, saveAcquisition } from "@/lib/acquisition";
 import { sendPaidRegistrationNotification } from "@/lib/email";
 import { jsonError } from "@/lib/http";
@@ -34,6 +35,8 @@ const registrationSchema = privateProgramRegistrationSchema.extend(acquisitionFi
 export async function POST(request: Request) {
   try {
     const payload = registrationSchema.parse(await request.json());
+    const unanswered = acquisitionMissing(payload.acquisition);
+    if (unanswered) return jsonError(unanswered, 422);
     const program = await getPrivateProgram(payload.programSlug);
     if (!program || !program.active || !program.published) return jsonError("Ce programme est introuvable ou fermé.", 404);
 

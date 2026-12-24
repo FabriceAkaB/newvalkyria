@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 
+import { acquisitionMissing } from "@/lib/acquisition-core";
 import { acquisitionField, saveAcquisition } from "@/lib/acquisition";
 import { attachPartner } from "@/lib/club-partners-repo";
 import { jsonError } from "@/lib/http";
@@ -28,12 +29,14 @@ import type Stripe from "stripe";
 
 const SIGNUP_BONUS_FREE_THRESHOLD = 30;
 
-// « Comment nous avez-vous connus ? » + entreprise : facultatif ici (anciens clients), obligatoire dans le formulaire.
+// « Comment nous avez-vous connus ? » : obligatoire dans le formulaire et ici (acquisitionMissing).
 const checkoutSchema = seasonCheckoutSchema.extend(acquisitionField);
 
 export async function POST(request: Request) {
   try {
     const payload = checkoutSchema.parse(await request.json());
+    const unanswered = acquisitionMissing(payload.acquisition);
+    if (unanswered) return jsonError(unanswered, 422);
 
     const [programs, programCategories, slots] = await Promise.all([
       getSeasonPrograms(SEASON_DB_ID),

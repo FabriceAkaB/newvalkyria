@@ -8,10 +8,13 @@ import { getDemandOverview } from "@/lib/return-intents-repo";
 import { DEFAULT_SEASON_SETTINGS, SEASON_FILLS, seasonLabels, seasonOf, seasonTotals, type SeasonFill, type SeasonTotals } from "@/lib/season-budget";
 import { DEFAULT_LAUNCH_SEASON, guessDemand, keepValidations, launchGates, launchLevers, launchMoney, normalizeLaunch, projectGaps, seasonSlug, sessionDates, switchBlocker, SECTIONS, type Gate, type GateProject, type LaunchData, type LaunchMoney, type Lever, type SectionKey } from "@/lib/season-launch";
 import { startOfPeriod, type SeasonPeriod } from "@/lib/launch-cash";
-import { salaryView } from "@/lib/launch-pilot";
+import { nextMoney, salaryView } from "@/lib/launch-pilot";
 import { withAttentions, withoutAttentions } from "@/lib/attentions";
 import { getAttentionBudget } from "@/lib/attentions-repo";
 import type { ChannelFact } from "@/lib/launch-channels";
+import { getExperiences } from "@/lib/customer-journey-repo";
+import { pairOf, seasonExperience, type AudienceExperience } from "@/lib/launch-experience";
+import { splitPay } from "@/lib/season-cash";
 import { payTruth, type PayTruth } from "@/lib/launch-budget";
 import { getLaunchClients, type LaunchClients } from "@/lib/launch-clients-repo";
 import { girlKey } from "@/lib/return-intents";
@@ -57,6 +60,30 @@ export interface LaunchProjectView extends GateProject {
   probable: number;
 }
 
+/** Une saison en quelques chiffres, pour la montrer à côté de l'autre. */
+export interface SeasonCard {
+  season: string;
+  /** Rien n'a encore été chiffré. */
+  empty: boolean;
+  revenueCents: number;
+  costCents: number;
+  /** Dettes de la saison d'avant, comptées ici. */
+  debtCents: number;
+  payCents: number;
+  wantCents: number;
+  leftCents: number;
+  signups: number;
+  places: number;
+  programs: number;
+  ready: number;
+  gates: number;
+}
+const asSeasonCard = (v: LaunchView): SeasonCard => {
+  const { payCents, leftCents } = splitPay(v.money.leftCents, v.money.jpSalaryCents);
+  const places = v.totals.lines.filter((l) => l.included).reduce((s, l) => s + l.capacity, 0);
+  return { season: v.season, empty: !v.totals.included, revenueCents: v.money.revenueCents, costCents: v.money.costCents + v.money.taxOutCents, debtCents: v.money.catchUp.totalCents, payCents, wantCents: v.money.jpSalaryCents, leftCents, signups: v.totals.signups, places, programs: v.totals.included, ready: v.gates.filter((g) => g.ok).length, gates: v.gates.length };
+};
+
 export interface LaunchView {
   season: string;
   seasons: string[];
@@ -66,6 +93,12 @@ export interface LaunchView {
   saved: boolean;
   fill: SeasonFill;
   totals: SeasonTotals;
+  /** Les mêmes chiffres à 70, 80 et 100 % : changer de remplissage ne relit rien. */
+  fills: Record<SeasonFill, { totals: SeasonTotals; totalsDev: SeasonTotals | null }>;
+  /** L'autre saison de la même année ; null = aucune. */
+  duo: SeasonCard | null;
+  /** Ce qu'on a promis d'améliorer pour chaque public ; null = pas lu. */
+  experience: AudienceExperience[] | null;
   /** Les mêmes chiffres avec les projets en développement ; null = il n'y en a pas. */
   totalsDev: SeasonTotals | null;
   weeks: Record<string, number>;
@@ -165,7 +198,7 @@ async function seasonPeriods(season: string, d: LaunchData): Promise<{ periods: 
 /** Les vraies inscriptions payées de la saison lancée ; `returning` = la fille avait déjà payé une autre saison. */
 async function channelFacts(seasonId: string | null): Promise<ChannelFact[]> {
   if (!seasonId) return [];
-  const cols = "player_first_name, player_last_name, acquisition_source";
+  const cols = "player_first_name, player_last_name, acquisition_source, acquisition_detail";
   const [all, dated] = await Promise.all([
     db().from("registrations").select(`${cols}, season_id`).eq("status", "paid").neq("season_id", "demo").limit(5000),
     db().from("session_program_registrations").select(`${cols}, program_slug`).in("status", ["paid", "confirmed"]).like("program_slug", `${seasonId}-%`).limit(5000)
@@ -173,17 +206,20 @@ async function channelFacts(seasonId: string | null): Promise<ChannelFact[]> {
   for (const r of [all, dated]) if (r.error) throw new Error(r.error.message);
   const key = (r: any) => girlKey(`${r.player_first_name ?? ""} ${r.player_last_name ?? ""}`);
   const before = new Set((all.data as any[]).filter((r) => r.season_id !== seasonId).map(key));
-  return [...(all.data as any[]).filter((r) => r.season_id === seasonId), ...(dated.data as any[])].map((r) => ({ source: r.acquisition_source ?? null, returning: before.has(key(r)) }));
+  return [...(all.data as any[]).filter((r) => r.season_id === seasonId), ...(dated.data as any[])].map((r) => ({ source: r.acquisition_source ?? null, detail: r.acquisition_detail ?? null, returning: before.has(key(r)) }));
 }
 
 const weeksOf = (list: LaunchScenario[]) => Object.fromEntries(list.map((s) => [s.id, s.inputs.weeksPerChild]));
 
 /** `withClients` : lit aussi chaque commentaire et chaque famille ; inutile pour un résumé d'argent. */
-export async function getLaunchView(wanted?: string | null, withClients = true): Promise<LaunchView> {
+export async function getLaunchView(wanted?: string | null, withClients = true, withDuo = false): Promise<LaunchView> {
   const today = torontoToday();
   const [scenarios, settingsMap, demand, active] = await Promise.all([listScenarios(200, today), getSeasonSettings(), getDemandOverview().catch(() => null), activeSeason()]);
   const seasons = [...new Set([DEFAULT_LAUNCH_SEASON, ...seasonLabels(scenarios).filter((s) => s !== "Sans saison"), "Hiver 2027-2028", "Été 2028"])];
   const season = wanted && seasons.includes(wanted) ? wanted : DEFAULT_LAUNCH_SEASON;
+  const pair = pairOf(season);
+  const duoRead = withDuo && pair && seasons.includes(pair) ? getLaunchView(pair, false).then(asSeasonCard).catch((e) => (console.error("deuxième saison", e), null)) : Promise.resolve(null);
+  const experienceRead = withClients ? getExperiences().then((n) => seasonExperience(n, season)).catch((e) => (console.error("expérience client", e), null)) : Promise.resolve(null);
   const row = await readRow(season);
   const stored = normalizeLaunch(row?.data, season);
   // « Investir sur moi » : le montant vient toujours de sa section, jamais d'une copie.
@@ -193,7 +229,7 @@ export async function getLaunchView(wanted?: string | null, withClients = true):
   const channelRead = channelFacts(row?.season_id ?? null).catch((e) => (console.error("canaux de la saison", e), []));
   const paidRead = active ? db().from("registrations").select("id", { count: "exact", head: true }).eq("season_id", active.id).eq("status", "paid").then((r: { count: number | null }) => r) : null;
   const readyRead = practicesReady(data.startsOn, data.endsOn);
-  const clientsRead = withClients ? getLaunchClients(season, demand).catch((e) => (console.error("clients du lancement", e), null)) : Promise.resolve(null);
+  const clientsRead = withClients ? getLaunchClients(season, demand).catch(() => getLaunchClients(season, demand)).catch((e) => (console.error("clients du lancement", e), null)) : Promise.resolve(null);
   const catchUp = await getCatchUpFacts(row?.season_id ?? seasonSlug(season), data.startsOn, today).catch((e) => {
     console.error("rattrapage de la dernière saison", e);
     return null;
@@ -279,7 +315,8 @@ export async function getLaunchView(wanted?: string | null, withClients = true):
   const clients = await clientsRead;
   const voices = clients ? voiceProgress(clients.voices.state, clients.voices.comments) : null;
   const { periods, next: after } = await seasonPeriods(season, data);
-  const salary = salaryView(data, money, totals, season, after, today, catchUp);
+  const duo = await duoRead;
+  const salary = salaryView(data, money, totals, season, after, today, catchUp, nextMoney(season, duo));
   const gates = launchGates(projects, data, money, voices, salary ? { want: salary.wantMonthlyCents > 0, shortIn: salary.plan.shortIn } : null);
   const paidNow = (await paidRead)?.count ?? null;
   const plans = active ? ((await db().from("registration_payment_plans").select("id, registrations!inner(season_id, status)", { count: "exact", head: true }).eq("registrations.season_id", active.id).eq("registrations.status", "paid")) as { count: number | null }).count : null;
@@ -306,6 +343,9 @@ export async function getLaunchView(wanted?: string | null, withClients = true):
     money,
     catchUp,
     byFill,
+    fills: Object.fromEntries(SEASON_FILLS.map((f) => [f.key, { totals: totalsAt(f.key), totalsDev: hasDev ? totalsAt(f.key, true) : null }])) as LaunchView["fills"],
+    duo,
+    experience: await experienceRead,
     projects,
     demandOptions,
     gates,
@@ -372,11 +412,8 @@ async function write(season: string, data: LaunchData, by: string, more: Record<
 
 export async function validateSection(season: string, section: SectionKey, on: boolean, by: string): Promise<void> {
   if (!SECTIONS.some((s) => s.key === section)) throw new Error("Section inconnue.");
-  const view = await getLaunchView(season);
-  if (on) {
-    const missing = view.gates.filter((g) => g.section === section && !g.ok && !(section === "argent" && g.label.startsWith("Chaque section")));
-    if (missing.length) throw new Error(`Pas encore prêt : ${missing[0].label.toLowerCase()}. ${missing[0].detail}`);
-  }
+  // « Complété » est le mot de JP : ce qui manque reste affiché, et « Créer la saison » attend toujours que tout soit prêt.
+  const view = await getLaunchView(season, false);
   const data = { ...view.data, validated: { ...view.data.validated } };
   if (on) data.validated[section] = new Date().toISOString();
   else delete data.validated[section];

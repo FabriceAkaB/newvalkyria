@@ -44,8 +44,8 @@ async function rows(query: PromiseLike<{ data: any[] | null; error: { message: s
    ════════════════════════════════════════════════════════════ */
 
 /** Champ `acquisition` ajouté aux schémas zod des routes d'inscription et d'essai (`schema.extend(acquisitionField)`).
- *  Facultatif côté serveur (anciens onglets encore ouverts, liens déjà envoyés) et tolérant : une valeur mal
- *  formée est ignorée au lieu de bloquer une inscription ou un paiement. Le formulaire, lui, l'exige. */
+ *  Tolérant à la lecture ; chaque route d'inscription ou d'essai refuse ensuite une réponse absente par
+ *  `acquisitionMissing` (JP, 23 déc. 2026). */
 export const acquisitionField = {
   acquisition: z
     .object({

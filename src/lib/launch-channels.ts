@@ -1,21 +1,34 @@
 /** D'où viendront les filles de la saison (JP, 23 déc. 2026 : « mes canaux d'acquisition cette saison… à la fin, évaluer
  *  qui aura ramené quoi »). Un objectif et un coût par canal, puis les vraies inscriptions. Règles pures, testées. */
 
+import type { ChannelIconId } from "@/components/channel-icon";
 import type { AcquisitionSource } from "@/lib/acquisition-core";
 import { DEFAULT_TERMS, shareOf } from "@/lib/club-partners";
 
-export type ChannelId = "membres" | "parrainage" | "academies" | "employes" | "contenu" | "pubs" | "google" | "evenements" | "autres";
-export const CHANNELS: { id: ChannelId; label: string; how: string; href: string; sources: AcquisitionSource[] }[] = [
+export type ChannelId = ChannelIconId;
+/** `network` : les réseaux sociaux se séparent d'après la réponse à « Sur quel réseau ? ». */
+export const CHANNELS: { id: ChannelId; label: string; how: string; href: string; sources: AcquisitionSource[]; network?: RegExp }[] = [
   { id: "membres", label: "Nos familles qui reviennent", how: "Prix des membres et 4 versements, ouverts à elles d'abord.", href: "/admin/lancement/saison#clients", sources: [] },
-  { id: "parrainage", label: "Une famille amène une amie", how: "Son lien personnel ; rabais ou box de Noël pour chacune.", href: "/admin/relances/amene-ton-amie", sources: ["parrainage"] },
-  { id: "academies", label: "Autres académies privées", how: "Elles proposent notre programme filles à leurs familles et gardent une commission.", href: "/admin/matchs/partenaires", sources: ["club_partenaire"] },
-  { id: "employes", label: "Nos employés réfèrent", how: "Une commission sur la facture de chaque nouvelle fille, payée avec leur paie.", href: "/admin/lancement/saison#coachs", sources: [] },
-  { id: "contenu", label: "Contenu organique", how: "Avant-après, gestes, coulisses ; lien vers Trouver son groupe.", href: "/admin/contenu/tableau", sources: ["reseaux"] },
-  { id: "pubs", label: "Pubs payées", how: "Seulement les vidéos qui marchent déjà ; à relier au pixel avant de payer.", href: "/admin/contenu/agents/pubs", sources: ["publicite"] },
-  { id: "google", label: "Recherche Google", how: "Fiche Google, pages par ville et avis.", href: "/admin/acquisition", sources: ["google"] },
-  { id: "evenements", label: "Écoles, camps et journées", how: "Parascolaire, Journée Valkyria, camps : une invitation à l'essai à la fin.", href: "/admin/parascolaire", sources: ["journee_valkyria", "parascolaire", "camp"] },
-  { id: "autres", label: "Bouche-à-oreille et autre", how: "Ce qui arrive sans lien : demander « comment nous avez-vous connus ? ».", href: "/admin/acquisition", sources: ["bouche_a_oreille", "autre"] }
+  { id: "parrainage", label: "Référence d'une cliente", how: "Son lien personnel ; rabais ou box de Noël pour chacune.", href: "/admin/relances/amene-ton-amie", sources: ["parrainage"] },
+  { id: "academies", label: "Académies partenaires", how: "Elles proposent notre programme filles et gardent une commission.", href: "/admin/matchs/partenaires", sources: ["club_partenaire"] },
+  { id: "employes", label: "Référence d'un employé", how: "Une commission sur la facture, payée avec sa paie.", href: "/admin/lancement/saison#coachs", sources: [] },
+  { id: "instagram", label: "Instagram", how: "Avant-après, gestes, coulisses ; lien vers Trouver son groupe.", href: "/admin/contenu/tableau", sources: ["reseaux"], network: /insta/i },
+  { id: "facebook", label: "Facebook", how: "Les parents y sont : histoires de filles et groupes de quartier.", href: "/admin/contenu/tableau", sources: ["reseaux"], network: /face/i },
+  { id: "tiktok", label: "TikTok, YouTube et autres", how: "Les mêmes vidéos, republiées.", href: "/admin/contenu/tableau", sources: ["reseaux"] },
+  { id: "pubs", label: "Pubs payées", how: "Seulement les vidéos qui marchent déjà, une fois le pixel installé.", href: "/admin/contenu/agents/pubs", sources: ["publicite"] },
+  { id: "google", label: "Google", how: "Fiche Google, pages par ville et avis.", href: "/admin/acquisition", sources: ["google"] },
+  { id: "courrier", label: "Courrier", how: "Une lettre à celles qui ont dit oui à la poste.", href: "/admin/relances/lettres", sources: ["courrier"] },
+  { id: "camps", label: "Camps de jour", how: "À la fin du camp, une invitation à l'essai.", href: "/admin/camps", sources: ["camp"] },
+  { id: "specialises", label: "Programmes spécialisés", how: "Solo, semi-privé et sport-études mènent au groupe.", href: "/admin/promesses", sources: ["programme_specialise"] },
+  { id: "evenements", label: "Écoles et journées Valkyria", how: "Parascolaire et journées découverte.", href: "/admin/parascolaire", sources: ["journee_valkyria", "parascolaire"] },
+  { id: "autres", label: "Recommandation et bouche-à-oreille", how: "Quelqu'un parle de nous, sans lien.", href: "/admin/acquisition", sources: ["bouche_a_oreille", "autre"] }
 ];
+/** Un réseau pas nommé (« Autre réseau ») va avec TikTok et les autres. */
+export function channelOf(source: string | null, detail: string | null): ChannelId | null {
+  const mine = CHANNELS.filter((c) => source !== null && (c.sources as string[]).includes(source));
+  return (mine.find((c) => c.network?.test(detail ?? "")) ?? mine.find((c) => !c.network))?.id ?? null;
+}
+const SOCIAL: ChannelId[] = ["instagram", "facebook", "tiktok"];
 
 export interface EmployeeReferral {
   id: string;
@@ -40,6 +53,8 @@ export function normalizeChannels(raw: unknown): ChannelPlan {
     const n = r.goals?.[c.id];
     if (typeof n === "number" && Number.isFinite(n) && n >= 0) goals[c.id] = Math.min(5000, Math.round(n));
   }
+  // Avant le 23 déc. 2026, les réseaux ne faisaient qu'un canal.
+  if (typeof r.goals?.contenu === "number" && goals.instagram === undefined) goals.instagram = Math.min(5000, Math.max(0, Math.round(r.goals.contenu)));
   const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
   return {
     goals,
@@ -67,6 +82,7 @@ export function commissionCents(p: ChannelPlan, priceCents: number): { academies
 /** Ce que JP a vraiment eu : inscriptions payées de la saison, par source répondue ; `returning` = déjà payée avant. */
 export interface ChannelFact {
   source: string | null;
+  detail: string | null;
   returning: boolean;
 }
 export type Verdict = "tot" | "marche" | "moyen" | "non";
@@ -88,11 +104,16 @@ export interface ChannelRow {
 
 export function channelRows(p: ChannelPlan, i: { priceCents: number; perSignupCents: number | null; adsCents: number; contentCents: number; referralCents: number; facts: ChannelFact[]; ended: boolean }): { rows: ChannelRow[]; goal: number; actual: number; unknown: number } {
   const c = commissionCents(p, i.priceCents);
-  const cost: Partial<Record<ChannelId, number>> = { academies: c.academies, employes: c.employes, pubs: i.adsCents, contenu: i.contentCents, parrainage: i.referralCents };
+  const cost: Partial<Record<ChannelId, number>> = { academies: c.academies, employes: c.employes, pubs: i.adsCents, parrainage: i.referralCents };
   const fresh = i.facts.filter((f) => !f.returning);
+  const countOf = (id: ChannelId) => fresh.filter((f) => channelOf(f.source, f.detail) === id).length;
+  // Le contenu se fait une fois pour tous les réseaux : son coût se partage selon ce que chacun amène (ou vise).
+  const weight = (id: ChannelId) => countOf(id) || p.goals[id] || 0;
+  const social = SOCIAL.reduce((s, id) => s + weight(id), 0);
+  for (const id of SOCIAL) cost[id] = Math.round(i.contentCents * (social ? weight(id) / social : 1 / SOCIAL.length));
   const rows = CHANNELS.map((ch): ChannelRow => {
     const goal = p.goals[ch.id] ?? null;
-    const actual = ch.id === "membres" ? i.facts.length - fresh.length : ch.id === "employes" ? p.referrals.length : fresh.filter((f) => f.source && (ch.sources as string[]).includes(f.source)).length;
+    const actual = ch.id === "membres" ? i.facts.length - fresh.length : ch.id === "employes" ? p.referrals.length : countOf(ch.id);
     const costCents = cost[ch.id] ?? 0;
     const n = actual || goal || 0;
     // Une commission se connaît d'avance, même sans objectif.

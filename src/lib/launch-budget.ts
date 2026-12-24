@@ -5,12 +5,13 @@ import type { LaunchMoney, LaunchPost, SectionKey } from "@/lib/season-launch";
 
 /* ── Les chapitres ───────────────────────────────────────── */
 
-export type ChapterKey = "clients" | "programmes" | "coachs" | "voyage" | "marketing" | "materiel" | "charges" | "budget" | "salaire" | "rapport";
+export type ChapterKey = "clients" | "experience" | "programmes" | "coachs" | "voyage" | "marketing" | "materiel" | "charges" | "budget" | "salaire" | "rapport";
 /** Regroupés par ce qui va ensemble (JP, 23 déc. 2026). */
 export type ChapterGroup = "Les gens" | "Remplir et financer" | "L'argent";
 export const CHAPTER_GROUPS: ChapterGroup[] = ["Les gens", "Remplir et financer", "L'argent"];
 export const CHAPTERS: { key: ChapterKey; group: ChapterGroup; title: string; question: string; sections: SectionKey[] }[] = [
   { key: "clients", group: "Les gens", title: "Clients", question: "Est-ce qu'on a réglé ce qui les dérange, et qui revient ?", sections: ["clients"] },
+  { key: "experience", group: "Les gens", title: "Expérience client", question: "Qu'est-ce que chacun va vivre de mieux cette saison ?", sections: ["vecu"] },
   { key: "programmes", group: "Les gens", title: "Programmes", question: "Quoi, où, quand, à quel prix, avec combien de coachs ?", sections: ["projets"] },
   { key: "coachs", group: "Les gens", title: "Coachs", question: "Qui, à quelle paie, et comment on les garde ?", sections: ["coachs"] },
   { key: "marketing", group: "Remplir et financer", title: "Marketing", question: "Combien en pub, et quel contenu, à quel moment ?", sections: ["acquisition"] },
@@ -232,4 +233,16 @@ export function marketingPlan(opensOn: string | null, startsOn: string | null): 
 export function yearPay(yearCents: number, seasonPayCents: number): { perMonthCents: number; seasonCents: number; pct: number; otherCents: number } {
   const seasonCents = Math.min(Math.max(0, seasonPayCents), yearCents);
   return { perMonthCents: Math.round(yearCents / 12), seasonCents, pct: yearCents ? Math.round((seasonCents / yearCents) * 100) : 0, otherCents: yearCents - seasonCents };
+}
+
+/* ── L'état d'une section sur le tableau de bord ─────────── */
+
+export type ChapterState = "complete" | "revoir" | "encours" | "vide";
+export const CHAPTER_STATE: Record<ChapterState, string> = { complete: "Complétée", revoir: "Complétée, à revoir", encours: "En cours", vide: "À remplir" };
+/** « Complétée » = JP l'a dit pour chacune de ses parties ; « à revoir » = il l'a dit, mais un point manque encore. */
+export function chapterState(sections: SectionKey[], validated: Partial<Record<SectionKey, string>>, gates: { section: SectionKey; ok: boolean; label: string }[]): ChapterState {
+  const mine = gates.filter((g) => sections.includes(g.section) && !g.label.startsWith("Chaque section"));
+  const done = sections.filter((s) => validated[s]).length;
+  if (done === sections.length) return mine.every((g) => g.ok) ? "complete" : "revoir";
+  return done || mine.some((g) => g.ok) ? "encours" : "vide";
 }

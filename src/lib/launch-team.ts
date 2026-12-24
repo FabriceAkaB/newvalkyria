@@ -48,6 +48,7 @@ export function defaultTeam(startsOn: string | null, endsOn: string | null): Tea
       idea("diplome", "Un diplôme d'entraîneur payé à celles qui s'engagent pour deux saisons", null)
     ],
     recruit: [
+      idea("pros", "Deux joueuses professionnelles comme coachs, avec un petit contrat (JP, 23 déc. 2026)", null),
       idea("reserve", "Une réserve de 3 remplaçantes déjà rencontrées, prêtes à venir", 0),
       idea("joueuses", "Écrire aux équipes féminines des cégeps et universités", 0),
       idea("video", "Une courte vidéo de l'équipe : « viens coacher des filles qui veulent progresser »", 0),

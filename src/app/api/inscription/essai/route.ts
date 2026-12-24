@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z, ZodError } from "zod";
 
+import { acquisitionMissing } from "@/lib/acquisition-core";
 import { acquisitionField, saveAcquisition } from "@/lib/acquisition";
 import { attachPartner } from "@/lib/club-partners-repo";
 import { sendLeadNotificationEmail, sendSeasonTrialConfirmationEmail } from "@/lib/email";
@@ -19,6 +20,8 @@ export async function POST(request: Request) {
   try {
     const payload = trialSchema.parse(await request.json());
     if (payload.site) return NextResponse.json({ ok: true }, { status: 201 });
+    const unanswered = acquisitionMissing(payload.acquisition);
+    if (unanswered) return jsonError(unanswered, 422);
 
     let trialDate: string | null = null;
     let slotSummary: string | null = null;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  acquisitionMissing,
   ACQUISITION_SOURCES,
   ACQUISITION_SOURCE_IDS,
   EMPTY_ACQUISITION,
@@ -38,8 +39,17 @@ const rec = (over: Partial<AcqRecord>): AcqRecord => ({
 });
 
 describe("liste des canaux", () => {
-  it("chaque clé stable a sa définition, dans le même ordre", () => {
-    expect(ACQUISITION_SOURCES.map((s) => s.id)).toEqual([...ACQUISITION_SOURCE_IDS]);
+  it("chaque clé stable a sa définition, « Autre » en dernier dans le formulaire", () => {
+    expect(ACQUISITION_SOURCES.map((s) => s.id).sort()).toEqual([...ACQUISITION_SOURCE_IDS].sort());
+    expect(ACQUISITION_SOURCES.at(-1)!.id).toBe("autre");
+  });
+
+  it("le serveur refuse une inscription sans réponse, et le réseau est exigé", () => {
+    for (const x of [undefined, null, {}, { source: "" }, { source: "nimporte" }]) expect(acquisitionMissing(x)).toContain("connus");
+    expect(acquisitionMissing({ source: "reseaux" })).toContain("réseau");
+    expect(acquisitionMissing({ source: "reseaux", detail: "Instagram" })).toBeNull();
+    expect(acquisitionMissing({ source: "parrainage" })).toBeNull();
+    expect(acquisitionMissing({ source: "courrier" })).toBeNull();
   });
 
   it("couvre les canaux demandés par JP", () => {

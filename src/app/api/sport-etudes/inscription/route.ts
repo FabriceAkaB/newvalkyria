@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 
+import { acquisitionMissing } from "@/lib/acquisition-core";
 import { acquisitionField, saveAcquisition } from "@/lib/acquisition";
 import { jsonError } from "@/lib/http";
 import { getSportEtudesInstallmentPlan } from "@/lib/payment-plan";
@@ -28,6 +29,8 @@ const registrationSchema = sportEtudesRegistrationSchema.extend(acquisitionField
 export async function POST(request: Request) {
   try {
     const payload = registrationSchema.parse(await request.json());
+    const unanswered = acquisitionMissing(payload.acquisition);
+    if (unanswered) return jsonError(unanswered, 422);
     const installmentPlan =
       payload.optionChosen === "full_program" && payload.paymentPlan === "installments"
         ? getSportEtudesInstallmentPlan(new Date(), FULL_PROGRAM_PRICE_CENTS)

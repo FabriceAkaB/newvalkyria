@@ -21,7 +21,7 @@ import { getQuizFacts } from "@/lib/trial-quiz-repo";
 export const metadata = { title: "Prochaine saison — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
 
-const day = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : null);
+const day = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(/^1 /, "1er ") : null);
 
 /** Lancement de la prochaine saison (JP, 21 déc. 2026) : programmes, trousse, chandail, livraison, expérience, rabais,
  *  pub, matériel, charges et résultat au même endroit ; on valide, on crée la saison, puis on archive l'ancienne. */
@@ -30,7 +30,7 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
   const { saison } = await searchParams;
   const missing = (what: string) => (e: unknown) => (console.error(what, e), null);
   const [trip, plan, board] = [getTrip().catch(missing("voyage")), getBonusPlan().catch(missing("plan de bonus")), getBonusBoard().catch(missing("bonus"))];
-  const [view, boxConcepts, christmasBoxUrl, quizFacts] = await Promise.all([getLaunchView(saison), getBoxConcepts(), getChristmasBoxUrl(), getQuizFacts().catch((e) => (console.error("paris de la saison", e), null))]);
+  const [view, boxConcepts, christmasBoxUrl, quizFacts] = await Promise.all([getLaunchView(saison, true, true), getBoxConcepts(), getChristmasBoxUrl(), getQuizFacts().catch((e) => (console.error("paris de la saison", e), null))]);
   const [files, funding] = await Promise.all([getLaunchFiles(view.season), getFunding().catch(missing("financement"))]);
   const [travel, bonus, coaches] = await Promise.all([trip, plan, board]);
   const [attentions, satisfaction, sponsors] = await Promise.all([getAttentionsView().catch(missing("petites attentions")), getSatisfaction().catch(missing("satisfaction")), getSponsorCare().catch(missing("commanditaires"))]);
@@ -46,7 +46,7 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
             {opens ? `Inscriptions le ${opens}${days !== null && days > 0 ? `, dans ${days} jours` : ""}` : "Date d'ouverture à choisir"}
           </p>
           <h1 className="mda-h1">Lancement {view.season}</h1>
-          <p className="mda-lead">Dix chapitres, dans l&apos;ordre. D&apos;abord les clients ; à la fin, ce que tu peux vraiment te verser.</p>
+          <p className="mda-lead">Ce que la saison rapporte, ce que tu te paies, et chaque section à remplir.</p>
           <nav aria-label="Saisons" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
             {view.seasons.map((s) => (
               <Link key={s} href={`/admin/lancement/saison?saison=${encodeURIComponent(s)}`} aria-current={s === view.season ? "page" : undefined} className={s === view.season ? "admin-btn-primary" : "admin-btn-ghost"} style={{ minHeight: 40, display: "inline-flex", alignItems: "center" }}>

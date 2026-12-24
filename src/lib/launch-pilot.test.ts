@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chapterOf, CHAPTERS, envelopes, marketingPlan, normalizeDeals, payTruth, signupsFor, siteBudget, yearPay } from "@/lib/launch-budget";
+import { chapterOf, chapterState, CHAPTERS, envelopes, marketingPlan, normalizeDeals, payTruth, signupsFor, siteBudget, yearPay } from "@/lib/launch-budget";
 import { officerNote, practiceCount } from "@/lib/launch-pilot";
 import { conceptMoney, DEFAULT_CONCEPTS, normalizeConcepts } from "@/lib/launch-concepts";
 import { defaultTeam, normalizeTeam, teamGaps, teamMoney } from "@/lib/launch-team";
@@ -16,6 +16,15 @@ describe("piloter le lancement", () => {
   it("chaque section est dans un seul chapitre", () => {
     expect(CHAPTERS.flatMap((c) => c.sections).sort()).toEqual(SECTIONS.map((s) => s.key).sort());
     expect(chapterOf("rattrapage")).toBe("charges");
+  });
+
+  it("complétée par JP : la coche est là, mais ce qui manque se voit encore", () => {
+    const g = (ok: boolean) => [{ section: "charges" as const, ok, label: "x" }];
+    expect(chapterState(["charges"], {}, g(false))).toBe("vide");
+    expect(chapterState(["charges"], {}, g(true))).toBe("encours");
+    expect(chapterState(["charges"], { charges: "2027" }, g(false))).toBe("revoir");
+    expect(chapterState(["charges"], { charges: "2027" }, g(true))).toBe("complete");
+    expect(chapterState(["charges", "rattrapage"], { charges: "2027" }, g(true))).toBe("encours");
   });
 
   it("propose des plafonds qui tiennent, sans toucher aux prix confirmés ni donner la permission de dépenser plus", () => {

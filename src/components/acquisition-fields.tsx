@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 
+import { SourceGlyph } from "@/components/channel-icon";
 import { ACQUISITION_SOURCES, sourceDef, sourceFormLabel, type AcquisitionErrors, type AcquisitionValue } from "@/lib/acquisition-core";
 
 /** « Comment nous avez-vous connus ? » (obligatoire) + « Avez-vous une entreprise ? » (facultatif).
@@ -46,9 +47,10 @@ export function AcquisitionFields({
               role="radio"
               aria-checked={on}
               className={`nv27-source-chip${on ? " nv27-source-on" : ""}`}
-              style={chip}
+              style={{ ...chip, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }}
               onClick={() => onChange({ ...value, source: s.id, detail: on ? value.detail : "" })}
             >
+              <SourceGlyph source={s.id} />
               {sourceFormLabel(s, brand)}
             </button>
           );
