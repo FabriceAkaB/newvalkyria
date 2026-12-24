@@ -732,6 +732,13 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/acquisition", label: "D'où viennent nos familles" },
           { href: "/admin/acquisition/avatar", label: "Notre avatar client" }
         ]
+      },
+      {
+        key: "visibilite",
+        label: "Notre visibilité",
+        icon: "chart",
+        description: "Les mots que les parents tapent sur Google et notre rang sur chacun, puis notre place sur Instagram, Facebook, TikTok et YouTube face aux clubs et académies de la région. Relevé chaque lundi.",
+        tabs: [{ href: "/admin/visibilite", label: "Notre visibilité" }]
       }
     ]
   },

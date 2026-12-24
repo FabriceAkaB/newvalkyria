@@ -39,6 +39,7 @@ export function TrialQuiz({ acts, days, cities, today }: { acts: QuizActivity[];
   const [sent, setSent] = useState(false);
   const top = useRef<HTMLDivElement>(null);
 
+  const linkCity = useMemo(() => cities.find((c) => c === new URLSearchParams(search).get("ville")) ?? "", [search, cities]);
   const answers = a.level && a.goal ? { birthYear: Number(a.dob.slice(0, 4)), city: a.city, level: a.level, goal: a.goal, days: a.days } : null;
   const result = answers ? recommend(answers, acts, today) : null;
   const slot = result?.best ? [result.best, ...result.others].find((x) => x.id === picked) ?? result.best : null;
@@ -55,6 +56,7 @@ export function TrialQuiz({ acts, days, cities, today }: { acts: QuizActivity[];
       if (!a.girl.trim()) return setError("Écrivez le prénom de votre fille.");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(a.dob) || y < 2005 || a.dob > today) return setError("Entrez sa date de naissance.");
     }
+    if (step === 0 && linkCity && !a.city) setA((o) => ({ ...o, city: linkCity }));
     if (step === 1 && a.city.trim().length < 2) return setError("Écrivez votre ville.");
     go(step + 1);
   };

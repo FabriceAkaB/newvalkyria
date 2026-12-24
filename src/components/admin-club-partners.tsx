@@ -8,7 +8,7 @@ import { Check, Copy, ExternalLink, ImagePlus, Plus, Trash2 } from "lucide-react
 import { safeFetch } from "@/lib/admin-post";
 import { CityInput } from "@/components/city-input";
 import { girlsLabel } from "@/lib/club-map-core";
-import { ANSWERS, CALL_SCRIPT, dollars, effectiveTerms, DOWNSELLS, familyLink, followUpText, offerLink, PARTNER_STATUS_LABEL, PARTNER_STATUSES, pitchEmail, shareSentence, type PartnerStatus } from "@/lib/club-partners";
+import { ANSWERS, CALL_SCRIPT, dollars, effectiveTerms, DOWNSELLS, familyLink, followUpText, monthlyAskOn, monthlyAskText, offerLink, PARTNER_STATUS_LABEL, PARTNER_STATUSES, pitchEmail, shareSentence, type PartnerStatus } from "@/lib/club-partners";
 import { draftGaps, draftLine, partnerButton, unfinishedMessage } from "@/lib/partner-trial";
 import { channelLink } from "@/lib/partner-kit";
 import type { PartnerClub } from "@/lib/club-partners-repo";
@@ -270,6 +270,16 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
       {partner.status === "accepte" || p.funnel.leads ? <Funnel p={p} link={link} /> : null}
 
       {p.potential ? <Potential p={p} /> : null}
+      {partner.status === "accepte" ? (
+        <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
+          <strong style={{ fontSize: "0.875rem", color: "var(--adm-text)" }}>Le suivi du mois</strong>
+          <p style={small}>{partner.askedOn ? `Demandé le ${day(partner.askedOn)}. ` : ""}Prochaine fois : {day(monthlyAskOn(partner)!)}. Une tâche arrive ce jour-là.</p>
+          <div style={row}>
+            <CopyButton text={monthlyAskText(p.contactName || null, offer)} label="Copier la question" />
+            <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => run({ action: "asked", key: p.key }, "Noté. Écris sa réponse dans le carnet des clubs.")}>C&apos;est demandé</button>
+          </div>
+        </div>
+      ) : null}
       {p.kit ? <Kit p={p} run={run} busy={busy} isAdmin={isAdmin} /> : null}
 
       <div style={row}>

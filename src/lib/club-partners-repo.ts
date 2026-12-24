@@ -13,6 +13,7 @@ import {
   guaranteeDue,
   heldSentence,
   messageLate,
+  monthlyAskOn,
   needsFollowUp,
   newPartner,
   normalizePartner,
@@ -351,6 +352,14 @@ export async function sendPartnerKit(key: string, actor: string): Promise<void> 
   if (two?.error) throw new Error(`Le premier courriel est parti, pas celui pour ses parents : ${two.error.message}`);
 }
 
+/** « C'est demandé » : la question du mois est posée, la prochaine dans 30 jours. */
+export async function markAsked(key: string, actor: string): Promise<void> {
+  const { partner } = await load(key);
+  await save(key, { ...partner, askedOn: todayIso() });
+  await logAudit({ actorRole: actor === "JP" ? "admin" : "gerante", actorLabel: actor, action: "partner_asked", entityType: "match_clubs", entityId: key } as any).catch(() => null);
+  await syncPartnerTasks().catch(() => null);
+}
+
 /** Note une part déjà versée par JP. Le site ne déplace jamais d'argent. */
 export async function addPayout(key: string, input: { cents: number; on: string; note: string }, actor: string): Promise<void> {
   const { partner } = await load(key);
@@ -413,6 +422,14 @@ export async function syncPartnerTasks(): Promise<{ due: number; followUp: numbe
       details: `Sa part pour ${p.results.registered} fille${p.results.registered > 1 ? "s" : ""} référée${p.results.registered > 1 ? "s" : ""}. Vérifie la liste, demande une facture au nom de l'académie, puis note le versement dans /admin/matchs/partenaires.`,
       due: today,
       done: owed <= 0
+    });
+    const ask = monthlyAskOn(p.partner);
+    await syncRefTask(`partenariat-mois:${p.key}`, {
+      title: `${p.name} : a-t-il de nouvelles filles ? (suivi du mois)`,
+      details: "Le texto est prêt dans /admin/matchs/partenaires. Note sa réponse dans le carnet (« deux filles U9 ») : la liste des filles à aller chercher se met à jour.",
+      due: ask ?? today,
+      updateDue: true,
+      done: !ask || ask > today
     });
     const chase = needsFollowUp(p.partner, today);
     if (chase) followUp++;

@@ -7,6 +7,7 @@ import { ParentQuotes } from "@/components/parent-quotes";
 import { SeoFaq, SeoPromises, SeoTrialCta } from "@/components/seo-city-parts";
 import { breadcrumbJsonLd, faqJsonLd } from "@/lib/organization-jsonld";
 import { SEO_CITIES } from "@/lib/seo-cities";
+import { NEAR_TOWNS, SEO_REGIONS } from "@/lib/seo-regions";
 import { faqItems } from "@/lib/site-content";
 import heroImg from "@/content/image/photos/inscription-cta-547.jpg";
 
@@ -64,6 +65,17 @@ export default function SoccerFillesPage() {
               </Link>
             ))}
           </div>
+        </Container>
+      </section>
+
+      <section className="nv-section-band-dark">
+        <Container>
+          <span className="nv-label">Votre ville n&apos;est pas là ?</span>
+          <h2 className="nv-heading">Toute la région</h2>
+          <p style={{ fontSize: "0.95rem", color: "rgba(255,255,255,0.72)", lineHeight: 1.8, maxWidth: "60ch" }}>
+            {SEO_REGIONS.map((r, i) => <span key={r.slug}>{i ? " · " : ""}<Link href={`/soccer-filles/${r.slug}`} style={{ color: "var(--color-accent-soft)", textDecoration: "underline" }}>Soccer pour filles {r.in}</Link></span>)}
+            {NEAR_TOWNS.map((t) => <span key={t.slug}>{" · "}<Link href={`/soccer-filles/${t.slug}`} style={{ color: "var(--color-accent-soft)" }}>{t.name}</Link></span>)}
+          </p>
         </Container>
       </section>
 

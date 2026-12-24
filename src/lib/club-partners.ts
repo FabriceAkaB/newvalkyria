@@ -87,6 +87,8 @@ export interface Partner {
   transfer: boolean;
   /** Quand le courriel de l'entente et celui pour les parents lui sont partis (JP clique). */
   kitSentAt: string | null;
+  /** Dernière fois qu'on lui a demandé s'il a des filles (JP, 24 déc. 2026 : chaque mois). */
+  askedOn: string | null;
 }
 
 const num = (v: unknown, min: number, max: number, fallback: number) => {
@@ -129,7 +131,8 @@ export function normalizePartner(raw: any): Partner | null {
     partnerOnly: raw.partnerOnly === true,
     notify: raw.notify !== false,
     transfer: raw.transfer === true,
-    kitSentAt: raw.kitSentAt ? String(raw.kitSentAt) : null
+    kitSentAt: raw.kitSentAt ? String(raw.kitSentAt) : null,
+    askedOn: dayOrNull(raw.askedOn)
   };
 }
 
@@ -400,6 +403,11 @@ export const DOWNSELLS = [
   "La Journée filles : leurs filles et les nôtres, une heure, gratuite, sans entente.",
   "Un match amical. On les rappelle en mai pour l'hiver."
 ];
+
+/** La question du mois : 30 jours après la dernière fois, ou après son oui. Une entente en cours seulement. */
+export const monthlyAskOn = (p: Partner): string | null => (p.status === "accepte" ? addDays(p.askedOn ?? p.answeredOn ?? "2026-12-24", 30) : null);
+export const monthlyAskText = (contact: string | null, page: string) =>
+  `Bonjour${contact?.trim() ? ` ${contact.trim().split(/\s+/)[0]}` : ""} ! C'est Jean-Paul, de New Valkyria. Petit suivi du mois : avez-vous de nouvelles filles, et de quel âge ? Vos parents ont-ils posé des questions ? Vos messages et vos chiffres sont toujours ici : ${page}`;
 
 /** Qui relancer : offre envoyée, pas de réponse depuis 4 jours. */
 export function needsFollowUp(p: Partner, today: string): boolean {

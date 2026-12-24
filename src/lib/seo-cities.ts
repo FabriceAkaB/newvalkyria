@@ -42,7 +42,7 @@ export const SEO_CITIES: SeoCity[] = [
     when: "le jeudi en soirée (une plage vers 18 h 30, une autre vers 19 h 50)",
     what: "Pratiques de la semaine par année de naissance, pour les familles du nord des Laurentides.",
     nearby: ["Saint-Jérôme", "Sainte-Anne-des-Lacs", "Piedmont", "Saint-Hippolyte", "Sainte-Sophie", "Mirabel"],
-    seoTitle: "Cours de soccer pour filles, Prévost et Saint-Jérôme | Hiver 2027",
+    seoTitle: "Cours de soccer pour filles à Prévost | Hiver 2027",
     seoDescription: "Cours de soccer pour filles de 8 à 14 ans à Prévost, ville voisine de Saint-Jérôme : le jeudi soir en gymnase, tout l'hiver 2027. Essai gratuit, inscription en ligne.",
     season: {
       title: "Cours de soccer de l'hiver 2027, près de Saint-Jérôme",
