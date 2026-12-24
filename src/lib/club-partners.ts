@@ -80,6 +80,8 @@ export interface Partner {
   payouts: Payout[];
   /** Académie ajoutée pour le partenariat, pas pour un match. */
   partnerOnly: boolean;
+  /** Un courriel à l'académie à chaque essai réservé par sa page (JP, 24 déc. 2026 : oui par défaut). */
+  notify: boolean;
 }
 
 const num = (v: unknown, min: number, max: number, fallback: number) => {
@@ -119,7 +121,8 @@ export function normalizePartner(raw: any): Partner | null {
     payouts: (Array.isArray(raw.payouts) ? raw.payouts : [])
       .filter((p: any) => p && Number(p.cents) > 0 && dayOrNull(p.on))
       .map((p: any) => ({ id: String(p.id), on: dayOrNull(p.on)!, cents: Math.round(Number(p.cents)), note: text(p.note, 200), by: String(p.by ?? "JP") })),
-    partnerOnly: raw.partnerOnly === true
+    partnerOnly: raw.partnerOnly === true,
+    notify: raw.notify !== false
   };
 }
 
@@ -317,7 +320,7 @@ export function rules(t: PartnerTerms): string[] {
     "Elle compte pour une fille que nous ne connaissions pas et qui arrive par votre lien. Les tournois au prix coûtant, les solos privés, la boutique et les matchs n'en font pas partie.",
     "Elle est versée à l'académie, jamais à une personne, et les familles savent que nous sommes partenaires.",
     "Nous prenons les filles tant qu'il reste de la place dans leur groupe. Sinon, elles passent en premier sur la liste d'attente.",
-    "Vous ne nous envoyez aucune liste de noms : les familles s'inscrivent elles-mêmes. Vous voyez le nombre de filles, jamais leur dossier.",
+    "Vous ne nous envoyez aucune liste de noms : les familles s'inscrivent elles-mêmes. Vous êtes avisés quand une famille réserve un essai par votre page (son nom et la date), jamais de son dossier.",
     "Le crédit sert sur nos plages de match et de terrain encore libres. Il ne s'échange pas contre de l'argent.",
     "Vous pouvez annoncer « programme filles avec New Valkyria », avec nos deux logos, tant que l'entente est en cours.",
     "Vous pouvez arrêter quand vous voulez, sans frais. Ce qui est gagné vous reste dû."

@@ -74,6 +74,12 @@ export function getResendClient(): Resend {
     emails: {
       async send(raw: MailPayload) {
         const payload = withSignature(raw);
+        // Essai sur cette machine : les courriels s'écrivent dans un fichier, rien ne part.
+        if (process.env.MAIL_DRY_RUN && process.env.NODE_ENV !== "production") {
+          const { appendFile } = await import("node:fs/promises");
+          await appendFile(process.env.MAIL_DRY_RUN, `${JSON.stringify({ to: raw.to, cc: raw.cc, subject: raw.subject, text: raw.text ?? raw.html })}\n`);
+          return { data: { id: "essai" }, error: null };
+        }
         const cfg = await getMailConfig();
         if (cfg) return sendViaGmail(cfg, payload);
         const real = realResend();

@@ -56,6 +56,9 @@ export const whatToBring = (firstName: string, location: string | null) =>
     ? `Comme l'activité a lieu au gymnase, ${firstName} doit porter des souliers de sport ou de soccer pour l'intérieur (pas de crampons), une tenue confortable et apporter une bouteille d'eau.`
     : `${firstName} doit porter des souliers de soccer, des protège-tibias, une tenue confortable et apporter une bouteille d'eau.`;
 
+/** Essai venu d'une académie partenaire (JP, 24 déc. 2026) : 20 minutes avant, un uniforme complet l'attend. */
+export const giftArrival = (firstName: string, location: string | null) => `<b>Arrivez 20 minutes avant si possible :</b> un uniforme complet attend ${firstName}, en cadeau. Elle le met avant de commencer. Apportez ses souliers de soccer${isIndoor(location) ? " pour l'intérieur (pas de crampons)" : ""}, ses protège-tibias et une bouteille d'eau.`;
+
 export const toNotice = (a: TrialActivity): TrialNotice => ({ activityId: a.id, date: a.date, start: a.start, end: a.end, title: a.title, location: a.location });
 
 /** La famille doit-elle recevoir un nouveau courriel ? (première date, ou autre activité / heure / lieu). */
@@ -77,7 +80,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 /** Le courriel à la famille : confirmation de la date, ou changement (avec l'ancienne date). Bouton « Je confirme sa
  *  présence » vers son lien personnel. */
-export function trialEmail(input: { kind: "confirmation" | "changement"; playerFirstName: string; parentName: string; activity: TrialActivity; previous?: TrialNotice | null; confirmUrl: string }): { subject: string; html: string; text: string } {
+export function trialEmail(input: { kind: "confirmation" | "changement"; playerFirstName: string; parentName: string; activity: TrialActivity; previous?: TrialNotice | null; confirmUrl: string; gift?: boolean }): { subject: string; html: string; text: string } {
   const g = firstOf(input.playerFirstName) || "votre fille";
   const a = input.activity;
   const hello = firstOf(input.parentName) ? `Bonjour ${firstOf(input.parentName)},` : "Bonjour,";
@@ -90,7 +93,7 @@ export function trialEmail(input: { kind: "confirmation" | "changement"; playerF
     paras.push(`Nous vous confirmons l'essai gratuit ${deFr(g)} le <b>${when}</b>, avec notre ${groupLabel(a)}.`);
   }
   if (a.location) paras.push(`<b>Lieu :</b> ${esc(a.location)}.`);
-  paras.push(`Idéalement, arrivez une dizaine de minutes avant le début pour que l'on puisse vous accueillir. ${whatToBring(g, a.location)}`);
+  paras.push(input.gift ? giftArrival(g, a.location) : `Idéalement, arrivez une dizaine de minutes avant le début pour que l'on puisse vous accueillir. ${whatToBring(g, a.location)}`);
   paras.push(`Merci de confirmer la présence ${deFr(g)} en un clic :`);
   const btn = `<p><a href="${input.confirmUrl}" style="display:inline-block;background:#5b2a86;color:#fff;text-decoration:none;padding:13px 24px;border-radius:10px;font-weight:bold">Je confirme sa présence</a></p><p style="font-size:13px;color:#666;margin-top:-6px">Ou copiez ce lien : <a href="${input.confirmUrl}">${input.confirmUrl}</a></p>`;
   const after = ["Un empêchement ? Répondez simplement à ce courriel et nous trouverons une autre date.", "Nous avons hâte de la rencontrer !", "L'équipe New Valkyria"];
@@ -129,14 +132,14 @@ export function trialState(r: { trialDate: string | null; noticeAt: string | nul
 }
 
 /** Rappel de la veille de l'essai (automatique, 16 h la veille) : quand, où, quoi apporter, confirmer si pas fait. */
-export function trialEveEmail(input: { playerFirstName: string; parentName: string; activity: TrialActivity; confirmUrl: string; confirmed: boolean }): { subject: string; html: string; text: string } {
+export function trialEveEmail(input: { playerFirstName: string; parentName: string; activity: TrialActivity; confirmUrl: string; confirmed: boolean; gift?: boolean }): { subject: string; html: string; text: string } {
   const g = firstOf(input.playerFirstName) || "votre fille";
   const a = input.activity;
   const hello = firstOf(input.parentName) ? `Bonjour ${firstOf(input.parentName)},` : "Bonjour,";
   const subject = `Demain : l'essai ${deFr(g)} à ${hourFr(a.start)}`;
   const paras: string[] = [hello, `Petit rappel : on attend ${g} demain, le <b>${whenFr(a)}</b>, avec notre ${groupLabel(a)}.`];
   if (a.location) paras.push(`<b>Lieu :</b> ${esc(a.location)}.`);
-  paras.push(`Arrivez une dizaine de minutes avant le début pour que l'on puisse vous accueillir. ${whatToBring(g, a.location)}`);
+  paras.push(input.gift ? giftArrival(g, a.location) : `Arrivez une dizaine de minutes avant le début pour que l'on puisse vous accueillir. ${whatToBring(g, a.location)}`);
   const btn = input.confirmed
     ? ""
     : `<p><a href="${input.confirmUrl}" style="display:inline-block;background:#5b2a86;color:#fff;text-decoration:none;padding:13px 24px;border-radius:10px;font-weight:bold">Je confirme sa présence</a></p><p style="font-size:13px;color:#666;margin-top:-6px">Ou copiez ce lien : <a href="${input.confirmUrl}">${input.confirmUrl}</a></p>`;

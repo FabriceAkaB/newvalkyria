@@ -30,6 +30,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Envoi de masse (5 courriels ou plus) : Christine reçoit un seul exemplaire",
     "Tournois : une place pas payée à la date limite passe à la famille suivante",
     "Relances des sondages aux familles (2, 5 et 7 jours)",
+    "Le matin d'un essai réservé par la page d'une académie partenaire (7 h à midi) : l'heure, le lieu, arriver 20 minutes avant et l'uniforme en cadeau",
     "Rappel de l'essai la veille (16 h) : quand, où, quoi apporter, bouton pour confirmer ; noté dans l'entonnoir des essais",
     "Accueil des nouvelles familles (30 premiers jours, si activé)",
     "Courriels refusés rangés pour Aujourd'hui",

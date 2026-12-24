@@ -24,6 +24,7 @@ import {
   type PartnerTerms,
   type Reward
 } from "@/lib/club-partners";
+import { partnerFunnel, type PartnerFunnel } from "@/lib/partner-trial";
 import { logAudit } from "@/lib/audit-repo";
 import { addClub, getClubs } from "@/lib/match-opponents-repo";
 import { normName } from "@/lib/stripe-orphan-match";
@@ -61,6 +62,8 @@ export interface PartnerClub {
   token: string;
   partner: Partner;
   results: PartnerResults;
+  /** Depuis le début de la saison : visites, coordonnées laissées, essais, inscrites, et les formulaires pas finis. */
+  funnel: PartnerFunnel;
 }
 
 /* ── Le lien de la famille ─────────────────────────────────────────── */
@@ -70,6 +73,7 @@ export interface PartnerPublic {
   name: string;
   logo: string | null;
   code: string;
+  city: string | null;
   partner: Partner;
 }
 
@@ -82,7 +86,7 @@ async function publicBy(column: "partner_code" | "partner_token", value: string)
     const { data: t } = await db().from("match_team_profiles").select("logo_url").eq("org_key", data.org_key).not("logo_url", "is", null).limit(1);
     logo = (t ?? [])[0]?.logo_url ?? null;
   }
-  return { key: data.org_key, name: data.org_name, logo, code: data.partner_code, partner, token: data.partner_token, contactName: data.contact_name ?? "" };
+  return { key: data.org_key, name: data.org_name, logo, code: data.partner_code, city: data.city ?? null, partner, token: data.partner_token, contactName: data.contact_name ?? "" };
 }
 
 /** Page de la famille (/avec/CODE) : seulement une académie qui a accepté. */
@@ -183,13 +187,15 @@ async function loadRows(): Promise<PartnerRow[]> {
 
 /** Chaque académie à qui on a préparé l'offre, la plus rentable d'abord. */
 export async function getPartners(): Promise<PartnerClub[]> {
-  const [book, clubs, data] = await Promise.all([rows(db().from("match_clubs").select("*").not("partner", "is", null)), getClubs(), loadRows()]);
+  const { getPartnerLeads, getSeasonStart } = await import("@/lib/partner-trial-repo");
+  const [book, clubs, data, leads, since] = await Promise.all([rows(db().from("match_clubs").select("*").not("partner", "is", null)), getClubs(), loadRows(), getPartnerLeads(), getSeasonStart()]);
   const today = todayIso();
   return book
     .map((r) => {
       const partner = normalizePartner(r.partner)!;
       const c = clubs.find((x) => x.key === r.org_key);
-      return { key: r.org_key, name: r.org_name, logo: c?.logo ?? r.logo_url ?? null, contactName: c?.contact.name ?? "", contactEmail: c?.contact.email ?? "", contactPhone: c?.contact.phone ?? "", city: c?.city ?? null, girls: c?.girls ?? null, info: c?.info ?? null, code: r.partner_code, token: r.partner_token, partner, results: partnerResults(r.partner_code, partner, data, today) } as PartnerClub;
+      const results = partnerResults(r.partner_code, partner, data, today);
+      return { key: r.org_key, name: r.org_name, logo: c?.logo ?? r.logo_url ?? null, contactName: c?.contact.name ?? "", contactEmail: c?.contact.email ?? "", contactPhone: c?.contact.phone ?? "", city: c?.city ?? null, girls: c?.girls ?? null, info: c?.info ?? null, code: r.partner_code, token: r.partner_token, partner, results, funnel: partnerFunnel(r.partner_visits, leads.get(r.partner_code) ?? [], results.girls, since) } as PartnerClub;
     })
     .sort((a, b) => b.results.netCents - a.results.netCents || b.results.sent - a.results.sent || a.name.localeCompare(b.name, "fr"));
 }
@@ -260,6 +266,13 @@ export async function setPartnerTerms(key: string, input: { terms: PartnerTerms;
   const next = normalizePartner({ ...partner, terms: normalizeTerms(input.terms), reward: input.reward, extras: input.extras })!;
   await save(key, next);
   await logAudit({ actorRole: "admin", actorLabel: actor, action: "partner_terms", entityType: "match_clubs", entityId: key, before: { terms: partner.terms }, after: { terms: next.terms } } as any).catch(() => null);
+}
+
+/** Le courriel à l'académie à chaque essai : allumé ou éteint. */
+export async function setPartnerNotify(key: string, notify: boolean, actor: string): Promise<void> {
+  const { partner } = await load(key);
+  await save(key, { ...partner, notify });
+  await logAudit({ actorRole: actor === "JP" ? "admin" : "gerante", actorLabel: actor, action: "partner_notify", entityType: "match_clubs", entityId: key, after: { notify } } as any).catch(() => null);
 }
 
 /** Note une part déjà versée par JP. Le site ne déplace jamais d'argent. */
