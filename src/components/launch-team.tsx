@@ -147,6 +147,9 @@ export function TeamChapter({ plan, coaches, hourlyCents, projects, onChange, bo
       {ideas("keep")}
 
       <h3 className="sl-h3">Comment on en trouve</h3>
+      <a className="admin-btn-ghost" style={{ justifySelf: "start", minHeight: 44, display: "inline-flex", alignItems: "center" }} href="/admin/structure/talents">
+        Voir les personnes à recruter
+      </a>
       {ideas("recruit")}
       <Link href="/admin/structure">Voir les postes ouverts et les candidatures</Link>
 

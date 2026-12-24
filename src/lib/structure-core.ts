@@ -95,22 +95,24 @@ export const NEED_STATUSES: NeedStatus[] = ["a_ouvrir", "affiche", "entrevues", 
 export const NEED_STATUS_LABEL: Record<NeedStatus, string> = { a_ouvrir: "À ouvrir", affiche: "Annonce publiée", entrevues: "En entrevues", comble: "Comblé", annule: "Annulé" };
 export const isOpenNeed = (s: NeedStatus) => s !== "comble" && s !== "annule";
 
-export type Stage = "annonce" | "candidat" | "entrevue" | "antecedents" | "formation" | "contrat" | "refuse";
+export type Stage = "potentiel" | "annonce" | "candidat" | "entrevue" | "antecedents" | "formation" | "contrat" | "refuse";
 /** Étapes du recrutement, dans l'ordre (« refusé » est à part). */
-export const PIPELINE: Stage[] = ["annonce", "candidat", "entrevue", "antecedents", "formation", "contrat"];
+export const PIPELINE: Stage[] = ["potentiel", "annonce", "candidat", "entrevue", "antecedents", "formation", "contrat"];
 export const STAGES: Stage[] = [...PIPELINE, "refuse"];
 export const STAGE_LABEL: Record<Stage, string> = {
-  annonce: "Annonce",
-  candidat: "Candidat",
+  potentiel: "À approcher",
+  annonce: "Approchée",
+  candidat: "Intéressée",
   entrevue: "Entrevue",
   antecedents: "Antécédents",
   formation: "Formation",
   contrat: "Contrat signé",
-  refuse: "Refusé"
+  refuse: "Fermée"
 };
 export const STAGE_HINT: Record<Stage, string> = {
-  annonce: "Personne approchée ou annonce vue, pas encore de candidature.",
-  candidat: "Candidature reçue : la lire et appeler.",
+  potentiel: "Une personne qu'on voudrait : personne ne lui a encore parlé.",
+  annonce: "On lui a écrit ou parlé, on attend sa réponse.",
+  candidat: "Elle veut travailler avec nous : l'appeler.",
   entrevue: "Entrevue à faire ou faite.",
   antecedents: "Vérification des antécédents judiciaires en cours.",
   formation: "Sport sécuritaire et formation Valkyria.",

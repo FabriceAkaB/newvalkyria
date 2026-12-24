@@ -10,19 +10,15 @@ import {
   EMPLOYMENT_LABEL,
   NEED_STATUSES,
   NEED_STATUS_LABEL,
-  STAGES,
-  STAGE_LABEL,
   TEAMS,
   TEAM_LABEL,
   WEEKDAYS,
   WEEKDAY_LABEL,
   WEEKDAY_SHORT,
-  nextStage,
   runScenario,
   type DayPlan,
   type Employment,
   type NeedStatus,
-  type Stage,
   type Team,
   type Weekday
 } from "@/lib/structure-core";
@@ -448,139 +444,6 @@ export function DeleteNeedButton({ id, position }: { id: string; position: strin
       <button type="button" className="mda-task-more" disabled={busy} onClick={() => confirm(`Supprimer le poste « ${position} » ? Les candidats restent dans le suivi.`) && void run({ action: "delete-need", id })}>
         {busy ? "…" : "Supprimer"}
       </button>
-      <ErrorLine text={error} />
-    </span>
-  );
-}
-
-/* ── Candidats ─────────────────────────────────────────────── */
-
-export interface CandidateFormValue {
-  id: string | null;
-  needId: string;
-  position: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  stage: Stage;
-  interviewOn: string;
-  notes: string;
-}
-
-export const EMPTY_CANDIDATE: CandidateFormValue = { id: null, needId: "", position: "", fullName: "", email: "", phone: "", stage: "candidat", interviewOn: "", notes: "" };
-
-export function CandidateEditor({ initial, label, primary, needs }: { initial: CandidateFormValue; label: string; primary?: boolean; needs: { id: string; position: string }[] }) {
-  const [open, setOpen] = useState(false);
-  const [f, setF] = useState<CandidateFormValue>(initial);
-  const { busy, error, run } = useSubmit();
-  const set = <K extends keyof CandidateFormValue>(k: K, v: CandidateFormValue[K]) => setF((x) => ({ ...x, [k]: v }));
-  if (!open) {
-    return (
-      <button type="button" className={primary ? "admin-btn-primary" : "mda-task-more"} onClick={() => { setF(initial); setOpen(true); }}>
-        {label}
-      </button>
-    );
-  }
-  return (
-    <form
-      style={{ display: "grid", gap: 12, width: "100%", padding: 16, borderRadius: 12, background: "var(--adm-surface-2)", marginTop: 8 }}
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const ok = await run({ action: "save-candidate", id: f.id, needId: f.needId || null, position: f.position, fullName: f.fullName, email: f.email || null, phone: f.phone || null, stage: f.stage, interviewOn: f.interviewOn || null, notes: f.notes || null });
-        if (ok) setOpen(false);
-      }}
-    >
-      <div style={grid}>
-        <Field label="Nom de la personne">
-          <input className="admin-input" value={f.fullName} onChange={(e) => set("fullName", e.target.value)} required maxLength={120} />
-        </Field>
-        <Field label="Pour quel poste">
-          <select
-            className="admin-input"
-            value={f.needId}
-            onChange={(e) => {
-              const n = needs.find((x) => x.id === e.target.value);
-              setF((x) => ({ ...x, needId: e.target.value, position: n ? n.position : x.position }));
-            }}
-          >
-            <option value="">Aucun poste précis</option>
-            {needs.map((n) => (
-              <option key={n.id} value={n.id}>
-                {n.position}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Poste visé">
-          <input className="admin-input" value={f.position} onChange={(e) => set("position", e.target.value)} required maxLength={160} placeholder="Ex. Éducatrice" />
-        </Field>
-        <Field label="Étape">
-          <select className="admin-input" value={f.stage} onChange={(e) => set("stage", e.target.value as Stage)}>
-            {STAGES.map((x) => (
-              <option key={x} value={x}>
-                {STAGE_LABEL[x]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Téléphone">
-          <input className="admin-input" type="tel" value={f.phone} onChange={(e) => set("phone", e.target.value)} maxLength={40} />
-        </Field>
-        <Field label="Courriel">
-          <input className="admin-input" type="email" value={f.email} onChange={(e) => set("email", e.target.value)} maxLength={160} />
-        </Field>
-        <Field label="Date de l'entrevue">
-          <input className="admin-input" type="date" value={f.interviewOn} onChange={(e) => set("interviewOn", e.target.value)} />
-        </Field>
-      </div>
-      <Field label="Notes (expérience, disponibilités, références)" wide>
-        <textarea className="admin-input" rows={2} value={f.notes} onChange={(e) => set("notes", e.target.value)} maxLength={2000} />
-      </Field>
-      <ErrorLine text={error} />
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button type="submit" className="admin-btn-primary" disabled={busy}>
-          {busy ? "…" : f.id ? "Enregistrer" : "Ajouter au suivi"}
-        </button>
-        <button type="button" className="admin-btn-ghost" onClick={() => setOpen(false)} disabled={busy}>
-          Annuler
-        </button>
-      </div>
-    </form>
-  );
-}
-
-export function CandidateActions({ id, name, stage }: { id: string; name: string; stage: Stage }) {
-  const { busy, error, run } = useSubmit();
-  const next = nextStage(stage);
-  return (
-    <span style={{ display: "inline-flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
-      <span style={{ display: "inline-flex", gap: 12, alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
-        {next ? (
-          <button type="button" className="admin-btn-ghost" style={btnSm} disabled={busy} onClick={() => void run({ action: "candidate-stage", id, stage: next })}>
-            {busy ? "…" : `Passer à : ${STAGE_LABEL[next]}`}
-          </button>
-        ) : null}
-        {stage !== "refuse" && stage !== "contrat" ? (
-          <button type="button" className="mda-task-more" disabled={busy} onClick={() => confirm(`Fermer la candidature de ${name} (refusée) ?`) && void run({ action: "candidate-stage", id, stage: "refuse" })}>
-            Refuser
-          </button>
-        ) : null}
-        {stage === "refuse" ? (
-          <>
-            <button type="button" className="mda-task-more" disabled={busy} onClick={() => void run({ action: "candidate-stage", id, stage: "candidat" })}>
-              Rouvrir
-            </button>
-            <button
-              type="button"
-              className="mda-task-more"
-              disabled={busy}
-              onClick={() => confirm(`Effacer définitivement la candidature de ${name} ? (Loi 25 : on ne garde pas de renseignements personnels sans raison.)`) && void run({ action: "erase-candidate", id })}
-            >
-              Effacer
-            </button>
-          </>
-        ) : null}
-      </span>
       <ErrorLine text={error} />
     </span>
   );

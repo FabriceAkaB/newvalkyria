@@ -2,10 +2,7 @@ import Link from "next/link";
 
 import { Pill } from "@/components/mandalart/ui";
 import {
-  CandidateActions,
-  CandidateEditor,
   DeleteNeedButton,
-  EMPTY_CANDIDATE,
   EMPTY_STAFF,
   GrowthScenario,
   NeedEditor,
@@ -19,10 +16,7 @@ import {
   CERT_KIND_LABEL,
   EMPLOYMENT_LABEL,
   NEED_STATUS_LABEL,
-  PIPELINE,
   REQUIRED_ON_FIELD,
-  STAGE_HINT,
-  STAGE_LABEL,
   TEAMS,
   TEAM_LABEL,
   WEEKDAY_LABEL,
@@ -200,10 +194,7 @@ export default async function StructurePage() {
   const openToRecruit = openNeeds.reduce((n, x) => n + x.headcount, 0);
   // Embauché : contrat signé et fiche entraîneur créée (même nom) ; rangé à part pour que le suivi ne s'allonge pas de saison en saison.
   const isHired = (c: (typeof s.candidates)[number]) => c.stage === "contrat" && s.people.some((p) => p.coachId && samePerson(p.name, c.fullName));
-  const hired = s.candidates.filter(isHired);
   const liveCandidates = s.candidates.filter((c) => c.stage !== "refuse" && !isHired(c));
-  const refused = s.candidates.filter((c) => c.stage === "refuse");
-  const needOptions = openNeeds.map((n) => ({ id: n.id, position: n.position }));
   const onCallNames = [...new Set(s.plan.flatMap((d) => d.onCall))];
 
   const headline =
@@ -546,118 +537,13 @@ export default async function StructurePage() {
         <section id="candidats" className="mda-card-flush">
           <div className="mda-card-head">
             <div>
-              <h2 className="mda-h2">Candidats · {liveCandidates.length} en cours</h2>
-              <p className="mda-sub" style={{ margin: 0 }}>Chaque personne avance d’une étape à la fois, jusqu’au contrat signé. Un poste est marqué comblé dès que ses candidats ont signé.</p>
+              <h2 className="mda-h2">Personnes à recruter, {liveCandidates.length} en cours</h2>
+              <p className="mda-sub" style={{ margin: 0 }}>Leur carte, leur étape et leur suivi sont dans Talents.</p>
             </div>
-            <CandidateEditor label="Ajouter un candidat" initial={EMPTY_CANDIDATE} needs={needOptions} />
+            <Link href="/admin/structure/talents" className="admin-btn-primary">
+              Ouvrir les talents
+            </Link>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(96px, 1fr))", gap: 1, background: "var(--adm-line)", borderBottom: "1px solid var(--adm-line)" }}>
-            {PIPELINE.map((st) => {
-              const n = liveCandidates.filter((c) => c.stage === st).length;
-              return (
-                <div key={st} style={{ background: "var(--adm-surface)", padding: "12px 14px" }}>
-                  <p className="mda-tnum" style={{ margin: 0, fontSize: "1.25rem", fontWeight: 600, color: n ? "var(--adm-text)" : "var(--adm-text-3)" }}>{n}</p>
-                  <p style={{ margin: 0, fontSize: "0.76rem", color: "var(--adm-text-3)" }}>{STAGE_LABEL[st]}</p>
-                </div>
-              );
-            })}
-          </div>
-          {liveCandidates.length ? (
-            PIPELINE.map((st) => {
-              const list = liveCandidates.filter((c) => c.stage === st);
-              if (!list.length) return null;
-              return (
-                <div key={st}>
-                  <p className="mda-group-title" style={{ margin: 0 }}>
-                    {STAGE_LABEL[st]} · {list.length}
-                    <span style={{ fontWeight: 400, color: "var(--adm-text-3)" }}> — {STAGE_HINT[st]}</span>
-                  </p>
-                  <ul className="mda-tasks">
-                    {list.map((c) => {
-                      const since = c.stageDates[c.stage] ?? c.createdOn;
-                      return (
-                        <li key={c.id} className="mda-task" style={{ display: "block" }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                            <div style={{ minWidth: 0, flex: "1 1 240px" }}>
-                              <p className="mda-task-title" style={{ fontWeight: 600 }}>
-                                {c.fullName}
-                                <span className="mda-muted" style={{ fontWeight: 400 }}> · {c.position}</span>
-                              </p>
-                              <div className="mda-task-meta">
-                                {c.phone ? (
-                                  <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} style={{ color: "var(--adm-accent)" }}>
-                                    {c.phone}
-                                  </a>
-                                ) : null}
-                                {c.email ? (
-                                  <a href={`mailto:${c.email}`} style={{ color: "var(--adm-text-3)" }}>
-                                    {c.email}
-                                  </a>
-                                ) : null}
-                                <span>Depuis le {dayLabelShort(since, s.today)}</span>
-                                {c.interviewOn ? <span style={{ color: c.interviewOn >= s.today ? "var(--adm-accent)" : undefined }}>Entrevue le {dayLabelShort(c.interviewOn, s.today)}</span> : null}
-                                {isAdmin && c.stage === "contrat" ? (
-                                  <>
-                                    <Link href="/admin/contrats" className="mda-task-more">
-                                      Contrats
-                                    </Link>
-                                    <Link href="/admin/entraineurs" className="mda-task-more">
-                                      Créer sa fiche entraîneur
-                                    </Link>
-                                  </>
-                                ) : null}
-                              </div>
-                              {c.notes ? <p style={{ margin: "6px 0 0", fontSize: "0.8rem", color: "var(--adm-text-3)" }}>{c.notes}</p> : null}
-                            </div>
-                            <CandidateActions id={c.id} name={c.fullName} stage={c.stage} />
-                          </div>
-                          <div style={{ marginTop: 6 }}>
-                            <CandidateEditor
-                              label="Modifier"
-                              needs={needOptions.some((n) => n.id === c.needId) || !c.needId ? needOptions : [...needOptions, { id: c.needId, position: c.position }]}
-                              initial={{ id: c.id, needId: c.needId ?? "", position: c.position, fullName: c.fullName, email: c.email ?? "", phone: c.phone ?? "", stage: c.stage, interviewOn: c.interviewOn ?? "", notes: c.notes ?? "" }}
-                            />
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              );
-            })
-          ) : (
-            <p style={{ padding: "16px 20px", margin: 0, color: "var(--adm-text-3)" }}>Aucun candidat pour l’instant. Ajoutez la première personne approchée ou qui a postulé ; elle avancera ensuite d’une étape à la fois.</p>
-          )}
-          {hired.length ? (
-            <details style={{ borderTop: "1px solid var(--adm-line)" }}>
-              <summary style={{ cursor: "pointer", padding: "12px 20px", fontSize: "0.82rem", color: "var(--adm-text-3)" }}>Embauchés · {hired.length} (contrat signé, fiche entraîneur créée)</summary>
-              <ul className="mda-tasks">
-                {hired.map((c) => (
-                  <li key={c.id} className="mda-task" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
-                    <p className="mda-task-title">
-                      {c.fullName} <span className="mda-muted">· {c.position}</span>
-                    </p>
-                    <span style={{ fontSize: "0.8rem", color: "var(--adm-text-3)" }}>Contrat signé le {dayLabelShort(c.stageDates.contrat ?? c.createdOn, s.today)}</span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
-          {refused.length ? (
-            <details style={{ borderTop: "1px solid var(--adm-line)" }}>
-              <summary style={{ cursor: "pointer", padding: "12px 20px", fontSize: "0.82rem", color: "var(--adm-text-3)" }}>Candidatures refusées · {refused.length} (à effacer quand elles ne servent plus, Loi 25)</summary>
-              <ul className="mda-tasks">
-                {refused.map((c) => (
-                  <li key={c.id} className="mda-task" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
-                    <p className="mda-task-title">
-                      {c.fullName} <span className="mda-muted">· {c.position}</span>
-                    </p>
-                    <CandidateActions id={c.id} name={c.fullName} stage={c.stage} />
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
         </section>
 
         <p className="mda-sub" style={{ margin: 0 }}>

@@ -45,6 +45,7 @@ export const HIDDEN_PAGES: HiddenPageDef[] = [
   { key: "avec", group: "clubs", title: "Lien d'une académie partenaire", who: "Les familles envoyées par une académie partenaire.", file: `${C}/avec/[code]`, empty: "Aucune académie n'a encore accepté : la page s'ouvre à ce moment-là." },
   { key: "partenariat", group: "clubs", title: "Offre de commandite", who: "Une entreprise à qui on propose un partenariat.", file: `${P}/partenariat/[token]`, empty: "Aucune offre de partenariat." },
   { key: "contrat", group: "equipe", title: "Contrat d'embauche", who: "Un éducateur qui signe son contrat.", file: `${C}/contrat/[token]`, empty: "Aucun contrat envoyé." },
+  { key: "talent", group: "equipe", title: "Fiche d'un talent", who: "Une personne qui veut travailler avec nous, ou un membre de l'équipe.", file: `${C}/talent/[token]`, path: "/talent/nouveau" },
   { key: "tache", group: "equipe", title: "Tâche confiée", who: "La personne à qui tu confies une tâche.", file: `${C}/tache/[token]`, empty: "Aucune tâche confiée déjà ouverte." },
   { key: "borne", group: "equipe", title: "Borne de la pratique", who: "Les filles et les coachs, sur la tablette.", file: `${C}/borne/[activityId]`, empty: "Aucune pratique à montrer." },
   { key: "arbitres-inscription", group: "equipe", title: "Devenir arbitre", who: "Une personne qui veut arbitrer nos matchs.", file: `${C}/arbitres/inscription`, path: "/arbitres/inscription" },

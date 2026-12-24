@@ -470,7 +470,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
             ]
           },
           { href: "/admin/contrats", label: "Contrats", adminOnly: true },
-          { href: "/admin/structure", label: "Structure et recrutement" }
+          { href: "/admin/structure/talents", label: "Talents" },
+          { href: "/admin/structure", label: "Structure" }
         ]
       },
       {
