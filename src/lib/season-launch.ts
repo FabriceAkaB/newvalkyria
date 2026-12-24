@@ -7,7 +7,8 @@
  *  Règles pures, testées (season-launch.test.ts). */
 
 import { normalizeDeals, type Deals } from "@/lib/launch-budget";
-import { DEFAULT_CASH, normalizeCash, planFees, type CashSettings } from "@/lib/launch-cash";
+import { commissionCents, DEFAULT_CHANNELS, normalizeChannels, type ChannelPlan } from "@/lib/launch-channels";
+import { DEFAULT_CASH, normalizeCash, planFees, presaleShare, type CashSettings } from "@/lib/launch-cash";
 import { DEFAULT_GROUPS, defaultMilestones, normalizeGroups, normalizeMilestones, type GroupPlan, type Milestone } from "@/lib/launch-groups";
 import { DEFAULT_CONCEPTS, normalizeConcepts, type Concept } from "@/lib/launch-concepts";
 import { defaultTeam, normalizeTeam, teamGaps, teamMoney, type TeamPlan } from "@/lib/launch-team";
@@ -218,6 +219,8 @@ export interface LaunchData {
   sharedPractices: boolean;
   /** L'argent mois par mois, versements des familles et compte des employés (launch-cash.ts). */
   cash: CashSettings;
+  /** Canaux d'acquisition : objectifs, commission des employés et leurs références (launch-channels.ts). */
+  channels: ChannelPlan;
   /** Groupes de la saison et leur objectif (launch-groups.ts). */
   groups: GroupPlan;
   milestones: Milestone[];
@@ -297,6 +300,7 @@ export function defaultLaunch(season: string): LaunchData {
     deals: {},
     sharedPractices: true,
     cash: DEFAULT_CASH,
+    channels: DEFAULT_CHANNELS,
     groups: DEFAULT_GROUPS,
     milestones: defaultMilestones(summer ? `${year}-02-01` : null, summer ? `${year}-05-01` : null),
     yearSalaryCents: null,
@@ -411,6 +415,7 @@ export function normalizeLaunch(raw: unknown, season: string): LaunchData {
     deals: normalizeDeals(r.deals),
     sharedPractices: typeof r.sharedPractices === "boolean" ? r.sharedPractices : d.sharedPractices,
     cash: normalizeCash(r.cash),
+    channels: normalizeChannels(r.channels),
     groups: normalizeGroups(r.groups),
     milestones: normalizeMilestones(r.milestones, d.milestones),
     yearSalaryCents: centsOrNull(r.yearSalaryCents),
@@ -436,7 +441,7 @@ export const SECTION_FIELDS: Record<SectionKey, (keyof LaunchData)[]> = {
   coachs: ["team"],
   voyage: [],
   budget: ["deals"],
-  acquisition: ["discounts", "loyalty", "ads", "marketing"],
+  acquisition: ["discounts", "loyalty", "ads", "marketing", "channels"],
   materiel: ["equipment"],
   charges: ["charges", "months", "reserveCents", "taxes"],
   rattrapage: ["catchUp"],
@@ -581,6 +586,18 @@ export interface LaunchMoney {
   workshopDays: number;
 }
 
+/** Part des places remplies dans ce calcul. */
+export const fillOf = (t: Pick<SeasonTotals, "lines" | "signups">) => {
+  const places = t.lines.filter((l) => l.included).reduce((s, l) => s + l.capacity, 0);
+  return places ? t.signups / places : 0;
+};
+/** Prix habituel d'un programme (sans les camps), d'après les fiches comptées. */
+export const usualPrice = (t: Pick<SeasonTotals, "lines">) => {
+  const p = t.lines.filter((l) => l.included && l.format !== "camp" && l.count);
+  const n = p.reduce((s, l) => s + l.count, 0);
+  return n ? Math.round(p.reduce((s, l) => s + l.revenueCents, 0) / n) : 0;
+};
+
 /** Pratiques données dans la saison, toutes les villes ensemble, sans les journées de camp. */
 export const practicesOf = (t: Pick<SeasonTotals, "lines">) => t.lines.filter((l) => l.included && l.format !== "camp").reduce((s, l) => s + (l.sessions ?? 0), 0);
 
@@ -617,6 +634,7 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
   const chargesSet = charges.some((x) => x.cents !== null);
 
   const loyalty = loyaltyCost(d.loyalty);
+  const commissions = commissionCents(d.channels, usualPrice(t));
 
   const posts: LaunchPost[] = [
     { key: "terrain", label: "Terrains et gymnases", cents: post("field"), replacesCents: 0, missing: [], section: "projets" },
@@ -629,6 +647,7 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
     ...(d.mediaDay.mode === "non" ? [] : [{ key: "mediaday", label: "Média day", cents: media.costCents, replacesCents: 0, missing: media.missing, section: "experience" as const }]),
     ...(d.loyalty.on ? [{ key: "fidelite", label: "Box de Noël gagnées", cents: loyalty.boxesCents, replacesCents: 0, missing: d.loyalty.boxCents === null && loyalty.boxes ? ["Box de Noël"] : [], section: "acquisition" as const }] : []),
     { key: "pub", label: "Pub et contenu", cents: adsSet ? (d.ads.adsCents ?? 0) + (d.ads.retargetCents ?? 0) + d.marketing.reduce((x, y) => x + (y.cents ?? 0), 0) : post("marketing"), replacesCents: adsSet ? post("marketing") : 0, missing: [...(d.ads.adsCents === null ? ["Pub"] : []), ...(d.ads.retargetCents === null ? ["Reciblage"] : []), ...d.marketing.filter((x) => x.cents === null).map((x) => x.label)], section: "acquisition" },
+    ...(commissions.total ? [{ key: "commissions", label: "Commissions de référence", cents: commissions.total, replacesCents: 0, missing: [], section: "acquisition" as const }] : []),
     { key: "materiel", label: "Matériel", cents: equipSet ? d.equipment.reduce((s, x) => s + (x.cents ?? 0), 0) : post("equipment"), replacesCents: equipSet ? post("equipment") : 0, missing: d.equipment.filter((x) => x.cents === null).map((x) => x.label), section: "materiel" },
     { key: "charges", label: "Charges de l'entreprise", cents: chargesSet ? charges.reduce((s, x) => s + (x.cents ?? 0), 0) : post("charges"), replacesCents: chargesSet ? post("charges") : 0, missing: d.charges.filter((c) => c.cents === null).map((c) => c.label), section: "charges" }
   ];
@@ -636,7 +655,7 @@ export function launchMoney(t: SeasonTotals, d: LaunchData, weeksPerChild: Recor
   const salesCents = products.reduce((s, r) => s + r.salesCents, 0) + media.salesCents;
   const discountCents = activeDiscounts(d).reduce((s, x) => s + (x.cents ?? 0) * x.families, 0) + (d.loyalty.on ? loyalty.welcomeCents + loyalty.rebateCents : 0);
   // Frais des versements : un revenu de plus, comptés seulement quand JP a dit quelle part des familles les prend.
-  const fees = planFees(head.players, d.cash.plan, d.opensOn, d.startsOn);
+  const fees = planFees(head.players, d.cash.plan, d.opensOn, d.startsOn, presaleShare(d.cash.presale, fillOf(t)));
   const revenueCents = t.revenueCents + salesCents + fees.cents - discountCents;
   const within = d.taxes === "comprises";
   const taxCents = within ? revenueCents - Math.round(revenueCents / (1 + SALES_TAX_RATE)) : Math.round(revenueCents * SALES_TAX_RATE);

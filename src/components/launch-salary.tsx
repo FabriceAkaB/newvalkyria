@@ -18,7 +18,8 @@ type TextField = (p: { value: string; onChange: (s: string) => void; label: stri
 const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("fr-CA", { month: "long", year: "numeric", timeZone: "UTC" });
 const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-export function SalaryChapter({ v, cash, yearCents, reserveCents, periods, next, bank, fillPct, onCash, onYear, onReserve, Money, Num }: {
+export function SalaryChapter({ v, cash, yearCents, reserveCents, periods, next, bank, fillPct, onCash, onYear, onReserve, onCatchUp, Money, Num }: {
+  onCatchUp: () => void;
   Num: NumField;
   v: SalaryView | null;
   cash: CashSettings;
@@ -61,6 +62,9 @@ export function SalaryChapter({ v, cash, yearCents, reserveCents, periods, next,
               ) : null}
             </p>
           ) : null}
+          <p>
+            D&apos;ici le 31 décembre {plan.calendarYear.year}, tu peux te verser <b>{dollars(Math.max(plan.calendarYear.safeCents, plan.calendarYear.bestCents))}</b> en tout, avec cette saison seulement.
+          </p>
           {v.wantMonthlyCents ? (
             plan.shortIn ? (
               <p className="sl-warn">
@@ -87,10 +91,15 @@ export function SalaryChapter({ v, cash, yearCents, reserveCents, periods, next,
           </select>
         </label>
         <Money label="En banque au départ" value={cash.startCents ?? bank?.cents ?? null} onChange={(startCents) => onCash({ startCents })} />
+        <Num label="Places remplies avant le début" suffix="%" value={Math.round(cash.presale * 100)} onChange={(n) => onCash({ presale: Math.min(1, Math.max(0.05, (n ?? 70) / 100)) })} />
         <Num label="Part des camps payée d'avance" suffix="%" value={Math.round(cash.campAhead * 100)} onChange={(n) => onCash({ campAhead: Math.min(1, Math.max(0, (n ?? 0) / 100)) })} />
         <Money label="Réserve à ne jamais toucher" value={reserveCents} onChange={onReserve} />
       </div>
       {!bank && cash.startCents === null ? <p className="sl-warn" style={{ margin: 0 }}>Ton solde en banque n&apos;est pas noté : le calcul part de 0 $.</p> : null}
+
+      <p style={{ margin: 0 }}>
+        Prévente : <strong>{dollars(v.presaleCents)}</strong> rentrés avant la première pratique. Les factures de la saison d&apos;avant tombent dans leur mois ; une facture marquée « Payée » dans <button type="button" className="ls-link" onClick={onCatchUp}>Rattrapage</button> sort d&apos;ici.
+      </p>
 
       <h3 className="sl-h3">Mois par mois</h3>
       <div style={{ overflowX: "auto" }}>
@@ -153,7 +162,7 @@ export function SalaryChapter({ v, cash, yearCents, reserveCents, periods, next,
         </>
       ) : null}
       <p className="mda-muted" style={{ margin: 0 }}>
-        Quand QuickBooks sera installé, les vrais montants de chaque mois viendront remplacer ces prévisions. Avocat, fiscaliste et comptable : dans <Link href="/admin/investissement">Investir sur moi</Link>, déjà comptés.
+        Quand QuickBooks sera relié, les vrais montants de chaque mois se compareront à ces prévisions. Avocat, fiscaliste et comptable : dans <Link href="/admin/investissement">Investir sur moi</Link>, déjà comptés.
       </p>
     </>
   );
@@ -354,6 +363,7 @@ export const SALARY_CSS = `
 .admin-shell .ls-head p svg { display: inline; vertical-align: -3px; }
 .admin-shell .ls-group > .sl-f { max-width: 160px; }
 .admin-shell .ls-head button { margin: 8px 0 0; display: flex; }
+.admin-shell .ls-link { padding: 0; border: 0; background: none; font: inherit; color: var(--adm-accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .admin-shell .ls-months td:first-child small { display: block; }
 .admin-shell .ls-months td:last-child { min-width: 130px; }
 .admin-shell .ls-months td i { display: block; height: 4px; margin: 4px 0 0 auto; border-radius: 999px; background: var(--adm-good); }

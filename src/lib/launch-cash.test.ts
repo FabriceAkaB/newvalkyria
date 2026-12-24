@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cashMonths, DEFAULT_CASH, familyPlan, normalizeCash, paymentsFor, payPlan, payrollAccount, planFees, signupPace, startOfPeriod, type CashInput } from "@/lib/launch-cash";
+import { cashMonths, DEFAULT_CASH, familyPlan, normalizeCash, paymentsFor, payPlan, payrollAccount, planFees, presaleShare, signupPace, startOfPeriod, type CashInput } from "@/lib/launch-cash";
 
 const post = (key: string, cents: number) => ({ key, label: key, cents, replacesCents: 0, missing: [], section: "projets" as const });
 const input = (over: Partial<CashInput> = {}): CashInput => ({
@@ -70,6 +70,18 @@ describe("l'argent mois par mois", () => {
     expect(a).toMatchObject({ totalCents: 30_000, marginCents: 400, nextMissingCents: 5_400 });
     expect(a.rows.map((x) => x.transferCents)).toEqual([10_400, 20_000]);
     expect(payrollAccount([], 0.02, 0).nextMissingCents).toBeNull();
+  });
+
+  it("prévente de 70 % : le reste arrive après le début, et les factures tombent le mois où elles sont dues", () => {
+    const pace = signupPace("2027-02-01", "2027-05-01", 0.875);
+    expect(pace.map((x) => x.month)).toEqual(["2027-02", "2027-03", "2027-04", "2027-05", "2027-06"]);
+    expect(pace.reduce((s, x) => s + x.share, 0)).toBeCloseTo(1);
+    expect(pace.slice(0, 3).reduce((s, x) => s + x.share, 0)).toBeCloseTo(0.875);
+    expect([presaleShare(0.7, 0.8), presaleShare(0.7, 0.6)]).toEqual([0.7 / 0.8, 1]);
+    const rows = cashMonths(input({ before: 0.875, dues: [{ month: "2027-01", cents: 30_000 }, { month: "2027-06", cents: 40_000 }, { month: "2027-03", cents: -10_000 }] }), "2027-01", 12);
+    expect(rows[0].outCents).toBe(30_000);
+    expect(rows.reduce((s, x) => s + x.inCents - x.outCents, 0)).toBe(1_000_003 - 500_000 - 60_000);
+    expect(payPlan(rows, 0, 0, 0, "2027-08").calendarYear).toMatchObject({ year: "2027", months: 5 });
   });
 
   it("lit le début d'une saison dans la phrase du contrat", () => {

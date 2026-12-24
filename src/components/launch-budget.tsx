@@ -298,7 +298,7 @@ export function MarketingPlan({ d, points, t }: { d: LaunchData; points: FillPoi
     <>
       <p style={{ margin: 0 }}>
         {t.reachable && t.toFind ? <>Pour ton salaire, il reste <strong>{t.toFind} inscriptions</strong> à trouver. </> : !t.reachable && t.free ? <>Il reste <strong>{t.free} places</strong> à remplir. </> : null}
-        {each && each > 0 ? <>Chaque inscription de plus laisse {dollars(Math.round(each))} : une pub qui coûte plus que ça par famille te fait perdre de l&apos;argent.</> : null}
+        {each && each > 0 ? <>En moyenne, camps compris, une inscription de plus laisse {dollars(Math.round(each))} : une pub qui coûte plus que ça par famille te fait perdre de l&apos;argent.</> : null}
         {ads && each && each > 0 ? <> Ta pub de {dollars(ads)} doit donc amener au moins <strong>{Math.ceil(ads / each)} familles</strong>.</> : null}
       </p>
       {steps.length ? (

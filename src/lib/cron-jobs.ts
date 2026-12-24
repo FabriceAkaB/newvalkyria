@@ -52,6 +52,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
   "charge-installments": ["Prélève les versements dus (programmes et saison)", "Rappel 3 jours avant le 2e versement des programmes garçons", "Versement refusé : lien à la famille pour payer avec une autre carte"],
   "mandalart-lundi": ["Courriel Mandalart du lundi et instantané de la semaine", "Résumé de la boîte à idées (s'il y en a eu)", "Rappel du bilan de la semaine"],
   pratiques: [
+    "Commanditaires : la prochaine attention (post, merci, invitation, chiffres) dans les tâches de JP ; rien ne leur est envoyé",
     "Filet de sécurité des courriels programmés (8 h et 16 h)",
     "Éducateurs assignés d'après MonClubSportif ; moins de 2 = tâche et courriel à JP",
     "Rappel de la veille aux éducateurs (16 h)",

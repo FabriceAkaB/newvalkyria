@@ -4,9 +4,12 @@ import { BonusPlanBody } from "@/components/bonus-plan-body";
 import { LaunchTrip } from "@/components/launch-trip";
 import { LaunchFiles } from "@/components/launch-files";
 import { SeasonLaunch } from "@/components/season-launch";
+import { getAttentionsView } from "@/lib/attentions-repo";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getBonusBoard, getBonusPlan } from "@/lib/coach-bonus-repo";
 import { getFunding } from "@/lib/follow-ups-repo";
+import { getSponsorCare } from "@/lib/sponsor-care-repo";
+import { getSatisfaction } from "@/lib/launch-glance-repo";
 import { getLaunchFiles } from "@/lib/launch-files-repo";
 import { switchBlocker } from "@/lib/season-launch";
 import { getLaunchView } from "@/lib/season-launch-repo";
@@ -30,6 +33,7 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
   const [view, boxConcepts, christmasBoxUrl, quizFacts] = await Promise.all([getLaunchView(saison), getBoxConcepts(), getChristmasBoxUrl(), getQuizFacts().catch((e) => (console.error("paris de la saison", e), null))]);
   const [files, funding] = await Promise.all([getLaunchFiles(view.season), getFunding().catch(missing("financement"))]);
   const [travel, bonus, coaches] = await Promise.all([trip, plan, board]);
+  const [attentions, satisfaction, sponsors] = await Promise.all([getAttentionsView().catch(missing("petites attentions")), getSatisfaction().catch(missing("satisfaction")), getSponsorCare().catch(missing("commanditaires"))]);
   const cost = travel ? computeTrip(travel.plan) : null;
   const card: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, minHeight: 48, cursor: "pointer" };
   const opens = day(view.data.opensOn);
@@ -62,6 +66,9 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
             </details>
           }
           voyage={travel && cost ? <LaunchTrip title={travel.plan.title} cost={cost} funding={funding} startsOn={view.data.startsOn} endsOn={view.data.endsOn} /> : null}
+          attentions={attentions}
+          satisfaction={satisfaction}
+          sponsors={sponsors}
           bonus={
             bonus && coaches && bonus.season === view.season ? (
               <details id="bonus-coachs">

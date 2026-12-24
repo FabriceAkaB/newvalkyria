@@ -52,19 +52,27 @@ export function familyPlan(priceCents: number, payments: number, feeCents: numbe
   return { each, totalCents: priceCents + fee * payments, feesCents: fee * payments };
 }
 
-/** Rythme des inscriptions, de l'ouverture au début : plus fort au début. La somme fait 1. */
-export function signupPace(opensOn: string, startsOn: string): { month: string; share: number }[] {
-  const n = Math.max(1, monthsBetween(month(opensOn), month(startsOn)) + 1);
+/** Rythme des inscriptions, plus fort au début. `before` = part inscrite avant la première pratique (la prévente) ; le
+ *  reste arrive le mois du début et le suivant. Sans prévente donnée, tout le monde est inscrit au début. Somme = 1. */
+export function signupPace(opensOn: string, startsOn: string, before = 1): { month: string; share: number }[] {
+  const [open, start] = [month(opensOn), month(startsOn)];
+  const gap = Math.max(0, monthsBetween(open, start));
+  const late = before < 1 && gap > 0;
+  const n = late ? gap : gap + 1;
   const weights = Array.from({ length: n }, (_, i) => n - i);
   const sum = weights.reduce((a, b) => a + b, 0);
-  return weights.map((w, i) => ({ month: addMonths(month(opensOn), i), share: w / sum }));
+  const early = weights.map((w, i) => ({ month: addMonths(open, i), share: (w / sum) * (late ? before : 1) }));
+  return late ? [...early, { month: start, share: (1 - before) * 0.6 }, { month: addMonths(start, 1), share: (1 - before) * 0.4 }] : early;
 }
 
+/** Prévente : JP vise une part de toutes les places avant le début ; ramenée aux inscriptions prévues. */
+export const presaleShare = (target: number, fill: number) => (fill > 0 ? Math.min(1, target / fill) : 1);
+
 /** Ce que les frais de versement rapportent, avant les frais de carte. */
-export function planFees(signups: number, s: PlanSettings, opensOn: string | null, startsOn: string | null): { cents: number; payments: number } {
+export function planFees(signups: number, s: PlanSettings, opensOn: string | null, startsOn: string | null, before = 1): { cents: number; payments: number } {
   if (!opensOn || !startsOn || !s.share) return { cents: 0, payments: 0 };
   let payments = 0;
-  for (const p of signupPace(opensOn, startsOn)) {
+  for (const p of signupPace(opensOn, startsOn, before)) {
     const n = paymentsFor(p.month, startsOn, s.max);
     if (n > 1) payments += signups * s.share * p.share * n;
   }
@@ -77,6 +85,8 @@ export interface CashSettings {
   plan: PlanSettings;
   /** Premier mois de salaire (AAAA-MM) ; null = le mois d'ouverture des inscriptions. */
   payFrom: string | null;
+  /** Part des places à remplir avant la première pratique (JP, 23 déc. 2026 : 70 %). */
+  presale: number;
   /** Part du prix des camps payée à la réservation, avant le début de la saison (acompte). */
   campAhead: number;
   /** Argent en banque au départ ; null = le dernier solde noté par JP. */
@@ -89,7 +99,7 @@ export interface CashSettings {
   /** Solde du compte des employés, noté par JP. */
   payrollCents: number | null;
 }
-export const DEFAULT_CASH: CashSettings = { plan: { max: 4, feeCents: 1575, share: null }, payFrom: null, campAhead: 0, startCents: null, nextInCents: null, nextOutCents: null, payrollMargin: 0.02, payrollCents: null };
+export const DEFAULT_CASH: CashSettings = { plan: { max: 4, feeCents: 1575, share: null }, payFrom: null, presale: 0.7, campAhead: 0, startCents: null, nextInCents: null, nextOutCents: null, payrollMargin: 0.02, payrollCents: null };
 
 export function normalizeCash(raw: unknown): CashSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
@@ -99,6 +109,7 @@ export function normalizeCash(raw: unknown): CashSettings {
   return {
     plan: { max: Math.round(typeof p.max === "number" && p.max >= 1 && p.max <= 12 ? p.max : 4), feeCents: cents(p.feeCents) ?? DEFAULT_CASH.plan.feeCents, share },
     payFrom: typeof r.payFrom === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(r.payFrom) ? r.payFrom : null,
+    presale: typeof r.presale === "number" && r.presale > 0 && r.presale <= 1 ? r.presale : DEFAULT_CASH.presale,
     campAhead: typeof r.campAhead === "number" && r.campAhead >= 0 && r.campAhead <= 1 ? r.campAhead : 0,
     startCents: cents(r.startCents, -1_000_000_000),
     nextInCents: cents(r.nextInCents),
@@ -125,6 +136,10 @@ export interface CashInput {
   /** Paie et terrains des camps : dans les deux derniers mois, pas étalés sur la saison. */
   campTeamCents?: number;
   campFieldCents?: number;
+  /** Part des inscriptions prévues déjà faites avant la première pratique. */
+  before?: number;
+  /** Ce que la dernière saison laisse à payer (ou à recevoir, négatif), au mois où c'est dû ; sinon tout à l'ouverture. */
+  dues?: { month: string; cents: number }[];
   opensOn: string;
   startsOn: string;
   endsOn: string;
@@ -154,7 +169,7 @@ export function cashMonths(i: CashInput, from: string, count = 12): CashMonth[] 
   // Programmes : chaque famille paie selon son mois d'inscription ; celles qui paient d'un coup paient tout de suite.
   const programs = i.m.revenueCents - i.campCents;
   const share = i.settings.plan.share ?? 0;
-  const pace = signupPace(i.opensOn, i.startsOn);
+  const pace = signupPace(i.opensOn, i.startsOn, i.before ?? 1);
   let left = programs;
   pace.forEach((p, k) => {
     const cents = k === pace.length - 1 ? left : Math.round(programs * p.share);
@@ -183,7 +198,7 @@ export function cashMonths(i: CashInput, from: string, count = 12): CashMonth[] 
       spread(costs, season, p.cents - camp);
       spread(costs, camps, camp);
     } else if (["trousse", "livraison", "materiel"].includes(p.key)) spread(costs, [lead < open ? open : lead], p.cents);
-    else if (p.key === "pub") spread(costs, range(open, start), p.cents);
+    else if (p.key === "pub" || p.key === "commissions") spread(costs, range(open, start), p.cents);
     else if (p.key === "fidelite") spread(costs, [`${end.slice(0, 4)}-12`], p.cents);
     else if (p.key === "experience" || p.key === "mediaday") spread(costs, [end], p.cents);
     else if (p.key === "charges") spread(costs, range(open, end), p.cents);
@@ -191,8 +206,9 @@ export function cashMonths(i: CashInput, from: string, count = 12): CashMonth[] 
   }
   spread(team, season, i.staffExtraCents);
   spread(costs, range(open, start), i.m.costCents - posted + i.m.taxOutCents);
-  // Ce que la dernière saison laisse à payer se règle dès l'ouverture : prudent.
-  spread(costs, [open], i.m.catchUp.totalCents);
+  // Ce que la dernière saison laisse à payer : au mois dû, sinon dès l'ouverture.
+  if (i.dues) for (const x of i.dues) spread(x.cents >= 0 ? costs : income, [x.month], Math.abs(x.cents));
+  else spread(costs, [open], i.m.catchUp.totalCents);
 
   if (i.next) {
     const n = range(month(i.next.startsOn), month(i.next.endsOn));
@@ -225,6 +241,8 @@ export interface PayPlan {
   safeMonthlyCents: number;
   /** Le meilleur mois pour commencer, et ce que ça donne dans l'année. */
   best: { from: string; monthlyCents: number; yearCents: number };
+  /** Ce que ça fait d'ici le 31 décembre de l'année où JP commence : au salaire sûr, et au meilleur départ. */
+  calendarYear: { year: string; months: number; safeCents: number; bestCents: number };
 }
 
 /** `payFrom` … fin des mois montrés : JP touche `monthlyCents` par mois. */
@@ -259,7 +277,9 @@ export function payPlan(months: CashMonth[], startCents: number, reserveCents: n
   };
   const options = months.map((x) => ({ from: x.month, ...safe(x.month) })).map((o) => ({ from: o.from, monthlyCents: o.monthly, yearCents: o.monthly * o.n }));
   const best = options.reduce((a, b) => (b.yearCents > a.yearCents ? b : a));
-  return { rows, shortIn, shortCents: worst, hole, safeMonthlyCents: safe(payFrom).monthly, best };
+  const inYear = (from: string) => months.filter((x) => x.month >= from && x.month.slice(0, 4) === payFrom.slice(0, 4)).length;
+  const calendarYear = { year: payFrom.slice(0, 4), months: inYear(payFrom), safeCents: safe(payFrom).monthly * inYear(payFrom), bestCents: best.monthlyCents * inYear(best.from) };
+  return { calendarYear, rows, shortIn, shortCents: worst, hole, safeMonthlyCents: safe(payFrom).monthly, best };
 }
 
 /* ── Le compte des employés ────────────────────────────────── */

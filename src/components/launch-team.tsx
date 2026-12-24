@@ -15,7 +15,8 @@ type TextField = (p: { value: string; onChange: (s: string) => void; label: stri
 const uid = () => Math.random().toString(36).slice(2, 10);
 const h = (n: number) => `${String(Math.round(n * 10) / 10).replace(".", ",")} h`;
 
-export function TeamChapter({ plan, coaches, hourlyCents, projects, onChange, bonus, practices, account, Money, Num, Text }: {
+export function TeamChapter({ plan, coaches, hourlyCents, projects, onChange, bonus, extra, practices, account, Money, Num, Text }: {
+  extra: React.ReactNode;
   practices: number;
   account: React.ReactNode;
   plan: TeamPlan;
@@ -139,6 +140,8 @@ export function TeamChapter({ plan, coaches, hourlyCents, projects, onChange, bo
 
       <h3 className="sl-h3">Bonus</h3>
       {bonus ?? <Link href="/admin/entraineurs/argent">Préparer le plan de bonus de la saison</Link>}
+
+      {extra}
 
       <h3 className="sl-h3">Comment on les garde</h3>
       {ideas("keep")}

@@ -14,7 +14,7 @@ export const CHAPTERS: { key: ChapterKey; group: ChapterGroup; title: string; qu
   { key: "programmes", group: "Les gens", title: "Programmes", question: "Quoi, où, quand, à quel prix, avec combien de coachs ?", sections: ["projets"] },
   { key: "coachs", group: "Les gens", title: "Coachs", question: "Qui, à quelle paie, et comment on les garde ?", sections: ["coachs"] },
   { key: "marketing", group: "Remplir et financer", title: "Marketing", question: "Combien en pub, et quel contenu, à quel moment ?", sections: ["acquisition"] },
-  { key: "voyage", group: "Remplir et financer", title: "Voyage et financement", question: "Comment on paie la France, et quand on commence ?", sections: ["voyage"] },
+  { key: "voyage", group: "Remplir et financer", title: "Commanditaires et voyage", question: "Est-ce qu'on prend soin d'eux, et comment on paie la France ?", sections: ["voyage"] },
   { key: "materiel", group: "L'argent", title: "Matériel et trousse", question: "Qu'est-ce qu'on achète, et qu'est-ce que chacune reçoit ?", sections: ["trousse", "chandail", "livraison", "experience", "materiel"] },
   { key: "charges", group: "L'argent", title: "Charges", question: "Comptable, assurance, abonnements : combien en tout ?", sections: ["charges", "rattrapage"] },
   { key: "budget", group: "L'argent", title: "Budget à négocier", question: "Jusqu'où tu peux aller pour chaque dépense ?", sections: ["budget"] },

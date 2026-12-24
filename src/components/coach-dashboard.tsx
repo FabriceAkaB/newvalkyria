@@ -57,6 +57,8 @@ interface Props {
   /** Matchs de l'Académie des 30 derniers jours : finir son évaluation après le match, en regardant la vidéo. */
   /** Anniversaires d'aujourd'hui et des 10 prochains jours (jamais le sien). */
   parties?: PartyPerson[];
+  /** Responsable de terrain avec un budget ouvert par JP. */
+  attentions?: boolean;
   matchesToEvaluate?: { id: string; date: string; start: string; title: string; opponent: string | null; opponentLogo?: string | null; done: number; total: number }[];
 }
 
@@ -139,7 +141,7 @@ function TodayCard({ p }: { p: NonNullable<Props["teamToday"]>[number] }) {
   );
 }
 
-export function CoachDashboard({ coachName, today, upcoming, toComplete, lastFeedback, coachId, teamToday = [], reportsRequired = true, matchesToEvaluate = [], parties = [] }: Props) {
+export function CoachDashboard({ coachName, today, upcoming, toComplete, lastFeedback, coachId, teamToday = [], reportsRequired = true, matchesToEvaluate = [], parties = [], attentions = false }: Props) {
   const next = upcoming[0];
   // Aujourd'hui : les pratiques de l'Académie (toute l'équipe) et mes autres activités du jour.
   const cards = [
@@ -157,6 +159,12 @@ export function CoachDashboard({ coachName, today, upcoming, toComplete, lastFee
             <h1 className="coach-title coach-title--xl">Bonjour {coachName.split(" ")[0]}</h1>
           </header>
 
+          {attentions ? (
+            <Link href="/entraineur/attentions" className="coach-card" style={{ display: "block", color: "var(--adm-text)" }}>
+              <strong>Petites attentions</strong>
+              <span className="coach-sub" style={{ display: "block" }}>Une fille a un petit problème ? Tu as un budget pour le régler.</span>
+            </Link>
+          ) : null}
           {parties.length ? (
             <div style={{ marginTop: 20 }}>
               <BirthdayCorner people={parties} today={date} />

@@ -1,5 +1,7 @@
 import { CoachDashboard, type DashboardActivity, type ToComplete } from "@/components/coach-dashboard";
 import { getPartyBoard } from "@/lib/birthday-party-repo";
+import { canSpend } from "@/lib/attentions";
+import { getAttentionBudget } from "@/lib/attentions-repo";
 import { requireCoach } from "@/lib/coach-auth";
 import { getMatchesToEvaluate } from "@/lib/match-game-repo";
 import { cleanCategory, getActivityReports, getCoachActivities, getPracticeReadItems, getTeamPracticesOn, loadRosterSources, rosterForActivity } from "@/lib/coach-portal-repo";
@@ -97,12 +99,14 @@ export default async function CoachDashboardPage() {
 
   // La fête de quelqu'un d'autre se prépare ; la sienne reste une surprise.
   const [matchesToEvaluate, parties] = await Promise.all([getMatchesToEvaluate(coachId, today).catch(() => []), getPartyBoard({ today, horizon: 10, excludeCoachId: coachId }).catch(() => null)]);
+  const attentions = await getAttentionBudget().then((b) => canSpend(b, coachId), () => false);
 
   return (
     <CoachDashboard
       teamToday={teamToday}
       matchesToEvaluate={matchesToEvaluate}
       parties={parties?.people ?? []}
+      attentions={attentions}
       coachId={coachId}
       coachName={coach ? `${coach.first_name} ${coach.last_name}` : "Entraîneur"}
       today={view.filter((a) => a.date === today).sort((a, b) => a.startTime.localeCompare(b.startTime))}

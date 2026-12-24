@@ -3,9 +3,10 @@
  *  chiffres : chaque effet dit son hypothèse, `null` = effet pas chiffrable sans l'inventer. Règles pures, testées. */
 
 import { INVEST_CHARGE_ID, withoutInvest } from "@/lib/ceo-invest";
+import { commissionCents } from "@/lib/launch-channels";
 import { teamMoney } from "@/lib/launch-team";
 import { SALES_TAX_RATE, STRIPE_PERCENT, dollars } from "@/lib/launch-calculator";
-import { activeDiscounts, CHARGE_EVERY, chargeForSeason, isPercent, launchMoney, practicesOf, type LaunchData, type LaunchMoney, type SectionKey } from "@/lib/season-launch";
+import { activeDiscounts, CHARGE_EVERY, chargeForSeason, isPercent, launchMoney, practicesOf, usualPrice, type LaunchData, type LaunchMoney, type SectionKey } from "@/lib/season-launch";
 import type { BudgetPost, SeasonTotals } from "@/lib/season-budget";
 import { jerseyOrderQuantity } from "@/lib/season-jersey";
 import { keptPerFriend, loyaltyCost } from "@/lib/loyalty-box";
@@ -229,6 +230,16 @@ export function launchOverview(t: SeasonTotals, d: LaunchData, m: LaunchMoney): 
       { title: "Payer seulement quand une famille s'inscrit", why: "Parrainage et académies partenaires d'abord. Compté si la moitié de la pub devient inutile.", watch: "Leur part se paie sur chaque inscription : pas comptée ici.", effectCents: pub ? Math.round(pub / 2) : null },
       { title: "Une seule ville à la fois dans la pub", why: "Montréal ne te connaît pas encore : mieux vaut un message fort à un endroit que quatre faibles.", watch: "Arrêter la pub d'une ville dès qu'elle est pleine.", effectCents: null },
       { title: "Payer seulement les vidéos qui marchent déjà", why: "Une vidéo prouvée sans payer coûte moins cher par inscription qu'une vidéo inconnue.", watch: "Attendre d'avoir de vrais chiffres avant de payer.", effectCents: null }
+    ]
+  });
+  const fees = commissionCents(d.channels, usualPrice(t));
+  if (fees.total) add({
+    key: "commissions", label: "Commissions de référence", side: "out", section: "acquisition", cents: fees.total,
+    rows: [{ label: "Autres académies", detail: `${d.channels.goals.academies ?? 0} filles visées`, cents: fees.academies }, { label: "Nos employés", detail: `${Math.round(d.channels.employeeRate * 100)} % de la facture`, cents: fees.employes }],
+    options: [
+      { title: "Commission aux employés de 20 % au lieu de 30 %", why: "Encore généreux : aucun travail de plus après la référence.", watch: "Choisir avant de l'annoncer : baisser une promesse coûte la confiance.", effectCents: d.channels.employeeRate > 0.2 && fees.employes ? Math.round(fees.employes * (1 - 0.2 / d.channels.employeeRate)) : null },
+      { title: "Payer en deux fois", why: "La moitié à l'inscription, la moitié si la fille est encore là après un mois.", watch: "L'écrire dès le départ.", effectCents: null },
+      { title: "Offrir le choix : argent ou crédit", why: "Un crédit pour une formation ou un camp vaut plus pour eux et te coûte moins.", watch: "Toujours laisser le choix.", effectCents: null }
     ]
   });
   const equipSet = d.equipment.some((x) => x.cents !== null);

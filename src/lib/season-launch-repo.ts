@@ -9,8 +9,12 @@ import { DEFAULT_SEASON_SETTINGS, SEASON_FILLS, seasonLabels, seasonOf, seasonTo
 import { DEFAULT_LAUNCH_SEASON, guessDemand, keepValidations, launchGates, launchLevers, launchMoney, normalizeLaunch, projectGaps, seasonSlug, sessionDates, switchBlocker, SECTIONS, type Gate, type GateProject, type LaunchData, type LaunchMoney, type Lever, type SectionKey } from "@/lib/season-launch";
 import { startOfPeriod, type SeasonPeriod } from "@/lib/launch-cash";
 import { salaryView } from "@/lib/launch-pilot";
+import { withAttentions, withoutAttentions } from "@/lib/attentions";
+import { getAttentionBudget } from "@/lib/attentions-repo";
+import type { ChannelFact } from "@/lib/launch-channels";
 import { payTruth, type PayTruth } from "@/lib/launch-budget";
 import { getLaunchClients, type LaunchClients } from "@/lib/launch-clients-repo";
+import { girlKey } from "@/lib/return-intents";
 import { voiceProgress } from "@/lib/parent-irritants";
 import type { CatchUpFacts } from "@/lib/season-catch-up";
 import { getCatchUpFacts } from "@/lib/season-catch-up-repo";
@@ -79,6 +83,8 @@ export interface LaunchView {
   /** Chaque saison et ses dates, de l'été dernier à la suivante ; `next` = celle d'après ce lancement. */
   periods: SeasonPeriod[];
   next: SeasonPeriod | null;
+  /** Inscriptions déjà payées pour cette saison, avec leur source. */
+  channelFacts: ChannelFact[];
   /** Part des familles qui paient en versements cette saison ; null = pas lu. */
   planShare: number | null;
   /** Inscriptions payées de la saison en cours, pour comparer ; null = pas lu. */
@@ -156,6 +162,20 @@ async function seasonPeriods(season: string, d: LaunchData): Promise<{ periods: 
   return { periods: [...known.filter((k) => k.label !== season), mine, ...(next ? [next] : [])].sort((a, b) => a.startsOn.localeCompare(b.startsOn)), next };
 }
 
+/** Les vraies inscriptions payées de la saison lancée ; `returning` = la fille avait déjà payé une autre saison. */
+async function channelFacts(seasonId: string | null): Promise<ChannelFact[]> {
+  if (!seasonId) return [];
+  const cols = "player_first_name, player_last_name, acquisition_source";
+  const [all, dated] = await Promise.all([
+    db().from("registrations").select(`${cols}, season_id`).eq("status", "paid").neq("season_id", "demo").limit(5000),
+    db().from("session_program_registrations").select(`${cols}, program_slug`).in("status", ["paid", "confirmed"]).like("program_slug", `${seasonId}-%`).limit(5000)
+  ]);
+  for (const r of [all, dated]) if (r.error) throw new Error(r.error.message);
+  const key = (r: any) => girlKey(`${r.player_first_name ?? ""} ${r.player_last_name ?? ""}`);
+  const before = new Set((all.data as any[]).filter((r) => r.season_id !== seasonId).map(key));
+  return [...(all.data as any[]).filter((r) => r.season_id === seasonId), ...(dated.data as any[])].map((r) => ({ source: r.acquisition_source ?? null, returning: before.has(key(r)) }));
+}
+
 const weeksOf = (list: LaunchScenario[]) => Object.fromEntries(list.map((s) => [s.id, s.inputs.weeksPerChild]));
 
 /** `withClients` : lit aussi chaque commentaire et chaque famille ; inutile pour un résumé d'argent. */
@@ -167,8 +187,10 @@ export async function getLaunchView(wanted?: string | null, withClients = true):
   const row = await readRow(season);
   const stored = normalizeLaunch(row?.data, season);
   // « Investir sur moi » : le montant vient toujours de sa section, jamais d'une copie.
-  const data: LaunchData = { ...stored, charges: withInvest(stored.charges, await getInvest().catch((e) => (console.error("investir sur moi", e), null)), season) };
+  const attentions = await getAttentionBudget().catch((e) => (console.error("petites attentions", e), null));
+  const data: LaunchData = { ...stored, experience: withAttentions(stored.experience, attentions, season), charges: withInvest(stored.charges, await getInvest().catch((e) => (console.error("investir sur moi", e), null)), season) };
   const settings = settingsMap[season] ?? DEFAULT_SEASON_SETTINGS;
+  const channelRead = channelFacts(row?.season_id ?? null).catch((e) => (console.error("canaux de la saison", e), []));
   const paidRead = active ? db().from("registrations").select("id", { count: "exact", head: true }).eq("season_id", active.id).eq("status", "paid").then((r: { count: number | null }) => r) : null;
   const readyRead = practicesReady(data.startsOn, data.endsOn);
   const clientsRead = withClients ? getLaunchClients(season, demand).catch((e) => (console.error("clients du lancement", e), null)) : Promise.resolve(null);
@@ -257,7 +279,7 @@ export async function getLaunchView(wanted?: string | null, withClients = true):
   const clients = await clientsRead;
   const voices = clients ? voiceProgress(clients.voices.state, clients.voices.comments) : null;
   const { periods, next: after } = await seasonPeriods(season, data);
-  const salary = salaryView(data, money, totals, season, after);
+  const salary = salaryView(data, money, totals, season, after, today, catchUp);
   const gates = launchGates(projects, data, money, voices, salary ? { want: salary.wantMonthlyCents > 0, shortIn: salary.plan.shortIn } : null);
   const paidNow = (await paidRead)?.count ?? null;
   const plans = active ? ((await db().from("registration_payment_plans").select("id, registrations!inner(season_id, status)", { count: "exact", head: true }).eq("registrations.season_id", active.id).eq("registrations.status", "paid")) as { count: number | null }).count : null;
@@ -294,6 +316,7 @@ export async function getLaunchView(wanted?: string | null, withClients = true):
     planShare: paidNow && plans !== null ? plans / paidNow : null,
     periods,
     next: after,
+    channelFacts: await channelRead,
     surveyed,
     levers: launchLevers(totals, data, money, next, average),
     createdAt: row?.created_season_at ?? null,
@@ -335,6 +358,7 @@ export async function saveLaunch(season: string, raw: unknown, expectedUpdatedAt
   const before = normalizeLaunch(row?.data, season);
   const after = normalizeLaunch(raw, season);
   after.charges = withoutInvest(after.charges);
+  after.experience = withoutAttentions(after.experience);
   after.validated = keepValidations(before, after);
   return write(season, after, by);
 }
