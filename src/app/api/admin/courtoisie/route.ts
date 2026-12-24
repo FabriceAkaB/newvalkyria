@@ -9,7 +9,7 @@ import { jsonError } from "@/lib/http";
 export const dynamic = "force-dynamic";
 
 const kind = z.enum(["fetes", "annee"]);
-const group = z.enum(["collaborateurs", "coachs", "familles"]);
+const group = z.enum(["familles", "coachs", "bureau", "terrains", "commanditaires", "clubs", "arbitres"]);
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("venue"), id: z.string().uuid(), contactName: z.string().max(120), contactEmail: z.union([z.literal(""), z.string().trim().email("Courriel invalide")]), endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable() }),
   z.object({ action: z.literal("wishes"), kind, group, emails: z.array(z.string().max(200)).min(1, "Cochez au moins une personne.").max(500), subject: z.string().trim().min(3).max(200), body: z.string().trim().min(20).max(4000), sendAt: z.string().datetime({ offset: true }) }),

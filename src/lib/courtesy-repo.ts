@@ -105,30 +105,49 @@ async function rowsOf(q: any): Promise<any[]> {
 }
 
 export async function wishRecipients(group: WishGroup): Promise<Recipient[]> {
+  const demo = (name: string) => /démo|demo/i.test(name);
   if (group === "coachs") {
-    const [coaches, office] = await Promise.all([
-      rowsOf(db().from("coaches").select("first_name, last_name, email").eq("status", "active").not("email", "is", null)),
-      rowsOf(db().from("staff_members").select("full_name, role, email").eq("club_id", CLUB_ID).eq("active", true).is("coach_id", null).not("email", "is", null))
-    ]);
-    return uniqueRecipients([...coaches.filter((c) => !/démo|demo/i.test(`${c.first_name} ${c.last_name}`) && !/aka/i.test(c.last_name)).map((c) => ({ email: c.email, name: c.first_name, why: "Coach" })), ...office.filter((s) => !/démo|demo|\baka\b/i.test(s.full_name)).map((s) => ({ email: s.email, name: s.full_name, why: `Staff · ${s.role}` }))]);
+    const coaches = await rowsOf(db().from("coaches").select("first_name, last_name, email").eq("status", "active").not("email", "is", null));
+    return uniqueRecipients(coaches.filter((c) => !demo(`${c.first_name} ${c.last_name}`) && !/aka/i.test(c.last_name)).map((c) => ({ email: c.email, name: c.first_name, why: "Coach" })));
+  }
+  if (group === "bureau") {
+    const office = await rowsOf(db().from("staff_members").select("full_name, role, email").eq("club_id", CLUB_ID).eq("active", true).is("coach_id", null).not("email", "is", null));
+    return uniqueRecipients(office.filter((s) => !demo(s.full_name) && !/\baka\b/i.test(s.full_name)).map((s) => ({ email: s.email, name: s.full_name, why: s.role })));
   }
   if (group === "familles") {
     const season = await getActiveSeasonId();
     const regs = await rowsOf(db().from("registrations").select("parent_name, parent_email, player_first_name, player_last_name").eq("season_id", season).eq("status", "paid").eq("is_trial", false).order("parent_name"));
     return uniqueRecipients(regs.filter((r) => r.parent_email).map((r) => ({ email: r.parent_email, name: r.parent_name, why: `Parent de ${r.player_first_name} ${String(r.player_last_name ?? "").charAt(0)}.` })));
   }
-  const [venues, sponsors, clubs, referees] = await Promise.all([
-    rowsOf(db().from("venue_rentals").select("venue, contact_name, contact_email").not("contact_email", "is", null)),
-    rowsOf(db().from("sponsors").select("company_name, contact_name, contact_email, status").not("contact_email", "is", null).in("status", ["confirme", "paye", "termine"])),
-    rowsOf(db().from("match_clubs").select("org_name, contact_name, contact_email, status").not("contact_email", "is", null).neq("status", "ne-plus-inviter")),
-    rowsOf(db().from("referees").select("first_name, email").eq("status", "actif").not("email", "is", null))
-  ]);
-  return uniqueRecipients([
-    ...venues.map((v) => ({ email: v.contact_email, name: v.contact_name, why: `Terrain · ${v.venue}` })),
-    ...sponsors.map((s) => ({ email: s.contact_email, name: s.contact_name, why: `Commanditaire · ${s.company_name}` })),
-    ...clubs.map((c) => ({ email: c.contact_email, name: c.contact_name, why: `Club · ${c.org_name}` })),
-    ...referees.map((r) => ({ email: r.email, name: r.first_name, why: "Arbitre" }))
-  ]);
+  if (group === "terrains") {
+    const venues = await rowsOf(db().from("venue_rentals").select("venue, contact_name, contact_email").not("contact_email", "is", null));
+    return uniqueRecipients(venues.map((v) => ({ email: v.contact_email, name: v.contact_name, why: `Terrain · ${v.venue}` })));
+  }
+  if (group === "commanditaires") {
+    const sponsors = await rowsOf(db().from("sponsors").select("company_name, contact_name, contact_email, status").not("contact_email", "is", null).in("status", ["confirme", "paye", "termine"]));
+    return uniqueRecipients(sponsors.map((s) => ({ email: s.contact_email, name: s.contact_name, why: `Commanditaire · ${s.company_name}` })));
+  }
+  if (group === "clubs") {
+    const clubs = await rowsOf(db().from("match_clubs").select("org_name, contact_name, contact_email, status").not("contact_email", "is", null).neq("status", "ne-plus-inviter"));
+    return uniqueRecipients(clubs.map((c) => ({ email: c.contact_email, name: c.contact_name, why: `Club · ${c.org_name}` })));
+  }
+  const referees = await rowsOf(db().from("referees").select("first_name, email").eq("status", "actif").not("email", "is", null));
+  return uniqueRecipients(referees.map((r) => ({ email: r.email, name: r.first_name, why: "Arbitre" })));
+}
+
+/** Les listes de tous les groupes : une personne dans deux groupes (coach et parent) reste dans le premier de l'ordre
+ *  de l'équipe d'abord, donc un seul courriel. */
+const FIRST: WishGroup[] = ["coachs", "bureau", "commanditaires", "terrains", "arbitres", "clubs", "familles"];
+async function wishLists(): Promise<Map<WishGroup, Recipient[]>> {
+  const raw = new Map(await Promise.all(WISH_GROUPS.map(async (g) => [g.id, await wishRecipients(g.id)] as const)));
+  const seen = new Set<string>();
+  const lists = new Map<WishGroup, Recipient[]>();
+  for (const g of FIRST) {
+    const list = raw.get(g)!.filter((r) => !seen.has(r.email));
+    list.forEach((r) => seen.add(r.email));
+    lists.set(g, list);
+  }
+  return lists;
 }
 
 export interface WishBoard {
@@ -146,7 +165,7 @@ export interface WishBoard {
 }
 
 export async function getWishBoards(today = torontoDay()): Promise<WishBoard[]> {
-  const lists = new Map(await Promise.all(WISH_GROUPS.map(async (g) => [g.id, await wishRecipients(g.id)] as const)));
+  const lists = await wishLists();
   const now = new Date().toLocaleString("sv-SE", { timeZone: "America/Toronto" }).slice(0, 16).replace(" ", "T");
   const base = WISH_KINDS.flatMap((k) => {
     const { date, year } = wishDate(k.id, today);
@@ -162,12 +181,12 @@ export async function scheduleWishes(input: { kind: WishKind; group: WishGroup; 
   if (Number.isNaN(at.getTime()) || at.getTime() < Date.now()) throw new Error("Choisissez une date et une heure à venir.");
   const { year } = wishDate(input.kind, torontoDay());
   const campaign = wishCampaign(input.kind, input.group, year);
-  const allowed = await wishRecipients(input.group);
-  const already = new Set((await rowsOf(db().from("scheduled_emails").select("to_email, status").eq("club_id", CLUB_ID).eq("campaign", campaign).in("status", ["en_attente", "envoye"]))).map((r) => String(r.to_email).toLowerCase()));
+  const allowed = (await wishLists()).get(input.group)!;
+  const already = new Set((await rowsOf(db().from("scheduled_emails").select("to_email, status").eq("club_id", CLUB_ID).eq("ref", `voeux:${input.kind}:${year}`).in("status", ["en_attente", "envoye"]))).map((r) => String(r.to_email).toLowerCase()));
   const chosen = new Set(input.emails.map((e) => e.toLowerCase()));
   const list = allowed.filter((r) => chosen.has(r.email) && !already.has(r.email));
   await scheduleEmails(list.map((r) => ({ sendAt: at.toISOString(), to: r.email, subject: input.subject.trim(), ...wishEmail(input.kind, personalize(input.body, r.name), env.publicSiteUrl, year), campaign, parentName: r.name, ref: `voeux:${input.kind}:${year}` })));
-  // La tâche se ferme quand les trois groupes ont leur envoi.
+  // La tâche se ferme quand tous les groupes ont leur envoi.
   const boards = (await getWishBoards()).filter((b) => b.kind === input.kind && b.recipients.length);
   if (boards.every((b) => b.pending + b.sent > 0)) await syncRefTask(`voeux:${input.kind}:${year}`, { title: "Vœux validés", done: true });
   return list.length;

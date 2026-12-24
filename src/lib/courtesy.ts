@@ -2,16 +2,20 @@
  *  Fêtes et une bonne année à tous ceux qui font vivre l'académie. Textes et règles purs, testés. */
 
 export type WishKind = "fetes" | "annee";
-export type WishGroup = "collaborateurs" | "coachs" | "familles";
+export type WishGroup = "familles" | "coachs" | "bureau" | "terrains" | "commanditaires" | "clubs" | "arbitres";
 
 export const WISH_KINDS: { id: WishKind; label: string }[] = [
   { id: "fetes", label: "Joyeuses fêtes" },
   { id: "annee", label: "Bonne année" }
 ];
 export const WISH_GROUPS: { id: WishGroup; label: string; who: string }[] = [
-  { id: "collaborateurs", label: "Collaborateurs", who: "terrains, commanditaires, partenaires, clubs et arbitres" },
-  { id: "coachs", label: "Coachs", who: "tout le staff : coachs et équipe du bureau" },
-  { id: "familles", label: "Familles", who: "les parents des filles inscrites" }
+  { id: "familles", label: "Familles", who: "les parents des filles inscrites" },
+  { id: "coachs", label: "Coachs", who: "toute l'équipe technique" },
+  { id: "bureau", label: "Équipe du bureau", who: "le staff qui n'est pas sur le terrain" },
+  { id: "terrains", label: "Terrains et gymnases", who: "les responsables des lieux" },
+  { id: "commanditaires", label: "Commanditaires", who: "ceux qui nous appuient" },
+  { id: "clubs", label: "Clubs", who: "les clubs qu'on affronte" },
+  { id: "arbitres", label: "Arbitres", who: "les arbitres actifs" }
 ];
 
 /** Avant cette date, un contrat déjà terminé ne reçoit pas de merci automatique : ce serait bizarre, des mois plus tard. */
@@ -84,23 +88,38 @@ export function thanksEmail(v: Pick<VenueContract, "venue" | "contactName">, pho
   };
 }
 
-/** Le texte proposé pour chaque vœu ; « {prénom} » est remplacé pour chacun. */
+/** Le texte proposé pour chaque vœu, une variante par groupe (JP, 24 déc. 2026) ; « {prénom} » est remplacé pour chacun.
+ *  Celui des Fêtes souhaite aussi la bonne année. */
 export function wishText(kind: WishKind, group: WishGroup, year: number): { subject: string; body: string } {
-  // Un seul message pour les familles et le staff, Noël et nouvelle année ensemble (JP, 24 déc. 2026).
-  if (kind === "fetes" && group !== "collaborateurs")
-    return {
-      subject: "Joyeux temps des fêtes de toute l'équipe New Valkyria",
-      body: `Bonjour {prénom},\n\nToute l'équipe New Valkyria vous souhaite un joyeux temps des fêtes, à vous et à toute votre famille !\n\nMerci de faire partie de l'aventure avec nous. Profitez-en pour vous reposer, rire et passer du bon temps avec ceux que vous aimez.\n\nJoyeux Noël et bonne année ${year + 1}. On a hâte de vous retrouver en janvier !\n\nL'équipe New Valkyria`
-    };
-  if (group === "coachs") {
-    return { subject: `Bonne année ${year} !`, body: `Salut {prénom},\n\nBonne année ${year} ! On te souhaite la santé, du plaisir avec nos filles et de belles réussites.\n\nMerci de faire partie de l'équipe. On a hâte de continuer avec toi !\n\nL'équipe New Valkyria` };
+  const fetes = kind === "fetes";
+  const next = fetes ? year + 1 : year;
+  const mail = (subject: string, hello: string, ...paras: string[]) => ({ subject, body: [`${hello} {prénom},`, ...paras, "L'équipe New Valkyria"].join("\n\n") });
+  const partner = (thanks: string, see: string) =>
+    fetes
+      ? mail("Joyeux temps des fêtes de la part de New Valkyria", "Bonjour", thanks, `Toute l'équipe et toutes nos joueuses vous souhaitent un joyeux temps des fêtes, à vous et à vos proches, et une bonne année ${next}. ${see}`)
+      : mail(`Bonne année ${next} de la part de New Valkyria`, "Bonjour", `Toute l'équipe New Valkyria vous souhaite une excellente année ${next} : la santé, de beaux projets et du succès.`, `${thanks} ${see}`);
+  switch (group) {
+    case "familles":
+      return fetes
+        ? mail("Joyeux temps des fêtes de toute l'équipe New Valkyria", "Bonjour", "Toute l'équipe New Valkyria vous souhaite un joyeux temps des fêtes, à vous et à toute votre famille !", "Merci de nous confier votre fille. La voir arriver avec le sourire, essayer, se tromper et recommencer, c'est notre plus beau cadeau.", `Joyeux Noël et bonne année ${next}. On a hâte de retrouver votre championne en janvier !`)
+        : mail(`Bonne année ${next} à toute la famille !`, "Bonjour", `Toute l'équipe New Valkyria vous souhaite une très bonne année ${next} : la santé, du temps ensemble et beaucoup de buts !`, "Merci de nous confier votre fille. On a hâte de la voir progresser encore cette année.");
+    case "coachs":
+      return fetes
+        ? mail("Joyeux temps des fêtes, coach !", "Salut", "Merci pour cet automne. Chaque pratique que tu prépares et chaque fille que tu encourages, ça se voit et ça compte. Si elles ont hâte de revenir la semaine suivante, c'est beaucoup grâce à toi.", `Repose-toi, profite de ta famille et recharge tes batteries. Joyeux Noël et bonne année ${next} ! On se retrouve sur le terrain en janvier.`)
+        : mail(`Bonne année ${next}, coach !`, "Salut", `Bonne année ${next} ! On te souhaite la santé, du plaisir sur le terrain et de belles réussites avec tes groupes.`, "Merci de faire partie de l'équipe. On a hâte de continuer avec toi !");
+    case "bureau":
+      return fetes
+        ? mail("Joyeux temps des fêtes, et merci pour tout", "Salut", "On voit surtout les filles sur le terrain, mais rien de tout ça n'arrive sans toi. Merci pour tout le travail que tu fais derrière, cet automne et chaque semaine.", `Prends le temps de te reposer et de profiter des tiens. Joyeux Noël et bonne année ${next} !`)
+        : mail(`Bonne année ${next} !`, "Salut", `Bonne année ${next} ! On te souhaite la santé, du bonheur avec les tiens et de beaux projets.`, "Merci pour tout ce que tu fais pour l'académie. On a hâte de continuer avec toi !");
+    case "terrains":
+      return partner("Merci de nous accueillir. Grâce à vous, nos filles ont un endroit où s'entraîner, progresser et se faire des amies.", "Au plaisir de vous revoir bientôt !");
+    case "commanditaires":
+      return partner("Merci de croire en nos filles. Votre appui leur permet de jouer, de progresser et de rêver plus grand.", "On est fiers de vous avoir à nos côtés !");
+    case "clubs":
+      return partner("Merci de faire avancer le soccer dans la région avec nous. Un bon match, ça prend toujours deux équipes.", "Au plaisir de se retrouver sur le terrain !");
+    case "arbitres":
+      return partner("Merci d'être au rendez-vous. Sans arbitre, il n'y a pas de match, et nos filles apprennent aussi grâce à vous.", "Au plaisir de vous revoir au prochain match !");
   }
-  if (group === "familles") {
-    return { subject: `Bonne année ${year} à toute la famille !`, body: `Bonjour {prénom},\n\nToute l'équipe New Valkyria vous souhaite une très bonne année ${year} : la santé, du temps ensemble et beaucoup de buts !\n\nMerci de nous confier votre fille. On a hâte de la voir progresser encore cette année.\n\nL'équipe New Valkyria` };
-  }
-  return kind === "fetes"
-    ? { subject: "Joyeux Noël de la part de New Valkyria", body: "Bonjour {prénom},\n\nL'année se termine, et on voulait vous dire merci. Votre appui permet à nos filles de jouer, de progresser et de rêver plus grand.\n\nToute l'équipe et toutes nos joueuses vous souhaitent un joyeux Noël et de belles fêtes, à vous et à vos proches.\n\nL'équipe New Valkyria" }
-    : { subject: `Bonne année ${year} de la part de New Valkyria`, body: `Bonjour {prénom},\n\nToute l'équipe New Valkyria vous souhaite une excellente année ${year} : la santé, de beaux projets et du succès.\n\nMerci de contribuer à faire grandir le soccer féminin. Au plaisir de vous revoir cette année !\n\nL'équipe New Valkyria` };
 }
 
 /** Remplace le prénom ; sans prénom connu, la salutation reste naturelle (« Bonjour, »). */

@@ -41,9 +41,9 @@ describe("courtoisie", () => {
     expect(wishEmail("annee", "Bonjour", site, 2028).html).not.toContain("<img");
     for (const k of WISH_KINDS) expect(existsSync(`public${WISH_CARDS[k.id].src}`)).toBe(true);
   });
-  it("familles et staff : le même message des Fêtes ; heure proposée jamais passée", () => {
-    expect(wishText("fetes", "coachs", 2026)).toEqual(wishText("fetes", "familles", 2026));
-    expect(wishText("fetes", "familles", 2026).body).toContain("bonne année 2027");
+  it("chaque groupe a sa variante, qui souhaite aussi la bonne année ; heure proposée jamais passée", () => {
+    expect(new Set(WISH_GROUPS.map((g) => wishText("fetes", g.id, 2026).body)).size).toBe(WISH_GROUPS.length);
+    for (const g of WISH_GROUPS) expect(wishText("fetes", g.id, 2026).body).toContain("bonne année 2027");
     expect(wishText("annee", "coachs", 2027).subject).toContain("2027");
     expect(proposedSendAt("2026-12-24", "2026-12-23T18:00")).toBe("2026-12-24T10:00");
     expect(proposedSendAt("2026-12-24", "2026-12-24T15:50")).toBe("2026-12-24T16:00");
