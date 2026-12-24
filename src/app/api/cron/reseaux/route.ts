@@ -24,5 +24,7 @@ export async function GET(request: Request) {
   const contacts = await m.getDailyContacts().then((s) => ({ items: s.items.length })).catch(err);
   // Le lundi : la vigie internationale et le rapport du lundi (agents du contenu, section 16).
   const agents = await (await import("@/lib/content-agents-repo")).runContentAgentsDaily().catch(err);
-  return NextResponse.json({ ok: true, ...report, avatar, learnings, scripts, contacts, agents });
+  // Décisions et résultats (JP, 24 déc. 2026) : les chiffres du jour, le journal du site et les verdicts.
+  const growth = await (await import("@/lib/growth-repo")).runGrowthDaily().catch(err);
+  return NextResponse.json({ ok: true, growth, ...report, avatar, learnings, scripts, contacts, agents });
 }

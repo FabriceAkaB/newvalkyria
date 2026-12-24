@@ -211,6 +211,11 @@ async function main() {
     console.log("https://www.newvalkyria.com/admin/contenu/agents/vigie#veille");
     return;
   }
+  if (cmd === "decisions-bilan") {
+    const g = await (await import("../../src/lib/growth-repo")).getGrowth();
+    console.log(JSON.stringify({ lecons: g.lessons, decisions: g.judged, chiffres: g.readings.slice(-120), changements: g.changes }, null, 2));
+    return;
+  }
   if (cmd === "visibilite-contexte") {
     const v = await import("../../src/lib/visibility");
     console.log(JSON.stringify({ motsCles: v.KEYWORDS.map((k) => k.q), comptes: v.ACCOUNTS.map((a) => ({ account: a.name, liens: a.links })), forme: { ranks: [{ q: "mot-clé exact", position: "rang parmi les sites de la 1re page (un site compte une fois, sans la carte ni l'IA), null si absents", sites: ["domaines dans l'ordre"] }], social: [{ account: "nom exact", network: "instagram|facebook|tiktok|youtube", followers: 0, posts: "nombre de publications, si affiché" }], report: { summary: "3 phrases simples", networks: [{ network: "instagram", situation: "où on en est, d'après les chiffres", actions: ["2 ou 3 gestes précis"] }], google: ["2 ou 3 gestes pour monter"] } }, derniereSemaine: await (await import("../../src/lib/visibility-repo")).getVisibility() }, null, 2));

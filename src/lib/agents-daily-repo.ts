@@ -163,6 +163,8 @@ export async function getAgentBrief(taskId: string, now = new Date()) {
     agent: { tache: agent.taskId, nom: agent.name, horaire: agent.schedule, caseDuCahier: agent.blueprint },
     tesTachesDuJour: agent.missions,
     regles: AGENT_HARD_RULES,
+    // Ce que nos propres chiffres ont montré : refaire ce qui marche, ne pas reproposer ce qui a été coupé.
+    leconsDeNosDecisions: await import("@/lib/growth-repo").then((m) => m.getGrowth()).then((g) => g.lessons).catch(() => null),
     contrainteN1: c ? { titre: c.title, enUnePhrase: c.statement, reussieQuand: c.doneWhen, jusquAu: c.until, joursRestants: daysLeft, enPause: c.paused } : null,
     prioritesDeJP: JP_PRIORITIES.filter((p) => !p.until || p.until >= today),
     avatar: {

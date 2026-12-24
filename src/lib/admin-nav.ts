@@ -737,8 +737,12 @@ export const ADMIN_NAV: AdminNavSection[] = [
         key: "visibilite",
         label: "Notre visibilité",
         icon: "chart",
-        description: "Les mots que les parents tapent sur Google et notre rang sur chacun, puis notre place sur Instagram, Facebook, TikTok et YouTube face aux clubs et académies de la région. Relevé chaque lundi.",
-        tabs: [{ href: "/admin/visibilite", label: "Notre visibilité" }]
+        description: "Les mots que les parents tapent sur Google et notre rang sur chacun, puis notre place sur Instagram, Facebook, TikTok et YouTube face aux clubs et académies de la région. Relevé chaque lundi. Puis les visites du site, et ce que chaque décision a vraiment donné.",
+        tabs: [
+          { href: "/admin/visibilite", label: "Google et réseaux" },
+          { href: "/admin/visites", label: "Visites du site" },
+          { href: "/admin/decisions", label: "Décisions et résultats" }
+        ]
       }
     ]
   },
