@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { Bar, shortDay } from "@/components/mandalart/ui";
 import {
   FORMATS,
@@ -37,7 +38,7 @@ import {
  *  graphiques (rythme de la semaine, abonnés par réseau), comparaison des contenus et liste des publications. */
 
 async function post(body: Record<string, unknown>) {
-  const res = await fetch("/api/admin/reseaux", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await safeFetch("/api/admin/reseaux", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, { timeoutMs: 110_000 });
   const json = await res.json().catch(() => null);
   if (!res.ok) throw new Error(json?.error ?? "Erreur, réessayez.");
   return json;

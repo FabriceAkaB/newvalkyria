@@ -4,6 +4,7 @@ import { CalendarClock, ChevronDown, Link2, Mail, Phone, UserPlus } from "lucide
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { ACQUISITION_SOURCES } from "@/lib/acquisition-core";
 import { isOpenProspect, PROSPECT_STATUSES, PROSPECT_STATUS_DEFS, type ProspectStatus, type TrialProspect } from "@/lib/trial-prospects";
 
@@ -37,7 +38,7 @@ const TONE: Record<ProspectStatus, string | undefined> = {
 const NEXT: Partial<Record<ProspectStatus, ProspectStatus>> = { "a-contacter": "en-discussion", "essai-prevu": "essai-fait", "essai-fait": "inscrite" };
 
 async function post(body: unknown) {
-  const res = await fetch("/api/admin/acquisition", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await safeFetch("/api/admin/acquisition", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => null);
   if (!res.ok) throw new Error(json?.error ?? "Erreur");
   return json;

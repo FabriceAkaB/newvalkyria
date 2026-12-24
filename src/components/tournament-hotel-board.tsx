@@ -4,6 +4,7 @@ import { BedDouble, Copy, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { COMING_LABEL, MAX_LINKS, comingOf, hotelBoard, hotelListText, type HotelFamily, type HotelRow, type Stay, type TournamentHotel } from "@/lib/tournament-hotel";
 import { money } from "@/lib/tournaments-core";
 
@@ -15,7 +16,7 @@ const grid: React.CSSProperties = { display: "grid", gap: 12, gridTemplateColumn
 const s = (n: number) => (n > 1 ? "s" : "");
 
 async function post(body: Record<string, unknown>) {
-  const res = await fetch("/api/admin/tournois", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  const res = await safeFetch("/api/admin/tournois", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
   const data = await res?.json().catch(() => null);
   if (!res?.ok) throw new Error(data?.error ?? "Erreur : rien n'est enregistré.");
 }

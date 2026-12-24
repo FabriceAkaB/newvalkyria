@@ -4,6 +4,8 @@ import { Printer } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
+
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Imprimer la lettre (adresse en haut, place pour la signature à la main), puis « C'est postée ». */
@@ -21,7 +23,7 @@ export function LetterActions({ id, to, paragraphs, posted }: { id: string; to: 
   const post = async () => {
     setBusy(true);
     setError(null);
-    const res = await fetch("/api/admin/lettres", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ registrationId: id }) });
+    const res = await safeFetch("/api/admin/lettres", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ registrationId: id }) });
     setBusy(false);
     if (!res.ok) return setError((await res.json().catch(() => null))?.error ?? "Pas enregistré, réessaie.");
     router.refresh();

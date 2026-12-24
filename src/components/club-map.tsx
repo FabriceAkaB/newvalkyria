@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Eye, EyeOff, MapPin, Maximize, Plus, Search, X } from "lucide-react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { CityInput } from "@/components/city-input";
 import { ClubInfoFields, ClubInfoForm, saveClubInfo } from "@/components/club-info-form";
 import { filterYears, GIRLS_LEVELS, girlsLabel, initials, isFiltered, MAP_GROUPS, mapIndex, NO_FILTER, type GirlsLevel, type MapClub, type MapFilter, type MapGroup } from "@/lib/club-map-core";
@@ -19,7 +20,7 @@ import { filterYears, GIRLS_LEVELS, girlsLabel, initials, isFiltered, MAP_GROUPS
 const META = Object.fromEntries(MAP_GROUPS.map((g) => [g.id, g])) as Record<MapGroup, (typeof MAP_GROUPS)[number]>;
 
 async function post(url: string, body: Record<string, unknown>): Promise<any> {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await safeFetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => null);
   if (!res.ok) throw new Error(json?.error ?? "Erreur");
   return json;
@@ -330,7 +331,7 @@ function ClubCard({ c, busy, run, onClose, onPlace, onAdded }: { c: MapClub; bus
                     const form = new FormData();
                     form.set("orgKey", c.key!);
                     form.set("file", file);
-                    const res = await fetch("/api/admin/matchs/logo", { method: "POST", body: form });
+                    const res = await safeFetch("/api/admin/matchs/logo", { method: "POST", body: form });
                     if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Logo refusé.");
                     return `Logo de ${c.name} ajouté.`;
                   });

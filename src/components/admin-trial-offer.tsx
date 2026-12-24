@@ -3,6 +3,7 @@
 import { Copy, Gift, Video } from "lucide-react";
 import { useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import type { TrialOfferContext } from "@/lib/trial-offer-repo";
 import { offerPrice, trialFollowUpMessages } from "@/lib/trial-offer";
 
@@ -52,7 +53,7 @@ export function TrialOfferPanel({ registrationId, onSent, followUp, onFollowUpSe
     if (ctx) return;
     setLoading(true);
     setError(null);
-    const res = await fetch(`/api/admin/essais/offre?id=${registrationId}`).catch(() => null);
+    const res = await safeFetch(`/api/admin/essais/offre?id=${registrationId}`).catch(() => null);
     const json = res ? await res.json().catch(() => null) : null;
     setLoading(false);
     if (!res?.ok) return setError(json?.error ?? "Impossible de préparer l'offre");
@@ -70,7 +71,7 @@ export function TrialOfferPanel({ registrationId, onSent, followUp, onFollowUpSe
   async function create() {
     setLoading(true);
     setError(null);
-    const res = await fetch("/api/admin/essais/offre", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ registrationId, program, slotId: slot, passed, coachNote: note.trim() || null }) }).catch(() => null);
+    const res = await safeFetch("/api/admin/essais/offre", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ registrationId, program, slotId: slot, passed, coachNote: note.trim() || null }) }).catch(() => null);
     const json = res ? await res.json().catch(() => null) : null;
     setLoading(false);
     if (!res?.ok) return setError(json?.error ?? "L'offre n'a pas été créée");

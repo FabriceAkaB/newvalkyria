@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
+import { safeFetch } from "@/lib/admin-post";
 import { clubNameOf, InvitePanel, reservedOf } from "@/components/match-invite-panel";
 import type { InviteRow } from "@/lib/match-invites";
 
@@ -119,10 +120,12 @@ export function AdminMatchs({ initial, origin }: { initial: { slots: Slot[]; boo
   const call = async (body: Record<string, unknown>, ok: string) => {
     setBusy(true);
     try {
-      const res = await fetch("/api/admin/matchs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await safeFetch("/api/admin/matchs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? "Erreur");
-      setData(await fetch("/api/admin/matchs").then((r) => r.json()));
+      // L'action est faite : si la relecture échoue, on garde ce qui est à l'écran.
+      const fresh = await safeFetch("/api/admin/matchs");
+      if (fresh.ok) setData(await fresh.json());
       flash(json.refunded ? `${ok} — remboursée via Stripe.` : ok);
       return true;
     } catch (e) {

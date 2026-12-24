@@ -7,7 +7,7 @@ import { Archive, ArchiveRestore, Check, Globe, Handshake, ImagePlus, Info, Link
 
 import { CityInput } from "@/components/city-input";
 import { ClubInfoForm } from "@/components/club-info-form";
-import { postJson } from "@/lib/admin-post";
+import { postJson, safeFetch } from "@/lib/admin-post";
 import { girlsLabel } from "@/lib/club-map-core";
 import { PARTNER_STATUS_LABEL, type PartnerStatus } from "@/lib/club-partners";
 import { awaitingReply, categoryChips, categoryLabel, CLUB_STATUS_LABEL, CLUB_STATUSES, GENDER_WORD, type CategoryChip, type Club, type ClubStatus, lookAlikes } from "@/lib/match-opponents";
@@ -672,7 +672,7 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
                               const fd = new FormData();
                               fd.append("orgKey", o.key);
                               fd.append("file", file);
-                              const res = await fetch("/api/admin/matchs/logo", { method: "POST", body: fd });
+                              const res = await safeFetch("/api/admin/matchs/logo", { method: "POST", body: fd });
                               const json = await res.json().catch(() => null);
                               setBusy(null);
                               if (!res.ok) setError(json?.error ?? "Logo refusé.");

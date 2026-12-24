@@ -3,12 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { FOLLOWUP_STEPS, followupProgress, MODES, type Followup } from "@/lib/tournament-followup";
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString("fr-CA", { day: "numeric", month: "short", timeZone: "America/Toronto" });
 
 async function send(body: Record<string, unknown>): Promise<string | null> {
-  const res = await fetch("/api/admin/tournois", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  const res = await safeFetch("/api/admin/tournois", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, { timeoutMs: 110_000 }).catch(() => null);
   const data = await res?.json().catch(() => null);
   return res?.ok ? null : data?.error ?? "Pas enregistré. Réessaie.";
 }

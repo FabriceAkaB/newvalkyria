@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
 
 /** Fichier des nouveautés seulement, prêt à importer dans MonClubSportif. */
 export async function GET(request: Request) {
-  if ((await getCurrentAdminRole()) !== "admin") return jsonError("Non autorisé", 401);
+  const role = await getCurrentAdminRole();
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   const file = new URL(request.url).searchParams.get("fichier");
   if (file !== "membres" && file !== "evenements") return jsonError("Fichier inconnu", 400);
   const s = await getMcsStatus();
@@ -36,7 +37,8 @@ const schema = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(request: Request) {
-  if ((await getCurrentAdminRole()) !== "admin") return jsonError("Non autorisé", 401);
+  const role = await getCurrentAdminRole();
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return jsonError("Demande invalide");
   if (parsed.data.action === "imported") return NextResponse.json({ ok: true, count: await markImported(parsed.data.kind) });

@@ -68,11 +68,13 @@ const schema = z.discriminatedUnion("action", [
   })
 ]);
 
-/** Réseaux sociaux (admin seulement) : publications, abonnés par réseau et campagnes de pub. */
+/** Réseaux sociaux (JP et la gérante ; dépenses de pub : JP) : publications, abonnés par réseau et campagnes de pub. */
 export async function POST(request: Request) {
-  if ((await getCurrentAdminRole()) !== "admin") return jsonError("Non autorisé", 401);
+  const role = await getCurrentAdminRole();
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   try {
     const b = schema.parse(await request.json());
+    if (role !== "admin" && b.action === "ad-spend") return jsonError("Seul JP note les dépenses de pub.", 403);
     switch (b.action) {
       case "add-post": {
         const r = await addPost({ ...b, url: b.url || null });
@@ -84,7 +86,7 @@ export async function POST(request: Request) {
       case "delete-post": {
         const before = await deletePost(b.id);
         if (!before) return jsonError("Publication introuvable : elle a peut-être déjà été supprimée.", 404);
-        await logAudit({ actorRole: "admin", actorLabel: "JP", action: "delete", entityType: "marketing_post", entityId: String(b.id), entityLabel: postLabel(before), before }).catch(
+        await logAudit({ actorRole: role, actorLabel: role === "admin" ? "JP" : "Christine", action: "delete", entityType: "marketing_post", entityId: String(b.id), entityLabel: postLabel(before), before }).catch(
           () => undefined
         );
         return NextResponse.json({ ok: true });

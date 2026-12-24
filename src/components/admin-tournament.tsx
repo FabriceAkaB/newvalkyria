@@ -4,13 +4,14 @@ import { Copy, Plus, Rocket } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { ANSWERS, LODGING_CHOICES, deadlineLabel, fullAnswerLabel, money, type Lodging, type OfferStatus, type Tally, type TournamentAnswer, type TournamentSettings } from "@/lib/tournaments-core";
 
 /** Admin des tournois (JP, 25 nov. 2026) : créer, régler, voir qui est intéressée, disponible, pas cette fois,
  *  sans réponse ou payée, donner le go, retirer une place. Rôle admin seulement (il y a de l'argent). */
 
 async function post(body: Record<string, unknown>) {
-  const res = await fetch("/api/admin/tournois", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  const res = await safeFetch("/api/admin/tournois", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, { timeoutMs: 110_000 }).catch(() => null);
   const data = await res?.json().catch(() => null);
   if (!res?.ok) throw new Error(data?.error ?? "Erreur");
   return data;

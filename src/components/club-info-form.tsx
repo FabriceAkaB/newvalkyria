@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { GIRLS_LEVELS, type GirlsLevel } from "@/lib/club-map-core";
 
 const field = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 4, fontSize: "0.8125rem", color: "var(--adm-text-2)" } as const;
 
 export async function saveClubInfo(key: string, girls: GirlsLevel | null, info: string): Promise<void> {
-  const res = await fetch("/api/admin/matchs/adversaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "club_info", key, girls, info }) });
+  const res = await safeFetch("/api/admin/matchs/adversaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "club_info", key, girls, info }) });
   if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Erreur");
 }
 

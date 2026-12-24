@@ -4,6 +4,7 @@ import { Check, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import type { FollowUp } from "@/lib/follow-ups-repo";
 
 const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString("fr-CA", { weekday: "short", day: "numeric", month: "short", timeZone: iso.length === 10 ? "UTC" : "America/Toronto" });
@@ -20,7 +21,7 @@ export function FollowUps({ open, done, today, mine }: { open: FollowUp[]; done:
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch("/api/admin/suivis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await safeFetch("/api/admin/suivis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Pas enregistré : réessaie dans un moment.");
       after?.();
       router.refresh();

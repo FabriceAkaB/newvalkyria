@@ -3,13 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { personalize, type ThanksState, type VenueContract } from "@/lib/courtesy";
 import type { WishBoard } from "@/lib/courtesy-repo";
 
 /** Admin : valider les vœux (texte, destinataires, heure), noter le contact d'un terrain, déposer la photo du merci. */
 
 async function post(body: unknown): Promise<{ count?: number }> {
-  const res = await fetch("/api/admin/courtoisie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await safeFetch("/api/admin/courtoisie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, { timeoutMs: 110_000 });
   const json = await res.json().catch(() => null);
   if (!res.ok) throw new Error(json?.error ?? "Erreur : réessayez dans un instant.");
   return json;

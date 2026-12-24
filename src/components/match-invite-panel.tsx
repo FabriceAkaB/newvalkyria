@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { categoryChips } from "@/lib/match-opponents";
 import { REMINDER_HOURS, STATUS_LABEL, type InviteRow } from "@/lib/match-invites";
 import { ourTeamShort, placeName, reservationDeadline, reservationLabel, reservedFor } from "@/lib/match-slots-core";
@@ -272,7 +273,7 @@ export function InvitePanel({ slot, profiles, bookings, invites, call, busy, boo
               disabled={busy}
               onClick={async () => {
                 setErr(null);
-                const res = await fetch("/api/admin/matchs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "invite_preview", slotId: slot.id, orgKey: picked[0] }) });
+                const res = await safeFetch("/api/admin/matchs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "invite_preview", slotId: slot.id, orgKey: picked[0] }) });
                 const json = await res.json().catch(() => ({}));
                 if (!res.ok) return setErr(json.error ?? "Aperçu impossible.");
                 setPreview(json);

@@ -4,6 +4,7 @@ import { CalendarCheck, CheckCircle2, Clock, Mail } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { dayFr, deFr, hourFr, type TrialActivity, type TrialState } from "@/lib/trial-schedule";
 
 type Choice = TrialActivity & { suggested: boolean };
@@ -43,7 +44,7 @@ export function TrialDateButton({ registrationId, playerName, hasDate }: { regis
     setError(null);
     setDone(null);
     setPreview(null);
-    const res = await fetch(`/api/admin/essais/date?registrationId=${registrationId}`);
+    const res = await safeFetch(`/api/admin/essais/date?registrationId=${registrationId}`);
     const j = await res.json().catch(() => null);
     if (!res.ok) return setError(j?.error ?? "Impossible de lire les activités.");
     setChoices(j.choices);
@@ -52,7 +53,7 @@ export function TrialDateButton({ registrationId, playerName, hasDate }: { regis
   const post = async (action: "preview" | "send" | "save") => {
     setBusy(true);
     setError(null);
-    const res = await fetch("/api/admin/essais/date", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, registrationId, activityId: picked }) });
+    const res = await safeFetch("/api/admin/essais/date", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, registrationId, activityId: picked }) });
     const j = await res.json().catch(() => null);
     setBusy(false);
     if (!res.ok) {

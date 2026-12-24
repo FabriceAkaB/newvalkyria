@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { BookOpen, Check, Link2, Mail, Phone, Send, X } from "lucide-react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { AdminTopbar } from "@/components/admin-topbar";
 import { clubNameOf, InvitePanel, MonthCoverage, slotSaleState, slotTeams } from "@/components/match-invite-panel";
 import { REMINDER_HOURS, type InviteRow } from "@/lib/match-invites";
@@ -88,10 +89,11 @@ export function MatchSalesToday({ initial, followUps, today, origin }: { initial
   const call = async (body: Record<string, unknown>, ok: string) => {
     setBusy(true);
     try {
-      const res = await fetch("/api/admin/matchs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await safeFetch("/api/admin/matchs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? "Erreur");
-      const fresh = await fetch("/api/admin/matchs").then((r) => r.json());
+      const read = await safeFetch("/api/admin/matchs");
+      const fresh = read.ok ? await read.json() : {};
       setData((d) => ({ ...d, ...fresh }));
       flash(ok);
       return true;

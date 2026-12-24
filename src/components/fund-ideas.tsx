@@ -4,6 +4,7 @@ import { CalendarDays, Lightbulb, Plus, Sparkles, Trash2, Users } from "lucide-r
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { catalogCents, catalogLeft, toFundIdea, type CatalogIdea } from "@/lib/fund-catalog";
 import { campaignCalendar, IDEA_STATUSES, ideaPotential, ideaRaised, isActivity, isTournamentIdea, sortIdeas, TRIP_PROJECT, type Campaign, type FundIdea, type FundMeeting, type FundProject, type IdeaStatus, type Pot } from "@/lib/fundraising";
 import { dollars } from "@/lib/launch-calculator";
@@ -30,7 +31,7 @@ function useAct() {
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch("/api/admin/suivis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await safeFetch("/api/admin/suivis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Pas enregistré : réessaie dans un moment.");
       after?.();
       router.refresh();

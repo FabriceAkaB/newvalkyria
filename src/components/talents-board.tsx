@@ -4,6 +4,7 @@ import { Camera, Check, Copy, ExternalLink, Plus, Star, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { shrinkImage } from "@/lib/shrink-image";
 import { STAGE_HINT, STAGE_LABEL, STAGES, type Stage } from "@/lib/structure-core";
 import { CORPS, countStages, EMPTY_PROFILE, isLate, isTalent, LICENCES, PLAYED, profileGaps, talentMessage, talentReasons, type TalentCard, type TalentProfile } from "@/lib/talents-core";
@@ -16,7 +17,7 @@ const blank = (group: string): TalentCard => ({ kind: "talent", key: "nouveau", 
 const NO_GROUP = "Autres personnes";
 
 async function post(body: unknown) {
-  const res = await fetch("/api/admin/structure/talents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await safeFetch("/api/admin/structure/talents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error ?? "Pas enregistré : réessaie dans un moment.");
   return json;

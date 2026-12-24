@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { MatchPlayer } from "@/components/match-player";
 
 export interface AdminVideoRow {
@@ -37,7 +38,7 @@ export interface PlaceOption {
 const day = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
 
 async function post(body: object) {
-  const res = await fetch("/api/admin/videos-matchs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await safeFetch("/api/admin/videos-matchs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, { timeoutMs: 110_000 });
   const json = await res.json().catch(() => null);
   if (!res.ok) throw new Error(json?.error ?? "Erreur");
   return json;

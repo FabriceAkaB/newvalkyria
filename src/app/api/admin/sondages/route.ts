@@ -50,11 +50,13 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("followup"), responseId: z.string().uuid(), status: z.enum(["aucun", "a_appeler", "appele", "regle"]), note: z.string().max(1000).nullable() })
 ]);
 
-/** Voix des familles (admin seulement) : créer un sondage, choisir les familles, envoyer, relancer, suivre. */
+/** Voix des familles (JP et la gérante ; JP seul envoie ou supprime) : créer un sondage, choisir les familles, envoyer, relancer, suivre. */
 export async function POST(request: Request) {
-  if ((await getCurrentAdminRole()) !== "admin") return jsonError("Non autorisé", 401);
+  const role = await getCurrentAdminRole();
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   try {
     const b = schema.parse(await request.json());
+    if (role !== "admin" && (b.action === "send" || b.action === "delete")) return jsonError(b.action === "send" ? "Seul JP envoie un sondage aux familles. Dis-lui qu'il est prêt." : "Seul JP supprime un sondage.", 403);
     switch (b.action) {
       case "create":
         return NextResponse.json({ ok: true, id: await createSurvey({ kind: b.kind, title: b.title }) });

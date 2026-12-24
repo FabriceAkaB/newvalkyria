@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { pairOf, type AudienceExperience, type ExperienceItem } from "@/lib/launch-experience";
 import type { ItemStatus } from "@/lib/parcours-valkyria";
 
@@ -20,7 +21,7 @@ export function ExperienceChapter({ list, season }: { list: AudienceExperience[]
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch("/api/admin/parcours", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await safeFetch("/api/admin/parcours", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Pas enregistré : réessaie dans un moment.");
       setMsg({ ok: true, text: done });
       router.refresh();

@@ -30,21 +30,25 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("delete"), id: z.string().uuid() })
 ]);
 
-const audit = (entityId: string, entityLabel: string, entityType = "match_video") => logAudit({ actorRole: "admin", actorLabel: "JP", action: "update", entityType, entityId, entityLabel }).catch(() => null);
+const auditBy = (role: "admin" | "gerante") => (entityId: string, entityLabel: string, entityType = "match_video") => logAudit({ actorRole: role, actorLabel: role === "admin" ? "JP" : "Christine", action: "update", entityType, entityId, entityLabel }).catch(() => null);
 
 /** Aperçu d'une vidéo pour l'admin (lien Veo, périodes, temps forts). */
 export async function GET(request: Request) {
-  if ((await getCurrentAdminRole()) !== "admin") return jsonError("Réservé à l'administrateur.", 403);
+  const role = await getCurrentAdminRole();
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   const data = await adminPlayerData(new URL(request.url).searchParams.get("play") ?? "").catch(() => null);
   if (!data) return jsonError("Vidéo introuvable.", 404);
   return NextResponse.json(data);
 }
 
-/** Matchs et pratiques filmés : compte Veo, aller chercher dans Veo, ranger à la main, retirer. Admin seulement. */
+/** Matchs et pratiques filmés : compte Veo, aller chercher dans Veo, ranger à la main, retirer. Le compte Veo et la suppression restent à JP. */
 export async function POST(request: Request) {
-  if ((await getCurrentAdminRole()) !== "admin") return jsonError("Réservé à l'administrateur.", 403);
+  const role = await getCurrentAdminRole();
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   try {
     const p = schema.parse(await request.json());
+    const audit = auditBy(role);
+    if (role !== "admin" && (p.action === "veo" || p.action === "delete")) return jsonError(p.action === "veo" ? "Seul JP branche le compte Veo." : "Seul JP retire une vidéo du site.", 403);
     if (p.action === "veo") {
       await saveVeoCredentials(p.email, p.password, p.club ?? null);
       await audit("veo", "Compte Veo enregistré (mot de passe chiffré)", "settings");

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { TrialOfferPanel } from "@/components/admin-trial-offer";
 import { STEP_DEFS, type FunnelRow, type TrialStep } from "@/lib/trial-funnel";
 
@@ -44,7 +45,7 @@ export function TrialFunnelRow({
     setBusy(step);
     setError(null);
     try {
-      const res = await fetch("/api/admin/acquisition", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "trial-step", ref: row.ref, step, notes: note.trim() || null }) });
+      const res = await safeFetch("/api/admin/acquisition", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "trial-step", ref: row.ref, step, notes: note.trim() || null }) });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.error ?? "Erreur");
       setNote("");

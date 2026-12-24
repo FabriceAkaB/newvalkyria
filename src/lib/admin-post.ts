@@ -43,3 +43,35 @@ export async function postJson(url: string, body: Record<string, unknown>, opts:
     throw new Error(answer.json?.error ?? `Le site a refusé l'enregistrement (erreur ${answer.status}). Votre texte est gardé : réessayez.`);
   }
 }
+
+export const CHECK_FIRST = "Le site n'a pas répondu. Ton texte est gardé. Recharge la page pour voir si c'est enregistré avant de recommencer.";
+
+/** `fetch` qui ne laisse jamais un bouton figé (JP, 24 déc. 2026 : « l'interface de Christine doit être propre »). Sans
+ *  réponse après 30 s (90 s pour un fichier), ou sans réseau, il rend une vraie réponse en erreur avec un message clair :
+ *  il ne lance jamais. Un seul essai : une invitation ou un paiement ne part jamais deux fois. */
+export async function safeFetch(url: string, init: RequestInit = {}, opts: { timeoutMs?: number; fetcher?: typeof fetch } = {}): Promise<Response> {
+  const { timeoutMs = init.body instanceof FormData ? 90_000 : 30_000, fetcher = fetch } = opts;
+  const fail = (error: string, status: number) => new Response(JSON.stringify({ error }), { status, headers: { "Content-Type": "application/json" } });
+  const stop = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<Response>((resolve) => {
+    timer = setTimeout(() => {
+      resolve(fail(CHECK_FIRST, 504));
+      stop.abort();
+    }, timeoutMs);
+  });
+  // Le corps est lu ici : une réponse qui s'arrête au milieu compte aussi comme « pas de réponse ».
+  const ask = (async () => {
+    const res = await fetcher(url, { ...init, signal: stop.signal });
+    const text = await res.text();
+    // Un refus précis du site (« Seul JP… ») passe tel quel ; le refus général veut dire que la connexion est finie.
+    if (res.status === 401 && (!/"error"/.test(text) || text.includes("Non autorisé"))) return fail(SIGNED_OUT, 401);
+    if (!res.ok && !/^\s*\{/.test(text)) return fail(`Le site a refusé (erreur ${res.status}). Ton texte est gardé : réessaie dans un instant.`, res.status);
+    return new Response(res.status === 204 ? null : text, { status: res.status, headers: { "Content-Type": res.headers.get("Content-Type") ?? "application/json" } });
+  })().catch(() => fail(CHECK_FIRST, 503));
+  try {
+    return await Promise.race([ask, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

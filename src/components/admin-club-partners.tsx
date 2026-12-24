@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, Copy, ExternalLink, ImagePlus, Plus, Trash2 } from "lucide-react";
 
+import { safeFetch } from "@/lib/admin-post";
 import { CityInput } from "@/components/city-input";
 import { girlsLabel } from "@/lib/club-map-core";
 import { ANSWERS, CALL_SCRIPT, dollars, effectiveTerms, DOWNSELLS, familyLink, familyMessage, followUpText, offerLink, PARTNER_STATUS_LABEL, PARTNER_STATUSES, pitchEmail, shareSentence, type PartnerStatus } from "@/lib/club-partners";
@@ -28,7 +29,7 @@ const small = { margin: 0, fontSize: "0.8125rem", color: "var(--adm-text-2)", li
 const day = (iso: string) => (iso.length > 10 ? new Date(iso) : new Date(`${iso}T12:00:00`)).toLocaleDateString("fr-CA", { day: "numeric", month: "short", year: "numeric" });
 
 async function post(body: Record<string, unknown>): Promise<any> {
-  const res = await fetch("/api/admin/matchs/partenaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await safeFetch("/api/admin/matchs/partenaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => null);
   if (!res.ok) throw new Error(json?.error ?? "Erreur");
   return json;
@@ -79,7 +80,7 @@ function AddForm({ known, onDone, onCancel }: { known: Known[]; onDone: (text: s
             const form = new FormData();
             form.set("orgKey", r.key);
             form.set("file", logo);
-            const res = await fetch("/api/admin/matchs/logo", { method: "POST", body: form });
+            const res = await safeFetch("/api/admin/matchs/logo", { method: "POST", body: form });
             if (!res.ok) extra = ` Le logo n'est pas passé : ${(await res.json().catch(() => null))?.error ?? "réessaie"}`;
           }
           onDone((r.existed ? `${r.name} a déjà son offre.` : `L'offre de ${r.name} est prête. Rien n'est envoyé : copie le courriel quand tu veux.`) + extra);
@@ -218,7 +219,7 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
               const form = new FormData();
               form.set("orgKey", p.key);
               form.set("file", file);
-              const res = await fetch("/api/admin/matchs/logo", { method: "POST", body: form });
+              const res = await safeFetch("/api/admin/matchs/logo", { method: "POST", body: form });
               setMsg(res.ok ? { ok: true, text: "Logo ajouté." } : { ok: false, text: (await res.json().catch(() => null))?.error ?? "Erreur" });
               router.refresh();
             }}
