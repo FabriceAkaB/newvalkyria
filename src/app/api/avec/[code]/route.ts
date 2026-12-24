@@ -13,7 +13,7 @@ export const maxDuration = 60;
 const token = z.string().max(40);
 const draft = z.record(z.string(), z.unknown());
 const schema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("visit") }),
+  z.object({ action: z.literal("visit"), par: z.string().max(12).nullish() }),
   z.object({
     action: z.literal("start"),
     name: z.string().trim().min(3, "Écrivez votre prénom et votre nom.").max(120),
@@ -22,7 +22,9 @@ const schema = z.discriminatedUnion("action", [
     /** Champ caché : un robot le remplit, une famille ne le voit pas. */
     site: z.string().max(200).optional(),
     /** Code de l'amie qui a envoyé le lien. */
-    invite: z.string().max(20).nullish()
+    invite: z.string().max(20).nullish(),
+    /** Le moyen qui l'a amenée : courriel, texto, photo, site. */
+    par: z.string().max(12).nullish()
   }),
   z.object({ action: z.literal("draft"), token, draft }),
   z.object({ action: z.literal("submit"), token, draft, consent: z.literal(true, { message: "Cochez la case pour réserver l'essai." }) })
@@ -36,7 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
     const b = schema.parse(await request.json());
     if (b.action === "visit") {
       // JP ou Christine qui regarde la page ne compte pas.
-      if (!(await getCurrentAdminRole())) await countVisit(code);
+      if (!(await getCurrentAdminRole())) await countVisit(code, b.par);
       return NextResponse.json({ ok: true });
     }
     if (b.action === "draft") {

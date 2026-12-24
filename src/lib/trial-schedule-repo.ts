@@ -149,6 +149,8 @@ export interface TrialInfo {
   activity: TrialActivity | null;
   noticeAt: string | null;
   confirmedAt: string | null;
+  /** L'académie partenaire qui l'a envoyée. */
+  partner: string | null;
   state: ReturnType<typeof trialState>;
 }
 
@@ -156,7 +158,7 @@ export interface TrialInfo {
 export async function getTrialInfos(registrationIds: string[]): Promise<Map<string, TrialInfo>> {
   const out = new Map<string, TrialInfo>();
   if (!registrationIds.length) return out;
-  const { data } = await db().from("registrations").select("id, player_dob, trial_date, trial_activity_id, trial_notice_at, trial_confirmed_at").in("id", registrationIds);
+  const { data } = await db().from("registrations").select("id, player_dob, trial_date, trial_activity_id, trial_notice_at, trial_confirmed_at, partner_code, acquisition_detail").in("id", registrationIds);
   const rows = (data ?? []) as any[];
   const actIds = [...new Set(rows.map((r) => r.trial_activity_id).filter(Boolean))];
   const { data: acts } = actIds.length ? await db().from("coach_activities").select("id, activity_date, start_time, end_time, title, category, activity_type, location").in("id", actIds) : { data: [] };
@@ -169,6 +171,7 @@ export async function getTrialInfos(registrationIds: string[]): Promise<Map<stri
       activity: byId.get(r.trial_activity_id) ?? null,
       noticeAt: r.trial_notice_at ?? null,
       confirmedAt: r.trial_confirmed_at ?? null,
+      partner: r.partner_code ? (r.acquisition_detail || r.partner_code) : null,
       state: trialState({ trialDate, noticeAt: r.trial_notice_at ?? null, confirmedAt: r.trial_confirmed_at ?? null })
     });
   }

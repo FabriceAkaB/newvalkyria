@@ -8,8 +8,9 @@ import { Check, Copy, ExternalLink, ImagePlus, Plus, Trash2 } from "lucide-react
 import { safeFetch } from "@/lib/admin-post";
 import { CityInput } from "@/components/city-input";
 import { girlsLabel } from "@/lib/club-map-core";
-import { ANSWERS, CALL_SCRIPT, dollars, effectiveTerms, DOWNSELLS, familyLink, familyMessage, followUpText, offerLink, PARTNER_STATUS_LABEL, PARTNER_STATUSES, pitchEmail, shareSentence, type PartnerStatus } from "@/lib/club-partners";
+import { ANSWERS, CALL_SCRIPT, dollars, effectiveTerms, DOWNSELLS, familyLink, followUpText, offerLink, PARTNER_STATUS_LABEL, PARTNER_STATUSES, pitchEmail, shareSentence, type PartnerStatus } from "@/lib/club-partners";
 import { draftGaps, draftLine, partnerButton, unfinishedMessage } from "@/lib/partner-trial";
+import { channelLink } from "@/lib/partner-kit";
 import type { PartnerClub } from "@/lib/club-partners-repo";
 
 /** Académies partenaires (JP, 18 déc. 2026) : l'offre à chaque académie voisine, sa réponse, les filles arrivées par son
@@ -268,6 +269,9 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
 
       {partner.status === "accepte" || p.funnel.leads ? <Funnel p={p} link={link} /> : null}
 
+      {p.potential ? <Potential p={p} /> : null}
+      {p.kit ? <Kit p={p} run={run} busy={busy} isAdmin={isAdmin} /> : null}
+
       <div style={row}>
         {partner.status === "a-proposer" ? (
           <>
@@ -278,9 +282,8 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
         {partner.status === "propose" ? <CopyButton primary={p.followUp} text={followUpText(p.name, p.contactName || null, offer)} label={p.followUp ? "Copier la relance" : "Copier un texto de suivi"} /> : null}
         {partner.status === "accepte" ? (
           <>
-            <CopyButton primary text={familyMessage(p.name, link, partner.transfer)} label="Copier le message aux familles" />
             <CopyButton text={link} label="Copier son lien" />
-            <CopyButton text={partnerButton(link)} label="Copier le bouton pour son site" />
+            <CopyButton text={partnerButton(channelLink(link, "site"))} label="Copier le bouton pour son site" />
           </>
         ) : null}
         <a className="admin-btn-ghost" href={offer} target="_blank" rel="noreferrer" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}><ExternalLink size={15} aria-hidden /> La page de l&apos;académie</a>
@@ -383,6 +386,18 @@ function Funnel({ p, link }: { p: PartnerView; link: string }) {
           </div>
         ))}
       </div>
+      {p.channels.length ? (
+        <div className="mda-scroll">
+          <table className="mda-table" style={{ minWidth: 340 }}>
+            <thead><tr><th>Ce qui marche</th><th className="r">Visites</th><th className="r">Coord.</th><th className="r">Essais</th><th className="r">Inscrites</th></tr></thead>
+            <tbody>
+              {p.channels.map((c) => (
+                <tr key={c.id}><td style={{ fontWeight: 600 }}>{c.label}</td><td className="r">{c.visits}</td><td className="r">{c.leads}</td><td className="r">{c.trials}</td><td className="r">{c.signed}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
       {f.unfinished.length ? (
         <details open>
           <summary style={{ cursor: "pointer", fontSize: "0.875rem", fontWeight: 600, color: "var(--adm-warn)", minHeight: 32 }}>À rappeler : {f.unfinished.length} famille{f.unfinished.length > 1 ? "s n'ont" : " n'a"} pas fini</summary>
@@ -398,6 +413,67 @@ function Funnel({ p, link }: { p: PartnerView; link: string }) {
             ))}
           </ul>
         </details>
+      ) : null}
+    </div>
+  );
+}
+
+/** Interne : les filles dont l'académie nous a parlé, lues dans les notes du carnet. Jamais montré à l'académie. */
+function Potential({ p }: { p: PartnerView }) {
+  const g = p.potential!;
+  const total = g.girls.reduce((s, x) => s + x.count, 0);
+  const came = g.girls.reduce((s, x) => s + Math.min(x.count, x.came), 0);
+  return (
+    <div style={{ display: "grid", gap: 8, padding: "12px 14px", borderRadius: 10, background: "var(--adm-surface-2)", minWidth: 0 }}>
+      <strong style={{ fontSize: "0.875rem", color: "var(--adm-text)" }}>{total} fille{total > 1 ? "s" : ""} à aller chercher{came ? `, ${came} déjà venue${came > 1 ? "s" : ""}` : ""}</strong>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6 }}>
+        {g.girls.map((x) => (
+          <li key={x.year} style={{ display: "grid", gridTemplateColumns: "28px minmax(0, 1fr)", gap: 8, fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>
+            <b style={{ color: "var(--adm-text)", fontVariantNumeric: "tabular-nums" }}>{x.count}</b>
+            <span><b style={{ color: "var(--adm-text)" }}>{x.label.startsWith("U") ? `${x.label}, née${x.count > 1 ? "s" : ""} vers ${x.year}` : `Née${x.count > 1 ? "s" : ""} en ${x.year}`}</b> · {x.group}{x.came ? ` · ${x.came} venue${x.came > 1 ? "s" : ""} à l'essai` : ""}</span>
+          </li>
+        ))}
+      </ul>
+      <p style={small}>D&apos;après la note du {day(g.on)}. Visible par nous seulement. <Link href="/admin/matchs/adversaires" style={{ color: "var(--adm-accent)" }}>Ajouter une note</Link></p>
+    </div>
+  );
+}
+
+/** Les messages prêts : les 2 courriels partent au clic de JP, les textos et la photo se copient. */
+function Kit({ p, run, busy, isAdmin }: { p: PartnerView; run: (body: Record<string, unknown>, done: string) => Promise<void>; busy: boolean; isAdmin: boolean }) {
+  const k = p.kit!;
+  const sent = p.partner.kitSentAt;
+  const mails = [["1. L'entente, pour l'académie", k.welcome], ["2. Le courriel à transférer aux parents", k.family]] as const;
+  return (
+    <div style={{ display: "grid", gap: 10, minWidth: 0 }}>
+      <strong style={{ fontSize: "0.875rem", color: "var(--adm-text)" }}>Les messages prêts</strong>
+      <details open={!sent}>
+        <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text)", minHeight: 28 }}>Ton texto au responsable, avec le lien de sa page</summary>
+        <p style={{ ...small, margin: "6px 0 10px", overflowWrap: "anywhere" }}>{k.toPartner}</p>
+        <CopyButton text={k.toPartner} label="Copier" />
+      </details>
+      {mails.map(([title, m]) => (
+        <details key={title}>
+          <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text)", minHeight: 28 }}>{title}</summary>
+          <p style={{ ...small, margin: "6px 0" }}>Objet : <b style={{ color: "var(--adm-text)" }}>{m.subject}</b></p>
+          <iframe title={title} sandbox="" loading="lazy" srcDoc={`<body style="margin:16px;background:#fff">${m.html}</body>`} style={{ width: "100%", height: 460, border: "1px solid var(--adm-line)", borderRadius: 10, background: "white" }} />
+        </details>
+      ))}
+      {([["3. Le texto", k.sms], ["4. Le rappel, 3 jours plus tard", k.smsReminder], ["5. Le texte de la photo", k.photoText]] as const).map(([title, t]) => (
+        <details key={title}>
+          <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text)", minHeight: 28 }}>{title}</summary>
+          <p style={{ ...small, margin: "6px 0 10px", overflowWrap: "anywhere" }}>{t}</p>
+          <div style={row}>
+            <CopyButton text={t} label="Copier" />
+            {title.startsWith("5") ? <a className="admin-btn-ghost" href={`/api/avec/${p.code}/photo`} target="_blank" rel="noreferrer" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}><ExternalLink size={15} aria-hidden /> Ouvrir la photo</a> : null}
+          </div>
+        </details>
+      ))}
+      {isAdmin ? (
+        <div style={row}>
+          <button type="button" className={sent ? "admin-btn-ghost" : "admin-btn-primary"} disabled={busy || !p.contactEmail} onClick={() => window.confirm(`Envoyer les 2 courriels à ${p.contactEmail} ? Christine est en copie.`) && run({ action: "kit_send", key: p.key }, "Les 2 courriels sont partis.")}>{sent ? "Renvoyer les 2 courriels" : "Envoyer les 2 courriels à l'académie"}</button>
+          <span style={small}>{sent ? `Partis le ${day(sent)}.` : p.contactEmail ? "Pas encore envoyés." : "Ajoute son courriel dans le carnet."}</span>
+        </div>
       ) : null}
     </div>
   );
@@ -439,6 +515,7 @@ export function AdminClubPartners({ partners, known, origin, isAdmin, today }: {
   const stats: [string, string][] = [
     ["Ont accepté", `${accepted} sur ${partners.length}`],
     ["À rappeler", String(sum((p) => p.funnel.unfinished.length))],
+    ["Filles à aller chercher", String(sum((p) => p.potential?.girls.reduce((s, x) => s + Math.max(0, x.count - x.came), 0) ?? 0))],
     ["Filles envoyées", String(sum((p) => p.results.sent))],
     ["Inscrites", String(sum((p) => p.results.registered))],
     ...(isAdmin ? ([["Reste à nous", dollars(sum((p) => p.results.netCents))]] as [string, string][]) : [])
@@ -447,7 +524,7 @@ export function AdminClubPartners({ partners, known, origin, isAdmin, today }: {
     <div className="admin-section mda" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
       <header style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "end" }}>
         <div style={{ minWidth: 0, maxWidth: 680 }}>
-          <h1 className="mda-h1" style={{ margin: 0 }}>Quelles académies nous envoient des filles ?</h1>
+          <h1 className="mda-h1" style={{ margin: 0 }}>Quelles académies nous envoient des filles&nbsp;?</h1>
           <p className="mda-lead" style={{ margin: "4px 0 0" }}>Une académie voisine a des filles, mais pas assez pour un groupe. Elle nous les réfère par son lien et garde une part de l&apos;inscription. Les plus rentables sont en haut.</p>
         </div>
         <button type="button" className="admin-btn-primary" onClick={() => setAdding((a) => !a)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Plus size={16} aria-hidden /> Ajouter une académie</button>

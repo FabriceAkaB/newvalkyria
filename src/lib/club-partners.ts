@@ -85,6 +85,8 @@ export interface Partner {
   /** Une fille qui s'inscrit quitte l'académie, qui la recommande chez nous (JP, 24 déc. 2026 : CDF SoccerPlus). Sinon, elle
    *  reste sa joueuse et vient chez nous en plus. */
   transfer: boolean;
+  /** Quand le courriel de l'entente et celui pour les parents lui sont partis (JP clique). */
+  kitSentAt: string | null;
 }
 
 const num = (v: unknown, min: number, max: number, fallback: number) => {
@@ -126,7 +128,8 @@ export function normalizePartner(raw: any): Partner | null {
       .map((p: any) => ({ id: String(p.id), on: dayOrNull(p.on)!, cents: Math.round(Number(p.cents)), note: text(p.note, 200), by: String(p.by ?? "JP") })),
     partnerOnly: raw.partnerOnly === true,
     notify: raw.notify !== false,
-    transfer: raw.transfer === true
+    transfer: raw.transfer === true,
+    kitSentAt: raw.kitSentAt ? String(raw.kitSentAt) : null
   };
 }
 
@@ -370,15 +373,6 @@ New Valkyria`
 
 export function followUpText(club: string, contact: string | null, url: string): string {
   return `${hello(contact)} c'est Jean-Paul de New Valkyria. Combien de filles avez-vous chez ${club} en ce moment : deux, cinq, dix ? Je peux vous dire tout de suite s'il y a de la place pour elles. Votre programme filles est prêt ici : ${url}`;
-}
-
-/** Ce que l'académie envoie à ses familles. La dernière phrase dit qu'elle est partenaire : le parent doit le savoir. */
-export function familyMessage(club: string, url: string, transfer = false): string {
-  if (transfer)
-    return `Bonjour ! Chez ${club}, on veut le mieux pour nos filles. C'est pourquoi on vous recommande New Valkyria, une école de soccer 100 % filles : votre fille s'entraînera avec des joueuses de son âge. L'essai est gratuit et sans engagement, avec un uniforme complet en cadeau. Si elle s'inscrit, elle continuera son soccer avec New Valkyria. Pour réserver son essai : ${url}
-(${club} est partenaire de New Valkyria et reçoit une part de l'inscription.)`;
-  return `Bonjour ! ${club} offre maintenant un programme filles, avec New Valkyria, une école de soccer 100 % filles. Votre fille peut s'entraîner avec des joueuses de son âge, en plus de ses pratiques avec nous. Elle reste une joueuse de ${club}. L'essai est gratuit et sans engagement (Sainte-Thérèse, Prévost, Terrebonne). Pour réserver son essai : ${url}
-(${club} est partenaire de New Valkyria et reçoit une part de l'inscription.)`;
 }
 
 /** L'appel de JP, dans l'ordre. Une question d'abord, l'offre ensuite, une date à la fin. */

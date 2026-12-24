@@ -26,6 +26,8 @@ interface Props {
   /** Une fille inscrite quitte l'académie, qui la recommande chez nous. */
   transfer: boolean;
   invite: { code: string; from: string; year: number | null; slot: PartnerSlot } | null;
+  /** Le moyen qui a amené la famille (courriel, texto, photo, site). */
+  par: string;
 }
 interface Me {
   name: string;
@@ -50,7 +52,7 @@ async function send(code: string, body: Record<string, unknown>): Promise<any> {
   return json;
 }
 
-export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quotes, score, girls, transfer, invite }: Props) {
+export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quotes, score, girls, transfer, invite, par }: Props) {
   const key = `nv_avec_${code}`;
   const [me, setMe] = useState<Me>({ name: "", email: "", phone: "" });
   const [token, setToken] = useState<string | null>(null);
@@ -70,6 +72,8 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
     rememberPartner(code);
     const t = setTimeout(() => {
       try {
+        // Le premier moyen reste le bon, même si elle revient plus tard par le lien simple.
+        if (par !== "autre" && par !== "apercu" && !localStorage.getItem(`${key}_par`)) localStorage.setItem(`${key}_par`, par);
         const saved = JSON.parse(localStorage.getItem(key) ?? "null") as { token?: string; me?: Me; d?: unknown; done?: Done } | null;
         if (saved?.token && saved.me) {
           setToken(saved.token);
@@ -78,16 +82,18 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
           // Essai déjà réservé : la famille retrouve sa date et son lien, jusqu'au jour même.
           if (saved.done && (saved.done.activity?.date ?? "") >= new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" })) setDone(saved.done);
         }
+        // Le responsable de l'académie regarde sa page : ce n'est pas une famille.
+        if (par === "apercu") return;
         const today = new Date().toDateString();
         if (localStorage.getItem(`${key}_vu`) === today) return;
         localStorage.setItem(`${key}_vu`, today);
       } catch {
         // Stockage refusé : la page marche quand même.
       }
-      void send(code, { action: "visit" }).catch(() => null);
+      void send(code, { action: "visit", par: invite ? "amie" : par }).catch(() => null);
     }, 0);
     return () => clearTimeout(t);
-  }, [code, key]);
+  }, [code, key, par, invite]);
 
   const remember = useCallback(
     (x: { token: string; me: Me; d: PartnerDraft; done?: Done }) => {
@@ -133,7 +139,7 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
     setBusy(true);
     setErr(null);
     try {
-      const r = await send(code, { action: "start", ...me, site, invite: invite?.code });
+      const r = await send(code, { action: "start", ...me, site, invite: invite?.code, par: firstWay(key) ?? par });
       setToken(r.token);
       remember({ token: r.token, me, d });
       setTimeout(() => document.getElementById("suite")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 80);
@@ -163,7 +169,10 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
       if (token) remember({ token, me, d, done: r });
       setTimeout(() => document.getElementById("fini")?.scrollIntoView(), 50);
     } catch (x) {
-      setErr(x instanceof Error ? x.message : "Réessayez.");
+      const m = x instanceof Error ? x.message : "Réessayez.";
+      setErr(m);
+      // Sa fiche n'existe plus : la page rechargée repart du début au lieu de tourner en rond.
+      if (/rechargez-la/.test(m)) forget(key);
     } finally {
       setBusy(false);
     }
@@ -173,7 +182,7 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
     setBusy(true);
     setErr(null);
     try {
-      const r = await send(code, { action: "start", ...me, site, invite: done?.invite?.split("amie=")[1] ?? invite?.code });
+      const r = await send(code, { action: "start", ...me, site, invite: done?.invite?.split("amie=")[1] ?? invite?.code, par: firstWay(key) ?? par });
       setToken(r.token);
       setD(EMPTY_DRAFT);
       setDone(null);
@@ -532,6 +541,20 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
     </main>
   );
 }
+const firstWay = (key: string) => {
+  try {
+    return localStorage.getItem(`${key}_par`);
+  } catch {
+    return null;
+  }
+};
+const forget = (key: string) => {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // rien
+  }
+};
 const label = (s: PartnerSlot) => `${dayFr(s.date)}, ${time(s)}, ${placeName(s)}`;
 
 /** Le partage : la feuille du téléphone d'abord, sinon copier. Rien ne part sans que le parent l'envoie lui-même. */

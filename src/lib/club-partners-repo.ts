@@ -6,6 +6,9 @@ import { cache } from "react";
 import {
   codeBase,
   dollars,
+  effectiveTerms,
+  familyLink,
+  offerLink,
   GUARANTEE_DAYS,
   guaranteeDue,
   heldSentence,
@@ -24,7 +27,9 @@ import {
   type PartnerTerms,
   type Reward
 } from "@/lib/club-partners";
-import { partnerFunnel, type PartnerFunnel } from "@/lib/partner-trial";
+import { birthYearOf, partnerFunnel, type PartnerFunnel } from "@/lib/partner-trial";
+import { channelStats, partnerKit, potentialGirls, type ChannelRow, type PartnerKit, type PotentialGirls } from "@/lib/partner-kit";
+import { env } from "@/lib/env";
 import { logAudit } from "@/lib/audit-repo";
 import { addClub, getClubs } from "@/lib/match-opponents-repo";
 import { normName } from "@/lib/stripe-orphan-match";
@@ -64,6 +69,12 @@ export interface PartnerClub {
   results: PartnerResults;
   /** Depuis le début de la saison : visites, coordonnées laissées, essais, inscrites, et les formulaires pas finis. */
   funnel: PartnerFunnel;
+  /** Ce que chaque moyen rapporte : courriel, texto, photo, site. */
+  channels: ChannelRow[];
+  /** Interne seulement : les filles dont l'académie nous a parlé, lues dans les notes du carnet. */
+  potential: { on: string; girls: PotentialGirls[] } | null;
+  /** Les messages prêts à envoyer ; null tant que l'entente n'est pas acceptée. */
+  kit: PartnerKit | null;
 }
 
 /* ── Le lien de la famille ─────────────────────────────────────────── */
@@ -190,13 +201,21 @@ export async function getPartners(): Promise<PartnerClub[]> {
   const { getPartnerLeads, getSeasonStart } = await import("@/lib/partner-trial-repo");
   const [book, clubs, data, leads, since] = await Promise.all([rows(db().from("match_clubs").select("*").not("partner", "is", null)), getClubs(), loadRows(), getPartnerLeads(), getSeasonStart()]);
   const today = todayIso();
-  return book
-    .map((r) => {
+  // Une fille arrivée par un lien et payée depuis : sa fiche d'essai et son inscription se reconnaissent par son nom.
+  const paid = new Set(data.filter((r) => r.receipts.length).map((r) => r.girl));
+  const signedRefs = new Set(data.filter((r) => r.partnerCode && paid.has(r.girl)).map((r) => r.id));
+  const out = await Promise.all(book
+    .map(async (r) => {
       const partner = normalizePartner(r.partner)!;
       const c = clubs.find((x) => x.key === r.org_key);
       const results = partnerResults(r.partner_code, partner, data, today);
-      return { key: r.org_key, name: r.org_name, logo: c?.logo ?? r.logo_url ?? null, contactName: c?.contact.name ?? "", contactEmail: c?.contact.email ?? "", contactPhone: c?.contact.phone ?? "", city: c?.city ?? null, girls: c?.girls ?? null, info: c?.info ?? null, code: r.partner_code, token: r.partner_token, partner, results, funnel: partnerFunnel(r.partner_visits, leads.get(r.partner_code) ?? [], results.girls, since) } as PartnerClub;
-    })
+      return { key: r.org_key, name: r.org_name, logo: c?.logo ?? r.logo_url ?? null, contactName: c?.contact.name ?? "", contactEmail: c?.contact.email ?? "", contactPhone: c?.contact.phone ?? "", city: c?.city ?? null, girls: c?.girls ?? null, info: c?.info ?? null, code: r.partner_code, token: r.partner_token, partner, results, funnel: partnerFunnel(r.partner_visits, leads.get(r.partner_code) ?? [], results.girls, since),
+        channels: channelStats(r.partner_channels, leads.get(r.partner_code) ?? [], signedRefs, since),
+        potential: potentialGirls(((c?.notes ?? r.notes ?? []) as any[]).map((n) => ({ text: String(n.text ?? ""), on: String(n.on ?? n.at ?? "").slice(0, 10) })), (leads.get(r.partner_code) ?? []).filter((l) => l.done).map((l) => birthYearOf(l.draft)).filter((y): y is number => y !== null)),
+        kit: partner.status === "accepte" ? await getPartnerKit({ name: r.org_name, code: r.partner_code, token: r.partner_token, contactName: c?.contact.name ?? "", partner }) : null
+      } as PartnerClub;
+    }));
+  return out
     .sort((a, b) => b.results.netCents - a.results.netCents || b.results.sent - a.results.sent || a.name.localeCompare(b.name, "fr"));
 }
 
@@ -252,6 +271,20 @@ export async function createPartner(input: PartnerInput): Promise<{ key: string;
   throw new Error("Impossible de créer le lien, réessayez.");
 }
 
+/** « Pourrait nous envoyer des filles » (JP, 24 déc. 2026) : le club entre dans les partenaires à proposer. Rien n'est envoyé.
+ *  On l'enlève seulement tant que l'offre n'est pas partie. */
+export async function addReferrer(orgName: string, actor: string): Promise<void> {
+  await createPartner({ orgName, contactName: "", contactEmail: "", contactPhone: "", actor });
+}
+export async function removeReferrer(key: string): Promise<void> {
+  const { data: r } = await db().from("match_clubs").select("org_key, partner").eq("org_key", key).maybeSingle();
+  const partner = normalizePartner(r?.partner);
+  if (!partner) return;
+  if (partner.status !== "a-proposer") throw new Error("L'offre est déjà partie : change son statut dans Académies partenaires.");
+  const { error } = await db().from("match_clubs").update({ partner: null, partner_code: null, partner_token: null, updated_at: new Date().toISOString() }).eq("org_key", key);
+  if (error) throw new Error(error.message);
+}
+
 export async function setPartnerStatus(key: string, status: PartnerStatus, actor: string): Promise<void> {
   const { partner } = await load(key);
   await save(key, withStatus(partner, status, todayIso()));
@@ -280,6 +313,42 @@ export async function setPartnerTransfer(key: string, transfer: boolean, actor: 
   const { partner } = await load(key);
   await save(key, { ...partner, transfer });
   await logAudit({ actorRole: actor === "JP" ? "admin" : "gerante", actorLabel: actor, action: "partner_transfer", entityType: "match_clubs", entityId: key, after: { transfer } } as any).catch(() => null);
+}
+
+const kitNumbers = cache(async () => {
+  const [{ getGirlCount }, { getSatisfaction }] = await Promise.all([import("@/lib/partner-trial-repo"), import("@/lib/launch-glance-repo")]);
+  return Promise.all([getGirlCount().catch(() => null), getSatisfaction().catch(() => null)]);
+});
+/** Les messages de l'académie : l'entente, le courriel pour ses parents, les textos et la photo. Chiffres du moment. */
+export async function getPartnerKit(p: { name: string; code: string; token: string; contactName: string; partner: Partner }): Promise<PartnerKit> {
+  const [girls, satisfaction] = await kitNumbers();
+  const last = satisfaction?.seasons.at(-1);
+  return partnerKit({
+    club: p.name, contact: p.contactName, link: familyLink(env.publicSiteUrl, p.code), page: offerLink(env.publicSiteUrl, p.token), site: env.publicSiteUrl.replace(/\/$/, ""), code: p.code,
+    terms: effectiveTerms(p.partner), reward: p.partner.reward, transfer: p.partner.transfer, girls, score: last && last.responses >= 20 ? { average: last.average, families: last.responses } : null
+  });
+}
+async function getKitByKey(key: string): Promise<{ kit: PartnerKit; email: string; partner: Partner }> {
+  const { row, partner } = await load(key);
+  if (partner.status !== "accepte") throw new Error("L'académie doit d'abord accepter l'entente.");
+  return { kit: await getPartnerKit({ name: row.org_name, code: row.partner_code, token: row.partner_token, contactName: row.contact_name ?? "", partner }), email: String(row.contact_email ?? "").trim(), partner };
+}
+/** Les deux courriels à l'académie, au clic de JP seulement : l'entente, puis celui qu'elle transfère à ses parents. */
+export async function sendPartnerKit(key: string, actor: string): Promise<void> {
+  const { kit, email, partner } = await getKitByKey(key);
+  if (!email) throw new Error("Ajoute d'abord son courriel dans le carnet des clubs.");
+  if (partner.kitSentAt && Date.now() - Date.parse(partner.kitSentAt) < 10 * 60_000) throw new Error("Les courriels viennent de partir.");
+  await save(key, { ...partner, kitSentAt: new Date().toISOString() });
+  const { getResendClient } = await import("@/lib/resend");
+  const cc = "Christinedurand.2@hotmail.com";
+  const one: any = await getResendClient().emails.send({ to: email, cc, ...kit.welcome } as never);
+  if (one?.error) {
+    await save(key, partner);
+    throw new Error(`Rien n'est parti : ${one.error.message}`);
+  }
+  const two: any = await getResendClient().emails.send({ to: email, cc, ...kit.family, signature: false } as never);
+  await logAudit({ actorRole: "admin", actorLabel: actor, action: "partner_kit", entityType: "match_clubs", entityId: key, after: { email, both: !two?.error } } as any).catch(() => null);
+  if (two?.error) throw new Error(`Le premier courriel est parti, pas celui pour ses parents : ${two.error.message}`);
 }
 
 /** Note une part déjà versée par JP. Le site ne déplace jamais d'argent. */

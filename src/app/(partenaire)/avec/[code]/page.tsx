@@ -6,6 +6,7 @@ import { getPartnerByCode } from "@/lib/club-partners-repo";
 import { env } from "@/lib/env";
 import { getSiteQuotes } from "@/lib/family-reviews-repo";
 import { getSatisfaction } from "@/lib/launch-glance-repo";
+import { parseChannel } from "@/lib/partner-kit";
 import { TRIAL_YEARS } from "@/lib/partner-trial";
 import { getGirlCount, getInvite, getSlotsByYear } from "@/lib/partner-trial-repo";
 
@@ -20,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 /** La page qu'une académie partenaire donne à ses familles (JP, 18 puis 24 déc. 2026). Lien inconnu ou entente fermée :
  *  l'essai gratuit ordinaire, jamais une page d'erreur. */
-export default async function PartnerFamilyPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ amie?: string | string[] }> }) {
+export default async function PartnerFamilyPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ amie?: string | string[]; par?: string | string[] }> }) {
   const p = await getPartnerByCode((await params).code);
   if (!p) redirect("/inscription/essai");
   const quiet = <T,>(x: Promise<T>, or: T, what: string) => x.catch((e) => (console.error(what, e), or));
@@ -44,6 +45,7 @@ export default async function PartnerFamilyPage({ params, searchParams }: { para
       girls={girls}
       transfer={p.partner.transfer}
       invite={invite}
+      par={(await searchParams).par === "apercu" ? "apercu" : parseChannel((await searchParams).par)}
     />
   );
 }

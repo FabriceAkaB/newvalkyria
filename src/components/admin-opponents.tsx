@@ -43,8 +43,19 @@ interface Draft {
 }
 const EMPTY: Draft = { orgName: "", teamLabel: "", gender: "", birthYear: "", birthYearTo: "", level: "", players: "", count: "1", contactName: "", contactEmail: "", contactPhone: "", notes: "" };
 
-function TeamForm({ initial, lockClub, onDone, onCancel }: { initial: Draft; lockClub?: boolean; onDone: () => void; onCancel: () => void }) {
+/** « Pourrait nous envoyer des filles » (JP, 24 déc. 2026) : apporteur d'affaires potentiel, rangé dans Académies partenaires. */
+function ReferrerBox({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 40, fontSize: "0.875rem", color: "var(--adm-text)", cursor: "pointer" }}>
+      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} style={{ width: 20, height: 20, flexShrink: 0, accentColor: "var(--adm-accent)" }} />
+      <span>Pourrait nous envoyer des filles (apporteur d&apos;affaires)<span style={{ display: "block", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Ajouté aux académies partenaires à proposer. Rien ne lui est envoyé.</span></span>
+    </label>
+  );
+}
+
+function TeamForm({ initial, lockClub, partnered, onDone, onCancel }: { initial: Draft; lockClub?: boolean; partnered?: boolean; onDone: () => void; onCancel: () => void }) {
   const [d, setD] = useState<Draft>(initial);
+  const [referrer, setReferrer] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }));
@@ -69,7 +80,8 @@ function TeamForm({ initial, lockClub, onDone, onCancel }: { initial: Draft; loc
             contactName: d.contactName,
             contactEmail: d.contactEmail,
             contactPhone: d.contactPhone,
-            notes: d.notes || null
+            notes: d.notes || null,
+            referrer
           });
           onDone();
         } catch (err) {
@@ -142,6 +154,7 @@ function TeamForm({ initial, lockClub, onDone, onCancel }: { initial: Draft; loc
         Précisions
         <input className="admin-input" value={d.notes} onChange={set("notes")} placeholder="Ex. veut 2 matchs au printemps" />
       </label>
+      {partnered ? null : <ReferrerBox on={referrer} onChange={setReferrer} />}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <button className="admin-btn-primary" disabled={busy}>Enregistrer</button>
         <button type="button" className="admin-btn-ghost" onClick={onCancel}>Annuler</button>
@@ -213,6 +226,7 @@ const label = { display: "grid", gap: 4, fontSize: "0.8125rem", color: "var(--ad
 function ClubForm({ clubs, name, onDone, onOpen, onCancel }: { clubs: Club[]; name: string; onDone: (text: string, key: string) => void; onOpen: (key: string) => void; onCancel: () => void }) {
   const [noteId] = useState(() => crypto.randomUUID());
   const [d, setD] = useState({ orgName: name, contactName: "", contactEmail: "", contactPhone: "", website: "", city: "", status: "discussion", note: "" });
+  const [referrer, setReferrer] = useState(false);
   const { same, others } = lookAlikes(d.orgName, clubs);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -224,7 +238,7 @@ function ClubForm({ clubs, name, onDone, onOpen, onCancel }: { clubs: Club[]; na
         setBusy(true);
         setMsg(null);
         try {
-          const r = await postClub({ action: "club_add", ...d, noteId });
+          const r = await postClub({ action: "club_add", ...d, noteId, referrer });
           onDone(r.existed ? `${r.name} était déjà connu : rien en double, ses champs vides sont complétés${d.note ? " et votre note est ajoutée" : ""}.` : `${r.name} est ajouté au carnet.`, r.key);
         } catch (err) {
           setMsg(err instanceof Error ? err.message : "Erreur");
@@ -286,6 +300,7 @@ function ClubForm({ clubs, name, onDone, onOpen, onCancel }: { clubs: Club[]; na
         Premier échange (facultatif)
         <textarea className="admin-input" rows={2} value={d.note} onChange={set("note")} placeholder="Ex. Parlé à Marc au téléphone : intéressé par un match en janvier, équipe F2015 AA." />
       </label>
+      {same?.partnerStatus ? null : <ReferrerBox on={referrer} onChange={setReferrer} />}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <button className="admin-btn-primary" disabled={busy}>{busy ? "Enregistrement…" : same ? "Compléter sa fiche" : "Ajouter au carnet"}</button>
         <button type="button" className="admin-btn-ghost" onClick={onCancel}>Annuler</button>
@@ -551,6 +566,11 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
                 </div>
 
                 {o.partnerStatus ? <Link href={`/admin/matchs/partenaires#partenaire-${o.key}`} style={{ ...iconLink, fontSize: "0.875rem" }}><Handshake size={15} aria-hidden style={{ color: "var(--adm-accent)", flexShrink: 0 }} />Partenariat : {(PARTNER_STATUS_LABEL[o.partnerStatus as PartnerStatus] ?? o.partnerStatus).toLowerCase()}</Link> : null}
+                {!archives && (!o.partnerStatus || o.partnerStatus === "a-proposer") ? (
+                  <button type="button" className="admin-btn-ghost" disabled={busy === o.key} onClick={() => act(o.key, { action: "club_referrer", key: o.key, orgName: o.name, on: !o.partnerStatus })} style={{ justifySelf: "start", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <Handshake size={15} aria-hidden /> {o.partnerStatus ? "Enlever des apporteurs d'affaires" : "Peut nous envoyer des filles"}
+                  </button>
+                ) : null}
 
                 <Chips chips={categoryChips(o.teams)} />
 
@@ -702,6 +722,7 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
 
                     {addTo === o.key ? (
                       <TeamForm
+                        partnered={Boolean(o.partnerStatus)}
                         lockClub
                         initial={{ ...EMPTY, orgName: o.name }}
                         onCancel={() => setAddTo(null)}

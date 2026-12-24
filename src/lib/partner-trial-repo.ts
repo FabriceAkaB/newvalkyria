@@ -7,6 +7,7 @@ import { attachPartner, getPartnerByCode } from "@/lib/club-partners-repo";
 import { OWNER_NOTIFY_EMAIL } from "@/lib/email";
 import { env } from "@/lib/env";
 import { birthYearOf, draftGaps, draftLine, friendFits, friendSlot, HORIZON_DAYS, inviteLink, parseInvite, withFriend, normalizeDraft, partnerNoticeEmail, partnerSlots, placeName, todayMailDue, trialTodayEmail, type PartnerDraft, type PartnerLead, type PartnerSlot } from "@/lib/partner-trial";
+import { parseChannel, type Channel } from "@/lib/partner-kit";
 import { getResendClient } from "@/lib/resend";
 import { SEASON_DB_ID } from "@/lib/season-2027-db-map";
 import { createRegistration } from "@/lib/season-admin-repo";
@@ -50,8 +51,8 @@ export async function getGirlCount(): Promise<number | null> {
   return n >= 20 ? n : null;
 }
 
-export async function countVisit(code: string): Promise<void> {
-  const { error } = await db().rpc("count_partner_visit", { p_code: code, p_day: torontoDay() });
+export async function countVisit(code: string, par?: string | null): Promise<void> {
+  const { error } = await db().rpc("count_partner_channel", { p_code: code, p_day: torontoDay(), p_channel: parseChannel(par) });
   if (error) console.error("visite d'une page partenaire", error.message);
 }
 
@@ -85,7 +86,7 @@ export const getInvite = async (code: string, raw: unknown) => (parseInvite(raw)
 const newInvite = () => Array.from({ length: 10 }, () => "abcdefghjkmnpqrstuvwxyz23456789"[randomInt(31)]).join("");
 
 /** Les coordonnées : la fiche existe dès cet instant. On ne rend jamais ce qu'une autre visite avait écrit. */
-export async function startLead(code: string, i: { name: string; email: string; phone: string; invite?: string | null }): Promise<string> {
+export async function startLead(code: string, i: { name: string; email: string; phone: string; invite?: string | null; par?: string | null }): Promise<string> {
   const p = await openPartner(code);
   const friend = await getInvite(p.code, i.invite);
   const email = i.email.trim().toLowerCase();
@@ -101,7 +102,7 @@ export async function startLead(code: string, i: { name: string; email: string; 
     actor: "Site"
   });
   const token = randomBytes(18).toString("base64url");
-  const { error } = await db().from("trial_prospects").update({ partner_code: p.code, draft: {}, draft_token: token, draft_at: now, invited_by: friend?.leadId ?? null }).eq("id", saved.id);
+  const { error } = await db().from("trial_prospects").update({ partner_code: p.code, draft: {}, draft_token: token, draft_at: now, invited_by: friend?.leadId ?? null, channel: friend ? "amie" : parseChannel(i.par) }).eq("id", saved.id);
   if (error) throw new Error(error.message);
   return token;
 }
@@ -202,12 +203,12 @@ async function notifyPartner(p: { name: string; partner: Partner; contact: strin
 
 /* ── L'admin ───────────────────────────────────────────── */
 
-export async function getPartnerLeads(): Promise<Map<string, PartnerLead[]>> {
-  const { data, error } = await db().from("trial_prospects").select("id, partner_code, parent_name, parent_email, parent_phone, created_at, draft_at, draft, linked_ref, status").eq("club_id", CLUB_ID).not("partner_code", "is", null).order("created_at", { ascending: false }).limit(5000);
+export async function getPartnerLeads(): Promise<Map<string, (PartnerLead & { channel: Channel; ref: string | null })[]>> {
+  const { data, error } = await db().from("trial_prospects").select("id, partner_code, parent_name, parent_email, parent_phone, created_at, draft_at, draft, linked_ref, status, channel").eq("club_id", CLUB_ID).not("partner_code", "is", null).order("created_at", { ascending: false }).limit(5000);
   if (error) throw new Error(error.message);
-  const out = new Map<string, PartnerLead[]>();
+  const out = new Map<string, (PartnerLead & { channel: Channel; ref: string | null })[]>();
   for (const r of data as any[]) {
-    const lead: PartnerLead = { id: r.id, parentName: r.parent_name ?? "", email: r.parent_email ?? "", phone: r.parent_phone ?? "", createdAt: String(r.created_at), at: String(r.draft_at ?? r.created_at), draft: normalizeDraft(r.draft), done: Boolean(r.linked_ref) || ["inscrite", "pas-interessee"].includes(r.status) };
+    const lead = { channel: parseChannel(r.channel), ref: String(r.linked_ref ?? "").match(/^registrations:(.+)$/)?.[1] ?? null, id: r.id, parentName: r.parent_name ?? "", email: r.parent_email ?? "", phone: r.parent_phone ?? "", createdAt: String(r.created_at), at: String(r.draft_at ?? r.created_at), draft: normalizeDraft(r.draft), done: Boolean(r.linked_ref) || ["inscrite", "pas-interessee"].includes(r.status) };
     out.set(r.partner_code, [...(out.get(r.partner_code) ?? []), lead]);
   }
   return out;

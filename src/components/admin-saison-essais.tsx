@@ -89,7 +89,7 @@ export function AdminSaisonEssais({ season, categories, programs, slots, initial
         </div>
 
         <div style={{ display: "grid", gap: "0.5rem", marginBottom: "0.85rem" }}>
-          {infos[r.id] ? <TrialStateLine activity={infos[r.id].activity} state={infos[r.id].state.state} label={infos[r.id].state.label} /> : null}
+          {infos[r.id] ? <TrialStateLine activity={infos[r.id].activity} state={infos[r.id].state.state} label={infos[r.id].state.label} partner={infos[r.id].partner} /> : null}
           <div><TrialDateButton registrationId={r.id} playerName={playerName(r)} hasDate={Boolean(r.trial_date)} /></div>
         </div>
 

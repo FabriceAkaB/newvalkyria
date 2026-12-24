@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 
 import { CopyBlock, MessageSent, PartnerAnswer } from "@/components/club-partner-offer";
 import { TwoLogos } from "@/components/two-logos";
-import { creditTerms, defaultMessageDay, dollars, effectiveTerms, familyLink, familyMessage, GUARANTEE, GUARANTEE_DAYS, heldSentence, longDay, pct, promisesFor, rules, shareOf, shareSentence } from "@/lib/club-partners";
-import { getExamplePrices, getPartnerByToken, getPartnerResults } from "@/lib/club-partners-repo";
-import { env } from "@/lib/env";
+import { creditTerms, defaultMessageDay, dollars, effectiveTerms, GUARANTEE, GUARANTEE_DAYS, heldSentence, longDay, pct, promisesFor, rules, shareOf, shareSentence } from "@/lib/club-partners";
+import { getExamplePrices, getPartnerByToken, getPartnerKit, getPartnerResults } from "@/lib/club-partners-repo";
 
 export const metadata: Metadata = { title: "Proposition de partenariat | New Valkyria", robots: { index: false, follow: false, nocache: true } };
 export const dynamic = "force-dynamic";
 
 const card: React.CSSProperties = { background: "#fff", borderRadius: 14, padding: "22px 20px", border: "1px solid #e6e0ee", display: "grid", gap: 12 };
+const h3: React.CSSProperties = { fontSize: "1.05rem", margin: "10px 0 0" };
 const h2: React.CSSProperties = { fontSize: "1.2rem", margin: 0 };
 const list: React.CSSProperties = { margin: 0, paddingLeft: 20, listStyle: "disc", display: "grid", gap: 8, lineHeight: 1.5 };
 
@@ -24,8 +24,7 @@ function Head({ name, logo, title, children }: { name: string; logo: string | nu
   );
 }
 
-function ShareImage({ token, name }: { token: string; name: string }) {
-  const src = `/api/partenaire-club/${token}/image`;
+function ShareImage({ src, name }: { src: string; name: string }) {
   return (
     <div style={{ display: "grid", gap: 10, justifyItems: "start" }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -64,18 +63,29 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
   if (p.partner.status === "accepte" || p.partner.status === "termine") {
     const r = await getPartnerResults(p.code, p.partner);
     const open = p.partner.status === "accepte";
+    const kit = open ? await getPartnerKit(p) : null;
     const numbers: [string, string][] = [["Filles venues par votre lien", String(r.sent)], ["Inscrites", String(r.registered)], [credit ? "Votre crédit" : "Votre part", dollars(r.shareCents)], [credit ? "Déjà donné" : "Déjà versé", dollars(r.paidOutCents)]];
     return (
       <div style={wrap}>
         <Head name={p.name} logo={p.logo} title={open ? "Votre lien est prêt." : "L'entente est terminée."}>
-          {open ? "Envoyez ce message à vos familles. Nous nous occupons du reste : l'essai, les questions des parents et l'inscription." : "Votre lien est fermé. Votre part pour les filles déjà inscrites reste due."}
+          {open ? "Envoyez ces messages à vos familles. Nous nous occupons du reste : l'essai, les questions des parents et l'inscription." : "Votre lien est fermé. Votre part pour les filles déjà inscrites reste due."}
         </Head>
-        {open ? (
+        {kit ? (
           <section style={card}>
-            <h2 style={h2}>Le message pour vos familles</h2>
-            <p style={{ margin: 0, lineHeight: 1.5 }}>{p.partner.messageSentOn ? `Parti le ${longDay(p.partner.messageSentOn)}.` : `${p.partner.messageOn ? `Prévu le ${longDay(p.partner.messageOn)}. ` : ""}Envoyez-le par courriel, par texto ou dans votre groupe de parents, avec l'image.`}{held ? ` ${held}` : ""}</p>
-            <CopyBlock text={familyMessage(p.name, familyLink(env.publicSiteUrl, p.code), p.partner.transfer)} label="Copier le message" />
-            <ShareImage token={token} name={p.name} />
+            <h2 style={h2}>Vos messages pour les parents</h2>
+            <p style={{ margin: 0, lineHeight: 1.5 }}>{p.partner.messageSentOn ? `Parti le ${longDay(p.partner.messageSentOn)}.` : `${p.partner.messageOn ? `Prévu le ${longDay(p.partner.messageOn)}. ` : ""}Envoyez le courriel et le texto : l'un explique, l'autre se lit tout de suite. Chaque lien est différent, pour voir ce qui marche.`}{held ? ` ${held}` : ""}</p>
+            <a href={`/avec/${p.code}?par=apercu`} target="_blank" rel="noreferrer" style={{ color: "#5b2a86", fontWeight: 600 }}>Voir la page que vos parents verront</a>
+            <h3 style={h3}>1. Le courriel</h3>
+            <p style={{ margin: 0, lineHeight: 1.5 }}>Mettez les adresses de vos parents en copie cachée (Cci). Objet : <strong>{kit.family.subject}</strong></p>
+            <CopyBlock text={kit.family.text} label="Copier le courriel" />
+            <h3 style={h3}>2. Le texto, le même jour</h3>
+            <CopyBlock text={kit.sms} label="Copier le texto" />
+            <h3 style={h3}>3. Le rappel, trois jours plus tard</h3>
+            <CopyBlock text={kit.smsReminder} label="Copier le rappel" />
+            <h3 style={h3}>En plus : la photo</h3>
+            <p style={{ margin: 0, lineHeight: 1.5 }}>Pour votre groupe de parents ou votre page Facebook, avec ce texte :</p>
+            <ShareImage src={`/api/avec/${p.code}/photo`} name={p.name} />
+            <CopyBlock text={kit.photoText} label="Copier le texte de la photo" />
             <MessageSent token={token} sentOn={p.partner.messageSentOn} today={today} />
           </section>
         ) : null}
@@ -116,7 +126,7 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
       <section style={card}>
         <h2 style={h2}>Votre seule tâche : un message</h2>
         <p style={{ margin: 0, lineHeight: 1.5 }}>Il est déjà écrit, avec votre lien et cette image. Chaque fille vient d&apos;abord à un essai gratuit. Nous répondons aux parents, nous faisons l&apos;essai et l&apos;inscription, et vous voyez vos chiffres sur cette page.</p>
-        <ShareImage token={token} name={p.name} />
+        <ShareImage src={`/api/partenaire-club/${token}/image`} name={p.name} />
       </section>
       <section style={card}>
         <h2 style={h2}>{p.partner.transfer ? "Ce qu'on vous promet" : "Vous ne perdez rien"}</h2>

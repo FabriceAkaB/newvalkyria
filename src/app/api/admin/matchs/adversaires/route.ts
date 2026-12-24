@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z, ZodError } from "zod";
 
 import { getCurrentAdminRole } from "@/lib/admin-auth";
+import { addReferrer, removeReferrer } from "@/lib/club-partners-repo";
 import { jsonError } from "@/lib/http";
 import { addClub, addClubNote, addManualTeam, removeClubNote, removeManualTeam, setClubInfo, setClubKind, setClubPlace, setClubStatus, setOpponentArchived, updateClubContact, updateTeam } from "@/lib/match-opponents-repo";
 
@@ -24,7 +25,8 @@ const schema = z.discriminatedUnion("action", [
     contactName: z.string().trim().max(120).default(""),
     contactEmail: z.string().trim().max(160).default(""),
     contactPhone: z.string().trim().max(40).default(""),
-    notes: z.string().trim().max(500).nullable().default(null)
+    notes: z.string().trim().max(500).nullable().default(null),
+    referrer: z.boolean().default(false)
   }),
   z.object({ action: z.literal("update"), id: z.string().uuid(), count: z.number().int().min(1).max(20).optional(), players: z.number().int().min(1).max(60).nullable().optional(), level: z.string().trim().max(40).optional(), notes: z.string().trim().max(500).nullable().optional() }),
   z.object({ action: z.literal("remove"), id: z.string().uuid() }),
@@ -41,8 +43,11 @@ const schema = z.discriminatedUnion("action", [
     status: status.nullable().default(null),
     kind: z.enum(["academie", "federation"]).nullable().default(null),
     note: z.string().trim().max(2000).default(""),
-    noteId: z.string().uuid().optional()
+    noteId: z.string().uuid().optional(),
+    /** Pourrait nous envoyer des filles : entre dans les partenaires à proposer. */
+    referrer: z.boolean().default(false)
   }),
+  z.object({ action: z.literal("club_referrer"), key: z.string().min(1).max(120), orgName: z.string().trim().min(1).max(120), on: z.boolean() }),
   z.object({ action: z.literal("club_contact"), key: z.string().min(1).max(120), contactName: z.string().trim().max(120), contactEmail: z.string().trim().max(160), contactPhone: z.string().trim().max(40), website: z.string().trim().max(200) }),
   z.object({ action: z.literal("club_status"), key: z.string().min(1).max(120), status: status.nullable() }),
   // Carte des clubs (JP, 18 déc. 2026) : une ville, ou l'endroit touché sur la carte.
@@ -64,9 +69,11 @@ export async function POST(request: Request) {
       const r = await addClub({ ...b, actor });
       if (b.city) await setClubPlace(r.key, { city: b.city, lat: null, lng: null }, actor);
       if (b.kind) await setClubKind(r.key, b.kind, actor);
+      if (b.referrer) await addReferrer(r.name, actor);
       return NextResponse.json({ ok: true, ...r });
     }
-    if (b.action === "club_contact") await updateClubContact(b.key, b, actor);
+    if (b.action === "club_referrer") await (b.on ? addReferrer(b.orgName, actor) : removeReferrer(b.key));
+    else if (b.action === "club_contact") await updateClubContact(b.key, b, actor);
     else if (b.action === "club_place") await setClubPlace(b.key, b, actor);
     else if (b.action === "club_info") await setClubInfo(b.key, b, actor);
     else if (b.action === "club_status") await setClubStatus(b.key, b.status, actor);
@@ -75,6 +82,7 @@ export async function POST(request: Request) {
     else if (b.action === "add") {
       if (b.contactEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.contactEmail)) return jsonError("Courriel invalide.", 422);
       await addManualTeam({ ...b, birthYearTo: b.birthYearTo });
+      if (b.referrer) await addReferrer(b.orgName, actor);
     } else if (b.action === "update") await updateTeam(b.id, b);
     else if (b.action === "remove") await removeManualTeam(b.id);
     else await setOpponentArchived(b.key, b.archived);
