@@ -278,7 +278,7 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
         {partner.status === "propose" ? <CopyButton primary={p.followUp} text={followUpText(p.name, p.contactName || null, offer)} label={p.followUp ? "Copier la relance" : "Copier un texto de suivi"} /> : null}
         {partner.status === "accepte" ? (
           <>
-            <CopyButton primary text={familyMessage(p.name, link)} label="Copier le message aux familles" />
+            <CopyButton primary text={familyMessage(p.name, link, partner.transfer)} label="Copier le message aux familles" />
             <CopyButton text={link} label="Copier son lien" />
             <CopyButton text={partnerButton(link)} label="Copier le bouton pour son site" />
           </>
@@ -297,6 +297,10 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
         </select>
       </div>
 
+      <label style={{ ...small, display: "flex", gap: 10, alignItems: "center", minHeight: 40 }}>
+        <input type="checkbox" checked={partner.transfer} disabled={busy} onChange={(e) => run({ action: "transfer", key: p.key, transfer: e.target.checked }, e.target.checked ? "Sa page dit qu'elle nous recommande ses filles." : "Sa page dit que les filles restent ses joueuses.")} style={{ width: 20, height: 20, accentColor: "var(--adm-accent)" }} />
+        <span>Une fille qui s&apos;inscrit quitte {p.name} (sinon, elle y reste et vient chez nous en plus)</span>
+      </label>
       {partner.status === "accepte" ? (
         <label style={{ ...small, display: "flex", gap: 10, alignItems: "center", minHeight: 40 }}>
           <input type="checkbox" checked={partner.notify} disabled={busy} onChange={(e) => run({ action: "notify", key: p.key, notify: e.target.checked }, e.target.checked ? "Un courriel lui part à chaque essai." : "Plus de courriel à l'académie.")} style={{ width: 20, height: 20, accentColor: "var(--adm-accent)" }} />

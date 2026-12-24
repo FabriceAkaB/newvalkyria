@@ -80,7 +80,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 /** Le courriel à la famille : confirmation de la date, ou changement (avec l'ancienne date). Bouton « Je confirme sa
  *  présence » vers son lien personnel. */
-export function trialEmail(input: { kind: "confirmation" | "changement"; playerFirstName: string; parentName: string; activity: TrialActivity; previous?: TrialNotice | null; confirmUrl: string; gift?: boolean }): { subject: string; html: string; text: string } {
+export function trialEmail(input: { kind: "confirmation" | "changement"; playerFirstName: string; parentName: string; activity: TrialActivity; previous?: TrialNotice | null; confirmUrl: string; gift?: boolean; inviteUrl?: string | null }): { subject: string; html: string; text: string } {
   const g = firstOf(input.playerFirstName) || "votre fille";
   const a = input.activity;
   const hello = firstOf(input.parentName) ? `Bonjour ${firstOf(input.parentName)},` : "Bonjour,";
@@ -96,7 +96,7 @@ export function trialEmail(input: { kind: "confirmation" | "changement"; playerF
   paras.push(input.gift ? giftArrival(g, a.location) : `Idéalement, arrivez une dizaine de minutes avant le début pour que l'on puisse vous accueillir. ${whatToBring(g, a.location)}`);
   paras.push(`Merci de confirmer la présence ${deFr(g)} en un clic :`);
   const btn = `<p><a href="${input.confirmUrl}" style="display:inline-block;background:#5b2a86;color:#fff;text-decoration:none;padding:13px 24px;border-radius:10px;font-weight:bold">Je confirme sa présence</a></p><p style="font-size:13px;color:#666;margin-top:-6px">Ou copiez ce lien : <a href="${input.confirmUrl}">${input.confirmUrl}</a></p>`;
-  const after = ["Un empêchement ? Répondez simplement à ce courriel et nous trouverons une autre date.", "Nous avons hâte de la rencontrer !", "L'équipe New Valkyria"];
+  const after = [...(input.inviteUrl ? [`Elle a une amie qui aimerait essayer aussi ? Envoyez ce lien à son parent, elles viendront au même essai : ${input.inviteUrl}`] : []), "Un empêchement ? Répondez simplement à ce courriel et nous trouverons une autre date.", "Nous avons hâte de la rencontrer !", "L'équipe New Valkyria"];
   const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1d1730;line-height:1.6;max-width:620px">${paras.map((p) => `<p>${p}</p>`).join("")}${btn}${after.map((p) => `<p>${p}</p>`).join("")}</div>`;
   const text = [...paras.map((p) => p.replace(/<[^>]+>/g, "")), input.confirmUrl, ...after].join("\n\n");
   return { subject, html, text };

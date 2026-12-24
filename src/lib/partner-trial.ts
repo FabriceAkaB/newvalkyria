@@ -5,7 +5,7 @@
 import { cityByName, kmBetween } from "@/lib/club-map-core";
 import { shareSentence, dollars, type PartnerTerms } from "@/lib/club-partners";
 import { isoDay, placeCity } from "@/lib/trial-quiz";
-import { dayFr, deFr, notForGirlsTrial, whenFr, yearsOf, type TrialActivity } from "@/lib/trial-schedule";
+import { dayFr, deFr, hourFr, notForGirlsTrial, whenFr, yearsOf, type TrialActivity } from "@/lib/trial-schedule";
 
 /* ── Les dates d'essai ─────────────────────────────────── */
 
@@ -66,6 +66,23 @@ export function partnerSlots(acts: (TrialActivity & { organization?: string | nu
 }
 export const placeName = (s: Pick<PartnerSlot, "kind" | "location" | "city">) => (s.kind === "recrues" ? `Club des Recrues, ${s.city}` : s.kind === "terrebonne" ? "Complexe sportif Terrebonne" : [String(s.location ?? "").split(/\s+[–—-]\s+|\s*\(/)[0].split(",")[0].trim(), s.city].filter((x, i, a) => x && a.indexOf(x) === i).join(", "));
 
+/* ── Inviter une amie (JP, 24 déc. 2026) ───────────────── */
+
+export const inviteLink = (site: string, code: string, invite: string) => `${site.replace(/\/$/, "")}/avec/${code}?amie=${invite}`;
+export const parseInvite = (raw: unknown): string | null => (/^[a-z0-9]{10}$/.test(String(raw ?? "")) ? String(raw) : null);
+/** L'essai d'une amie, tel qu'il est à l'horaire aujourd'hui ; null s'il est passé ou n'est plus une pratique ouverte. */
+export function friendSlot(a: (TrialActivity & { organization?: string | null }) | null, today: string): PartnerSlot | null {
+  if (!a || a.date <= today || /match/i.test(`${a.type} ${a.title}`) || notForGirlsTrial(a)) return null;
+  return { id: a.id, date: a.date, start: a.start, end: a.end, title: a.title, type: a.type, location: a.location, kind: /privil[eè]ge valkyria/i.test(a.title) ? "recrues" : /terrebonne/i.test(a.location ?? "") ? "terrebonne" : "semaine", city: placeCity(a.location) ?? "", km: null, closest: false };
+}
+/** Deux ans d'écart au plus : au-delà, elles ne joueraient pas dans le même groupe. */
+export const friendFits = (year: number | null, friendYear: number | null) => year !== null && friendYear !== null && TRIAL_YEARS.includes(year) && Math.abs(year - friendYear) <= 2;
+/** La date de l'amie d'abord, puis les dates de son propre groupe. */
+export const withFriend = (slots: PartnerSlot[], friend: PartnerSlot | null, fits: boolean) => (friend && fits ? [friend, ...slots.filter((s) => s.id !== friend.id)] : slots);
+/** Ce que le parent envoie à l'autre parent. Aucun prix. */
+export const inviteText = (girl: string, s: Pick<TrialActivity, "date" | "start"> | null, url: string) =>
+  `${girl || "Ma fille"} essaie New Valkyria, une école de soccer juste pour les filles${s ? `, le ${dayFr(s.date)} à ${hourFr(s.start)}` : ""}. L'essai est gratuit, avec un uniforme complet en cadeau. Ta fille veut venir avec elle ? Réserve ici, elles seront dans le même groupe : ${url}`;
+
 /* ── Ce que la famille répond ──────────────────────────── */
 
 export const PAINS = [
@@ -120,7 +137,7 @@ export const draftLine = (d: PartnerDraft) =>
 export function unfinishedMessage(parent: string, d: PartnerDraft, club: string, url: string): string {
   const first = parent.trim().split(/\s+/)[0] || "";
   const g = d.firstName || "votre fille";
-  return `Bonjour${first ? ` ${first}` : ""} ! C'est New Valkyria, le programme filles de ${club}. Vous avez commencé à réserver l'essai gratuit ${deFr(g)}${d.slotLabel ? ` (${d.slotLabel})` : ""}. Est-ce qu'il y a une question qui vous retient ? Je peux finir avec vous par texto, ou vous pouvez le faire ici : ${url}`;
+  return `Bonjour${first ? ` ${first}` : ""} ! C'est New Valkyria, l'école de soccer filles recommandée par ${club}. Vous avez commencé à réserver l'essai gratuit ${deFr(g)}${d.slotLabel ? ` (${d.slotLabel})` : ""}. Est-ce qu'il y a une question qui vous retient ? Je peux finir avec vous par texto, ou vous pouvez le faire ici : ${url}`;
 }
 
 /* ── L'entonnoir ───────────────────────────────────────── */

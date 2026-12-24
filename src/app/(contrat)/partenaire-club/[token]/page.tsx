@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { CopyBlock, MessageSent, PartnerAnswer } from "@/components/club-partner-offer";
 import { TwoLogos } from "@/components/two-logos";
-import { creditTerms, defaultMessageDay, dollars, effectiveTerms, familyLink, familyMessage, GUARANTEE, GUARANTEE_DAYS, heldSentence, longDay, pct, PROMISES, rules, shareOf, shareSentence } from "@/lib/club-partners";
+import { creditTerms, defaultMessageDay, dollars, effectiveTerms, familyLink, familyMessage, GUARANTEE, GUARANTEE_DAYS, heldSentence, longDay, pct, promisesFor, rules, shareOf, shareSentence } from "@/lib/club-partners";
 import { getExamplePrices, getPartnerByToken, getPartnerResults } from "@/lib/club-partners-repo";
 import { env } from "@/lib/env";
 
@@ -74,7 +74,7 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
           <section style={card}>
             <h2 style={h2}>Le message pour vos familles</h2>
             <p style={{ margin: 0, lineHeight: 1.5 }}>{p.partner.messageSentOn ? `Parti le ${longDay(p.partner.messageSentOn)}.` : `${p.partner.messageOn ? `Prévu le ${longDay(p.partner.messageOn)}. ` : ""}Envoyez-le par courriel, par texto ou dans votre groupe de parents, avec l'image.`}{held ? ` ${held}` : ""}</p>
-            <CopyBlock text={familyMessage(p.name, familyLink(env.publicSiteUrl, p.code))} label="Copier le message" />
+            <CopyBlock text={familyMessage(p.name, familyLink(env.publicSiteUrl, p.code), p.partner.transfer)} label="Copier le message" />
             <ShareImage token={token} name={p.name} />
             <MessageSent token={token} sentOn={p.partner.messageSentOn} today={today} />
           </section>
@@ -94,7 +94,7 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
         <section style={card}>
           <h2 style={h2}>Notre entente</h2>
           <p style={{ margin: 0 }}>Pour chaque fille : {shareSentence(effectiveTerms(p.partner))}{credit ? ", en crédit chez nous" : ""}.</p>
-          <ul style={list}>{[...PROMISES, GUARANTEE, ...p.partner.extras, ...rules(effectiveTerms(p.partner))].map((x) => <li key={x}>{x}</li>)}</ul>
+          <ul style={list}>{[...promisesFor(p.partner.transfer), GUARANTEE, ...p.partner.extras, ...rules(effectiveTerms(p.partner))].map((x) => <li key={x}>{x}</li>)}</ul>
         </section>
       </div>
     );
@@ -119,8 +119,8 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
         <ShareImage token={token} name={p.name} />
       </section>
       <section style={card}>
-        <h2 style={h2}>Vous ne perdez rien</h2>
-        <ul style={list}>{PROMISES.map((x) => <li key={x}>{x}</li>)}</ul>
+        <h2 style={h2}>{p.partner.transfer ? "Ce qu'on vous promet" : "Vous ne perdez rien"}</h2>
+        <ul style={list}>{promisesFor(p.partner.transfer).map((x) => <li key={x}>{x}</li>)}</ul>
       </section>
       <section style={{ ...card, borderColor: "#5b2a86" }}>
         <h2 style={h2}>Notre garantie de {GUARANTEE_DAYS} jours</h2>

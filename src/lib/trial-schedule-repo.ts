@@ -80,7 +80,7 @@ export async function previewTrial(registrationId: string, activityId: string): 
 /** Enregistre la date (activité précise) et envoie le courriel de confirmation ou de changement à la famille, avec
  *  Christine en copie. Un changement remet la confirmation de la famille à zéro. `send: false` = date notée sans courriel
  *  (ex. famille déjà prévenue autrement). */
-export async function scheduleTrial(input: { registrationId: string; activityId: string; actor: string; send?: boolean }): Promise<{ kind: TrialPreview["kind"]; sent: boolean }> {
+export async function scheduleTrial(input: { registrationId: string; activityId: string; actor: string; send?: boolean; inviteUrl?: string | null }): Promise<{ kind: TrialPreview["kind"]; sent: boolean }> {
   const [reg, activity] = await Promise.all([getReg(input.registrationId), loadActivity(input.activityId)]);
   if (["cancelled", "unavailable"].includes(reg.status)) throw new Error("Cet essai est annulé.");
   const previous = (reg.trial_notice_at ? reg.trial_notice : null) as TrialNotice | null;
@@ -99,7 +99,7 @@ export async function scheduleTrial(input: { registrationId: string; activityId:
   if (error) throw new Error(error.message);
 
   if (send) {
-    const mail = trialEmail({ kind: kind as "confirmation" | "changement", playerFirstName: reg.player_first_name ?? "", parentName: reg.parent_name ?? "", activity, previous, confirmUrl: await confirmUrl(token), gift: Boolean(reg.partner_code) });
+    const mail = trialEmail({ kind: kind as "confirmation" | "changement", playerFirstName: reg.player_first_name ?? "", parentName: reg.parent_name ?? "", activity, previous, confirmUrl: await confirmUrl(token), gift: Boolean(reg.partner_code), inviteUrl: input.inviteUrl });
     const { getResendClient } = await import("@/lib/resend");
     const res: any = await getResendClient().emails.send({ to, cc: CHRISTINE, subject: mail.subject, html: mail.html, text: mail.text } as never);
     if (res?.error) throw new Error(`Date notée, mais le courriel n'est pas parti : ${res.error.message}`);

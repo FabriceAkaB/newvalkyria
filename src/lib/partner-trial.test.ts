@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_TERMS } from "@/lib/club-partners";
-import { draftGaps, draftLine, EMPTY_DRAFT, normalizeDraft, partnerFunnel, partnerNoticeEmail, partnerSlots, placeName, todayMailDue, trialTodayEmail, unfinishedMessage, type PartnerLead } from "@/lib/partner-trial";
+import { draftGaps, draftLine, EMPTY_DRAFT, friendFits, friendSlot, inviteLink, inviteText, parseInvite, withFriend, normalizeDraft, partnerFunnel, partnerNoticeEmail, partnerSlots, placeName, todayMailDue, trialTodayEmail, unfinishedMessage, type PartnerLead } from "@/lib/partner-trial";
 
 const act = (id: string, date: string, title: string, location: string, over = {}) => ({ id, date, start: "18:00", end: "19:25", title, type: "Pratique", location, ...over });
 const G = "École Chambéry (gym / futsal) – 100, rue de Bellevue, Blainville";
@@ -32,6 +32,26 @@ describe("la date d'essai selon l'année (règles de JP)", () => {
     expect(partnerSlots(acts, 2013, "2026-12-24", "Joliette").map(placeName)).toEqual(["Club des Recrues, Blainville"]);
     expect(partnerSlots(acts, 2016, "2026-12-24", null)[0]).toMatchObject({ km: null, closest: false });
     expect(placeName(partnerSlots(acts, 2016, "2026-12-24", "Joliette")[0])).toBe("École Chambéry, Blainville");
+  });
+});
+
+describe("inviter une amie : même date, même groupe", () => {
+  const today = "2026-12-24";
+  const mine = partnerSlots(acts, 2016, today, "Joliette");
+  it("met la date de l'amie en premier, une seule fois, si elles ont deux ans d'écart au plus", () => {
+    const f = friendSlot(acts[1], today)!;
+    expect([f.id, f.kind]).toEqual(["lun", "semaine"]);
+    expect(withFriend(mine, f, friendFits(2016, 2014)).map((s) => s.id)).toEqual(["lun", "mer", "dim16"]);
+    expect(withFriend(mine, friendSlot(acts[2], today), true).map((s) => s.id)).toEqual(["mer", "dim16"]);
+    expect(withFriend(mine, f, friendFits(2018, 2014)).map((s) => s.id)).toEqual(["mer", "dim16"]);
+    expect([friendFits(null, 2015), friendFits(2015, null), friendFits(2011, 2012)]).toEqual([false, false, false]);
+  });
+  it("jamais une date passée, un match ou un groupe de garçons ; un code mal écrit ne donne rien", () => {
+    expect([friendSlot(acts[1], "2027-01-04"), friendSlot(acts[7], today), friendSlot(acts[9], today), friendSlot(null, today)]).toEqual([null, null, null, null]);
+    expect([parseInvite("abcde23456"), parseInvite("abc"), parseInvite(["a"])]).toEqual(["abcde23456", null, null]);
+    const t = inviteText("Léa", acts[1], inviteLink("https://x.ca/", "CDF1", "abcde23456"));
+    expect(t).toContain("https://x.ca/avec/CDF1?amie=abcde23456");
+    expect(t).not.toContain("475");
   });
 });
 

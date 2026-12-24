@@ -20,7 +20,9 @@ const schema = z.discriminatedUnion("action", [
     email: z.string().trim().email("Votre courriel n'est pas complet.").max(160),
     phone: z.string().trim().refine((p) => p.replace(/\D/g, "").length >= 10, "Votre numéro doit avoir 10 chiffres.").max(40),
     /** Champ caché : un robot le remplit, une famille ne le voit pas. */
-    site: z.string().max(200).optional()
+    site: z.string().max(200).optional(),
+    /** Code de l'amie qui a envoyé le lien. */
+    invite: z.string().max(20).nullish()
   }),
   z.object({ action: z.literal("draft"), token, draft }),
   z.object({ action: z.literal("submit"), token, draft, consent: z.literal(true, { message: "Cochez la case pour réserver l'essai." }) })

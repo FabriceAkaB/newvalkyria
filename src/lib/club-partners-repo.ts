@@ -275,6 +275,13 @@ export async function setPartnerNotify(key: string, notify: boolean, actor: stri
   await logAudit({ actorRole: actor === "JP" ? "admin" : "gerante", actorLabel: actor, action: "partner_notify", entityType: "match_clubs", entityId: key, after: { notify } } as any).catch(() => null);
 }
 
+/** Une fille inscrite reste-t-elle une joueuse de l'académie ? Change les mots de sa page et de son message. */
+export async function setPartnerTransfer(key: string, transfer: boolean, actor: string): Promise<void> {
+  const { partner } = await load(key);
+  await save(key, { ...partner, transfer });
+  await logAudit({ actorRole: actor === "JP" ? "admin" : "gerante", actorLabel: actor, action: "partner_transfer", entityType: "match_clubs", entityId: key, after: { transfer } } as any).catch(() => null);
+}
+
 /** Note une part déjà versée par JP. Le site ne déplace jamais d'argent. */
 export async function addPayout(key: string, input: { cents: number; on: string; note: string }, actor: string): Promise<void> {
   const { partner } = await load(key);

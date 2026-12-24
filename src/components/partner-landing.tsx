@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowDown, Check, Gift, Lock, MapPin } from "lucide-react";
+import { ArrowDown, Check, Copy, Gift, Lock, MapPin, Send, Users } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import logo from "@/content/image/logo/LogoNewValkeryarealincolor.png";
 import { rememberPartner } from "@/lib/partner-link";
-import { birthYearOf, draftGaps, EMPTY_DRAFT, EXPERIENCE, normalizeDraft, PAINS, placeName, UNIFORM_SIZES, type PartnerDraft, type PartnerSlot } from "@/lib/partner-trial";
+import { birthYearOf, draftGaps, EMPTY_DRAFT, EXPERIENCE, friendFits, inviteText, normalizeDraft, PAINS, placeName, UNIFORM_SIZES, withFriend, type PartnerDraft, type PartnerSlot } from "@/lib/partner-trial";
 import { dayFr, deFr, hourFr } from "@/lib/trial-schedule";
 
 import "./partner-landing.css";
@@ -23,6 +23,9 @@ interface Props {
   quotes: { id: string; name: string; quote: string }[];
   score: { average: number; families: number } | null;
   girls: number | null;
+  /** Une fille inscrite quitte l'académie, qui la recommande chez nous. */
+  transfer: boolean;
+  invite: { code: string; from: string; year: number | null; slot: PartnerSlot } | null;
 }
 interface Me {
   name: string;
@@ -33,6 +36,7 @@ interface Done {
   activity: { date: string; start: string; end: string | null; location: string | null } | null;
   place: string | null;
   mailed: boolean;
+  invite: string | null;
 }
 const NONE: PartnerSlot[] = [];
 const time = (s: { start: string; end: string | null }) => (s.end ? `${hourFr(s.start)} à ${hourFr(s.end)}` : hourFr(s.start));
@@ -46,7 +50,7 @@ async function send(code: string, body: Record<string, unknown>): Promise<any> {
   return json;
 }
 
-export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quotes, score, girls }: Props) {
+export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quotes, score, girls, transfer, invite }: Props) {
   const key = `nv_avec_${code}`;
   const [me, setMe] = useState<Me>({ name: "", email: "", phone: "" });
   const [token, setToken] = useState<string | null>(null);
@@ -66,11 +70,13 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
     rememberPartner(code);
     const t = setTimeout(() => {
       try {
-        const saved = JSON.parse(localStorage.getItem(key) ?? "null") as { token?: string; me?: Me; d?: unknown } | null;
+        const saved = JSON.parse(localStorage.getItem(key) ?? "null") as { token?: string; me?: Me; d?: unknown; done?: Done } | null;
         if (saved?.token && saved.me) {
           setToken(saved.token);
           setMe(saved.me);
           setD(normalizeDraft(saved.d));
+          // Essai déjà réservé : la famille retrouve sa date et son lien, jusqu'au jour même.
+          if (saved.done && (saved.done.activity?.date ?? "") >= new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" })) setDone(saved.done);
         }
         const today = new Date().toDateString();
         if (localStorage.getItem(`${key}_vu`) === today) return;
@@ -84,7 +90,7 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
   }, [code, key]);
 
   const remember = useCallback(
-    (x: { token: string; me: Me; d: PartnerDraft }) => {
+    (x: { token: string; me: Me; d: PartnerDraft; done?: Done }) => {
       try {
         localStorage.setItem(key, JSON.stringify(x));
       } catch {
@@ -127,7 +133,7 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
     setBusy(true);
     setErr(null);
     try {
-      const r = await send(code, { action: "start", ...me, site });
+      const r = await send(code, { action: "start", ...me, site, invite: invite?.code });
       setToken(r.token);
       remember({ token: r.token, me, d });
       setTimeout(() => document.getElementById("suite")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }), 80);
@@ -138,7 +144,8 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
     }
   };
   const year = birthYearOf(d);
-  const mine = useMemo(() => (year && slots ? (slots[year] ?? NONE) : NONE), [year, slots]);
+  const together = friendFits(year, invite?.year ?? null);
+  const mine = useMemo(() => (year && slots ? withFriend(slots[year] ?? NONE, invite?.slot ?? null, together) : NONE), [year, slots, invite, together]);
   const picked = mine.find((s) => s.id === d.slotId) ?? null;
   const waiting = Boolean(year && slots && !mine.length);
   const missing = draftGaps(picked || !d.slotId ? d : { ...d, slotId: "" }).filter((x) => !(waiting && x === "la date de l'essai"));
@@ -153,12 +160,27 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
     try {
       const r = (await send(code, { action: "submit", token, draft: d, consent })) as Done;
       setDone(r);
-      try {
-        localStorage.removeItem(key);
-      } catch {
-        // rien
-      }
+      if (token) remember({ token, me, d, done: r });
       setTimeout(() => document.getElementById("fini")?.scrollIntoView(), 50);
+    } catch (x) {
+      setErr(x instanceof Error ? x.message : "Réessayez.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** Une sœur : mêmes coordonnées, nouveau formulaire. */
+  const another = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await send(code, { action: "start", ...me, site, invite: done?.invite?.split("amie=")[1] ?? invite?.code });
+      setToken(r.token);
+      setD(EMPTY_DRAFT);
+      setDone(null);
+      setTried(false);
+      setConsent(false);
+      remember({ token: r.token, me, d: EMPTY_DRAFT });
+      toForm();
     } catch (x) {
       setErr(x instanceof Error ? x.message : "Réessayez.");
     } finally {
@@ -190,13 +212,21 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
             </span>
           </div>
           <p className="av-with">
-            {club} et New Valkyria, partenaires
+            {transfer ? `${club} vous recommande New Valkyria` : `${club} et New Valkyria, partenaires`}
           </p>
           </div>
           <h1>Du soccer juste entre filles</h1>
           <p className="av-sub">
             Offrez un essai <strong>gratuit</strong> à votre fille. Un <strong>uniforme complet</strong> l&apos;attend, en cadeau.
           </p>
+          {invite && !done ? (
+            <p className="av-invited">
+              <Users size={22} aria-hidden />
+              <span>
+                <b>{invite.from || "Une famille"} vous invite.</b> Vos filles essaient ensemble, le {dayFr(invite.slot.date)}.
+              </span>
+            </p>
+          ) : null}
           {token ? (
             <div className="av-gate av-open">
               <p>
@@ -245,12 +275,22 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
           </button>
         )}
         <div inert={!token}>
+          <nav className="av-tabs" aria-label="Sur cette page">
+            <a href="#essai">{done ? "Votre essai" : "Réserver"}</a>
+            <a href="#amie">Inviter une amie</a>
+            <a href="#questions">Questions</a>
+          </nav>
           <section className="av-sec" id="suite">
             <div className="av-in">
               <h2>Ce qu&apos;on fait</h2>
               <p className="av-lead">
-                New Valkyria est une école de soccer 100 % filles. Chaque semaine, elles se retrouvent entre joueuses de leur âge, elles touchent beaucoup le ballon, et leurs coachs leur disent quoi travailler. {deCap(girl)} reste une joueuse de {club} : elle vient chez nous en plus.
+                New Valkyria est une école de soccer 100 % filles. Chaque semaine, elles se retrouvent entre joueuses de leur âge, elles touchent beaucoup le ballon, et leurs coachs leur disent quoi travailler.{transfer ? null : ` ${deCap(girl)} reste une joueuse de ${club} : elle vient chez nous en plus.`}
               </p>
+              {transfer ? (
+                <p className="av-lead">
+                  <b>{club} veut le mieux pour ses filles.</b> C&apos;est pour ça qu&apos;il vous recommande New Valkyria. Si {girl} s&apos;inscrit après l&apos;essai, elle continue son soccer avec nous.
+                </p>
+              ) : null}
               <h3>Est-ce que ça ressemble à {girl} ?</h3>
               <p className="av-help">Touchez ce qui est vrai pour elle. Sa coach le saura avant qu&apos;elle arrive.</p>
               <div className="av-pains">
@@ -294,6 +334,14 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
                   ) : (
                     <p>On n&apos;a pas de groupe à l&apos;horaire pour son âge en ce moment. On vous appelle pour trouver la meilleure solution.</p>
                   )}
+                  {err ? (
+                    <p role="alert" className="av-err">
+                      {err}
+                    </p>
+                  ) : null}
+                  <button type="button" className="av-link" disabled={busy} onClick={another}>
+                    Réserver pour une autre de mes filles
+                  </button>
                 </div>
               ) : (
                 <form onSubmit={reserve} noValidate>
@@ -311,7 +359,12 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
                   </div>
                   <label>
                     Sa date de naissance
-                    <input type="date" min="2005-01-01" max="2023-12-31" value={d.dob} aria-invalid={tried && !d.dob} onChange={(e) => set({ dob: e.target.value })} />
+                    <input type="date" min="2005-01-01" max="2023-12-31" value={d.dob} aria-invalid={tried && !d.dob} onChange={(e) => {
+                        const dob = e.target.value;
+                        // Invitée par une amie : sa date est déjà choisie, elle peut la changer.
+                        const pick = invite && !d.slotId && friendFits(birthYearOf({ dob }), invite.year) ? { slotId: invite.slot.id, slotLabel: label(invite.slot) } : {};
+                        set({ dob, ...pick });
+                      }} />
                   </label>
                   <fieldset>
                     <legend>Son soccer aujourd&apos;hui</legend>
@@ -334,15 +387,16 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
                     ) : (
                       <div className="av-dates">
                         {mine.map((s) => (
-                          <button key={s.id} type="button" aria-pressed={d.slotId === s.id} onClick={() => set({ slotId: s.id, slotLabel: `${dayFr(s.date)}, ${time(s)}, ${placeName(s)}` })}>
+                          <button key={s.id} type="button" aria-pressed={d.slotId === s.id} onClick={() => set({ slotId: s.id, slotLabel: label(s) })}>
                             <b>{dayTitle(s.date)}</b>
                             <span>{time(s)}</span>
                             <span>{placeName(s)}</span>
-                            {s.closest && clubCity ? <em>Le plus près de {clubCity}</em> : null}
+                            {invite?.slot.id === s.id ? <em>Avec la fille de {invite.from || "votre amie"}</em> : s.closest && clubCity ? <em>Le plus près de {clubCity}</em> : null}
                           </button>
                         ))}
                       </div>
                     )}
+                    {invite && year && !together ? <p className="av-help av-note">Vos filles ont plus de deux ans d&apos;écart : voici les dates de son groupe à elle.</p> : null}
                   </fieldset>
                   <fieldset>
                     <legend>
@@ -379,6 +433,25 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
             </div>
           </section>
 
+          <section className="av-sec av-friend" id="amie">
+            <div className="av-in av-narrow">
+              <h2>Elle vient avec une amie ?</h2>
+              {done?.invite ? (
+                <InviteShare text={inviteText(d.firstName, done.activity, done.invite)} url={done.invite} />
+              ) : (
+                <>
+                  <p className="av-lead">Partagez un lien à l&apos;autre parent. Son amie a la même date, dans le même groupe, et reçoit aussi son uniforme.</p>
+                  <p className="av-help">{done ? "Dès que sa date est fixée, on vous donne le lien." : `Réservez d'abord l'essai ${deFr(girl)} : le lien apparaît ici tout de suite après.`}</p>
+                  {done ? null : (
+                    <button type="button" className="av-btn" onClick={toForm}>
+                      Choisir sa date
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </section>
+
           <section className="av-sec">
             <div className="av-in">
               <h2>Le jour de l&apos;essai</h2>
@@ -405,7 +478,7 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
 
           <figure className="av-team">
             <Image src="/brand/google/2-photo-toutes-les-filles.jpg" alt="Toutes les filles de New Valkyria réunies sur le terrain" width={2000} height={996} sizes="100vw" />
-            <figcaption>{girls ? <>{girls} filles s&apos;entraînent ici cette saison. Il y a une place pour {girl}.</> : <>Il y a une place pour {girl}.</>}</figcaption>
+            <figcaption>{girls ? <>{girls >= 100 ? `Plus de ${Math.floor(girls / 50) * 50}` : girls} filles se sont déjà entraînées ici. Il y a une place pour {girl}.</> : <>Il y a une place pour {girl}.</>}</figcaption>
           </figure>
 
           {quotes.length || score ? (
@@ -425,12 +498,18 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
             </section>
           ) : null}
 
-          <section className="av-sec av-last">
+          <section className="av-sec av-last" id="questions">
             <div className="av-in av-narrow">
               <h2>Vos questions</h2>
               <dl>
                 <dt>Est-ce qu&apos;elle doit quitter {club} ?</dt>
-                <dd>Non. Elle reste une joueuse de {club}. New Valkyria s&apos;ajoute à ce qu&apos;elle fait déjà.</dd>
+                <dd>
+                  {transfer
+                    ? `Pas pour l'essai. Si elle s'inscrit ensuite, elle devient une joueuse de New Valkyria et ne joue plus avec ${club}. C'est ${club} qui vous le recommande, parce qu'il veut le mieux pour elle.`
+                    : `Non. Elle reste une joueuse de ${club}. New Valkyria s'ajoute à ce qu'elle fait déjà.`}
+                </dd>
+                <dt>Est-ce qu&apos;une amie peut venir avec elle ?</dt>
+                <dd>Oui. Une fois votre date réservée, partagez votre lien : son amie a la même date et le même groupe.</dd>
                 <dt>Et si elle n&apos;a jamais joué ?</dt>
                 <dd>Tant mieux. Dites-le dans le formulaire : sa coach s&apos;ajuste.</dd>
                 <dt>Où ont lieu les pratiques ?</dt>
@@ -451,6 +530,35 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
         </div>
       </div>
     </main>
+  );
+}
+const label = (s: PartnerSlot) => `${dayFr(s.date)}, ${time(s)}, ${placeName(s)}`;
+
+/** Le partage : la feuille du téléphone d'abord, sinon copier. Rien ne part sans que le parent l'envoie lui-même. */
+function InviteShare({ text, url }: { text: string; url: string }) {
+  const [state, setState] = useState<"idle" | "ok" | "non">("idle");
+  const copy = () => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error())).then(() => setState("ok"), () => setState("non"));
+  const share = () => {
+    if (!navigator.share) return void copy();
+    // Fermer la feuille de partage n'est pas une erreur.
+    navigator.share({ text }).catch((e: unknown) => (e instanceof Error && e.name === "AbortError" ? null : copy()));
+  };
+  return (
+    <div className="av-share">
+      <p className="av-lead">Envoyez ce message à l&apos;autre parent. Son amie aura la même date, dans le même groupe.</p>
+      <p className="av-msg">{text}</p>
+      <div>
+        <button type="button" className="av-btn" onClick={share}>
+          <Send size={18} aria-hidden /> Partager le lien
+        </button>
+        <button type="button" className="av-btn av-ghost" onClick={copy}>
+          <Copy size={18} aria-hidden /> {state === "ok" ? "Copié" : "Copier"}
+        </button>
+      </div>
+      <p role="status" className="av-help">
+        {state === "non" ? `Copiez ce lien à la main : ${url}` : ""}
+      </p>
+    </div>
   );
 }
 const deCap = (s: string) => s.replace(/^./, (x) => x.toUpperCase());

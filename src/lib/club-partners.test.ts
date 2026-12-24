@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addMonths, codeBase, creditTerms, defaultMessageDay, familyMessage, guaranteeDue, heldSentence, messageLate, needsFollowUp, newPartner, normalizePartner, normalizeTerms, parsePartnerCode, partnerResults, pitchEmail, shareSentence, withStatus, type Partner, type PartnerRow } from "@/lib/club-partners";
+import { promisesFor, addMonths, codeBase, creditTerms, defaultMessageDay, familyMessage, guaranteeDue, heldSentence, messageLate, needsFollowUp, newPartner, normalizePartner, normalizeTerms, parsePartnerCode, partnerResults, pitchEmail, shareSentence, withStatus, type Partner, type PartnerRow } from "@/lib/club-partners";
 import { clubsToFollowUp, mergeClubBook, toMapInput } from "@/lib/match-opponents";
 
 const partner = (o: Partial<Partner> = {}): Partner => ({ ...newPartner(false), status: "accepte", ...o });
@@ -79,6 +79,10 @@ describe("académies partenaires", () => {
     expect(shareSentence(normalizeTerms({}))).toBe("50 % de son premier programme, puis 20 % des suivants, pendant un an");
     expect(shareSentence(normalizeTerms({ rateNext: 0.5 }))).toBe("50 % de ses inscriptions pendant un an");
     expect(familyMessage("Primo", "https://x/avec/PRIMO27")).toContain("reçoit une part de l'inscription");
+    // Une académie dont les filles viennent chez nous pour de bon ne promet jamais qu'elles restent ses joueuses.
+    expect(familyMessage("CDF", "u", true)).toContain("reçoit une part de l'inscription");
+    expect(familyMessage("CDF", "u", true) + promisesFor(true).join()).not.toMatch(/reste (une|votre) joueuse/);
+    expect(normalizePartner({})!.transfer).toBe(false);
     expect(pitchEmail("Primo", "Marc Roy", normalizeTerms({}), "https://x", "2027-01-05").body).toContain("Bonjour Marc,");
   });
 

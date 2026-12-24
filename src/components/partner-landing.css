@@ -106,3 +106,20 @@
   .av-gate { max-width: none; }
 }
 @media (max-width: 480px) { .av-two { grid-template-columns: minmax(0, 1fr); } .av-btn { width: 100%; } }
+
+.av-tabs { position: sticky; top: 0; z-index: 3; display: flex; justify-content: center; gap: 4px; padding: 6px 10px; background: rgba(9, 7, 14, 0.96); border-bottom: 1px solid #2c2140; }
+.av-tabs a { display: grid; place-items: center; min-height: 48px; padding: 0 16px; border-radius: 10px; color: #f3eff8; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.av-tabs a:hover { background: #21172f; }
+.av section[id] { scroll-margin-top: 58px; }
+.av-invited { display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: start; max-width: 430px; margin: 0 0 14px !important; padding: 14px 16px; border-radius: 14px; background: var(--violet); color: #fff; line-height: 1.35; }
+.av-invited svg { margin-top: 2px; }
+.av-friend { background: #1b1129; }
+.av-friend .av-help { margin: 14px 0 20px; }
+.av-share { display: grid; gap: 16px; }
+.av-share > div { display: flex; flex-wrap: wrap; gap: 10px; }
+.av-msg { padding: 18px 20px; border-radius: 14px; background: #fff; color: var(--ink); overflow-wrap: anywhere; user-select: all; }
+.av-ghost { background: transparent; border: 1.5px solid #b78fe0; }
+.av-ghost:hover { background: #2c1d42; }
+.av-link { justify-self: start; min-height: 48px; padding: 0; border: 0; background: none; color: var(--violet); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.av-note { margin-top: 10px !important; }
+@media (max-width: 480px) { .av-tabs { gap: 0; padding: 4px; } .av-tabs a { padding: 0 11px; font-size: 1rem; } .av-invited { max-width: none; } }
