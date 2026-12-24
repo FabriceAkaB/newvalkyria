@@ -1,5 +1,6 @@
 import { CLUB_ID } from "@/lib/club";
-import { needsContact, personalize, thanksEmail, thanksState, toEmail, uniqueRecipients, wishCampaign, wishDate, WISH_GROUPS, WISH_KINDS, wishText, type Recipient, type ThanksState, type VenueContract, type WishGroup, type WishKind } from "@/lib/courtesy";
+import { needsContact, personalize, thanksEmail, thanksState, uniqueRecipients, wishCampaign, wishDate, wishEmail, WISH_GROUPS, WISH_KINDS, wishText, type Recipient, type ThanksState, type VenueContract, type WishGroup, type WishKind } from "@/lib/courtesy";
+import { env } from "@/lib/env";
 import { getResendClient } from "@/lib/resend";
 import { cancelScheduledEmails, scheduleEmails } from "@/lib/scheduled-emails";
 import { getActiveSeasonId } from "@/lib/season-admin-repo";
@@ -105,8 +106,11 @@ async function rowsOf(q: any): Promise<any[]> {
 
 export async function wishRecipients(group: WishGroup): Promise<Recipient[]> {
   if (group === "coachs") {
-    const coaches = await rowsOf(db().from("coaches").select("first_name, last_name, email").eq("status", "active").not("email", "is", null));
-    return uniqueRecipients(coaches.filter((c) => !/démo|demo/i.test(`${c.first_name} ${c.last_name}`) && !/aka/i.test(c.last_name)).map((c) => ({ email: c.email, name: c.first_name, why: "Coach" })));
+    const [coaches, office] = await Promise.all([
+      rowsOf(db().from("coaches").select("first_name, last_name, email").eq("status", "active").not("email", "is", null)),
+      rowsOf(db().from("staff_members").select("full_name, role, email").eq("club_id", CLUB_ID).eq("active", true).is("coach_id", null).not("email", "is", null))
+    ]);
+    return uniqueRecipients([...coaches.filter((c) => !/démo|demo/i.test(`${c.first_name} ${c.last_name}`) && !/aka/i.test(c.last_name)).map((c) => ({ email: c.email, name: c.first_name, why: "Coach" })), ...office.filter((s) => !/démo|demo|\baka\b/i.test(s.full_name)).map((s) => ({ email: s.email, name: s.full_name, why: `Staff · ${s.role}` }))]);
   }
   if (group === "familles") {
     const season = await getActiveSeasonId();
@@ -160,7 +164,7 @@ export async function scheduleWishes(input: { kind: WishKind; group: WishGroup; 
   const already = new Set((await rowsOf(db().from("scheduled_emails").select("to_email, status").eq("club_id", CLUB_ID).eq("campaign", campaign).in("status", ["en_attente", "envoye"]))).map((r) => String(r.to_email).toLowerCase()));
   const chosen = new Set(input.emails.map((e) => e.toLowerCase()));
   const list = allowed.filter((r) => chosen.has(r.email) && !already.has(r.email));
-  await scheduleEmails(list.map((r) => ({ sendAt: at.toISOString(), to: r.email, subject: input.subject.trim(), ...toEmail(personalize(input.body, r.name)), campaign, parentName: r.name, ref: `voeux:${input.kind}:${year}` })));
+  await scheduleEmails(list.map((r) => ({ sendAt: at.toISOString(), to: r.email, subject: input.subject.trim(), ...wishEmail(input.kind, personalize(input.body, r.name), env.publicSiteUrl), campaign, parentName: r.name, ref: `voeux:${input.kind}:${year}` })));
   // La tâche se ferme quand les trois groupes ont leur envoi.
   const boards = (await getWishBoards()).filter((b) => b.kind === input.kind && b.recipients.length);
   if (boards.every((b) => b.pending + b.sent > 0)) await syncRefTask(`voeux:${input.kind}:${year}`, { title: "Vœux validés", done: true });

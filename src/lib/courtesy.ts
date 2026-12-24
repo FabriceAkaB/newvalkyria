@@ -10,7 +10,7 @@ export const WISH_KINDS: { id: WishKind; label: string }[] = [
 ];
 export const WISH_GROUPS: { id: WishGroup; label: string; who: string }[] = [
   { id: "collaborateurs", label: "Collaborateurs", who: "terrains, commanditaires, partenaires, clubs et arbitres" },
-  { id: "coachs", label: "Coachs", who: "toute l'équipe technique" },
+  { id: "coachs", label: "Coachs", who: "tout le staff : coachs et équipe du bureau" },
   { id: "familles", label: "Familles", who: "les parents des filles inscrites" }
 ];
 
@@ -52,6 +52,15 @@ export function toEmail(body: string): { html: string; text: string } {
   return { html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1d1730;line-height:1.6;max-width:620px">${paras.map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>`, text: paras.join("\n\n") };
 }
 
+/** Carte de Noël en haut des vœux des Fêtes (scripts/brand/make-noel.ts) ; la bonne année part sans image. */
+export const NOEL_CARD = "/brand/reseaux/noel-2026.jpg";
+export function wishEmail(kind: WishKind, body: string, siteUrl: string): { html: string; text: string } {
+  const mail = toEmail(body);
+  if (kind !== "fetes") return mail;
+  const img = `<img src="${siteUrl.replace(/\/$/, "")}${NOEL_CARD}" alt="Joyeux Noël de toute l'équipe New Valkyria" width="540" style="display:block;width:100%;max-width:540px;height:auto;border-radius:12px;margin:0 0 20px">`;
+  return { ...mail, html: img + mail.html };
+}
+
 const first = (name: string | null) => (name ?? "").trim().split(/\s+/)[0] ?? "";
 
 export function thanksEmail(v: Pick<VenueContract, "venue" | "contactName">, photo: boolean): { subject: string; html: string; text: string } {
@@ -75,16 +84,16 @@ export function thanksEmail(v: Pick<VenueContract, "venue" | "contactName">, pho
 export function wishText(kind: WishKind, group: WishGroup, year: number): { subject: string; body: string } {
   if (group === "coachs") {
     return kind === "fetes"
-      ? { subject: "Joyeuses fêtes, et merci pour tout", body: "Salut {prénom},\n\nMerci pour cet automne. Chaque pratique que tu prépares, chaque fille que tu encourages, ça se voit et ça compte.\n\nRepose-toi, profite de ta famille, et reviens-nous en forme en janvier. Joyeuses fêtes !\n\nL'équipe New Valkyria" }
+      ? { subject: "Joyeux Noël, et merci pour tout", body: "Salut {prénom},\n\nMerci pour cet automne. Que tu sois sur le terrain ou derrière, tout ce que tu fais pour nos filles, ça se voit et ça compte.\n\nRepose-toi, profite de ta famille, et reviens-nous en forme en janvier. Joyeux Noël !\n\nL'équipe New Valkyria" }
       : { subject: `Bonne année ${year} !`, body: `Salut {prénom},\n\nBonne année ${year} ! On te souhaite la santé, du plaisir sur le terrain et de belles réussites.\n\nMerci de faire partie de l'équipe. On a hâte de continuer avec toi !\n\nL'équipe New Valkyria` };
   }
   if (group === "familles") {
     return kind === "fetes"
-      ? { subject: "Joyeuses fêtes de toute l'équipe New Valkyria", body: "Bonjour {prénom},\n\nMerci d'avoir passé l'automne avec nous. Voir vos filles arriver avec le sourire, essayer, se tromper et recommencer, c'est notre plus beau cadeau.\n\nToute l'équipe vous souhaite de très joyeuses fêtes en famille. Au plaisir de revoir votre championne en janvier !\n\nL'équipe New Valkyria" }
+      ? { subject: "Joyeux Noël de toute l'équipe New Valkyria", body: "Bonjour {prénom},\n\nMerci d'avoir passé l'automne avec nous. Voir vos filles arriver avec le sourire, essayer, se tromper et recommencer, c'est notre plus beau cadeau.\n\nToute l'équipe vous souhaite un joyeux Noël et de belles fêtes en famille. Au plaisir de revoir votre championne en janvier !\n\nL'équipe New Valkyria" }
       : { subject: `Bonne année ${year} à toute la famille !`, body: `Bonjour {prénom},\n\nToute l'équipe New Valkyria vous souhaite une très bonne année ${year} : la santé, du temps ensemble et beaucoup de buts !\n\nMerci de nous confier votre fille. On a hâte de la voir progresser encore cette année.\n\nL'équipe New Valkyria` };
   }
   return kind === "fetes"
-    ? { subject: "Joyeuses fêtes de la part de New Valkyria", body: "Bonjour {prénom},\n\nL'année se termine, et on voulait vous dire merci. Votre appui permet à nos filles de jouer, de progresser et de rêver plus grand.\n\nToute l'équipe et toutes nos joueuses vous souhaitent de très joyeuses fêtes, à vous et à vos proches.\n\nL'équipe New Valkyria" }
+    ? { subject: "Joyeux Noël de la part de New Valkyria", body: "Bonjour {prénom},\n\nL'année se termine, et on voulait vous dire merci. Votre appui permet à nos filles de jouer, de progresser et de rêver plus grand.\n\nToute l'équipe et toutes nos joueuses vous souhaitent un joyeux Noël et de belles fêtes, à vous et à vos proches.\n\nL'équipe New Valkyria" }
     : { subject: `Bonne année ${year} de la part de New Valkyria`, body: `Bonjour {prénom},\n\nToute l'équipe New Valkyria vous souhaite une excellente année ${year} : la santé, de beaux projets et du succès.\n\nMerci de contribuer à faire grandir le soccer féminin. Au plaisir de vous revoir cette année !\n\nL'équipe New Valkyria` };
 }
 
