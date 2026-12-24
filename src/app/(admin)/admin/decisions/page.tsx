@@ -2,7 +2,7 @@ import { AdminTopbar } from "@/components/admin-topbar";
 import { DecisionCard, DecisionForm } from "@/components/growth-board";
 import { requireAdmin } from "@/lib/admin-auth";
 import { METRICS, type Judged } from "@/lib/growth";
-import { getGrowth } from "@/lib/growth-repo";
+import { getGrowth, getWeeklyIdeas } from "@/lib/growth-repo";
 import { clock } from "@/lib/site-visits";
 
 export const metadata = { title: "Décisions et résultats — Admin New Valkyria", robots: "noindex" };
@@ -14,7 +14,7 @@ const plus = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`)
 /** Décisions et résultats (JP, 24 déc. 2026) : ce qu'on essaie, ce que ça donne, ce qu'on garde. */
 export default async function DecisionsPage() {
   await requireAdmin({ roles: ["admin", "gerante"] });
-  const g = await getGrowth();
+  const [g, ideas] = await Promise.all([getGrowth(), getWeeklyIdeas()]);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const groups: { title: string; list: Judged[] }[] = [
     { title: "On attend le verdict", list: g.judged.filter((j) => j.verdict === "trop-tot") },
@@ -49,6 +49,14 @@ export default async function DecisionsPage() {
               <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>{x.list.map((d) => <DecisionCard key={d.id} d={d} />)}</ul>
             </section>
           )) : <section className="mda-card"><p style={{ margin: 0, color: "var(--adm-text-2)" }}>Aucune décision notée. Commence par la dernière chose que tu as changée.</p></section>}
+
+          {ideas ? (
+            <section className="mda-card" style={{ display: "grid", gap: 8 }}>
+              <h2 className="mda-h2" style={{ margin: 0 }}>Les pistes de la semaine</h2>
+              <ol style={{ margin: 0, paddingLeft: 22, listStyle: "decimal", display: "grid", gap: 8, color: "var(--adm-text)" }}>{ideas.pistes.map((x) => <li key={x}>{x}</li>)}</ol>
+              <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Écrites le {long(ideas.on)}. Si tu en retiens une, note-la comme décision : on saura si elle a donné.</p>
+            </section>
+          ) : null}
 
           <section id="chiffres" className="mda-card" style={{ minWidth: 0 }}>
             <h2 className="mda-h2" style={{ margin: "0 0 8px" }}>Les chiffres des 7 derniers jours</h2>

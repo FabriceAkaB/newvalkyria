@@ -38,11 +38,15 @@ export async function recordMetrics(back = 3): Promise<number> {
   const to = today();
   const from = plus(to, -back);
   const since = `${from}T00:00:00-05:00`;
-  const [views, regs, posts] = await Promise.all([
+  const [views, regs, posts, conv] = await Promise.all([
     getViews(from),
     all((a, b) => db().from("registrations").select("id, status, is_trial, created_at, trial_notice_at").neq("season_id", "demo").or(`created_at.gte.${since},trial_notice_at.gte.${since}`).order("id").range(a, b)),
-    all((a, b) => db().from("marketing_posts").select("id, posted_on").eq("club_id", CLUB_ID).gte("posted_on", from).order("id").range(a, b))
+    all((a, b) => db().from("marketing_posts").select("id, posted_on").eq("club_id", CLUB_ID).gte("posted_on", from).order("id").range(a, b)),
+    all((a, b) => db().from("audit_log").select("id, entity_id").eq("action", "trial_converted").order("id").range(a, b))
   ]);
+  // Un essai devenu une inscription reste un essai demandé.
+  const converted = new Set(conv.map((r) => String(r.entity_id)));
+  const isTrial = (r: any) => r.is_trial || converted.has(String(r.id));
   const firstView = (await db().from("site_views").select("day").eq("club_id", CLUB_ID).order("day").limit(1)).data?.[0]?.day;
   const out: { club_id: string; day: string; metric: string; value: number }[] = [];
   const put = (day: string, metric: string, value: number | null) => value !== null && out.push({ club_id: CLUB_ID, day, metric, value });
@@ -56,8 +60,8 @@ export async function recordMetrics(back = 3): Promise<number> {
       put(d, "visites_reseaux", from1(["instagram", "facebook", "tiktok", "youtube"]));
       if (s.visits) put(d, "temps_moyen", s.avgSeconds);
     }
-    put(d, "essais", regs.filter((r) => r.is_trial && dayOf(r.created_at) === d).length);
-    put(d, "essais_dates", regs.filter((r) => r.is_trial && r.trial_notice_at && dayOf(r.trial_notice_at) === d).length);
+    put(d, "essais", regs.filter((r) => isTrial(r) && dayOf(r.created_at) === d).length);
+    put(d, "essais_dates", regs.filter((r) => isTrial(r) && r.trial_notice_at && dayOf(r.trial_notice_at) === d).length);
     put(d, "inscriptions", regs.filter((r) => !r.is_trial && r.status === "paid" && dayOf(r.created_at) === d).length);
     put(d, "publications", posts.filter((p) => String(p.posted_on).slice(0, 10) === d).length);
   }
@@ -85,6 +89,10 @@ export async function syncChangelog(days = 4): Promise<number> {
 }
 
 const toDecision = (r: any): Decision => ({ id: r.id, madeOn: String(r.made_on).slice(0, 10), title: r.title, why: r.why ?? null, metric: r.metric ?? null, days: r.days, final: r.final ?? null, finalNote: r.final_note ?? null, by: r.created_by });
+export async function getWeeklyIdeas(): Promise<{ on: string; pistes: string[] } | null> {
+  const v = await (await import("@/lib/visibility-repo")).getVisibility().catch(() => null);
+  return v?.report?.pistes?.length ? { on: v.report.on, pistes: v.report.pistes } : null;
+}
 export async function getGrowth(): Promise<{ judged: Judged[]; changes: { day: string; items: string[] }[]; readings: Reading[]; lessons: ReturnType<typeof lessons> }> {
   const now = today();
   const [d, c, m] = await Promise.all([

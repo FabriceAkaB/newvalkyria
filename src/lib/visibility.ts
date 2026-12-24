@@ -70,6 +70,8 @@ export interface WeeklyReport {
   summary: string;
   networks: { network: Network; situation: string; actions: string[] }[];
   google: string[];
+  /** Pistes tirées de nos décisions : quoi changer (sur le site ou ailleurs), quoi arrêter, et le chiffre qui le dit. */
+  pistes?: string[];
 }
 export const US = "New Valkyria";
 /** Ceux à qui un parent d'ici nous compare. Adresses lues sur leur propre site. */
@@ -181,7 +183,7 @@ export function normalizeReport(raw: unknown, today: string): { ranks: RankReadi
   const words = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
   const lines = (v: unknown) => (Array.isArray(v) ? v.map((x) => words(x, 300)).filter(Boolean).slice(0, 5) : []);
   const report: WeeklyReport | null = words(r.report?.summary, 900)
-    ? { on: today, summary: words(r.report.summary, 900), networks: list(r.report.networks).filter((n) => NETWORKS.includes(n?.network as Network)).map((n) => ({ network: n.network as Network, situation: words(n.situation, 400), actions: lines(n.actions) })), google: lines(r.report.google) }
+    ? { on: today, summary: words(r.report.summary, 900), networks: list(r.report.networks).filter((n) => NETWORKS.includes(n?.network as Network)).map((n) => ({ network: n.network as Network, situation: words(n.situation, 400), actions: lines(n.actions) })), google: lines(r.report.google), pistes: lines(r.report.pistes) }
     : null;
   return { ranks, social, report, errors };
 }

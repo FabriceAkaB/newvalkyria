@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { AdminTopbar } from "@/components/admin-topbar";
 import { Bar } from "@/components/mandalart/ui";
 import { PulseFeed, PulseStats } from "@/components/admin-pulse";
+import { HomeGlanceLoader } from "@/components/home-glance-loader";
 import { getPulse } from "@/lib/admin-pulse";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getTodayActions, type TodaySection } from "@/lib/admin-today";
@@ -70,6 +72,11 @@ export default async function AdminTodayPage({ searchParams }: { searchParams: P
           </p>
 
           {pulse.stats.length ? <PulseStats stats={pulse.stats} /> : null}
+
+          {/* Où on en est, façon Stripe (JP, 24 déc. 2026) */}
+          <Suspense fallback={<p role="status" style={{ minHeight: 420, color: "var(--adm-text-3)", fontSize: "0.9rem" }}>Lecture des chiffres…</p>}>
+            <HomeGlanceLoader admin={role === "admin"} />
+          </Suspense>
 
           <div className="adm-today-top">
             <div style={{ minWidth: 0 }}>

@@ -375,7 +375,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
             views: [
               { href: "/admin/revenus", label: "Vue d'ensemble", adminOnly: true },
               { href: "/admin/revenus/annuel", label: "Vue annuelle", adminOnly: true },
-              { href: "/admin/revenus/budget", label: "Budget annuel", adminOnly: true }
+              { href: "/admin/revenus/budget", label: "Budget annuel", adminOnly: true },
+              { href: "/admin/revenus/valeur", label: "Valeur à vie", adminOnly: true }
             ]
           },
           { href: "/admin/revenus/responsable", label: "Responsable financier", adminOnly: true },

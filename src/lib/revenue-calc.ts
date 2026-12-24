@@ -51,11 +51,20 @@ export const GENERAL_LABEL = "Charges générales";
  *  charges, elles, sont payées avec le compte choisi par l'admin. */
 const REVENUE_ACCOUNT = "Compte bancaire";
 
-interface RevenueEvent {
+/** La famille et l'enfant derrière un paiement (valeur à vie, client-value.ts) ; absent pour une commandite. */
+export interface RevenueWho {
+  email: string;
+  parent: string;
+  child?: string;
+  birth?: string | null;
+  playerId?: string | null;
+}
+export interface RevenueEvent {
   date: string; // YYYY-MM-DD
   amountCents: number;
   seasonKey: string;
   description: string;
+  who?: RevenueWho;
 }
 
 interface ExpenseEvent {
@@ -136,6 +145,7 @@ export interface ExportRow {
   paidWith: string;
 }
 
+const whoOf = (r: { parent_email: string; parent_name: string; player_first_name: string | null; player_last_name: string | null; player_dob?: string | null; category_id?: string | null }): RevenueWho => ({ email: r.parent_email, parent: r.parent_name, child: `${r.player_first_name ?? ""} ${r.player_last_name ?? ""}`.trim(), birth: r.player_dob ?? r.category_id ?? null });
 function childNameFromGoal(goal: string): string {
   const match = goal.match(/Joueuse:\s*([^·]+)/);
   return match?.[1]?.trim() || "";
@@ -255,7 +265,8 @@ async function computeRevenueData(): Promise<{
       date: lead.created_at.slice(0, 10),
       amountCents: ETE_FIXED_PRICE_CENTS,
       seasonKey: ETE_SEASON_KEY,
-      description: `Été 2026 — ${lead.parent_name}${childName ? ` (${childName})` : ""}`
+      description: `Été 2026 — ${lead.parent_name}${childName ? ` (${childName})` : ""}`,
+      who: { email: lead.email, parent: lead.parent_name, child: childName, birth: lead.player_age ?? null, playerId: lead.player_id ?? null }
     });
   }
 
@@ -286,7 +297,8 @@ async function computeRevenueData(): Promise<{
         date: inst.paid_at.slice(0, 10),
         amountCents: inst.amount_cents,
         seasonKey: season.id,
-        description: `${season.label} — ${programName} — ${r?.parent_name ?? "?"} (versement)`
+        description: `${season.label} — ${programName} — ${r?.parent_name ?? "?"} (versement)`,
+        who: r ? whoOf(r) : undefined
       });
     }
 
@@ -302,7 +314,8 @@ async function computeRevenueData(): Promise<{
           date: r.created_at.slice(0, 10),
           amountCents: listPrice,
           seasonKey: season.id,
-          description: `${season.label} — ${programName} — ${r.parent_name}`
+          description: `${season.label} — ${programName} — ${r.parent_name}`,
+          who: whoOf(r)
         });
       } else {
         unknown += 1;
@@ -320,7 +333,8 @@ async function computeRevenueData(): Promise<{
       date: o.created_at.slice(0, 10),
       amountCents: o.total_cents,
       seasonKey: BOUTIQUE_KEY,
-      description: `Boutique — ${o.customer_name}`
+      description: `Boutique — ${o.customer_name}`,
+      who: { email: o.customer_email, parent: o.customer_name }
     });
   }
 
@@ -337,7 +351,8 @@ async function computeRevenueData(): Promise<{
       date: r.updated_at.slice(0, 10),
       amountCents: r.price_cents ?? 0,
       seasonKey: SPORT_ETUDES_KEY,
-      description: `Sport-Études — ${r.parent_first_name} ${r.parent_last_name} (${r.player_first_name} ${r.player_last_name})`
+      description: `Sport-Études — ${r.parent_first_name} ${r.parent_last_name} (${r.player_first_name} ${r.player_last_name})`,
+      who: { email: r.parent_email, parent: `${r.parent_first_name} ${r.parent_last_name}`, child: `${r.player_first_name} ${r.player_last_name}`, birth: r.player_dob ?? null }
     });
   }
 
@@ -353,10 +368,11 @@ async function computeRevenueData(): Promise<{
     const key = r.programKind === "tournoi" ? TOURNAMENTS_KEY : SESSION_PROGRAMS_KEY;
     paidCountBySeasonKey.set(key, (paidCountBySeasonKey.get(key) ?? 0) + 1);
     const who = `${r.parentName}${r.playerName ? ` (${r.playerName})` : ""}`;
+    const person: RevenueWho = { email: r.parentEmail, parent: r.parentName, child: r.playerName, birth: r.birth };
     if (r.installments.length) {
-      for (const i of r.installments) revenueEvents.push({ date: i.paidAt.slice(0, 10), amountCents: i.amountCents, seasonKey: key, description: `${r.programName} — ${who} (versement)` });
+      for (const i of r.installments) revenueEvents.push({ date: i.paidAt.slice(0, 10), amountCents: i.amountCents, seasonKey: key, description: `${r.programName} — ${who} (versement)`, who: person });
     } else if (r.amountCents > 0) {
-      revenueEvents.push({ date: r.createdAt.slice(0, 10), amountCents: r.amountCents, seasonKey: key, description: `${r.programName} — ${who}` });
+      revenueEvents.push({ date: r.createdAt.slice(0, 10), amountCents: r.amountCents, seasonKey: key, description: `${r.programName} — ${who}`, who: person });
     } else {
       unknownBySeasonKey.set(key, (unknownBySeasonKey.get(key) ?? 0) + 1);
     }
@@ -494,6 +510,11 @@ async function computeRevenueData(): Promise<{
     payrollRows,
     seasons
   };
+}
+
+/** Chaque paiement reçu, avec sa famille : les mêmes chiffres que Finances, jamais un deuxième calcul. */
+export async function getRevenueEvents(): Promise<RevenueEvent[]> {
+  return (await computeRevenueData()).revenueEvents;
 }
 
 export async function computeRevenueSummary(): Promise<RevenueSummary> {
