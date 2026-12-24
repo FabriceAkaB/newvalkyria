@@ -174,6 +174,7 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
       <section className="av-hero" data-open={token ? true : undefined}>
         <Image src="/brand/google/5-filles-en-action.jpg" alt="" fill priority sizes="(max-width: 860px) 100vw, 50vw" className="av-photo" />
         <div className="av-in">
+          <div className="av-duo">
           <div className="av-crests">
             <span>
               {theirs ? (
@@ -191,6 +192,7 @@ export function PartnerLanding({ code, club, clubCity, logo: theirs, slots, quot
           <p className="av-with">
             {club} et New Valkyria, partenaires
           </p>
+          </div>
           <h1>Du soccer juste entre filles</h1>
           <p className="av-sub">
             Offrez un essai <strong>gratuit</strong> à votre fille. Un <strong>uniforme complet</strong> l&apos;attend, en cadeau.

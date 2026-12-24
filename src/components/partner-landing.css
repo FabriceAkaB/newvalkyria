@@ -7,13 +7,15 @@
 .av-in { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 22px; }
 .av-narrow { max-width: 680px; }
 .av-hero { position: relative; min-height: 100svh; display: grid; align-items: center; padding: 26px 0 30px; isolation: isolate; }
-.av-photo { z-index: -1; object-fit: cover; object-position: 60% 30%; left: auto !important; width: 56% !important; mask-image: linear-gradient(90deg, transparent, #000 45%); -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); opacity: 0.8; }
-.av-crests { display: flex; align-items: center; gap: 14px; }
-.av-crests span { width: 92px; height: 92px; border-radius: 20px; background: #fff; display: grid; place-items: center; overflow: hidden; }
-.av-crests img { height: 76px; width: 76px; object-fit: contain; }
+.av-hero::before { content: ""; position: absolute; inset: 0 0 auto; height: 260px; z-index: -1; background: linear-gradient(180deg, rgba(9, 7, 14, 0.92) 45%, transparent); }
+.av-photo { z-index: -2; object-fit: cover; object-position: 60% 30%; left: auto !important; width: 56% !important; mask-image: linear-gradient(90deg, transparent, #000 45%); -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%); opacity: 0.8; }
+.av-duo { display: grid; justify-items: center; text-align: center; margin-bottom: 14px; }
+.av-crests { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.av-crests span { width: 108px; height: 108px; border-radius: 20px; background: #fff; display: grid; place-items: center; overflow: hidden; }
+.av-crests img { height: 90px; width: 90px; object-fit: contain; }
 .av-crests b { color: var(--violet); font-size: 1.8rem; }
 .av-crests i { font-style: normal; font-size: 2rem; color: var(--lav); }
-.av-with { margin: 10px 0 12px !important; font-weight: 600; color: var(--lav); }
+.av-with { margin: 12px 0 0 !important; font-weight: 600; font-size: 1.25rem; color: #fff; }
 .av-sub { margin: 10px 0 18px !important; max-width: 36ch; font-size: 1.22rem; line-height: 1.4; }
 .av-gate { display: grid; gap: 10px; max-width: 430px; padding: 18px 20px; border-radius: 18px; background: #fff; color: var(--ink); }
 .av-gate h2 { font-size: 1.4rem; }
@@ -97,8 +99,8 @@
   .av-hero { padding: 26px 0 40px; align-items: start; }
   .av-photo { width: 100% !important; height: 62svh !important; bottom: auto !important; opacity: 0.42; object-position: 50% 20%; mask-image: linear-gradient(180deg, #000 30%, transparent); -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent); }
   .av-hero[data-open] { min-height: 0; }
-  .av h1 { font-size: 2.7rem; } .av-with { margin: 10px 0 8px !important; } .av-sub { margin: 8px 0 16px !important; font-size: 1.15rem; }
-  .av-crests span { width: 72px; height: 72px; border-radius: 16px; } .av-crests img { height: 60px; width: 60px; }
+  .av h1 { font-size: 2.7rem; } .av-hero h1, .av-sub { text-align: center; margin-inline: auto !important; } .av-duo { margin-bottom: 10px; } .av-with { margin: 8px 0 0 !important; font-size: 1.1rem; } .av-sub { margin: 8px auto 16px !important; font-size: 1.15rem; }
+  .av-crests span { width: 84px; height: 84px; border-radius: 18px; } .av-crests img { height: 70px; width: 70px; }
   .av-pains, .av-dates, .av-steps { grid-template-columns: minmax(0, 1fr); }
   .av-steps li { grid-template-columns: 44px 1fr; column-gap: 12px; } .av-steps li::before { grid-row: span 2; }
   .av-gate { max-width: none; }
