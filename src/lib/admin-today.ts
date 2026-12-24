@@ -660,7 +660,7 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
           key: "presences-educateurs",
           title: "Présences des éducateurs",
           level: late.length ? "orange" : "info",
-          emptyText: "Chaque éducateur a confirmé sa présence et rempli ses rapports.",
+          emptyText: "Chaque éducateur a confirmé sa présence.",
           href: "/admin/entraineurs/paie",
           hrefLabel: "Paie",
           items: missing.map((r) => ({
@@ -669,6 +669,37 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
             meta: r.reminderSentAt ? `Relancé ${shortDay(r.reminderSentAt)}` : r.coachHasEmail ? "Relance à 24 h" : "Pas de courriel : appeler",
             href: `/admin/entraineurs/activites/${r.activityId}`
           }))
+        })
+      );
+    }
+  });
+
+  // ── Suivi du soir (JP, 24 déc. 2026) : rapports en retard ou près de leur limite, relevé du soir manquant, paie pas couverte ──
+  blocks.push(async (sections) => {
+    if (isAdmin) {
+      const { getEveningBoard, getEveningState } = await import("@/lib/evening-check-repo");
+      const { missingRecord } = await import("@/lib/evening-check");
+      const { getPayBudget } = await import("@/lib/pay-budget-repo");
+      const known = await getPayrollRows().catch(() => null);
+      const [board, state, budget] = await Promise.all([known ? getEveningBoard(now, known).catch(() => null) : null, getEveningState().catch(() => null), known ? getPayBudget(today, known).catch(() => null) : null]);
+      const hour = Number(new Date(now).toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: TZ })) % 24;
+      const last = state?.records.at(-1);
+      const open = (board?.reports ?? []).filter((r) => r.state === "bientot" || r.state === "en-retard");
+      const items: TodayItem[] = [
+        ...(state && missingRecord(state, today, hour) ? [{ title: "La vérification d'hier soir n'a pas roulé", detail: `Dernier relevé : ${shortDay(`${last!.day}T12:00:00`)}.`, href: "/admin/entraineurs/soir" }] : []),
+        ...(last?.mcsProblem ? [{ title: "MonClubSportif n'a pas été lu au dernier passage", detail: last.mcsProblem, href: "/admin/entraineurs/soir" }] : []),
+        ...(budget?.shortOn ? [{ title: `Budget paie : il manque ${money(budget.shortCents)}`, detail: `L'argent mis de côté ne couvre plus la paie du ${shortDay(`${budget.shortOn}T12:00:00`)}.`, href: "/admin/entraineurs/budget" }] : []),
+        ...open.map((r) => ({ title: `${r.name} · ${shortDay(`${r.date}T12:00:00`)} ${r.start}`, detail: r.state === "en-retard" ? `En retard depuis ${r.deadline}` : `À finir avant ${r.deadline}`, meta: r.missing.join(", ") || null, href: `/admin/entraineurs/activites/${r.activityId}` }))
+      ];
+      sections.push(
+        section({
+          key: "suivi-soir",
+          title: "Rapports et budget paie",
+          level: !board || !state || !budget || items.length ? "orange" : "info",
+          emptyText: !board || !state || !budget ? "Lecture impossible en ce moment : ouvre Suivi du soir pour réessayer." : "Aucun rapport en retard, et rien à signaler dans le budget paie.",
+          href: "/admin/entraineurs/soir",
+          hrefLabel: "Suivi du soir",
+          items
         })
       );
     }

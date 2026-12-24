@@ -1,5 +1,5 @@
 import { startOfWeek } from "@/lib/coach-payroll";
-import { getPayrollRows, type PayrollRow } from "@/lib/coach-payroll-data";
+import { getPayrollRows, owedCentsOf, paidCentsOf, pendingCentsOf, type PayrollRow } from "@/lib/coach-payroll-data";
 import { getAllLeads } from "@/lib/repositories";
 import {
   EXPENSE_CATEGORIES,
@@ -384,11 +384,12 @@ async function computeRevenueData(): Promise<{
   // dans les totaux, la vue par mois, la ventilation par catégorie et
   // l'export. ──
   for (const r of payrollRows) {
-    if (!r.paid || r.payCents <= 0) continue;
+    const paidCents = paidCentsOf(r);
+    if (paidCents <= 0) continue;
     expenseEvents.push({
       expenseId: `coach:${r.assignmentId}`,
       date: r.activityDate,
-      amountCents: r.payCents,
+      amountCents: paidCents,
       seasonKey: GENERAL_KEY,
       category: "Salaires / Contractants",
       label: `${r.coachName} — ${r.activityType}`,
@@ -589,7 +590,7 @@ export async function computeFinancialDashboard(): Promise<FinancialDashboard> {
   const expenseSeasonCents = activeSeasonCard?.expenseCents ?? 0;
 
   // Les heures retenues (présence ou rapport manquant) seront dues aussi : la trésorerie les compte.
-  const payrollDueCents = payrollRows.filter((r) => !r.paid).reduce((sum, r) => sum + r.payCents + (r.heldPayCents ?? 0), 0);
+  const payrollDueCents = payrollRows.reduce((sum, r) => sum + owedCentsOf(r) + pendingCentsOf(r), 0);
   const billsDueCents = expenseEvents.filter((e) => e.status === "due").reduce((sum, e) => sum + e.amountCents, 0);
   const parentPaymentsDueCents = plans.reduce((sum, p) => {
     return sum + p.installments.filter((i) => i.status === "pending" || i.status === "failed").reduce((s, i) => s + i.amountCents, 0);

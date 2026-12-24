@@ -7,6 +7,7 @@ import { PayBankTiles } from "@/components/pay-bank";
 import { requireCoach } from "@/lib/coach-auth";
 import { planApplies, planLines } from "@/lib/coach-bonus-plan";
 import { getBonusBoard, getBonusPlan } from "@/lib/coach-bonus-repo";
+import { getLateReports } from "@/lib/evening-check-repo";
 import { getCoachPay } from "@/lib/coach-pay-repo";
 import { getCoach } from "@/lib/coaches-repo";
 import { DEBRIEF_POINT_MIN_WORDS, NOTE_MIN_WORDS } from "@/lib/coach-report";
@@ -33,6 +34,8 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
   const [coach, { period, lines, summary: s, bank }, bonus, plan] = await Promise.all([getCoach(coachId), getCoachPay(coachId, today, offset), getBonusBoard(today).catch(() => null), getBonusPlan().catch(() => null)]);
   // Chacun ne voit que son bonus ; JP et les comptes de démonstration n'en ont pas.
   const myBonus = bonus?.coaches.find((b) => b.coachId === coachId) ?? null;
+  const planOn = Boolean(bonus && myBonus && planApplies(plan, bonus.seasonLabel));
+  const late = planOn && plan?.reports ? await getLateReports(bonus!.from, bonus!.endsOn).catch(() => null) : null;
   const days = [...new Set(lines.map((l) => l.date))];
   return (
     <>
@@ -149,7 +152,7 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
 
           {bonus && myBonus ? <CoachBonusSection me={myBonus} tiers={bonus.settings.tiers} from={bonus.from} endsOn={bonus.endsOn} payDate={bonus.payDate} seasonLabel={bonus.seasonLabel} /> : null}
           {/* Jamais avant l'accord de JP : un coach ne lit pas une promesse qui n'est pas faite. */}
-          {plan?.approvedAt && bonus && myBonus ? <CoachPlanCard plan={plan} me={planApplies(plan, bonus.seasonLabel) ? planLines(plan, [myBonus], false)[0] : null} /> : null}
+          {plan?.approvedAt && bonus && myBonus ? <CoachPlanCard plan={plan} me={planOn ? planLines(plan, [myBonus], false, late)[0] : null} /> : null}
         </div>
       </div>
     </>

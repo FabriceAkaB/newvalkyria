@@ -36,8 +36,12 @@ const norm = (s: string) =>
     .trim();
 const money = (c: number) => `${(c / 100).toLocaleString("fr-CA", { maximumFractionDigits: 2 })} $`;
 
+/** Depuis le 19 nov. 2026, un rapport incomplet ne retient plus les heures de terrain : il faut le regarder à part. */
+const reportOpen = (r: PayrollRow) => !r.hold && r.attendance === "present" && Boolean(r.reportMissing) && !r.reportExcused && !r.practiceCancelled && r.missingDetail.length > 0;
+
 function rowState(r: PayrollRow): { tone: "good" | "warn" | "bad" | undefined; label: string } {
   if (r.attendance === "absent" || r.attendance === "cancelled") return { tone: undefined, label: "Absent / annulé" };
+  if (reportOpen(r)) return { tone: "warn", label: `Rapport pas fini : ${r.missingDetail.join(", ")}` };
   if (!r.hold) return { tone: "good", label: r.paid ? "Complet · payé" : "Complet" };
   return { tone: r.hold === "presence" ? "bad" : "warn", label: holdDetail(r) };
 }
@@ -68,7 +72,7 @@ export default async function CoachFollowUpPage() {
   const active = coaches.filter((c) => c.status === "active");
   const contractFor = (first: string) => contracts.find((k) => norm(k.employee_name).split(/\s+/)[0] === norm(first).split(/\s+/)[0] && k.status !== "cancelled");
   const unmatchedContracts = contracts.filter((k) => k.status !== "cancelled" && !active.some((c) => norm(k.employee_name).split(/\s+/)[0] === norm(c.first_name).split(/\s+/)[0]));
-  const incomplete = recent.filter((r) => r.hold && r.attendance !== "absent" && r.attendance !== "cancelled");
+  const incomplete = recent.filter((r) => (r.hold || reportOpen(r)) && r.attendance !== "absent" && r.attendance !== "cancelled");
   const pastNoCoach = practices.filter((p) => p.date < t && p.source !== "activite" && !p.activityId);
   const pastActivityIds = new Set(rows.map((r) => r.activityId));
   const pastWithoutAssignment = practices.filter((p) => p.date <= t && p.activityId && !pastActivityIds.has(p.activityId) && !p.organization);
@@ -280,7 +284,7 @@ export default async function CoachFollowUpPage() {
           {active.map((c) => {
             const k = contractFor(c.first_name);
             const mine = recent.filter((r) => r.coachId === c.id).sort((a, b) => String(b.activityDate).localeCompare(String(a.activityDate)));
-            const held = mine.filter((r) => r.hold);
+            const held = mine.filter((r) => r.hold || reportOpen(r));
             return (
               <section key={c.id} className="mda-card-flush">
                 <div className="mda-card-head" style={{ alignItems: "flex-start" }}>

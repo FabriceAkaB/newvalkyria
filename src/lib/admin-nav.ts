@@ -466,7 +466,9 @@ export const ADMIN_NAV: AdminNavSection[] = [
             label: "Argent et paie",
             views: [
               { href: "/admin/entraineurs/argent", label: "Argent des employés", adminOnly: true },
-              { href: "/admin/entraineurs/paie", label: "Paie", adminOnly: true }
+              { href: "/admin/entraineurs/paie", label: "Paie", adminOnly: true },
+              { href: "/admin/entraineurs/budget", label: "Budget paie", adminOnly: true },
+              { href: "/admin/entraineurs/soir", label: "Suivi du soir", adminOnly: true }
             ]
           },
           { href: "/admin/contrats", label: "Contrats", adminOnly: true },

@@ -15,29 +15,42 @@ export function buildPayLines(coachId: string, today: string, rows: PayrollRow[]
   // Ce qui manque dans toutes les pratiques du jour (l'heure de rapport est portée par la dernière : sans ça, un oubli
   // dans la première pratique affichait « Rapport pas fini » sans dire quoi ; Maéva, 3 déc. 2026).
   const dayMissing = (r: PayrollRow) => [...new Set(rows.filter((x) => x.coachId === coachId && String(x.activityDate).slice(0, 10) === String(r.activityDate).slice(0, 10)).flatMap((x) => x.missingDetail))];
+  // L'heure de rapport est gagnée quand le DERNIER rapport du jour est fini : c'est cette date qui choisit la paie, pas
+  // celle de la dernière pratique (JP, 24 déc. 2026).
+  const dayDoneAt = (r: PayrollRow) =>
+    rows
+      .filter((x) => x.coachId === coachId && x.activityDate.slice(0, 10) === r.activityDate.slice(0, 10) && (x.assignmentId === r.assignmentId || (x.reportMissing && x.attendance === "present")))
+      .map((x) => x.reportDoneAt)
+      .filter((x): x is string => Boolean(x))
+      .sort((a, b) => Date.parse(a) - Date.parse(b))
+      .at(-1) ?? null;
   for (const r of rows) {
     if (r.coachId !== coachId || !countsInPay(r)) continue;
-    const base = { activityId: r.activityId, date: String(r.activityDate).slice(0, 10), start: r.activityStart, end: r.activityEnd, label: r.activityLabel, paid: r.paid };
+    const base = { assignmentId: r.assignmentId, activityId: r.activityId, date: String(r.activityDate).slice(0, 10), start: r.activityStart, end: r.activityEnd, label: r.activityLabel, paid: r.paid, paidIn: r.paid ? r.paidIn?.field : null };
     // Heures de terrain : payées dès la présence confirmée (avant le 19 nov. : aussi le rapport).
     lines.push({
       ...base,
+      part: "terrain",
       hours: r.fieldHours,
       cents: r.fieldPayCents,
       state: r.hold ? "retenu" : "compte",
       why: r.hold ? (r.hold === "rapport" && r.missingDetail.length ? `Rapport pas fini : ${r.missingDetail.join(", ")}` : PAY_HOLD_LABEL[r.hold]) : null
     });
     // Montant ajouté par JP : déjà approuvé, il n'attend ni présence ni rapport.
-    if (r.extraCents) lines.push({ ...base, label: r.extraLabel || "Ajout approuvé par JP", hours: 0, cents: r.extraCents, state: "compte", why: null });
+    if (r.extraCents) lines.push({ ...base, part: "ajout", label: r.extraLabel || "Ajout approuvé par JP", hours: 0, cents: r.extraCents, state: "compte", why: null });
     // Heure de rapport (coachs) : gagnée quand le rapport est fini.
     if (r.reportHourDue) {
       const earned = r.reportHourEarned && !r.hold;
       lines.push({
         ...base,
+        part: "rapport",
+        paid: r.reportHourPaid ?? r.paid,
+        paidIn: r.paidIn?.report ?? null,
         label: "Heure de rapport du jour",
         hours: REPORT_HOUR,
         cents: r.reportHourCents,
         state: earned ? "compte" : "retenu",
-        earnedAt: earned ? r.reportDoneAt : null,
+        earnedAt: earned ? dayDoneAt(r) : null,
         why: earned ? null : `${r.hold ? PAY_HOLD_LABEL[r.hold] : dayMissing(r).length ? `Rapport pas fini : ${dayMissing(r).join(", ")}` : "Rapport pas fini"}${r.reportHourDeadlineMs && !r.hold ? ` · à finir avant ${deadlineLabel(r.reportHourDeadlineMs)}, sinon l'heure disparaît` : ""}`
       });
     }
@@ -56,11 +69,11 @@ export function buildPayLines(coachId: string, today: string, rows: PayrollRow[]
       lines.push({ activityId: a.activity_id, date: d, start: String(a.activity.end_time).slice(0, 5), end: String(a.activity.end_time).slice(0, 5), label: "Heure de rapport du jour", hours: REPORT_HOUR, cents: Math.round(REPORT_HOUR * c.rateCents), state: "prevu" });
     }
   }
-  for (const l of lines) l.payDate = payDateForLine(l, today);
+  for (const l of lines) l.payDate = l.paidIn ?? payDateForLine(l, today);
   return lines.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
 }
 
-async function loadPaySources(known?: PayrollRow[]) {
+export async function loadPaySources(known?: PayrollRow[]) {
   const [rows, all, typeRates, { data: setting }] = await Promise.all([
     known ?? getPayrollRows(),
     getAllAssignments(),
