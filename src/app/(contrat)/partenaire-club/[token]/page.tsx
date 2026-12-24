@@ -15,7 +15,7 @@ const list: React.CSSProperties = { margin: 0, paddingLeft: 20, listStyle: "disc
 
 function Head({ name, logo, title, children }: { name: string; logo: string | null; title: string; children: React.ReactNode }) {
   return (
-    <header style={{ display: "grid", gap: 10 }}>
+    <header style={{ display: "grid", gap: 12, justifyItems: "center", textAlign: "center", marginBottom: 6 }}>
       <TwoLogos name={name} logo={logo} />
       <p style={{ margin: 0, fontWeight: 700, color: "#5b2a86" }}>{name} et New Valkyria</p>
       <h1 style={{ fontSize: "1.8rem", lineHeight: 1.2, margin: 0 }}>{title}</h1>
