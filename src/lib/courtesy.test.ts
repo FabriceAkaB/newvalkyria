@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { needsContact, personalize, thanksEmail, thanksState, uniqueRecipients, wishCampaign, wishDate, wishEmail, WISH_CARDS, WISH_GROUPS, WISH_KINDS, wishText, type VenueContract } from "@/lib/courtesy";
+import { needsContact, personalize, proposedSendAt, thanksEmail, thanksState, uniqueRecipients, wishCampaign, wishDate, wishEmail, WISH_CARDS, WISH_GROUPS, WISH_KINDS, wishText, type VenueContract } from "@/lib/courtesy";
 
 const v = (p: Partial<VenueContract>): VenueContract => ({ id: "1", venue: "Gymnase X", space: null, endsOn: "2027-01-01", contactName: "Marc Roy", contactEmail: "m@x.ca", thanksSentAt: null, ...p });
 
@@ -36,10 +36,18 @@ describe("courtoisie", () => {
   });
   it("chaque vœu a sa carte, l'image existe, et une carte d'une autre année ne part pas", () => {
     const site = "https://www.newvalkyria.com/";
-    expect(wishEmail("fetes", "Bonjour", site, 2026).html).toContain('src="https://www.newvalkyria.com/brand/reseaux/noel-2026.jpg"');
+    expect(wishEmail("fetes", "Bonjour", site, 2026).html).toContain('src="https://www.newvalkyria.com/brand/reseaux/temps-des-fetes-2026.jpg"');
     expect(wishEmail("annee", "Bonjour", site, 2027).html).toContain("bonne-annee-2027.jpg");
     expect(wishEmail("annee", "Bonjour", site, 2028).html).not.toContain("<img");
     for (const k of WISH_KINDS) expect(existsSync(`public${WISH_CARDS[k.id].src}`)).toBe(true);
+  });
+  it("familles et staff : le même message des Fêtes ; heure proposée jamais passée", () => {
+    expect(wishText("fetes", "coachs", 2026)).toEqual(wishText("fetes", "familles", 2026));
+    expect(wishText("fetes", "familles", 2026).body).toContain("bonne année 2027");
+    expect(wishText("annee", "coachs", 2027).subject).toContain("2027");
+    expect(proposedSendAt("2026-12-24", "2026-12-23T18:00")).toBe("2026-12-24T10:00");
+    expect(proposedSendAt("2026-12-24", "2026-12-24T15:50")).toBe("2026-12-24T16:00");
+    expect(proposedSendAt("2026-12-24", "2026-12-24T23:55")).toBe("2026-12-24T23:59");
   });
   it("une personne, un seul courriel", () => {
     expect(uniqueRecipients([{ email: "A@x.ca", name: "A", why: "" }, { email: "a@x.ca ", name: "B", why: "" }, { email: "pas-un-courriel", name: null, why: "" }])).toHaveLength(1);

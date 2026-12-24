@@ -23,7 +23,7 @@ export function WishCard({ board: b, canSend }: { board: WishBoard; canSend: boo
   const router = useRouter();
   const [subject, setSubject] = useState(b.subject);
   const [body, setBody] = useState(b.body);
-  const [at, setAt] = useState(`${b.date}T10:00`);
+  const [at, setAt] = useState(b.proposedAt);
   const [out, setOut] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);

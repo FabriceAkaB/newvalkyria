@@ -1,5 +1,5 @@
 import { CLUB_ID } from "@/lib/club";
-import { needsContact, personalize, thanksEmail, thanksState, uniqueRecipients, wishCampaign, wishDate, wishEmail, WISH_GROUPS, WISH_KINDS, wishText, type Recipient, type ThanksState, type VenueContract, type WishGroup, type WishKind } from "@/lib/courtesy";
+import { needsContact, personalize, proposedSendAt, thanksEmail, thanksState, uniqueRecipients, wishCampaign, wishDate, wishEmail, WISH_GROUPS, WISH_KINDS, wishText, type Recipient, type ThanksState, type VenueContract, type WishGroup, type WishKind } from "@/lib/courtesy";
 import { env } from "@/lib/env";
 import { getResendClient } from "@/lib/resend";
 import { cancelScheduledEmails, scheduleEmails } from "@/lib/scheduled-emails";
@@ -137,6 +137,7 @@ export interface WishBoard {
   label: string;
   campaign: string;
   date: string;
+  proposedAt: string;
   subject: string;
   body: string;
   recipients: Recipient[];
@@ -146,9 +147,10 @@ export interface WishBoard {
 
 export async function getWishBoards(today = torontoDay()): Promise<WishBoard[]> {
   const lists = new Map(await Promise.all(WISH_GROUPS.map(async (g) => [g.id, await wishRecipients(g.id)] as const)));
+  const now = new Date().toLocaleString("sv-SE", { timeZone: "America/Toronto" }).slice(0, 16).replace(" ", "T");
   const base = WISH_KINDS.flatMap((k) => {
     const { date, year } = wishDate(k.id, today);
-    return WISH_GROUPS.map((g) => ({ kind: k.id, group: g.id, label: `${k.label} · ${g.label}`, campaign: wishCampaign(k.id, g.id, year), date, ...wishText(k.id, g.id, year), recipients: lists.get(g.id)! }));
+    return WISH_GROUPS.map((g) => ({ kind: k.id, group: g.id, label: `${k.label} · ${g.label}`, campaign: wishCampaign(k.id, g.id, year), date, proposedAt: proposedSendAt(date, now), ...wishText(k.id, g.id, year), recipients: lists.get(g.id)! }));
   });
   const rows = await rowsOf(db().from("scheduled_emails").select("campaign, status").eq("club_id", CLUB_ID).in("campaign", base.map((b) => b.campaign)));
   return base.map((b) => ({ ...b, pending: rows.filter((r) => r.campaign === b.campaign && r.status === "en_attente").length, sent: rows.filter((r) => r.campaign === b.campaign && r.status === "envoye").length }));

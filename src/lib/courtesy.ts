@@ -52,15 +52,15 @@ export function toEmail(body: string): { html: string; text: string } {
   return { html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1d1730;line-height:1.6;max-width:620px">${paras.map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>`, text: paras.join("\n\n") };
 }
 
-/** La carte en haut de chaque vœu (scripts/brand/make-noel.ts). Celle de la nouvelle année porte 2027 : à refaire chaque année. */
+/** La carte en haut de chaque vœu (scripts/brand/make-noel.ts). Elles portent 2027 : à refaire chaque année. */
 export const WISH_CARDS: Record<WishKind, { src: string; alt: string }> = {
-  fetes: { src: "/brand/reseaux/noel-2026.jpg", alt: "Joyeux Noël de toute l'équipe New Valkyria" },
+  fetes: { src: "/brand/reseaux/temps-des-fetes-2026.jpg", alt: "Joyeux temps des fêtes et bonne année 2027, de toute l'équipe New Valkyria" },
   annee: { src: "/brand/reseaux/bonne-annee-2027.jpg", alt: "Bonne année 2027 de toute l'équipe New Valkyria" }
 };
 export function wishEmail(kind: WishKind, body: string, siteUrl: string, year: number): { html: string; text: string } {
   const mail = toEmail(body);
   const card = WISH_CARDS[kind];
-  if (kind === "annee" && !card.src.includes(String(year))) return mail;
+  if (!card.src.includes(String(year))) return mail;
   const img = `<img src="${siteUrl.replace(/\/$/, "")}${card.src}" alt="${card.alt}" width="540" style="display:block;width:100%;max-width:540px;height:auto;border-radius:12px;margin:0 0 20px">`;
   return { ...mail, html: img + mail.html };
 }
@@ -86,15 +86,17 @@ export function thanksEmail(v: Pick<VenueContract, "venue" | "contactName">, pho
 
 /** Le texte proposé pour chaque vœu ; « {prénom} » est remplacé pour chacun. */
 export function wishText(kind: WishKind, group: WishGroup, year: number): { subject: string; body: string } {
+  // Un seul message pour les familles et le staff, Noël et nouvelle année ensemble (JP, 24 déc. 2026).
+  if (kind === "fetes" && group !== "collaborateurs")
+    return {
+      subject: "Joyeux temps des fêtes de toute l'équipe New Valkyria",
+      body: `Bonjour {prénom},\n\nToute l'équipe New Valkyria vous souhaite un joyeux temps des fêtes, à vous et à toute votre famille !\n\nMerci de faire partie de l'aventure avec nous. Profitez-en pour vous reposer, rire et passer du bon temps avec ceux que vous aimez.\n\nJoyeux Noël et bonne année ${year + 1}. On a hâte de vous retrouver en janvier !\n\nL'équipe New Valkyria`
+    };
   if (group === "coachs") {
-    return kind === "fetes"
-      ? { subject: "Joyeux Noël, et merci pour tout", body: "Salut {prénom},\n\nMerci pour cet automne. Que tu sois sur le terrain ou derrière, tout ce que tu fais pour nos filles, ça se voit et ça compte.\n\nRepose-toi, profite de ta famille, et reviens-nous en forme en janvier. Joyeux Noël !\n\nL'équipe New Valkyria" }
-      : { subject: `Bonne année ${year} !`, body: `Salut {prénom},\n\nBonne année ${year} ! On te souhaite la santé, du plaisir avec nos filles et de belles réussites.\n\nMerci de faire partie de l'équipe. On a hâte de continuer avec toi !\n\nL'équipe New Valkyria` };
+    return { subject: `Bonne année ${year} !`, body: `Salut {prénom},\n\nBonne année ${year} ! On te souhaite la santé, du plaisir avec nos filles et de belles réussites.\n\nMerci de faire partie de l'équipe. On a hâte de continuer avec toi !\n\nL'équipe New Valkyria` };
   }
   if (group === "familles") {
-    return kind === "fetes"
-      ? { subject: "Joyeux Noël de toute l'équipe New Valkyria", body: "Bonjour {prénom},\n\nMerci d'avoir passé l'automne avec nous. Voir vos filles arriver avec le sourire, essayer, se tromper et recommencer, c'est notre plus beau cadeau.\n\nToute l'équipe vous souhaite un joyeux Noël et de belles fêtes en famille. Au plaisir de revoir votre championne en janvier !\n\nL'équipe New Valkyria" }
-      : { subject: `Bonne année ${year} à toute la famille !`, body: `Bonjour {prénom},\n\nToute l'équipe New Valkyria vous souhaite une très bonne année ${year} : la santé, du temps ensemble et beaucoup de buts !\n\nMerci de nous confier votre fille. On a hâte de la voir progresser encore cette année.\n\nL'équipe New Valkyria` };
+    return { subject: `Bonne année ${year} à toute la famille !`, body: `Bonjour {prénom},\n\nToute l'équipe New Valkyria vous souhaite une très bonne année ${year} : la santé, du temps ensemble et beaucoup de buts !\n\nMerci de nous confier votre fille. On a hâte de la voir progresser encore cette année.\n\nL'équipe New Valkyria` };
   }
   return kind === "fetes"
     ? { subject: "Joyeux Noël de la part de New Valkyria", body: "Bonjour {prénom},\n\nL'année se termine, et on voulait vous dire merci. Votre appui permet à nos filles de jouer, de progresser et de rêver plus grand.\n\nToute l'équipe et toutes nos joueuses vous souhaitent un joyeux Noël et de belles fêtes, à vous et à vos proches.\n\nL'équipe New Valkyria" }
@@ -110,6 +112,13 @@ export function wishDate(kind: WishKind, today: string): { date: string; year: n
   const md = kind === "fetes" ? "12-24" : "01-01";
   const date = `${y}-${md}` >= today ? `${y}-${md}` : `${y + 1}-${md}`;
   return { date, year: Number(date.slice(0, 4)) };
+}
+
+/** L'heure proposée : 10 h le jour du vœu ; si elle est passée ce jour-là, dans dix minutes. `now` = heure de Montréal « AAAA-MM-JJTHH:MM ». */
+export function proposedSendAt(date: string, now: string): string {
+  if (now.slice(0, 10) !== date || now < `${date}T09:55`) return `${date}T10:00`;
+  const soon = new Date(Date.parse(`${now}:00Z`) + 10 * 60_000).toISOString().slice(0, 16);
+  return soon.slice(0, 10) === date ? soon : `${date}T23:59`;
 }
 
 export const wishCampaign = (kind: WishKind, group: WishGroup, year: number) => `${WISH_KINDS.find((k) => k.id === kind)!.label} ${year} : ${WISH_GROUPS.find((g) => g.id === group)!.label.toLowerCase()}`;

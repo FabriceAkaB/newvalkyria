@@ -94,9 +94,52 @@ function yearCard(W: number, H: number, top: number, foot: number) {
   ${foot ? `<text x="${cx}" y="${H - foot}" font-size="30" fill="${C.lavande}">newvalkyria.com</text>` : ""}</svg>`;
 }
 
+/** Joyeux temps des fêtes : couronne de sapin taillée autour de l'écusson, ballons en guise de boules, montagnes sous l'aurore. */
+function wreathCard(W: number, H: number, top: number, foot: number) {
+  const cx = W / 2, cy = top + 345, R = 255, rnd = random(2027), n1 = (n: number) => n.toFixed(1);
+  // Trois couches d'aiguilles, de la plus sombre à la plus claire, toutes penchées dans le même sens.
+  const layers = [{ n: 92, r: R + 6, l: 92, w: 17, c: ["#3A1C5C", "#46246B"] }, { n: 84, r: R, l: 74, w: 14, c: [C.violet, "#673594"] }, { n: 70, r: R - 4, l: 52, w: 10, c: [C.mauve, C.lavande, C.douce] }];
+  const needles = layers.map((L) => Array.from({ length: L.n }, (_, i) => {
+    const a = (i / L.n) * Math.PI * 2 + rnd() * 0.05;
+    return [1, -1].map((side) => {
+      const x = cx + Math.cos(a) * L.r, y = cy + Math.sin(a) * L.r;
+      const d = a + Math.PI / 2 + side * (0.62 + rnd() * 0.3), len = L.l * (0.8 + rnd() * 0.4);
+      const px = Math.cos(d + Math.PI / 2) * L.w * 0.5, py = Math.sin(d + Math.PI / 2) * L.w * 0.5, mx = x + Math.cos(d) * len * 0.35, my = y + Math.sin(d) * len * 0.35;
+      return `<path d="M${n1(x)} ${n1(y)}L${n1(mx + px)} ${n1(my + py)}L${n1(x + Math.cos(d) * len)} ${n1(y + Math.sin(d) * len)}L${n1(mx - px)} ${n1(my - py)}Z" fill="${L.c[Math.floor(rnd() * L.c.length)]}"/>`;
+    }).join("");
+  }).join("")).join("");
+  const balls = [-90, -45, 0, 45, 135, 180, 225].map((deg, i) => { const a = (deg * Math.PI) / 180; return ball(Math.round(cx + Math.cos(a) * R), Math.round(cy + Math.sin(a) * R), i % 2 ? 27 : 35); }).join("");
+  const lights = [-67, -22, 22, 158, 202, 247].map((deg, i) => { const a = (deg * Math.PI) / 180, r = R + (i % 2 ? 22 : -18), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; return `<circle cx="${n1(x)}" cy="${n1(y)}" r="34" fill="url(#glow)"/><path d="M${n1(x)} ${n1(y - 13)}L${n1(x + 9)} ${n1(y)}L${n1(x)} ${n1(y + 13)}L${n1(x - 9)} ${n1(y)}Z" fill="#fff"/>`; }).join("");
+  const by = cy + R + 4, half = (s: number, c1: string, c2: string) => { const X = (v: number) => cx + s * v; return `<path d="M${X(4)} ${by + 8}L${X(92)} ${by + 128}L${X(58)} ${by + 116}L${X(42)} ${by + 146}L${X(-4)} ${by + 14}Z" fill="${c2}"/><path d="M${cx} ${by}L${X(118)} ${by - 56}L${X(136)} ${by + 6}L${X(112)} ${by + 52}Z" fill="${c1}"/><path d="M${cx} ${by}L${X(136)} ${by + 6}L${X(112)} ${by + 52}Z" fill="${c2}"/>`; };
+  const bow = `${half(-1, C.blanc, C.douce)}${half(1, C.blanc, C.douce)}<path d="M${cx} ${by - 30}L${cx + 28} ${by}L${cx} ${by + 30}L${cx - 28} ${by}Z" fill="${C.violet}" stroke="#fff" stroke-width="6"/>`;
+  const base = cy + 420;
+  const peaks = [[0.02, 300], [0.2, 190], [0.8, 210], [0.98, 330]].map(([f, h]) => { const x = f * W, y = base - h, w = h * 1.15; return `<path d="M${x} ${y}L${x + w} ${base}H${x - w}Z" fill="#34204F"/><path d="M${x} ${y}L${x + w} ${base}H${x + w * 0.2}Z" fill="${C.nuit}" opacity=".35"/><path d="M${x} ${y}L${x + w * 0.34} ${y + h * 0.34}L${x + w * 0.14} ${y + h * 0.26}L${x} ${y + h * 0.42}L${x - w * 0.14} ${y + h * 0.27}L${x - w * 0.34} ${y + h * 0.34}Z" fill="#E9DFF3"/>`; }).join("");
+  const pines = Array.from({ length: 34 }, (_, i) => { const x = (i / 33) * W + (rnd() - 0.5) * 22, h = 62 + rnd() * 62 + Math.abs(x - cx) * 0.11, y = base + 14; return [0, 1, 2].map((k) => `<path d="M${n1(x)} ${n1(y - h + k * h * 0.24)}L${n1(x + h * (0.15 + k * 0.05))} ${n1(y - h * 0.42 + k * h * 0.25)}H${n1(x - h * (0.15 + k * 0.05))}Z" fill="#140D20"/>`).join(""); }).join("");
+  const aurora = [[0, 0.5], [90, 0.32], [190, 0.22]].map(([dy, o]) => `<path d="M${-80} ${cy - 40 + dy}L${W * 0.22} ${cy - 250 + dy}L${W * 0.45} ${cy - 130 + dy}L${W * 0.72} ${cy - 330 + dy}L${W + 80} ${cy - 170 + dy}V${cy + 10 + dy}L${W * 0.72} ${cy - 90 + dy}L${W * 0.45} ${cy + 70 + dy}L${W * 0.22} ${cy - 40 + dy}L${-80} ${cy + 130 + dy}Z" fill="url(#aurora)" opacity="${o}"/>`).join("");
+  const snow = (count: number, max: number, limit: number) => Array.from({ length: count }, () => { const x = rnd() * W, y = rnd() * limit, r = 1.5 + rnd() ** 3 * max; return `<path d="M${n1(x)} ${n1(y - r)}L${n1(x + r)} ${n1(y)}L${n1(x)} ${n1(y + r)}L${n1(x - r)} ${n1(y)}Z" fill="#fff" opacity="${(0.25 + rnd() * 0.55).toFixed(2)}"/>`; }).join("");
+  const crestH = 370, crestW = (crestH * 707.52) / 771.16, title = base + 72;
+  return `<!doctype html><meta charset="utf-8"><style>@font-face{font-family:Oswald;src:url(${oswald});font-weight:200 700}*{margin:0}svg{display:block}text{font-family:Oswald;text-anchor:middle}</style>
+  <svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.nuit}"/><stop offset=".35" stop-color="#2C1847"/><stop offset=".62" stop-color="${C.mauve}"/></linearGradient>
+  <linearGradient id="aurora" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.lavande}" stop-opacity="0"/><stop offset="1" stop-color="${C.douce}" stop-opacity=".75"/></linearGradient>
+  <radialGradient id="glow"><stop offset=".3" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="disc"><stop offset="0" stop-color="#fff"/><stop offset=".72" stop-color="#EFE6F7"/><stop offset="1" stop-color="${C.lavande}"/></radialGradient>
+  <radialGradient id="shade" cx=".35" cy=".3" r=".8"><stop offset=".5" stop-color="${C.nuit}" stop-opacity="0"/><stop offset="1" stop-color="${C.nuit}" stop-opacity=".4"/></radialGradient></defs>
+  <rect width="${W}" height="${H}" fill="url(#sky)"/>${aurora}${snow(110, 5, base)}${peaks}${pines}
+  <path d="M0 ${base}L${W * 0.3} ${base - 16}L${cx} ${base + 6}L${W * 0.7} ${base - 16}L${W} ${base}V${H}H0Z" fill="${C.nuit}"/><path d="M0 ${base}L${W * 0.3} ${base - 16}L${cx} ${base + 6}L${W * 0.7} ${base - 16}L${W} ${base}" fill="none" stroke="#fff" stroke-width="8"/>
+  <circle cx="${cx}" cy="${cy}" r="450" fill="url(#glow)" opacity=".4"/><circle cx="${cx}" cy="${cy}" r="${R - 6}" fill="url(#disc)"/>
+  ${needles}<image href="${logo}" x="${cx - crestW / 2}" y="${cy - crestH / 2 - 8}" width="${crestW}" height="${crestH}"/>${lights}${balls}${bow}
+  ${snow(26, 9, base - 30)}
+  ${rune("JOYEUX TEMPS", { x: cx, y: title, size: 94, weight: 0.13, tracking: 3.1, anchor: "middle" })}
+  ${rune("DES FÊTES", { x: cx, y: title + 154, size: 94, weight: 0.13, tracking: 3.1, anchor: "middle" })}
+  <text x="${cx}" y="${title + 326}" font-size="46" font-weight="600" fill="${C.douce}">et bonne année 2027</text>
+  <text x="${cx}" y="${title + 382}" font-size="32" fill="#fff">De toute l’équipe New Valkyria</text>
+  ${foot ? `<text x="${cx}" y="${H - foot}" font-size="30" fill="${C.lavande}">newvalkyria.com</text>` : ""}</svg>`;
+}
+
 const browser = await chromium.launch();
-for (const [file, W, H, top, foot, draw] of [["noel-2026.jpg", 1080, 1350, 118, 0, card], ["noel-2026-story.jpg", 1080, 1920, 380, 290, card], ["bonne-annee-2027.jpg", 1080, 1350, 90, 0, yearCard], ["bonne-annee-2027-story.jpg", 1080, 1920, 340, 290, yearCard]] as const) {
-  const page = await browser.newPage({ viewport: { width: W, height: H } });
+for (const [file, W, H, top, foot, draw] of [["noel-2026.jpg", 1080, 1350, 118, 0, card], ["noel-2026-story.jpg", 1080, 1920, 380, 290, card], ["bonne-annee-2027.jpg", 1080, 1350, 90, 0, yearCard], ["bonne-annee-2027-story.jpg", 1080, 1920, 340, 290, yearCard], ["temps-des-fetes-2026.jpg", 1080, 1350, 75, 0, wreathCard], ["temps-des-fetes-2026-story.jpg", 1080, 1920, 290, 285, wreathCard]] as const) {
+  const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: file.startsWith("temps") ? 2 : 1 });
   await page.setContent(draw(W, H, top, foot));
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: path.join(ROOT, "public/brand/reseaux", file), type: "jpeg", quality: 90 });
