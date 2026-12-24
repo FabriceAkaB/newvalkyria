@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 import { env } from "@/lib/env";
+import { readOnceMore } from "@/lib/supabase-fetch";
 
 let cached: ReturnType<typeof createClient> | null = null;
 
@@ -27,7 +28,8 @@ export function getSupabaseAdminClient() {
     auth: {
       persistSession: false,
       autoRefreshToken: false
-    }
+    },
+    global: { fetch: readOnceMore() }
   });
 
   return cached;
