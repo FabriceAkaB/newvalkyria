@@ -443,6 +443,24 @@ export const ADMIN_NAV: AdminNavSection[] = [
     ]
   },
   {
+    // Méthode de lancement de lieu (JP, 24 déc. 2026) : « à ça, tout seul, ça doit être une section de l'admin ».
+    key: "methode-lieux",
+    label: "Ouvrir des lieux",
+    dotColor: "#5fd38a",
+    hubs: [
+      {
+        key: "methode-lieux",
+        label: "Méthode de lancement de lieu",
+        icon: "list",
+        description: "Un livre par lieu qu'on ouvre (étapes, familles, rapports, coûts, ce qu'on a appris), et la méthode à refaire ailleurs.",
+        tabs: [
+          { href: "/admin/methode-lieux", label: "Livres de lancement", adminOnly: true },
+          { href: "/admin/methode-lieux/methode", label: "La méthode", adminOnly: true }
+        ]
+      }
+    ]
+  },
+  {
     key: "equipe",
     label: "Équipe & partenaires",
     dotColor: "#a0c8ff",

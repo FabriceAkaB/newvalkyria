@@ -948,6 +948,27 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
     }
   });
 
+  // ── Lieu en préparation : dernier jour pour annuler le terrain sans frais, et pas assez de familles (JP, 24 déc. 2026) ──
+  blocks.push(async (sections) => {
+    if (isAdmin) {
+      const { getCancelAlerts } = await import("@/lib/venue-launch-repo");
+      const venues = await getCancelAlerts(today).catch(() => []);
+      if (venues.length) {
+        sections.push(
+          section({
+            key: "lieux-a-annuler",
+            title: "Terrains à annuler ou à remplir",
+            level: "rouge",
+            emptyText: "Aucun terrain à annuler.",
+            href: "/admin/methode-lieux",
+            hrefLabel: "Livres de lancement",
+            items: venues.map((v) => ({ title: v.name, detail: v.text, href: `/admin/methode-lieux/${v.id}` }))
+          })
+        );
+      }
+    }
+  });
+
   // ── Calculateur de lancement : début dans 14 jours ou moins, préventes sous le seuil de survie (AU11) ──
   blocks.push(async (sections) => {
     if (isAdmin) {

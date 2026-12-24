@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Apple, Archive, Check, ChevronsUpDown, BookOpen, Brain, BriefcaseBusiness, CalendarCheck, CalendarDays, Camera, ChartColumn, ChartLine, ChevronRight, Clapperboard,
-  ClipboardCheck, School, Tent, Download, Dumbbell, Eye, FlaskConical, GraduationCap, Handshake, History, House, LayoutGrid, ListChecks, LogOut, Mail, MapPin,
+  ClipboardCheck, School, Tent, Download, Dumbbell, Eye, FlaskConical, GraduationCap, Handshake, History, House, LayoutGrid, ListChecks, LogOut, Mail, MapPin, MapPinned,
   Medal, Megaphone, MessageSquareHeart, Mic, Gauge, RefreshCw, Repeat, Rocket, Route, Search, Shirt, ShieldCheck, ShoppingBag, Sun, Tag, Target, Ticket, TrendingUp, Trophy,
   UserRound, Users, UsersRound, Wallet, type LucideIcon
 } from "lucide-react";
@@ -26,7 +26,7 @@ const BY_HUB: Record<string, LucideIcon> = {
   methode: BookOpen, exercices: Dumbbell, progression: TrendingUp, "valkyria-lab": FlaskConical, "suivi-educateurs": GraduationCap,
   contenu: Clapperboard, "contenu-captation": Camera, "contenu-entrevues": Mic, "contenu-portee": ChartLine, "ma-journee": Sun,
   "mon-calendrier": CalendarDays, "mes-habitudes": Repeat, "ma-nutrition": Apple, "mes-connaissances": Brain, historique: History,
-  apercu: Eye, audit: ShieldCheck, exports: Download, "ete-2026": Archive
+  "methode-lieux": MapPinned, apercu: Eye, audit: ShieldCheck, exports: Download, "ete-2026": Archive
 };
 
 const SPACES: AdminSpace[] = ["academie", "coaching", "contenu", "jp"];

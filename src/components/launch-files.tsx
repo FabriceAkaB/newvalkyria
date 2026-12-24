@@ -7,19 +7,26 @@ import { useState } from "react";
 import { LAUNCH_FILE_GROUPS } from "@/lib/launch-files";
 import type { LaunchFile } from "@/lib/launch-files-repo";
 
-/** Tous les fichiers d'une saison, rangés par sujet. */
+/** Tous les fichiers d'une saison, rangés par sujet ; aussi ceux d'un livre de lancement de lieu (`target`). */
 
-const API = "/api/admin/lancement-saison/fichiers";
-async function call(body: Record<string, unknown>) {
-  const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+interface Target {
+  api: string;
+  /** Ce qui dit au serveur à quoi les fichiers appartiennent. */
+  body: Record<string, string>;
+  groups: string[];
+}
+async function post(api: string, body: Record<string, unknown>) {
+  const res = await fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error ?? "Ça n'a pas marché : réessaie dans un moment.");
   return json;
 }
 
-export function LaunchFiles({ season, files }: { season: string; files: LaunchFile[] }) {
+export function LaunchFiles({ season, files, target }: { season: string; files: LaunchFile[]; target?: Target }) {
   const router = useRouter();
-  const [group, setGroup] = useState(LAUNCH_FILE_GROUPS[0]);
+  const { api, body: owner, groups: choices } = target ?? { api: "/api/admin/lancement-saison/fichiers", body: { season }, groups: LAUNCH_FILE_GROUPS };
+  const call = (body: Record<string, unknown>) => post(api, { ...owner, ...body });
+  const [group, setGroup] = useState(choices[0]);
   const [state, setState] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -40,10 +47,10 @@ export function LaunchFiles({ season, files }: { season: string; files: LaunchFi
     run(async () => {
       for (const file of list) {
         setState(`Envoi de ${file.name}…`);
-        const { path, signedUrl } = await call({ action: "start", season, name: file.name });
+        const { path, signedUrl } = await call({ action: "start", name: file.name });
         const put = await fetch(signedUrl, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
         if (!put.ok) throw new Error(`${file.name} n'est pas parti (50 Mo au maximum).`);
-        await call({ action: "done", season, name: file.name, group, path });
+        await call({ action: "done", name: file.name, group, path });
       }
     }, "Fichier rangé.");
   const open = async (id: string) => {
@@ -58,7 +65,7 @@ export function LaunchFiles({ season, files }: { season: string; files: LaunchFi
     }
   };
 
-  const groups = [...LAUNCH_FILE_GROUPS, ...new Set(files.map((f) => f.group).filter((g) => !LAUNCH_FILE_GROUPS.includes(g)))].filter((g) => files.some((f) => f.group === g));
+  const groups = [...choices, ...new Set(files.map((f) => f.group).filter((g) => !choices.includes(g)))].filter((g) => files.some((f) => f.group === g));
   return (
     <div className="lf">
       <style>{CSS}</style>
@@ -71,7 +78,7 @@ export function LaunchFiles({ season, files }: { season: string; files: LaunchFi
                 <button type="button" className="lf-open" onClick={() => open(f.id)}>
                   <FileText size={16} aria-hidden /> <span>{f.name}</span>
                 </button>
-                <button type="button" className="lf-x" aria-label={`Supprimer ${f.name}`} disabled={busy} onClick={() => confirm(`Supprimer « ${f.name} » pour de bon ?`) && run(() => call({ action: "delete", season, id: f.id }), "Fichier supprimé.")}>
+                <button type="button" className="lf-x" aria-label={`Supprimer ${f.name}`} disabled={busy} onClick={() => confirm(`Supprimer « ${f.name} » pour de bon ?`) && run(() => call({ action: "delete", id: f.id }), "Fichier supprimé.")}>
                   <Trash2 size={16} aria-hidden />
                 </button>
               </li>
@@ -82,7 +89,7 @@ export function LaunchFiles({ season, files }: { season: string; files: LaunchFi
       {files.length ? null : <p className="mda-muted" style={{ margin: 0 }}>Aucun fichier pour l&apos;instant.</p>}
       <div className="lf-add">
         <select className="admin-input" aria-label="Ranger dans" value={group} onChange={(e) => setGroup(e.target.value)}>
-          {LAUNCH_FILE_GROUPS.map((g) => (
+          {choices.map((g) => (
             <option key={g}>{g}</option>
           ))}
         </select>
