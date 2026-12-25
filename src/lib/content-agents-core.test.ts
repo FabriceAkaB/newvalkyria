@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  canPublishWith,
+  publishScopesOf,
   adBlockers,
   costPerTrial,
   cueAt,
@@ -146,5 +148,20 @@ describe("gardien, rapport, recycleur, pubs", () => {
     expect(adBlockers({ today: "2027-02-02", dailyCents: 5000, approvedCents: 50000, spentCents: 10000, trials: 5 })).toEqual([]);
     expect(adBlockers({ today: "2027-02-02", dailyCents: 2000, approvedCents: 10000, spentCents: 10000, trials: 5 }).join()).toContain("dépensé");
     expect(costPerTrial(9000, 0)).toBeNull();
+  });
+});
+
+describe("permission de publier demandée au branchement", () => {
+  it("chaque branchement demande de quoi publier ; sans elle, on dit de rebrancher", () => {
+    for (const id of ["meta", "youtube", "tiktok"] as const) {
+      expect(publishScopesOf(id).length).toBeGreaterThan(0);
+      expect(canPublishWith(id, publishScopesOf(id))).toBe(true);
+      expect(canPublishWith(id, ["https://www.googleapis.com/auth/youtube.readonly", "video.list", "instagram_basic"])).toBe(false);
+    }
+    expect(canPublishWith("tiktok", ["video.upload"])).toBe(true);
+  });
+  it("la permission seule ne publie rien : interrupteur et clic de JP restent exigés", () => {
+    const b = networkBlockers({ network: "youtube", now: new Date("2027-01-12T15:00:00Z"), enabled: false, connected: true, scopes: publishScopesOf("youtube"), planned: true, videoPath: "v.mp4", caption: "x", publishAt: "2027-01-12T14:00:00Z", approvedAt: null, consentCheckedAt: null, done: false });
+    expect(b.join(" ")).toMatch(/activé.*approuvé.*autorisation/);
   });
 });

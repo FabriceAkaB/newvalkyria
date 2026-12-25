@@ -67,7 +67,7 @@ export const CONNECTIONS: ConnectionInfo[] = [
     keyLabels: ["Client key", "Client secret"],
     steps: [
       "Aller sur developers.tiktok.com avec le compte TikTok @newvalkyria, créer une app (Manage apps › Connect an app).",
-      "Ajouter « Login Kit » et les permissions user.info.basic, user.info.stats et video.list.",
+      "Ajouter « Login Kit » et « Content Posting API », et les permissions user.info.basic, user.info.stats, video.list, video.upload et video.publish.",
       `Adresse de retour (Redirect URI) : ${callbackUrl("tiktok")}`,
       "Tant que TikTok n'a pas approuvé l'app : mode Sandbox, ajouter @newvalkyria dans « Target users ».",
       "Coller la Client key et le Client secret dans Branchements, puis « Brancher » avec @newvalkyria."

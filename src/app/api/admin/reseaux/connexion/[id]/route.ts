@@ -66,8 +66,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const conn = await getAppKeys(id, scope);
   if (!conn) return NextResponse.redirect(back(request, scope, { erreur: `${info.label} : entrer d'abord les deux clés de l'application.` }));
   const state = randomBytes(16).toString("hex");
-  // Publier et répondre ne sont demandés à Meta que si JP a activé lui-même ces interrupteurs (Agents du contenu).
-  const extra = scope === "perso" ? [] : await extraScopesFor(id).catch(() => []);
+  // Publier est demandé d'avance, mais rien ne part sans l'interrupteur et le clic de JP (Agents du contenu).
+  const extra = await extraScopesFor(id, scope).catch(() => []);
   const r = NextResponse.redirect(authUrl(id, conn, redirectUri(request, id), state, extra));
   r.cookies.set(STATE_COOKIE, `${scope}:${id}:${state}`, { path: "/api/admin/reseaux", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 900 });
   return r;

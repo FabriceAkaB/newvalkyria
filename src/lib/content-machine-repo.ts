@@ -44,6 +44,7 @@ import {
   sendInboxReply,
   type TrialStrategy
 } from "@/lib/social-connect";
+import type { SocialScope } from "@/lib/social-scope";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Base de la machine à contenu et à premiers clients (règles : content-machine.ts). Pour le serveur seulement :
@@ -126,21 +127,15 @@ export async function getLearnings(): Promise<Learnings | null> {
   return (await readJson<Learnings>("agent_apprentissage"))?.value ?? null;
 }
 
-/** Les permissions de plus à demander à Meta au prochain « Brancher » (selon les interrupteurs de JP). */
-export async function extraMetaScopes(): Promise<string[]> {
-  const { META_PUBLISH_SCOPES, META_COMMUNITY_SCOPES } = await import("@/lib/social-connect");
-  const { PUBLISH_SCOPES } = await import("@/lib/content-agents-core");
-  const s = await getMachineSettings();
-  return [...(s.publish ? META_PUBLISH_SCOPES : []), ...(s.networks.facebook ? PUBLISH_SCOPES.facebook : []), ...(s.community ? META_COMMUNITY_SCOPES : [])];
-}
-
-/** Les permissions de plus pour chaque réseau au prochain « Brancher » : publier seulement si JP l'a activé. */
-export async function extraScopesFor(id: "meta" | "youtube" | "tiktok"): Promise<string[]> {
-  if (id === "meta") return extraMetaScopes();
-  const { PUBLISH_SCOPES } = await import("@/lib/content-agents-core");
-  const s = await getMachineSettings();
-  if (id === "youtube") return s.networks.youtube ? PUBLISH_SCOPES.youtube : [];
-  return s.networks.tiktok ? (s.tiktokDirect ? PUBLISH_SCOPES.tiktok : ["video.upload"]) : [];
+/** Les permissions de plus demandées à chaque « Brancher » (JP, 25 déc. 2026 : « que tu sois capable de publier sur mes
+ *  différents réseaux ») : publier est demandé d'avance, pour ne pas tout rebrancher plus tard. Une permission ne publie
+ *  rien : l'interrupteur de chaque réseau reste éteint et chaque vidéo attend le clic de JP (publishBlockers,
+ *  networkBlockers). Répondre aux gens n'est demandé que si JP l'a activé, et jamais pour ses comptes personnels. */
+export async function extraScopesFor(id: "meta" | "youtube" | "tiktok", scope: SocialScope = "academie"): Promise<string[]> {
+  const { META_COMMUNITY_SCOPES } = await import("@/lib/social-connect");
+  const { publishScopesOf } = await import("@/lib/content-agents-core");
+  const community = id === "meta" && scope === "academie" && (await getMachineSettings()).community;
+  return [...publishScopesOf(id), ...(community ? META_COMMUNITY_SCOPES : [])];
 }
 
 /* ── Le scénariste ────────────────────────────────────────────────────── */

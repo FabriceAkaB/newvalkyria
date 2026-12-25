@@ -173,6 +173,11 @@ export const PUBLISH_SCOPES: Record<Exclude<PublishNetwork, "instagram">, string
   tiktok: ["video.upload", "video.publish"]
 };
 
+/** Tout ce qu'un branchement demande pour pouvoir publier (Meta = Instagram et Facebook ensemble). */
+export const publishScopesOf = (id: "meta" | "youtube" | "tiktok"): string[] => (id === "meta" ? ["instagram_content_publish", ...PUBLISH_SCOPES.facebook] : PUBLISH_SCOPES[id]);
+/** Le branchement a-t-il reçu la permission de publier ? (TikTok : le brouillon suffit.) */
+export const canPublishWith = (id: "meta" | "youtube" | "tiktok", scopes: string[]): boolean => (id === "tiktok" ? scopes.includes("video.upload") : publishScopesOf(id).every((s) => scopes.includes(s)));
+
 export interface NetworkPostState {
   state: "attente" | "en_cours" | "publie" | "brouillon" | "erreur";
   id?: string | null;

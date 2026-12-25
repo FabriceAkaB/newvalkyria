@@ -1,6 +1,7 @@
 import "@/components/social-board.css";
 
 import { DisconnectButton, KeysForm, RefreshButton, ScopeProvider } from "@/components/social-board";
+import { canPublishWith } from "@/lib/content-agents-core";
 import { callbackUrl, CONNECTIONS, personalSteps } from "@/lib/social-board-core";
 import { connectionStatuses } from "@/lib/social-connect";
 import type { SocialScope } from "@/lib/social-scope";
@@ -24,8 +25,10 @@ export async function SocialConnectionsView({ scope, sp }: { scope: SocialScope;
             <p className="sb-eyebrow">{perso ? "Ma marque · JP Coach" : "Tableau de bord du contenu"}</p>
             <h1>{perso ? "Brancher tes comptes personnels" : "Brancher tes réseaux"}</h1>
             <p className="sb-lead">
-              Une fois branché, le site lit chaque matin à 7 h tes abonnés, tes publications, leurs vues, le % de gens qui restent et les enregistrements. Il lit seulement : il ne publie jamais
-              rien. Tu te connectes toi-même chez chaque réseau ; les clés et les jetons sont gardés chiffrés.
+              Une fois branché, le site lit chaque matin à 7 h tes abonnés, tes publications, leurs vues, le % de gens qui restent et les enregistrements. {perso
+                ? "La permission de publier est demandée d'avance, mais le site ne publie rien sur tes comptes pour l'instant."
+                : "La permission de publier est demandée d'avance, mais rien ne part sans ton interrupteur et ton clic sur chaque vidéo (Agents du contenu)."}{" "}
+              Tu te connectes toi-même chez chaque réseau ; les clés et les jetons sont gardés chiffrés.
             </p>
           </div>
           {any ? <RefreshButton /> : null}
@@ -58,6 +61,11 @@ export async function SocialConnectionsView({ scope, sp }: { scope: SocialScope;
                 {s.account ? ` · branché sur ${s.account}` : ""}
                 {s.lastSyncAt ? ` · dernière lecture le ${atTime(s.lastSyncAt)}` : ""}
               </p>
+              {s.connected ? (
+                <p className="sb-muted" style={{ marginBottom: 12 }}>
+                  {canPublishWith(c.id, s.scopes) ? "Permission de publier : accordée." : "Permission de publier : pas encore. Clique « Rebrancher » pour l'accorder."}
+                </p>
+              ) : null}
               {s.lastError ? (
                 <p className="sb-msg" data-tone="bad" style={{ marginBottom: 12 }}>
                   {s.lastError}
