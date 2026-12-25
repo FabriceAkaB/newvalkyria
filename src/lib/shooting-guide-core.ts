@@ -268,7 +268,7 @@ export const SHOOT_RULES: { title: string; text: string; strict?: boolean }[] = 
   { title: "La coach coache, la caméra filme", text: "La personne caméra ne coache pas, n'arrête pas un exercice et reste hors du chemin des ballons." },
   { title: "Le bon réglage", text: "Vertical (9:16), 4K à 30 images par seconde, 120 pour le ralenti. Lentille essuyée, téléphone en mode Ne pas déranger, batterie pleine et une batterie de secours." },
   { title: "Les fichiers le soir même", text: "Tout dans le dossier partagé, nommé « AAAA-MM-JJ Groupe pratique » ; cocher le ball mastery à 360° dans Captation. Les vidéos d'enfants restent dans nos dossiers privés (Loi 25)." },
-  { title: "Deux comptes séparés", text: "New Valkyria publie l'académie et ses joueuses. Les vidéos de JP Coach (marque personnelle de JP) se tournent et se publient à part, jamais sur le compte de l'académie." }
+  { title: "Deux comptes séparés", text: "New Valkyria publie l'académie et ses joueuses. Les vidéos de JP Coach (marque personnelle de JP) se tournent et se publient à part, jamais sur le compte de l'académie. JP Coach filme aussi les garçons, avec l'accord écrit de leurs parents ; l'académie, jamais." }
 ];
 
 /** Peut-on montrer cette joueuse ? Un groupe de garçons : jamais. Une fille reconnaissable : seulement avec le

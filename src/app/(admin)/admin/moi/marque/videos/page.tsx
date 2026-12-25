@@ -110,7 +110,7 @@ export default async function MarqueVideosPage() {
           </section>
         ) : null}
 
-        <p className="sb-muted">Un enfant ne se filme qu&apos;avec l&apos;autorisation écrite de ses parents ; jamais les garçons.</p>
+        <p className="sb-muted">JP Coach filme tout le monde, gars et filles. Un enfant : seulement avec l&apos;autorisation écrite de ses parents.</p>
 
         {v.done.length ? (
           <section className="sb-card">

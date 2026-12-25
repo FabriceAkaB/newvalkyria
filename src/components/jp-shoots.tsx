@@ -154,7 +154,7 @@ export function ShootForm({ shoot, defaultDate, onClose, endpoint, calendar = fa
             Compte
             <select className="admin-input" value={f.account} onChange={set("account")}>
               <option value="newvalkyria">New Valkyria</option>
-              <option value="jpcoach">JP Coach (jamais de garçons filmés)</option>
+              <option value="jpcoach">JP Coach (gars et filles)</option>
             </select>
           </label>
           <label style={label}>
