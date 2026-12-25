@@ -138,12 +138,12 @@ describe("académies partenaires", () => {
     expect(askText("Alex Roy", "u", 4, 1)).toContain("ce qui retient les 3 autres");
     expect(askText(null, "u", 2, 2)).toContain("de nouvelles filles");
   });
-  it("une fille envoyée avant l'entente compte, sans part ; la suivante en donne une", () => {
+  it("une fille recommandée avant l'entente ne compte pas ; la suivante donne une part", () => {
     const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
     const p = normalizePartner({ status: "accepte", before: [id(1), "pirate"] })!;
     const r = (n: number, girl: string): PartnerRow => ({ id: id(n), girl, firstName: girl, lastName: "X", dob: null, partnerCode: "EAGLES1", createdAt: "2026-10-01", isTrial: false, status: "paid", program: "TV", excluded: false, receipts: [{ cents: 80000, on: "2026-10-02" }] });
     const x = partnerResults("EAGLES1", p, [r(1, "a"), r(2, "b")], "2026-12-24");
-    expect([p.before.length, x.sent, x.registered, x.receivedCents, x.shareCents]).toEqual([1, 2, 2, 160000, 40000]);
+    expect([p.before.length, x.sent, x.registered, x.receivedCents, x.shareCents]).toEqual([1, 1, 1, 80000, 40000]);
     expect(pitchEmail("Eagles", "Sam", p.terms, "u", "2027-03-01", 2).body).toContain("déjà envoyé 2 filles");
     expect(pitchEmail("Eagles", "Sam", p.terms, "u", "2027-03-01").body).not.toContain("déjà envoyé");
   });

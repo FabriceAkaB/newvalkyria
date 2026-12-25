@@ -336,7 +336,7 @@ function PartnerCard({ p, girls, origin, isAdmin, today }: { p: PartnerView; gir
                   <tr key={`${g.name}-${g.since}`}>
                     <td style={{ fontWeight: 600 }}>{g.name}</td>
                     <td>{day(g.since)}</td>
-                    <td>{g.knownBefore ? "Déjà connue : ne compte pas" : (g.programs.join(", ") || "Pas encore inscrite") + (g.free ? " · avant l'entente, sans part" : "")}</td>
+                    <td>{g.knownBefore ? "Déjà connue : ne compte pas" : g.programs.join(", ") || "Pas encore inscrite"}</td>
                     {isAdmin ? <><td className="r">{g.knownBefore ? "—" : dollars(g.receivedCents)}</td><td className="r">{g.knownBefore ? "—" : dollars(g.shareCents)}</td></> : null}
                   </tr>
                 ))}
@@ -427,19 +427,19 @@ interface GirlOption {
   id: string;
   name: string;
 }
-/** Une fille envoyée avant toute entente : on le reconnaît, sans part à verser. */
+/** L'origine : les filles recommandées avant toute entente. On s'en souvient, elles ne comptent pas. */
 function Credit({ p, girls, run, busy }: { p: PartnerView; girls: GirlOption[]; run: (body: Record<string, unknown>, done: string) => Promise<void>; busy: boolean }) {
   const [id, setId] = useState("");
   const mine = p.partner.before;
   return (
     <details>
-      <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Filles envoyées avant l&apos;entente{mine.length ? ` · ${mine.length}` : ""}</summary>
+      <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: mine.length ? "var(--adm-text)" : "var(--adm-text-2)", fontWeight: mine.length ? 600 : 400 }}>{mine.length ? `À l'origine : nous a recommandé ${mine.length} fille${mine.length > 1 ? "s" : ""}, avant l'entente` : "Filles recommandées avant l'entente"}</summary>
       <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
-        <p style={small}>Elles comptent dans ce qu&apos;elle nous rapporte. Aucune part à verser pour elles.</p>
+        <p style={small}>Gardé en mémoire seulement : elles ne comptent pas dans ses chiffres, et aucune part à verser.</p>
         {mine.map((x) => <div key={x} style={{ ...row, justifyContent: "space-between" }}><span style={{ ...small, color: "var(--adm-text)" }}>{girls.find((g) => g.id === x)?.name ?? "Fille retirée"}</span><button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => run({ action: "credit", key: p.key, registrationId: x, on: false }, "Retirée.")}>Retirer</button></div>)}
         <div style={row}>
           <select className="admin-input" aria-label="Choisir une fille" value={id} onChange={(e) => setId(e.target.value)} style={{ flex: "1 1 180px" }}><option value="">Choisir une fille…</option>{girls.filter((g) => !mine.includes(g.id)).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
-          <button type="button" className="admin-btn-ghost" disabled={busy || !id} onClick={() => run({ action: "credit", key: p.key, registrationId: id, on: true }, "Ajoutée à son crédit.").then(() => setId(""))}>Ajouter</button>
+          <button type="button" className="admin-btn-ghost" disabled={busy || !id} onClick={() => run({ action: "credit", key: p.key, registrationId: id, on: true }, "C'est noté.").then(() => setId(""))}>Ajouter</button>
         </div>
       </div>
     </details>

@@ -89,7 +89,8 @@ export interface Partner {
   kitSentAt: string | null;
   /** Dernière fois qu'on lui a demandé s'il a des filles (JP, 24 déc. 2026 : chaque mois). */
   askedOn: string | null;
-  /** Inscriptions des filles envoyées avant toute entente (JP, 24 déc. 2026 : Eagles) : à son crédit, mais sans part. */
+  /** Inscriptions des filles recommandées avant toute entente (JP, 24 déc. 2026 : Eagles) : l'origine, gardée en mémoire,
+   *  jamais dans les chiffres ni dans la part. */
   before: string[];
 }
 
@@ -205,8 +206,6 @@ export interface PartnerGirl {
   shareCents: number;
   /** Déjà inscrite ou déjà venue à l'essai avant le lien : elle ne compte pas. */
   knownBefore: boolean;
-  /** Envoyée avant l'entente : elle compte, sans part à verser. */
-  free: boolean;
 }
 
 export interface PartnerResults {
@@ -257,20 +256,20 @@ export function partnerResults(code: string, partner: Partner, rows: PartnerRow[
     if (!first) continue;
     // Même nom, autre date de naissance = une autre fille.
     const same = all.filter((r) => !r.dob || !first.dob || r.dob === first.dob);
-    const free = partner.before.includes(first.id);
-    const knownBefore = !free && same.some((r) => r.createdAt < first.createdAt && (r.isTrial || r.status === "paid" || (r.partnerCode !== null && r.partnerCode !== code)));
+    // Recommandée avant l'entente, puis revenue par le lien : elle n'est pas une nouvelle fille.
+    const knownBefore = same.some((r) => partner.before.includes(r.id)) || same.some((r) => r.createdAt < first.createdAt && (r.isTrial || r.status === "paid" || (r.partnerCode !== null && r.partnerCode !== code)));
     const paid = same
       .filter((r) => r.status === "paid" && !r.isTrial && !r.excluded && r.receipts.length)
       .map((r) => ({ ...r, receipts: [...r.receipts].sort((a, b) => a.on.localeCompare(b.on)) }))
       .sort((a, b) => a.receipts[0].on.localeCompare(b.receipts[0].on));
     const firstPaidOn = paid[0]?.receipts[0].on ?? null;
     const until = firstPaidOn ? addMonths(firstPaidOn, t.months) : null;
-    const g: PartnerGirl = { name: `${first.firstName} ${first.lastName}`.trim(), since: first.createdAt.length > 10 ? new Date(first.createdAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }) : first.createdAt, firstPaidOn, until, programs: [], receivedCents: 0, shareCents: 0, knownBefore, free };
+    const g: PartnerGirl = { name: `${first.firstName} ${first.lastName}`.trim(), since: first.createdAt.length > 10 ? new Date(first.createdAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }) : first.createdAt, firstPaidOn, until, programs: [], receivedCents: 0, shareCents: 0, knownBefore };
     if (!knownBefore && until) {
       paid.forEach((r, i) => {
         const inYear = r.receipts.filter((x) => x.on < until);
         if (!inYear.length) return;
-        const rate = free ? 0 : i === 0 ? t.rateFirst : t.rateNext;
+        const rate = i === 0 ? t.rateFirst : t.rateNext;
         const cap = t.capCents;
         const sum = (xs: { cents: number }[]) => xs.reduce((s, x) => s + x.cents, 0);
         const share = shareOf(sum(inYear), rate, cap);

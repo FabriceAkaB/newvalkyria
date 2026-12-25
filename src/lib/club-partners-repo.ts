@@ -133,31 +133,26 @@ export async function attachPartner(registrationId: string | null | undefined, r
 
 const girlKey = (r: any) => `${normName(r.player_first_name)}|${normName(r.player_last_name)}`;
 
-/** Filles envoyées avant une entente : inscription → code de l'académie. */
-export async function creditedGirls(): Promise<Map<string, string>> {
+/** Filles recommandées avant une entente : inscription → code de l'académie. Un souvenir, jamais un chiffre. */
+async function creditedGirls(): Promise<Map<string, string>> {
   const list = await rows(db().from("match_clubs").select("partner, partner_code").not("partner", "is", null));
   return new Map(list.flatMap((r) => (normalizePartner(r.partner)?.before ?? []).map((id): [string, string] => [id, r.partner_code])));
 }
-/** Les filles qu'on peut mettre au crédit d'une académie. */
+/** Les filles qu'on peut noter comme recommandées par une académie. */
 export async function girlsToCredit(): Promise<{ id: string; name: string }[]> {
   const list = await rows(db().from("registrations").select("id, player_first_name, player_last_name, created_at").neq("season_id", "demo").order("created_at", { ascending: false }).limit(1000));
   return list.map((r) => ({ id: r.id, name: `${r.player_first_name ?? ""} ${r.player_last_name ?? ""}`.trim() })).filter((r) => r.name);
 }
 export async function setCredit(key: string, registrationId: string, on: boolean, actor: string): Promise<void> {
   const { partner } = await load(key);
-  if (on && (await creditedGirls()).has(registrationId)) throw new Error("Cette fille est déjà au crédit d'une académie.");
+  if (on && (await creditedGirls()).has(registrationId)) throw new Error("Cette fille est déjà notée pour une académie.");
   await save(key, { ...partner, before: on ? [...partner.before, registrationId] : partner.before.filter((x) => x !== registrationId) });
   await logAudit({ actorRole: actor === "JP" ? "admin" : "gerante", actorLabel: actor, action: "partner_credit", entityType: "match_clubs", entityId: key, after: { registrationId, on } } as any).catch(() => null);
 }
 
 /** Toutes les fiches des filles arrivées par un lien, avec ce que leur famille a payé. */
 async function loadRows(): Promise<PartnerRow[]> {
-  const credit = await creditedGirls();
-  const [byLink, byCredit] = await Promise.all([
-    rows(db().from("registrations").select("player_first_name, player_last_name").not("partner_code", "is", null).neq("season_id", "demo").limit(5000)),
-    credit.size ? rows(db().from("registrations").select("player_first_name, player_last_name").in("id", [...credit.keys()])) : Promise.resolve([])
-  ]);
-  const sent = [...byLink, ...byCredit];
+  const sent = await rows(db().from("registrations").select("player_first_name, player_last_name").not("partner_code", "is", null).neq("season_id", "demo").limit(5000));
   if (!sent.length) return [];
   const girls = new Set(sent.map(girlKey));
   const [regsAll, sessAll, programs, sessionPrograms] = await Promise.all([
@@ -207,7 +202,7 @@ async function loadRows(): Promise<PartnerRow[]> {
       else if (session) receipts = [{ cents: price ? Math.min(session.cents, price) : session.cents, on: session.on }];
       else if (price) receipts = [{ cents: price, on: dayOf(r.updated_at ?? r.created_at) }];
     }
-    out.push({ id: r.id, girl: girlKey(r), firstName: String(r.player_first_name ?? "").trim(), lastName: String(r.player_last_name ?? "").trim(), dob: r.player_dob ? String(r.player_dob).slice(0, 10) : null, partnerCode: credit.get(r.id) ?? r.partner_code ?? null, createdAt: String(r.created_at), isTrial: Boolean(r.is_trial), status: r.status, program: prog?.name ?? r.program_id ?? "Essai", excluded: false, receipts });
+    out.push({ id: r.id, girl: girlKey(r), firstName: String(r.player_first_name ?? "").trim(), lastName: String(r.player_last_name ?? "").trim(), dob: r.player_dob ? String(r.player_dob).slice(0, 10) : null, partnerCode: r.partner_code ?? null, createdAt: String(r.created_at), isTrial: Boolean(r.is_trial), status: r.status, program: prog?.name ?? r.program_id ?? "Essai", excluded: false, receipts });
   }
   for (const r of sess) {
     const prog = sessionPrograms.find((p) => p.slug === r.program_slug);
