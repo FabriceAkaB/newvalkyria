@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { STRIPE_PERCENT } from "@/lib/launch-calculator";
-import { chargeForSeason, defaultLaunch, guessDemand, goalHead, headcount, keepValidations, launchGates, launchLevers, launchMoney, mediaDayMoney, mediaDaySplit, normalizeLaunch, productRow, seasonSlug, seatBar, sessionDates, switchBlocker, type LaunchData } from "@/lib/season-launch";
+import { chargeForSeason, defaultLaunch, goalHead, headcount, keepValidations, launchGates, launchLevers, launchMoney, mediaDayMoney, mediaDaySplit, normalizeLaunch, productRow, seasonSlug, seatBar, sessionDates, switchBlocker, type LaunchData } from "@/lib/season-launch";
 import type { SeasonTotals } from "@/lib/season-budget";
 
 const budget = { field: 100_000, coaches: 200_000, jp: 0, equipment: 5_000, kit: 24_000, marketing: 10_000, insurance: 1_000, stripe: 2_000, other: 0, charges: 7_000 };
@@ -129,13 +129,6 @@ describe("lancement de saison : places, dates, données", () => {
   it("sûres, peut-être, libres, et ce qui dépasse", () => {
     expect(seatBar(32, 24, 5)).toEqual({ sure: 24, probable: 5, free: 3, over: 0 });
     expect(seatBar(20, 24, 5)).toEqual({ sure: 20, probable: 0, free: 0, over: 9 });
-  });
-  it("devine la plage du sondage par la ville et le jour, jamais au hasard", () => {
-    const o = ["Lundi soir à Rosemère", "Mardi soir à Saint-Jérôme", "Dimanche matin à Rosemère"].map((l) => ({ value: `ete|${l}`, label: `Été : ${l}` }));
-    expect(guessDemand({ name: "Pré-académie ( st jerome )", location: "", days: [1], format: "program" }, o)).toBe("ete|Mardi soir à Saint-Jérôme");
-    expect(guessDemand({ name: "Pré-académie (Rosemère)", location: "", days: [7], format: "program" }, o)).toBe("ete|Dimanche matin à Rosemère");
-    expect(guessDemand({ name: "Pré-académie (Rosemère)", location: "", days: [2], format: "program" }, o)).toBeNull();
-    expect(guessDemand({ name: "Académie", location: "", days: [6], format: "program" }, o)).toBeNull();
   });
   it("les séances : jours cochés, sans les congés, au plus le nombre prévu", () => {
     expect(sessionDates({ startDate: "2027-05-03", endDate: "2027-05-31", days: [1], skipDates: ["2027-05-24"], sessions: 3, format: "program" })).toEqual(["2027-05-03", "2027-05-10", "2027-05-17"]);

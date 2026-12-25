@@ -4,9 +4,11 @@ import { ArrowLeft, Check, CircleAlert, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { ProgramSeats } from "@/components/program-seats";
 import { safeFetch } from "@/lib/admin-post";
 import { EMPTY_INPUTS, PROGRAM_TITLES, computeLaunch, dollars, joinWords, marginLabel, normalizeInputs, roundMargin, TARGET_MARGIN } from "@/lib/launch-calculator";
 import type { LaunchScenario } from "@/lib/launch-scenarios-repo";
+import { ADVANCED, demandOptions, guessDemand, seatsFor, type SeatSource } from "@/lib/program-demand";
 import { FILL_ROWS, formOf, hiddenCosts, inputsOf, officerVerdict, type SimForm } from "@/lib/project-simulator";
 
 export interface SimRow {
@@ -18,6 +20,8 @@ export interface SimRow {
   capacity: number;
   margin: number | null;
   launched: boolean;
+  /** Réponses des parents reliées à ce programme. */
+  link: string | null;
 }
 
 const read = (s: string) => {
@@ -50,7 +54,7 @@ function Num({ label, value, onChange, unit, money, whole }: { label: string; va
   );
 }
 
-export function ProjectSimulator({ today, scenario, season, seasons, rows, gone }: { today: string; scenario: LaunchScenario | null; season: string; seasons: string[]; rows: SimRow[]; gone: boolean }) {
+export function ProjectSimulator({ today, scenario, season, seasons, rows, gone, demand, choices }: { demand: SeatSource | null; choices: Record<string, string>; today: string; scenario: LaunchScenario | null; season: string; seasons: string[]; rows: SimRow[]; gone: boolean }) {
   const router = useRouter();
   const [saved, setSaved] = useState(scenario);
   const base = useMemo(() => saved?.inputs ?? normalizeInputs({ ...EMPTY_INPUTS, season }), [saved, season]);
@@ -71,6 +75,11 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone 
   const camp = f.format === "camp";
   const launched = Boolean(saved && !saved.inputs.developing && saved.inputs.season);
   const already = hiddenCosts(inputs);
+  // Le nom suffit pour trouver les réponses des parents : « Académie », « Rosemère », « Roses »…
+  const options = useMemo(() => (demand ? demandOptions(demand) : []), [demand]);
+  const chosen = saved ? choices[saved.id] : undefined;
+  const link = chosen === undefined ? guessDemand({ name: f.name, location: base.location, days: base.days, format: f.format }, options) : chosen || null;
+  const split = link === ADVANCED || rows.some((x) => x.season === f.season && x.link === ADVANCED && x.id !== saved?.id);
 
   // Une page quittée avec des chiffres pas enregistrés : le navigateur demande d'abord.
   useEffect(() => {
@@ -245,6 +254,13 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone 
           {v.ok !== null && v.missing.length ? <p className="ps-hint">Pas encore compté : {joinWords(v.missing)}. La vraie marge sera plus basse.</p> : null}
           {v.ok !== null ? <p className="ps-hint">Frais de carte compris. Avant taxes, ton salaire et les charges de la saison.</p> : null}
 
+          {demand && f.name.trim() ? (
+            <div className="ps-seats">
+              <strong>Qui la veut déjà</strong>
+              {link ? <ProgramSeats capacity={inputs.capacity} seats={seatsFor(demand, link, split)} source={options.find((o) => o.value === link)?.label} /> : <p className="ps-hint">Aucun sondage ne parle de ce programme. Mets la ville dans le nom, ou relie-le dans <a href={`${apercu(f.season || season)}#programmes`}>Programmes</a>.</p>}
+            </div>
+          ) : null}
+
           <div className="ps-save">
             <button type="button" className="admin-btn-primary ps-btn" disabled={busy || v.ok === null || !f.season || (launched && !dirty)} onClick={() => save(false)}>
               {launched ? (dirty ? "Enregistrer le lancement" : "Dans le lancement") : v.ok === false ? "Lancer quand même" : "Enregistrer comme lancement"}
@@ -339,6 +355,7 @@ const CSS = `
 .admin-shell .ps-answer td[data-ok] { font-weight: 600; }
 .admin-shell .ps [data-ok="true"] { color: var(--adm-good); }
 .admin-shell .ps [data-ok="false"] { color: var(--adm-bad); }
+.admin-shell .ps-seats { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--adm-line); }
 .admin-shell .ps-save { display: flex; flex-wrap: wrap; gap: 10px; }
 .admin-shell .ps-save button { flex: 1 1 190px; }
 .admin-shell .ps-more { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid var(--adm-line); font-size: 0.88rem; }

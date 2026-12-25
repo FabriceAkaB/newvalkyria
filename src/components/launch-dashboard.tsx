@@ -4,6 +4,7 @@ import { ArrowRight, Check, ChevronRight, FileText, Plus } from "lucide-react";
 import Link from "next/link";
 
 import { ChannelIcon } from "@/components/channel-icon";
+import { ProgramSeats } from "@/components/program-seats";
 import { LineChart } from "@/components/line-chart";
 import { CHAPTER_GROUPS, CHAPTER_STATE, CHAPTERS, type ChapterKey, type ChapterState, type PayTruth } from "@/lib/launch-budget";
 import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
@@ -46,6 +47,7 @@ export interface DashboardProps {
   projects: LaunchProjectView[];
   /** Tout ce qui est offert cette saison, simulations comprises. */
   offers: LaunchProjectView[];
+  demandLabel: (key: string) => string;
   lines: SeasonLine[];
   busy: boolean;
   error: string | null;
@@ -364,7 +366,7 @@ export function LaunchDashboard(p: DashboardProps) {
 }
 
 /** Les programmes offerts, leur prix à l'unité et leur marge ; on simule un projet d'ici et on y revient (JP, 24 déc. 2026). */
-function Offers({ offers, lines, season, rate, busy, error, onCount }: DashboardProps & { rate: number }) {
+function Offers({ demandLabel, offers, lines, season, rate, busy, error, onCount }: DashboardProps & { rate: number }) {
   const list = [...offers].sort((a, b) => Number(b.included) - Number(a.included));
   return (
     <section id="offres">
@@ -413,6 +415,9 @@ function Offers({ offers, lines, season, rate, busy, error, onCount }: Dashboard
                     ) : (
                       <small>Pas compté</small>
                     )}
+                  </div>
+                  <div className="ld-offer-seats">
+                    {x.demandKey ? <ProgramSeats capacity={x.capacity} seats={x.seats} source={demandLabel(x.demandKey)} /> : <small>Aucun sondage relié à ce programme.</small>}
                   </div>
                 </li>
               );
@@ -602,6 +607,7 @@ export const DASHBOARD_CSS = `
 .admin-shell .ld-offers li > div { display: grid; gap: 2px; min-width: 0; }
 .admin-shell .ld-offer a { color: var(--adm-text); font-weight: 600; text-decoration: none; padding: 8px 0; margin: -8px 0; overflow-wrap: anywhere; }
 .admin-shell .ld-offer a:hover { color: var(--adm-accent); }
+.admin-shell .ld-offers .ld-offer-seats { grid-column: 1 / -1; }
 .admin-shell .ld-offers b { font-size: 1.05rem; font-weight: 600; color: var(--adm-text); font-variant-numeric: tabular-nums; }
 .admin-shell .ld-offers b[data-bad] { color: var(--adm-bad); }
 .admin-shell .ld-offers .ld-offer-end { justify-items: end; gap: 6px; }

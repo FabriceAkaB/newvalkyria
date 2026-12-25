@@ -714,19 +714,6 @@ export function seatBar(capacity: number, sure: number, probable: number): SeatB
   return { sure: s, probable: p, free: Math.max(0, capacity - s - p), over: Math.max(0, sure + probable - capacity) };
 }
 
-const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\bst\b/g, "saint").trim();
-const CITIES = ["rosemere", "saint jerome", "prevost", "terrebonne", "blainville", "sainte therese", "boisbriand", "mirabel"];
-const DAY = ["", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
-/** Devine la plage du sondage d'une fiche : même ville, et si possible même jour. JP peut toujours changer. */
-export function guessDemand(project: { name: string; location: string; days: number[]; format: string }, options: { value: string; label: string }[]): string | null {
-  if (project.format === "camp") return !/camp/i.test(project.name) ? null : options.find((o) => /camp de jour/i.test(o.label) && !o.value.includes("|"))?.value ?? null;
-  const text = plain(`${project.name} ${project.location}`);
-  const city = CITIES.find((c) => text.includes(c));
-  if (!city) return null;
-  const inCity = options.filter((o) => o.value.includes("|") && plain(o.label).includes(city));
-  return (inCity.find((o) => project.days.some((d) => plain(o.label).includes(DAY[d]))) ?? (inCity.length === 1 ? inCity[0] : null))?.value ?? null;
-}
-
 /* ── Prêt à lancer ? ──────────────────────────────────────── */
 
 export interface Gate {
@@ -830,6 +817,8 @@ export function launchLevers(t: SeasonTotals, d: LaunchData, m: LaunchMoney, nex
   return out.sort((a, b) => b.gainCents - a.gainCents);
 }
 
+/** Sans accents, minuscules, « st » lu « saint ». */
+export const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\bst\b/g, "saint").trim();
 /** « ete-2027 », « hiver-2027-2028 ». */
 export const seasonSlug = (label: string) => plain(label).replace(/\s+/g, "-");
 

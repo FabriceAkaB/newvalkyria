@@ -9,13 +9,14 @@ import { JerseyPreview } from "@/components/jersey-preview";
 import { SeasonCatchUp } from "@/components/season-catch-up";
 import { INVEST_CHARGE_ID, withoutInvest } from "@/lib/ceo-invest";
 import { dollars, STRIPE_PERCENT, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
-import { activeDiscounts, CHARGE_EVERY, chargeForSeason, isPercent, practicesOf, DELIVERY_MODES, goalHead, productRow, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, seatBar, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
+import { activeDiscounts, CHARGE_EVERY, chargeForSeason, isPercent, practicesOf, DELIVERY_MODES, goalHead, productRow, launchMoney, MEDIA_DAY_MODES, mediaDaySplit, PRODUCT_FOR, SAMPLE_STATES, SECTIONS, SPONSOR_PLACES, type ChargeLine, type ExperienceLine, type JerseyDesign, type LaunchData, type LaunchProduct, type MediaDay, type MoneyLine, type SectionKey } from "@/lib/season-launch";
 import { BudgetChapter, BUDGET_CSS, ConceptsChapter, FinalPrograms, MarketingPlan, OfficerBar, PayTruthCard, PracticesToBuild, ProgramFacts } from "@/components/launch-budget";
 import { ClientFamilies, ClientStatus, ClientVoices, CLIENTS_CSS } from "@/components/launch-clients";
 import { FamilyPayments, GroupBoard, KeyDates, PayrollAccount, SalaryChapter, SALARY_CSS } from "@/components/launch-salary";
 import { AdminAttentions, type AttentionsView } from "@/components/admin-attentions";
 import { ChannelBoard, CHANNELS_CSS, EmployeeReferrals } from "@/components/launch-channels";
 import { DASHBOARD_CSS, LaunchDashboard } from "@/components/launch-dashboard";
+import { ProgramSeats } from "@/components/program-seats";
 import { ExperienceChapter } from "@/components/launch-experience";
 import { channelRows, programMargin } from "@/lib/launch-channels";
 import type { Satisfaction } from "@/lib/launch-glance";
@@ -456,13 +457,8 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
           shared={d.sharedPractices}
           onShared={(sharedPractices) => up({ sharedPractices })}
         />
-        <p className="sl-legend">
-          <i data-k="sure" /> déjà sûres (sondages) <i data-k="probable" /> peut-être <i data-k="free" /> places libres
-        </p>
         <ul className="sl-projects">
           {[...view.projects].sort((a, b) => Number(b.included) - Number(a.included) || Number(b.live) - Number(a.live)).map((p) => {
-            const b = seatBar(p.capacity, p.sure, p.probable);
-            const pct = (n: number) => `${p.capacity ? (n / p.capacity) * 100 : 0}%`;
             return (
               <li key={p.id} data-off={(!p.included && !p.developing) || undefined}>
                 <div className="sl-ph">
@@ -476,18 +472,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
                     <span className="mda-pill" data-tone={VERDICT_TONE[p.verdict]}>{VERDICT_LABEL[p.verdict]}</span>
                   </div>
                 </div>
-                {p.capacity > 0 ? (
-                  <>
-                    <div className="sl-bar" role="img" aria-label={`${b.sure} sûres, ${b.probable} peut-être, ${b.free} libres sur ${p.capacity}`}>
-                      <span data-k="sure" style={{ width: pct(b.sure) }} />
-                      <span data-k="probable" style={{ width: pct(b.probable) }} />
-                    </div>
-                    <small>
-                      {b.sure} sûres, {b.probable} peut-être, {b.free} places libres sur {p.capacity}
-                      {b.over ? `, et ${b.over} de trop` : ""}
-                    </small>
-                  </>
-                ) : null}
+                {p.demandKey ? <ProgramSeats capacity={p.capacity} seats={p.seats} /> : null}
                 <ProgramFacts p={p} />
                 <div className="sl-ph" style={{ marginTop: 8 }}>
                   <select className="admin-input sl-dem" aria-label={`Demande des sondages pour ${p.name}`} value={d.demand[p.id] ?? p.demandKey ?? ""} onChange={(e) => up({ demand: { ...d.demand, [p.id]: e.target.value } })}>
@@ -877,6 +862,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
           compare={compare}
           projects={live.filter((p) => p.included)}
           offers={live}
+          demandLabel={(k) => view.demandOptions.find((o) => o.value === k)?.label ?? k}
           lines={totals.lines}
           busy={busy}
           error={err}
