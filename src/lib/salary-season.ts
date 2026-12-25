@@ -1,7 +1,8 @@
 import type { LaunchInputs, LaunchResults } from "@/lib/launch-calculator";
 import { cashMonths, monthsBetween } from "@/lib/launch-cash";
 import { seasonCash } from "@/lib/launch-pilot";
-import { defaultStart, dividendPlan, monthsOf, roughFlows, salaryPlan, sameKindBefore, shiftFlows, trimFlows, usualDates, withWritten, type Dividend, type Hypothesis, type SalaryPlan, type SalaryResult, type SalarySeason, type SeasonNumbers } from "@/lib/salary-18";
+import { evaluatePay, goalOf, wantedGross, type GrossMonth, type PaidMonth, type PayContext, type PayEvaluation } from "@/lib/pay-plan";
+import { PAY_MONTHS, defaultStart, dividendPlan, monthsOf, payWindows, roughFlows, salaryPlan, sameKindBefore, seasonChain, shiftFlows, trimFlows, usualDates, withWritten, type Dividend, type Hypothesis, type SalaryPlan, type SalaryResult, type SalarySeason, type SeasonNumbers } from "@/lib/salary-18";
 import { seasonTotals, type SeasonSettings } from "@/lib/season-budget";
 import { launchMoney, type LaunchData } from "@/lib/season-launch";
 
@@ -32,6 +33,8 @@ export interface SalaryInput {
   /** Réserve choisie dans le lancement ; null = pas choisie. */
   reserveCents: number | null;
   plan: SalaryPlan;
+  /** Les paies vraiment versées. */
+  paid?: PaidMonth[];
 }
 
 /** Programmes qu'une hypothèse peut remplir : vivants et avec assez de chiffres. `counted` = compté dans le lancement. */
@@ -82,7 +85,12 @@ export function buildSeasons(input: Pick<SalaryInput, "labels" | "packs" | "past
     else if (real) {
       const n = { inCents: real.inCents, fieldCents: real.fieldCents, coachCents: real.coachCents, otherCents: real.otherCents };
       seasons.push({ ...base, ...n, source: "estimation", from: real.label, flows: roughFlows(n, base) });
-    } else seasons.push({ ...base, inCents: 0, fieldCents: 0, coachCents: 0, otherCents: 0, source: "vide", from: "", flows: [] });
+      continue;
+    }
+    // Un plan plus long que 18 mois : la même saison, un an plus tôt, même si elle est déjà une estimation.
+    const older = seasons.find((s) => s.label === sameKindBefore(label) && s.source !== "vide");
+    if (!twin && !real && older) seasons.push({ ...older, ...base, payLoad: base.payLoad || older.payLoad, source: "estimation", from: older.label, flows: shiftFlows(older.flows, monthsBetween(older.opensOn.slice(0, 7), base.opensOn.slice(0, 7))) });
+    else if (!twin) seasons.push({ ...base, inCents: 0, fieldCents: 0, coachCents: 0, otherCents: 0, source: "vide", from: "", flows: [] });
   }
   return seasons;
 }
@@ -105,16 +113,57 @@ export interface SalaryView {
   dividends: Dividend[];
   /** Tout ce qui manque pour le plan demandé, dividendes compris. */
   missingCents: number;
+  /** Du premier au dernier mois où JP veut se payer. */
+  ctx: PayContext;
+  /** Objectif net du plan ; null = pas écrit. */
+  goalCents: number | null;
+  /** Ce que JP demande, impôts compris ; `can` : ce que l'académie peut vraiment payer. */
+  want: PayEvaluation;
+  can: PayEvaluation;
+}
+
+/** Les saisons qui couvrent le plan : trois par défaut, plus ou moins si JP allonge ou raccourcit. */
+function seasonsFor(input: SalaryInput, plan: SalaryPlan, h: Hypothesis | null): SalarySeason[] {
+  const windows = (list: SalarySeason[]) => payWindows(list.map((s) => s.opensOn), list.map((s) => plan.payFrom[s.label] ?? null));
+  const three = buildSeasons(input, h);
+  if (!plan.payTo) return three;
+  const last = windows(three)[three.length - 1].to;
+  const more = plan.payTo > last ? Math.ceil(monthsBetween(last, plan.payTo) / PAY_MONTHS) : 0;
+  const list = more ? buildSeasons({ ...input, labels: [...input.labels, ...seasonChain(input.labels[input.labels.length - 1], more + 1).slice(1)] }, h) : three;
+  const from = windows(list);
+  return list.filter((_, i) => i === 0 || from[i].from <= plan.payTo!);
 }
 
 /** Le plan au complet. `h` : l'hypothèse à appliquer ; null = le lancement tel quel. */
 export function computeSalary(input: SalaryInput, plan: SalaryPlan, h: Hypothesis | null, shock: Shock | null = null): SalaryView {
   const bank = plan.bankCents ?? input.bank.cents;
   const reserve = plan.reserveCents ?? input.reserveCents ?? 0;
-  const built = withWritten(buildSeasons(input, h), plan);
-  const raw = salaryPlan(shock ? built.map((x) => shocked(x, shock)) : built, plan, input.dues, bank, reserve, plan.start ?? defaultStart(input.today));
+  const built = withWritten(seasonsFor(input, plan, h), plan);
+  const seasons = shock ? built.map((x) => shocked(x, shock)) : built;
+  const windows = payWindows(seasons.map((s) => s.opensOn), seasons.map((s) => plan.payFrom[s.label] ?? null), plan.payTo);
+  const to = windows[windows.length - 1].to;
+  const from = plan.from && plan.from <= to ? plan.from : windows[0].from;
+  const start = [plan.start ?? defaultStart(input.today), from].sort()[0];
+  const ctx: PayContext = { months: monthsOf(from, to), today: input.today, paid: input.paid ?? [] };
+  const wanted = wantedGross(plan, ctx);
+  // Le moteur d'argent travaille toujours en brut, mois par mois ; hors du plan, rien ne se verse.
+  const months: Record<string, number> = Object.fromEntries(monthsOf(start, to).filter((m) => m < from).map((m) => [m, 0]));
+  for (const w of wanted) if (!w.auto) months[w.month] = w.grossCents;
+  const paid = Object.fromEntries(wanted.filter((w) => w.state === "verse").map((w) => [w.month, w.grossCents]));
+  const gross: SalaryPlan = { ...plan, monthlyCents: null, months };
+  const loadsOf = (e: PayEvaluation) => Object.fromEntries(e.rows.filter((r) => r.line.grossCents).map((r) => [r.month, r.line.employer.totalCents / r.line.grossCents]));
+  const run = (loads?: Record<string, number>) => salaryPlan(seasons, gross, input.dues, bank, reserve, start, { loads, paid });
+  const can = (r: SalaryResult, dividends: Record<string, number>): GrossMonth[] => {
+    const pay = new Map(r.blocks.flatMap((b) => b.months.map((m) => [m.month, m.payCents] as const)));
+    return wanted.map((w) => ({ month: w.month, state: w.state, grossCents: pay.get(w.month) ?? 0, dividendCents: dividends[w.month] ?? 0, realNetCents: w.realNetCents, ...(w.targetCents !== undefined && pay.get(w.month) === w.grossCents ? { targetCents: w.targetCents } : {}) }));
+  };
+  const auto = wanted.some((w) => w.auto);
+  const want = evaluatePay(wanted, plan.profile, plan.companyTax);
+  // En automatique, le brut dépend des charges et les charges du brut : un deuxième passage suffit.
+  const raw = run(loadsOf(auto ? evaluatePay(can(run(), {}), plan.profile, plan.companyTax) : want));
   const { list, result } = dividendPlan(raw, plan, reserve);
-  return { result, dividends: list, missingCents: result.missingCents + list.reduce((s, d) => s + d.missingCents, 0) };
+  const possible = evaluatePay(can(result, Object.fromEntries(list.map((d) => [d.month, d.payCents]))), plan.profile, plan.companyTax);
+  return { result, dividends: list, missingCents: result.missingCents + list.reduce((s, d) => s + d.missingCents, 0), ctx, goalCents: goalOf(plan, ctx.months.length), want: auto ? possible : want, can: possible };
 }
 
 /** À combien remplir les programmes pour que tout le plan passe ; null = même pleins, il manque de l'argent. */
@@ -177,7 +226,7 @@ export function forecastMonths(input: SalaryInput, plan: SalaryPlan): { month: s
   const { result, dividends } = computeSalary(input, plan, null);
   const all = result.blocks.flatMap((b) => b.months.map((m) => m.month));
   const flows = result.blocks.flatMap((b) => b.season.flows);
-  const pay = new Map(result.blocks.flatMap((b) => b.months.map((m) => [m.month, Math.round(m.payCents * (1 + b.season.payLoad))] as const)));
+  const pay = new Map(result.blocks.flatMap((b) => b.months.map((m) => [m.month, m.payCents + m.loadCents] as const)));
   return all.map((month, i) => {
     // Une facture en retard tombe dans le premier mois du plan.
     const here = (m: string) => m === month || (i === 0 && m < month);

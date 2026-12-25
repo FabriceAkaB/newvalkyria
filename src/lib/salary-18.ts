@@ -1,4 +1,5 @@
 import { addMonths, monthsBetween, signupPace, type CashMonth } from "@/lib/launch-cash";
+import { DEFAULT_PROFILE, type PayProfile } from "@/lib/payroll-tax";
 
 /** Le salaire de JP sur 18 mois, trois saisons de suite (JP, 24 déc. 2026). Son système : l'été se vend dès février,
  *  l'hiver dès août, et une saison commence à le payer seulement 3 mois après l'ouverture de ses ventes. Pendant ces 3 mois,
@@ -107,7 +108,23 @@ export const trimFlows = (rows: CashMonth[]): Flow[] => rows.filter((r) => r.inC
 
 /* ── Le plan de JP ─────────────────────────────────────────── */
 
+/** Ce que veut dire un montant du plan (cahier de JP, 25 déc. 2026) :
+ *  auto = le plus possible ; net = dans ses poches après tous ses impôts ; paie = déposé sur la paie ; brut = avant ses
+ *  impôts ; budget = tout ce que l'académie dépense pour sa paie. */
+export type PayMode = "auto" | "net" | "paie" | "brut" | "budget";
+export const PAY_MODES: PayMode[] = ["auto", "net", "paie", "brut", "budget"];
+
 export interface SalaryPlan {
+  mode: PayMode;
+  /** Objectif net du plan au complet ; null = le montant par mois fois le nombre de mois. */
+  goalCents: number | null;
+  /** Les cents qui restent après un partage égal, ajoutés au dernier mois libre. */
+  extraCents: number;
+  /** Premier mois où JP veut se payer ; null = le premier mois payé par la prochaine saison. */
+  from: string | null;
+  /** Mois que rien ne change, sauf JP. */
+  locked: string[];
+  profile: PayProfile;
   /** Ce qu'il veut par mois ; null = le plus possible. */
   monthlyCents: number | null;
   /** Un mois réglé à la main (0 = rien ce mois-là). */
@@ -136,7 +153,7 @@ export interface Hypothesis {
   /** Taux d'un programme en particulier ; 0 = pas compté. Une simulation ne compte que si JP lui met un taux. */
   programs: Record<string, number>;
 }
-export const EMPTY_PLAN: SalaryPlan = { monthlyCents: null, months: {}, bankCents: null, reserveCents: null, seasons: {}, payFrom: {}, payTo: null, start: null, dividends: {}, companyTax: null, hypo: { on: false, fill: 0.7, programs: {} } };
+export const EMPTY_PLAN: SalaryPlan = { mode: "auto", goalCents: null, extraCents: 0, from: null, locked: [], profile: DEFAULT_PROFILE, monthlyCents: null, months: {}, bankCents: null, reserveCents: null, seasons: {}, payFrom: {}, payTo: null, start: null, dividends: {}, companyTax: null, hypo: { on: false, fill: 0.7, programs: {} } };
 const isMonth = (v: unknown): v is string => typeof v === "string" && /^20\d{2}-(0[1-9]|1[0-2])$/.test(v);
 
 export function normalizePlan(raw: unknown): SalaryPlan {
@@ -151,8 +168,17 @@ export function normalizePlan(raw: unknown): SalaryPlan {
   r = r && typeof r === "object" ? r : {};
   const cents = (v: unknown, min = 0) => (typeof v === "number" && Number.isFinite(v) && v >= min ? Math.min(Math.round(v), 1_000_000_000) : null);
   const entries = (v: unknown) => Object.entries((v && typeof v === "object" ? v : {}) as Record<string, any>);
+  const monthlyCents = cents(r.monthlyCents);
+  const share = (v: unknown) => (typeof v === "number" && v >= 0 && v <= 0.2 ? v : 0);
   return {
-    monthlyCents: cents(r.monthlyCents),
+    // Les plans d'avant le 25 déc. 2026 étaient écrits en brut.
+    mode: PAY_MODES.includes(r.mode) ? r.mode : monthlyCents !== null ? "brut" : "auto",
+    goalCents: cents(r.goalCents),
+    extraCents: cents(r.extraCents) ?? 0,
+    from: isMonth(r.from) ? r.from : null,
+    locked: Array.isArray(r.locked) ? [...new Set((r.locked as unknown[]).filter(isMonth))].sort().slice(0, 60) : [],
+    profile: { insurable: r.profile?.insurable === true, dividendKind: r.profile?.dividendKind === "determine" ? "determine" : "ordinaire", otherIncomeCents: cents(r.profile?.otherIncomeCents) ?? 0, deductionsCents: cents(r.profile?.deductionsCents) ?? 0, cnesstRate: share(r.profile?.cnesstRate) },
+    monthlyCents,
     months: Object.fromEntries(entries(r.months).flatMap(([k, v]) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && cents(v) !== null ? [[k, cents(v)!]] : [])).slice(0, 60)),
     bankCents: cents(r.bankCents, -1_000_000_000),
     reserveCents: cents(r.reserveCents),
@@ -178,6 +204,8 @@ export interface SalaryMonth {
   payCents: number;
   /** Demandé, mais pas disponible. */
   missingCents: number;
+  /** Charges de l'employeur sur cette paie. */
+  loadCents: number;
   bankCents: number;
   /** La saison suivante se vend déjà : son argent attend. */
   selling: string | null;
@@ -216,8 +244,15 @@ const current = (): SalarySeason => ({ label: "Saison en cours", opensOn: "", st
 
 const dollar = (c: number) => Math.floor(c / 100) * 100;
 
+export interface PayRules {
+  /** Charges de l'employeur par dollar versé, mois par mois (plafonds compris) ; sinon celles de la saison. */
+  loads?: Record<string, number>;
+  /** Paies déjà versées : elles comptent telles quelles, même si l'argent manque ensuite. */
+  paid?: Record<string, number>;
+}
+
 /** `dues` : ce que la saison en cours laisse à payer (ou à recevoir, négatif), au mois où c'est dû. */
-export function salaryPlan(seasons: SalarySeason[], plan: SalaryPlan, dues: { month: string; cents: number }[], bankCents: number, reserveCents: number, start: string | null = null): SalaryResult {
+export function salaryPlan(seasons: SalarySeason[], plan: SalaryPlan, dues: { month: string; cents: number }[], bankCents: number, reserveCents: number, start: string | null = null, rules: PayRules = {}): SalaryResult {
   const own = payWindows(seasons.map((s) => s.opensOn), seasons.map((s) => plan.payFrom[s.label] ?? null), plan.payTo);
   const early = start !== null && start < own[0].from;
   const list0 = early ? [current(), ...seasons] : seasons;
@@ -240,24 +275,28 @@ export function salaryPlan(seasons: SalarySeason[], plan: SalaryPlan, dues: { mo
     const availableCents = season.inCents - season.fieldCents - season.coachCents - season.otherCents - debtCents;
     const carryCents = pot;
     pot += availableCents;
-    const load = 1 + season.payLoad;
+    const loadOf = (m: string) => 1 + (rules.loads?.[m] ?? season.payLoad);
+    let loadSum = 0;
     const list = monthsOf(window.from, window.to);
     const months = list.map((month, i): SalaryMonth => {
+      const load = loadOf(month);
       const asked = plan.months[month] ?? null;
       const rest = list.slice(i + 1);
-      const keep = rest.reduce((s, m) => s + (plan.months[m] ?? 0) * load, 0);
+      const keep = rest.reduce((s, m) => s + (plan.months[m] ?? 0) * loadOf(m), 0);
       const autos = rest.filter((m) => plan.months[m] === undefined).length + 1;
       const share = (pot - keep) / autos / load;
       const cap = Math.min(pot, room(month) - spent) / load;
       const want = asked ?? (now ? 0 : plan.monthlyCents);
-      const payCents = Math.max(0, dollar(Math.min(cap, want ?? share)));
+      // Un montant demandé se verse au cent près ; un montant coupé s'arrondit au dollar.
+      const payCents = rules.paid?.[month] ?? (want !== null && want <= cap ? want : Math.max(0, dollar(Math.min(cap, want ?? share))));
       pot -= payCents * load;
       spent += payCents * load;
+      loadSum += payCents * (load - 1);
       const next = list0[k + 1];
-      return { month, season: season.label, askedCents: asked, payCents, missingCents: want === null ? 0 : Math.max(0, want - payCents), bankCents: Math.round(horizon.find((x) => x.m === month)!.cents - spent), selling: next && month >= next.opensOn.slice(0, 7) ? next.label : null };
+      return { month, season: season.label, askedCents: asked, payCents, missingCents: want === null ? 0 : Math.max(0, want - payCents), loadCents: Math.round(payCents * (load - 1)), bankCents: Math.round(horizon.find((x) => x.m === month)!.cents - spent), selling: next && month >= next.opensOn.slice(0, 7) ? next.label : null };
     });
     const payCents = months.reduce((s, m) => s + m.payCents, 0);
-    return { season, window, debtCents, availableCents, carryCents: Math.round(carryCents), months, payCents, loadCents: Math.round(payCents * season.payLoad), leftCents: Math.round(pot) };
+    return { season, window, debtCents, availableCents, carryCents: Math.round(carryCents), months, payCents, loadCents: Math.round(loadSum), leftCents: Math.round(pot) };
   });
   const count = blocks.reduce((s, b) => s + b.months.length, 0);
   const totalCents = blocks.reduce((s, b) => s + b.payCents, 0);

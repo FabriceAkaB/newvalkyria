@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { dollars } from "@/lib/launch-calculator";
+import { summarize } from "@/lib/pay-plan";
 import { getSalaryInput } from "@/lib/salary-18-repo";
 import { computeSalary, neededFill } from "@/lib/salary-season";
 
@@ -10,7 +11,7 @@ const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateStrin
 export async function SalaryMoneyCard() {
   const input = await getSalaryInput().catch((e) => (console.error("ma paie", e), null));
   if (!input) return <p className="mda-muted" id="ma-paie">Ta paie ne se lit pas pour l&apos;instant. Recharge la page.</p>;
-  const { result: r, dividends, missingCents } = computeSalary(input, input.plan, null);
+  const { result: r, dividends, missingCents, can, goalCents } = computeSalary(input, input.plan, null);
   const months = r.blocks.flatMap((b) => b.months);
   const need = missingCents ? neededFill(input, input.plan) : null;
   const firstPay = months.find((m) => m.payCents > 0);
@@ -23,15 +24,15 @@ export async function SalaryMoneyCard() {
       <div className="admin-stats" style={{ margin: "12px 0" }}>
         {(
           [
-            ["Salaire possible", dollars(r.totalCents)],
-            ["Dividendes", dollars(dividends.reduce((s, d) => s + d.payCents, 0))],
-            ["Il manque", dollars(missingCents)],
+            [goalCents === null ? "Net possible, après tes impôts" : `Net possible sur ${dollars(goalCents)}`, dollars(summarize(can.rows).netCents)],
+            ["Salaire brut et dividendes", dollars(r.totalCents + dividends.reduce((s, d) => s + d.payCents, 0))],
+            ["Il manque, avant impôts", dollars(missingCents)],
             ["Reste dans la compagnie", dollars(r.leftCents)]
           ] as const
         ).map(([label, value]) => (
           <div key={label} className="admin-stat-card">
             <p className="admin-stat-label">{label}</p>
-            <p className="admin-stat-value" style={label === "Il manque" && missingCents ? { color: "var(--adm-bad)" } : undefined}>{value}</p>
+            <p className="admin-stat-value" style={label.startsWith("Il manque") && missingCents ? { color: "var(--adm-bad)" } : undefined}>{value}</p>
           </div>
         ))}
       </div>

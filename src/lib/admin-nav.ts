@@ -376,7 +376,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         key: "ma-paie",
         label: "Ma paie",
         icon: "user",
-        description: "Ce que tu te paies : salaire mois par mois, dividendes, et ce que ça donnerait si tes programmes étaient plus remplis.",
+        description: "Ce que tu te paies, brut et net, ce que l'académie peut payer, tes impôts et ta capacité pour une maison.",
         tabs: [{ href: "/admin/lancement/salaire", label: "Ma paie", adminOnly: true }]
       },
       {

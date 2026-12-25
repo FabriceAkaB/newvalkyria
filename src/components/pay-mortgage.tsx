@@ -1,0 +1,118 @@
+"use client";
+
+import { Amount, monthName, percent, Percent } from "@/components/pay-ui";
+import { dollars } from "@/lib/launch-calculator";
+import { mortgageGaps, mortgageHorizons, safeMonths, type MortgageProfile } from "@/lib/mortgage";
+import type { PayRow } from "@/lib/pay-plan";
+import { sum } from "@/lib/payroll-tax";
+
+/** Capacité hypothécaire tirée du plan possible. Le revenu gagné et le revenu prévu restent toujours séparés. */
+export function PayMortgage({ profile: m, rows, onChange }: { profile: MortgageProfile; rows: PayRow[]; onChange: (m: MortgageProfile) => void }) {
+  const up = (x: Partial<MortgageProfile>) => onChange({ ...m, ...x });
+  const list = mortgageHorizons(m, rows.map((r) => ({ month: r.month, grossCents: r.line.grossCents, dividendCents: r.dividendCents })));
+  const gaps = mortgageGaps(m);
+  const need = safeMonths(m);
+  const paid = rows.filter((r) => r.state === "verse");
+  return (
+    <div className="pp">
+      <section className="mda-card pp">
+        <h2>Ta capacité, si ta paie possible se réalise</h2>
+        <p>
+          Revenu vraiment gagné et prouvé : <b>{dollars(sum(paid, (r) => r.line.grossCents))}</b> en {paid.length} mois. Tout le reste ci-dessous est prévu, donc aucune banque ne peut encore le compter.
+        </p>
+        {gaps.length ? <p data-bad>Il manque {gaps.length > 1 ? `${gaps.slice(0, -1).join(", ")} et ${gaps.at(-1)}` : gaps[0]}. {m.rate === null ? "Sans taux, aucun prêt n'est calculé." : "Ce qui manque compte pour 0 $ : le chiffre est trop haut."}</p> : null}
+        {list.length ? (
+          <div className="pp-table">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Depuis ta première paie</th>
+                  <th scope="col">Revenu brut par année</th>
+                  <th scope="col">Prêt estimé</th>
+                  <th scope="col">Maison</th>
+                  <th scope="col">Paiement par mois</th>
+                  <th scope="col">Délai prudent</th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.map((x) => (
+                  <tr key={x.months}>
+                    <th scope="row">
+                      {x.months} mois
+                      <small>{monthName(x.month)}</small>
+                    </th>
+                    <td>{x.incomeCents === null ? "—" : dollars(x.incomeCents)}</td>
+                    <td>{x.result ? dollars(x.result.loanCents) : "—"}</td>
+                    <td>
+                      <b>{x.result ? dollars(x.result.homeCents) : "—"}</b>
+                      {x.result?.limit === "mise" ? <small>limité par ta mise de fonds</small> : null}
+                    </td>
+                    <td>{x.result ? dollars(x.result.paymentCents) : "—"}</td>
+                    <td>{x.incomeCents === null ? "plan trop court" : x.enough === null ? "règle inconnue" : x.enough ? "respecté" : `pas encore (${need} mois)`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p>Ton plan ne contient aucune paie possible pour l&apos;instant.</p>
+        )}
+        <p className="sb-note">Revenu : la moyenne des derniers mois de paie (12 au plus), ramenée à une année. Une banque demande souvent deux ans d&apos;avis de cotisation à un propriétaire d&apos;entreprise et peut compter moins. Ceci n&apos;est pas une préapprobation.</p>
+      </section>
+
+      <section className="mda-card pp">
+        <h2>Toi et la maison</h2>
+        <div className="pp-grid">
+          <Percent label="Taux d'intérêt offert" value={m.rate} max={25} onChange={(rate) => up({ rate })} />
+          <Amount label="Mise de fonds" value={m.downCents} onChange={(downCents) => up({ downCents })} />
+          <label className="sb-field">
+            <span>Durée du prêt</span>
+            <select className="admin-input" value={m.years} onChange={(e) => up({ years: Number(e.target.value) })}>
+              {[...new Set([10, 15, 20, 25, 30, m.years])].sort((a, b) => a - b).map((y) => (
+                <option key={y} value={y}>
+                  {y} ans
+                </option>
+              ))}
+            </select>
+          </label>
+          <Amount label="Tes dettes, par mois" value={m.debtsCents} onChange={(debtsCents) => up({ debtsCents })} />
+          <Amount label="Taxes de la maison, par mois" value={m.taxesCents} onChange={(taxesCents) => up({ taxesCents })} />
+          <Amount label="Chauffage, par mois" value={m.heatingCents} onChange={(heatingCents) => up({ heatingCents })} />
+          <Amount label="Frais de condo, par mois" value={m.condoCents || null} placeholder="0" onChange={(c) => up({ condoCents: c ?? 0 })} />
+          <Amount label="Revenu brut d'un coemprunteur, par année" value={m.partnerCents || null} placeholder="0" onChange={(c) => up({ partnerCents: c ?? 0 })} />
+        </div>
+      </section>
+
+      <section className="mda-card pp">
+        <h2>Les règles de ta banque</h2>
+        <div className="pp-grid">
+          <label className="sb-field">
+            <span>Banque et source de la règle</span>
+            <input className="admin-input" style={{ minHeight: 44 }} maxLength={80} value={m.lender} placeholder="Ex. conseiller, date de l'appel" onChange={(e) => up({ lender: e.target.value })} />
+          </label>
+          <label className="sb-field">
+            <span>Mois de paie exigés</span>
+            <select className="admin-input" value={m.bankMonths ?? ""} onChange={(e) => up({ bankMonths: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">Pas encore confirmé</option>
+              {[1, 2, 3, 6, 12, 24, 36].map((x) => (
+                <option key={x} value={x}>
+                  {x} mois
+                </option>
+              ))}
+            </select>
+            <small>{need === null ? "Demande-le à ta banque." : `Ton délai prudent : le double, ${need} mois.`}</small>
+          </label>
+          <Percent label="Logement, part du revenu (ABD)" value={m.gds} max={60} onChange={(x) => x !== null && up({ gds: x })} />
+          <Percent label="Logement et dettes (ATD)" value={m.tds} max={70} onChange={(x) => x !== null && up({ tds: x })} />
+          <Percent label="Taux de test minimum" value={m.floorRate} max={20} onChange={(x) => x !== null && up({ floorRate: x })} />
+          <Percent label="Points ajoutés au taux" value={m.addRate} max={10} onChange={(x) => x !== null && up({ addRate: x })} />
+          <Percent label="Part financée au plus" value={m.ltv} max={95} onChange={(x) => x !== null && up({ ltv: x })} hint="Au-dessus de 80 %, une assurance prêt s'ajoute : pas comptée ici." />
+        </div>
+        <label className="pp-text">
+          <input type="checkbox" checked={m.countDividends} onChange={(e) => up({ countDividends: e.target.checked })} /> Ma banque accepte de compter mes dividendes
+        </label>
+        <p className="sb-note">Taux de test utilisé : {m.rate === null ? "—" : percent(Math.max(m.floorRate, m.rate + m.addRate), 2)}.</p>
+      </section>
+    </div>
+  );
+}
