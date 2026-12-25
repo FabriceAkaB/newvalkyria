@@ -236,7 +236,7 @@ export const JPCOACH_FROM = "2027-01-11";
  *  n° 4 et 5 demandent une vraie pratique : le 4 et le 7 janv. Publication : 1 par jour du 11 au 20 janv. */
 export const JPCOACH_SHOOTS: { n: number; shootOn: string; publishOn: string; angle: string }[] = [
   { n: 1, shootOn: "2026-12-31", publishOn: "2027-01-11", angle: "Mon histoire, le tournant : le refus du mentor, la promesse, le prix de coach de l'année." },
-  { n: 2, shootOn: "2026-12-21", publishOn: "2027-01-12", angle: "Pourquoi ta fille se débarrasse du ballon : la cheville raide et la peur de rater (images du détail F2)." },
+  { n: 2, shootOn: "2026-12-21", publishOn: "2027-01-12", angle: "Pourquoi ton enfant se débarrasse du ballon : la cheville raide et la peur de rater (images du détail F2)." },
   { n: 3, shootOn: "2026-12-22", publishOn: "2027-01-13", angle: "Un geste technique décortiqué : la semelle intérieur-extérieur, ce que je regarde en premier." },
   { n: 4, shootOn: "2027-01-04", publishOn: "2027-01-14", angle: "Un discours de motivation avant séance (filmé de dos, aucune fille de face)." },
   { n: 5, shootOn: "2027-01-07", publishOn: "2027-01-15", angle: "L'expérience des capitaines : chaque fille capitaine à tour de rôle." },
