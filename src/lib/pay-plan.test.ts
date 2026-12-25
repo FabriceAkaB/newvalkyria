@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeLaunch, EMPTY_INPUTS, normalizeInputs } from "@/lib/launch-calculator";
-import { dividendForGoal, evaluatePay, goalOf, groupRows, moneySplit, netFor, reachedOn, setMonths, solveTarget, stateOf, summarize, toggleLock, wantedPay, type PayContext } from "@/lib/pay-plan";
+import { askedOf, dividendForGoal, evaluatePay, goalOf, groupRows, moneySplit, netFor, reachedOn, setMonths, solveTarget, stateOf, summarize, toggleLock, wantedPay, yearSheets, type PayContext } from "@/lib/pay-plan";
 import { DEFAULT_PROFILE, sum } from "@/lib/payroll-tax";
 import { EMPTY_PLAN, monthsOf, normalizePlan, type SalaryPlan } from "@/lib/salary-18";
 import { computeSalary, type SalaryInput } from "@/lib/salary-season";
@@ -75,6 +75,19 @@ describe("plan de paie : les exemples du cahier de JP", () => {
     expect(d).toBeGreaterThan(1_800_000);
     expect(Math.abs(total({ ...low, dividends: { "2027-12": d } }) - goal)).toBeLessThanOrEqual(1);
     expect(dividendForGoal(plan, ctx, "2027-12", goal)).toBe(0);
+  });
+  it("la fiche de l'année : les impôts un par un font le total, reçu moins impôts = net", () => {
+    const sheets = yearSheets(wantedPay({ ...plan, dividends: { "2027-12": 2_000_000 }, profile: { ...DEFAULT_PROFILE, otherIncomeCents: 1_000_000 } }, ctx));
+    for (const s of sheets) {
+      expect(s.quebecCents + s.federalCents + s.rrqCents + s.rqapCents + s.eiCents + s.healthCents).toBe(s.taxCents);
+      expect(s.receivedCents - s.taxCents).toBe(s.netCents);
+    }
+    expect(sheets.map((s) => [s.year, s.paidMonths, s.first, s.last])).toEqual([[2027, 8, "2027-05", "2027-12"], [2028, 10, "2028-01", "2028-10"]]);
+  });
+  it("« le plus possible » n'efface rien : les montants reviennent avec l'ancien choix", () => {
+    const auto = { ...plan, goalCents: goal, mode: "auto" as const };
+    expect([goalOf(auto, 18), askedOf(auto, ctx)[3]]).toEqual([null, null]);
+    expect(total({ ...auto, mode: "net" })).toBe(goal);
   });
   it("durée d'un mois, tout à zéro et mois vides ne cassent rien", () => {
     const one = { ...ctx, months: ["2027-05"] };

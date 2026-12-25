@@ -10,6 +10,7 @@ import { Dates, HypothesisCard, Season } from "@/components/pay-money";
 import { PayMortgage } from "@/components/pay-mortgage";
 import { MonthDetail, PayPlanner } from "@/components/pay-planner";
 import { PaidPays, PayTaxes } from "@/components/pay-taxes";
+import { PayYears } from "@/components/pay-year";
 import { Amount, cash, monthName, MonthSelect, show } from "@/components/pay-ui";
 import { safeFetch } from "@/lib/admin-post";
 import { dollars } from "@/lib/launch-calculator";
@@ -21,8 +22,8 @@ import { sum } from "@/lib/payroll-tax";
 import { defaultStart, type Hypothesis, type SalaryPlan } from "@/lib/salary-18";
 import { computeSalary, neededFill, type SalaryInput } from "@/lib/salary-season";
 
-type Tab = "apercu" | "plan" | "impots" | "maison" | "argent" | "versees";
-const TABS: [Tab, string][] = [["apercu", "Aperçu"], ["plan", "Mon plan"], ["impots", "Impôts"], ["maison", "Hypothèque"], ["argent", "L'argent de l'académie"], ["versees", "Paies versées"]];
+type Tab = "apercu" | "annees" | "plan" | "impots" | "maison" | "argent" | "versees";
+const TABS: [Tab, string][] = [["apercu", "Aperçu"], ["annees", "Par année"], ["plan", "Mon plan"], ["impots", "Impôts"], ["maison", "Hypothèque"], ["argent", "L'argent de l'académie"], ["versees", "Paies versées"]];
 const STEPS: [Step, string][] = [["mois", "Mois"], ["trimestre", "Trimestre"], ["annee", "Année"]];
 type Basis = "plan" | "possible";
 interface Prefs {
@@ -511,25 +512,42 @@ export function PayBoard({ input }: { input: SalaryInput & { store: PayStore } }
             </div>
             <div className="mda-card">
               <h2>Maison : ta capacité estimée</h2>
-              {home?.result?.homeCents ? (
+              {home?.result ? (
                 <p className="pr-home">
-                  <b>{dollars(home.result.homeCents)}</b>
+                  <b>{dollars(home.result.priceCents)}</b>
                   <small>
                     après {home.months} mois de paie, si ton plan possible se réalise. Une estimation, pas une réponse de banque.
                   </small>
                 </p>
               ) : (
-                <p>{store.mortgage.rate === null ? "Écris le taux et ta mise de fonds pour voir un chiffre." : "Avec ces chiffres, aucun prêt ne passe les règles."}</p>
+                <p>{"Avec ces chiffres, aucun prêt ne passe les règles."}</p>
               )}
               <p className="sb-note">
                 {safeMonths(store.mortgage) === null ? "Délai exigé par ta banque : pas encore connu." : `Ta banque demande ${store.mortgage.bankMonths} mois ; ton délai prudent est de ${safeMonths(store.mortgage)} mois.`} Revenu vraiment gagné jusqu&apos;ici : {dollars(sum(view.can.rows, (r) => (r.state === "verse" ? r.line.grossCents : 0)))}.
               </p>
-              <button type="button" className="pr-link" onClick={() => go("maison")}>
-                Ouvrir l&apos;hypothèque
+              <button type="button" className="pr-link" onClick={() => go("annees")}>
+                Voir ma fiche par année
               </button>
             </div>
           </section>
           {estimated.length ? <p className="sb-note">Les barèmes de {estimated.join(" et ")} ne sont pas publiés : ces années utilisent ceux de 2027. Les vrais montants vont bouger un peu.</p> : null}
+        </>
+      ) : null}
+
+      {tab === "annees" ? (
+        <>
+          {auto ? null : (
+            <div className="sb-mode" role="group" aria-label="Chiffres montrés">
+              <button type="button" aria-pressed={prefs.basis === "plan"} onClick={() => filter({ basis: "plan" })}>
+                Ce que je veux
+              </button>
+              <button type="button" aria-pressed={prefs.basis === "possible"} onClick={() => filter({ basis: "possible" })}>
+                Ce qui est possible
+              </button>
+            </div>
+          )}
+          {verdict}
+          <PayYears evaluation={evaluation} profile={store.mortgage} otherIncomeCents={plan.profile.otherIncomeCents} companyTax={plan.companyTax} onProfile={(mortgage) => change({ ...store, mortgage })} onPlan={() => go("plan")} />
         </>
       ) : null}
 
@@ -769,6 +787,28 @@ const CSS = `
 .admin-shell .ps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
 .admin-shell .ps i { grid-column: 1 / -1; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--adm-accent) 40%, var(--adm-surface)); }
 .admin-shell .ps i[data-main] { background: var(--adm-accent); }
+.admin-shell .py { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-shell .py > article { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.admin-shell .sb .py header h2 { margin: 0; font-size: 1.25rem; font-weight: 600; color: var(--adm-text); }
+.admin-shell .py header p { font-size: 0.86rem; color: var(--adm-text-3); }
+.admin-shell .sb .py dl { font-size: 0.92rem; }
+.admin-shell .sb .py dl > div { padding: 8px 0; }
+.admin-shell .sb .py dd { white-space: nowrap; }
+.admin-shell .sb .py [data-kind="total"] > * { font-weight: 600; color: var(--adm-text); }
+.admin-shell .sb .py [data-kind="main"] { margin-top: 4px; padding: 12px 14px; border: 0; border-radius: 10px; background: var(--adm-accent-soft); align-items: baseline; }
+.admin-shell .sb .py [data-kind="main"] > * { font-weight: 600; color: var(--adm-text); }
+.admin-shell .sb .py [data-kind="main"] dd { font-size: 1.35rem; }
+.admin-shell .py ul { display: grid; gap: 12px 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; font-size: 0.84rem; }
+.admin-shell .py ul li { display: grid; gap: 2px; align-content: start; }
+.admin-shell .py ul b { font-size: 1rem; }
+.admin-shell .sb .py-big { display: grid; gap: 2px; }
+.admin-shell .py-big strong { font-size: 2rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; color: var(--adm-text); }
+.admin-shell .py-big span { font-size: 0.88rem; color: var(--adm-text-3); }
+.admin-shell .py-rule { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--adm-line); font-size: 0.9rem; }
+.admin-shell .sb .py-rule h3 { margin: 0; font-size: 0.95rem; font-weight: 600; color: var(--adm-text); }
+.admin-shell .sb .py-ok { color: var(--adm-good); }
+.admin-shell .sb .py-no { color: var(--adm-text-3); font-weight: 500; }
+.admin-shell .py-rules[open] > summary { margin-bottom: 12px; }
 .admin-shell .pp { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .admin-shell .pp-grid { display: grid; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
 .admin-shell .pp-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -794,7 +834,7 @@ const CSS = `
   .admin-shell .sb-period { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .admin-shell .pr-second, .admin-shell .pr-want { grid-template-columns: minmax(0, 1fr); }
+  .admin-shell .pr-second, .admin-shell .pr-want, .admin-shell .py { grid-template-columns: minmax(0, 1fr); }
   .admin-shell .pr-cards { gap: 10px; }
   .admin-shell .pr-cards strong { font-size: 1.35rem; }
   .admin-shell .pr-cards dl > div { flex-direction: column; gap: 0; }

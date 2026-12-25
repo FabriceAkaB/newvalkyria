@@ -122,6 +122,8 @@ export function stateOf(plan: SalaryPlan, ctx: PayContext, m: string): MonthStat
 /** Ce que JP demande pour chaque mois, dans l'unité de son mode ; null = le plus possible. */
 export function askedOf(plan: SalaryPlan, ctx: PayContext): (number | null)[] {
   const states = ctx.months.map((m) => stateOf(plan, ctx, m));
+  // « Le plus possible » met les montants de côté sans les effacer : ils reviennent avec l'ancien mode.
+  if (plan.mode === "auto") return states.map((s) => (s === "verse" || s === "non-verse" ? 0 : null));
   const last = states.lastIndexOf("plan");
   return ctx.months.map((m, i) => (states[i] === "verse" || states[i] === "non-verse" ? 0 : (plan.months[m] ?? (plan.monthlyCents === null ? null : plan.monthlyCents + (i === last ? plan.extraCents : 0)))));
 }
@@ -162,7 +164,7 @@ export function wantedGross(plan: SalaryPlan, ctx: PayContext): (GrossMonth & { 
 }
 
 /** Objectif net du plan ; null = JP n'en a pas écrit. */
-export const goalOf = (plan: SalaryPlan, count: number): number | null => plan.goalCents ?? (isNet(plan.mode) && plan.monthlyCents !== null ? plan.monthlyCents * count : null);
+export const goalOf = (plan: SalaryPlan, count: number): number | null => (plan.mode === "auto" ? null : (plan.goalCents ?? (isNet(plan.mode) && plan.monthlyCents !== null ? plan.monthlyCents * count : null)));
 /** Le net que l'objectif mesure : après l'impôt final, sauf si JP vise le montant déposé sur la paie. */
 export const netFor = (mode: PayMode, r: PayRow) => (mode === "paie" ? r.depositCents + r.dividendCents - r.dividendTaxCents : r.netCents);
 export const wantedPay = (plan: SalaryPlan, ctx: PayContext) => evaluatePay(wantedGross(plan, ctx), plan.profile, plan.companyTax);
@@ -287,4 +289,39 @@ export function reachedOn(rows: PayRow[], mode: PayMode, goal: number): string |
   let total = 0;
   for (const x of rows) if ((total += netFor(mode, x)) >= goal) return x.month;
   return null;
+}
+
+/** Une année civile, prête à lire : reçu, impôts un par un, net. Les parts font toujours le total. */
+export interface YearSheet {
+  year: number;
+  estimated: boolean;
+  /** Mois où une paie ou un dividende tombe. */
+  paidMonths: number;
+  first: string | null;
+  last: string | null;
+  grossCents: number;
+  dividendCents: number;
+  receivedCents: number;
+  federalCents: number;
+  quebecCents: number;
+  rrqCents: number;
+  rqapCents: number;
+  eiCents: number;
+  healthCents: number;
+  taxCents: number;
+  netCents: number;
+  balanceCents: number;
+  costCents: number;
+}
+export function yearSheets(e: PayEvaluation): YearSheet[] {
+  return e.years.map((y) => {
+    const rows = e.rows.filter((r) => r.year === y.year);
+    const paid = rows.filter((r) => r.line.grossCents + r.dividendCents > 0);
+    const received = y.grossCents + y.dividendCents;
+    const t = y.tax;
+    const taxCents = received - y.netCents;
+    // L'impôt de ses autres revenus n'est pas dans cette fiche : il se retire de l'impôt du Québec.
+    const quebecCents = taxCents - t.federalCents - t.rrqCents - t.rrq2Cents - t.rqapCents - t.eiCents - t.healthCents;
+    return { year: y.year, estimated: y.estimated, paidMonths: paid.length, first: paid[0]?.month ?? null, last: paid.at(-1)?.month ?? null, grossCents: y.grossCents, dividendCents: y.dividendCents, receivedCents: received, federalCents: t.federalCents, quebecCents, rrqCents: t.rrqCents + t.rrq2Cents, rqapCents: t.rqapCents, eiCents: t.eiCents, healthCents: t.healthCents, taxCents, netCents: y.netCents, balanceCents: y.balanceCents, costCents: sum(rows, (r) => r.costCents) };
+  });
 }

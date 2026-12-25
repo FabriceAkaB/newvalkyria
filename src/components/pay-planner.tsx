@@ -20,7 +20,7 @@ const MODES: [PayMode, string, string][] = [
   ["paie", "Net déposé sur ma paie", "Le montant du dépôt. L'impôt retenu peut être trop haut ou trop bas : le reste se règle au printemps."],
   ["brut", "Salaire brut", "Avant tes impôts et tes cotisations."],
   ["budget", "Budget de l'académie", "Tout ce que l'académie dépense pour ta paie, charges comprises."],
-  ["auto", "Le plus possible", "Le site te donne tout ce que l'académie peut payer, mois après mois."]
+  ["auto", "Le plus possible", "Le site te donne tout ce que l'académie peut payer, mois après mois. Tes montants sont gardés : ils reviennent quand tu changes de choix."]
 ];
 const STATE: Record<MonthState, string> = { verse: "Versée", "non-verse": "Pas versée", verrouille: "Verrouillé", modifie: "Changé par toi", plan: "Prévu" };
 const fixed = (s: MonthState) => s === "verse" || s === "non-verse";
@@ -49,7 +49,7 @@ export function PayPlanner({ plan, view, scenario, count, today, onPlan, onName,
   const goal = view.goalCents;
   const total = sum(view.want.rows, (r) => netFor(plan.mode, r));
   const gap = goal === null ? 0 : goal - total;
-  const free = ctx.months.filter((m) => !fixed(stateOf(plan, ctx, m)) && !plan.locked.includes(m));
+  const free = auto ? [] : ctx.months.filter((m) => !fixed(stateOf(plan, ctx, m)) && !plan.locked.includes(m));
   const list = picked.filter((m) => free.includes(m));
   const can = new Map(view.can.rows.map((r) => [r.month, r]));
   const starts = monthsOf(addMonths(today.slice(0, 7), 1), addMonths(today.slice(0, 7), 24));
@@ -71,7 +71,7 @@ export function PayPlanner({ plan, view, scenario, count, today, onPlan, onName,
         <h2>Qu&apos;est-ce que tu écris ?</h2>
         <div className="sb-mode" role="group" aria-label="Sorte de montant">
           {MODES.map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={plan.mode === k} onClick={() => apply({ ...plan, mode: k, ...(k === "auto" ? { monthlyCents: null, goalCents: null, extraCents: 0 } : {}) })}>
+            <button key={k} type="button" aria-pressed={plan.mode === k} onClick={() => apply({ ...plan, mode: k })}>
               {label}
             </button>
           ))}
@@ -192,7 +192,7 @@ export function PayPlanner({ plan, view, scenario, count, today, onPlan, onName,
             <tbody>
               {view.want.rows.map((r, i) => {
                 const st = stateOf(plan, ctx, r.month);
-                const off = fixed(st) || st === "verrouille";
+                const off = auto || fixed(st) || st === "verrouille";
                 const real = can.get(r.month)!;
                 const short = real.line.grossCents + real.dividendCents < r.line.grossCents + r.dividendCents;
                 return (
@@ -220,7 +220,7 @@ export function PayPlanner({ plan, view, scenario, count, today, onPlan, onName,
                       <button type="button" className="pp-icon" aria-label={`Détail de ${monthName(r.month)}`} title="Détail" onClick={() => onOpen(r.month)}>
                         <SlidersHorizontal size={16} aria-hidden />
                       </button>
-                      <button type="button" className="pp-icon" aria-pressed={st === "verrouille"} disabled={fixed(st)} aria-label={`${st === "verrouille" ? "Déverrouiller" : "Verrouiller"} ${monthName(r.month)}`} title={st === "verrouille" ? "Déverrouiller" : "Verrouiller"} onClick={() => apply(toggleLock(plan, ctx, r.month))}>
+                      <button type="button" className="pp-icon" aria-pressed={st === "verrouille"} disabled={auto || fixed(st)} aria-label={`${st === "verrouille" ? "Déverrouiller" : "Verrouiller"} ${monthName(r.month)}`} title={st === "verrouille" ? "Déverrouiller" : "Verrouiller"} onClick={() => apply(toggleLock(plan, ctx, r.month))}>
                         {st === "verrouille" ? <Lock size={16} aria-hidden /> : <LockOpen size={16} aria-hidden />}
                       </button>
                       <button type="button" className="pp-icon" disabled={st !== "modifie"} aria-label={`Remettre ${monthName(r.month)} au plan`} title="Remettre au plan" onClick={() => apply(setMonths(plan, ctx, [r.month], null))}>
@@ -332,7 +332,7 @@ export function MonthDetail({ month, view, plan, onPlan, onClose }: { month: str
         <p className="sb-note">
           {estimated ? `Le barème de ${r.year} n'est pas publié : estimation avec celui de ${p.year}.` : `Barème officiel de ${p.year}.`} L&apos;impôt final de l&apos;année est réparti entre les mois selon leur brut.
         </p>
-        {fixed(st) ? null : (
+        {fixed(st) || plan.mode === "auto" ? null : (
           <div className="pp-row">
             <button type="button" className="admin-btn-ghost" onClick={() => onPlan(toggleLock(plan, ctx, month))}>
               {st === "verrouille" ? "Déverrouiller" : "Verrouiller ce mois"}

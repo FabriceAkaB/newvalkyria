@@ -49,7 +49,7 @@ export function Percent({ label, value, onChange, max = 100, hint }: { label: st
   const [seen, setSeen] = useState(value);
   const parse = (s: string) => {
     const n = Number(s.replace(",", ".").replace(/[\s%]/g, ""));
-    return s.trim() === "" || !Number.isFinite(n) || n < 0 || n > max ? null : n / 100;
+    return s.trim() === "" || !Number.isFinite(n) || n < 0 || n > max ? null : Math.round(n * 1e4) / 1e6;
   };
   if (seen !== value) {
     setSeen(value);

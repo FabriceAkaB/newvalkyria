@@ -172,7 +172,7 @@ export function normalizePlan(raw: unknown): SalaryPlan {
   const share = (v: unknown) => (typeof v === "number" && v >= 0 && v <= 0.2 ? v : 0);
   return {
     // Les plans d'avant le 25 déc. 2026 étaient écrits en brut.
-    mode: PAY_MODES.includes(r.mode) ? r.mode : monthlyCents !== null ? "brut" : "auto",
+    mode: PAY_MODES.includes(r.mode) ? r.mode : monthlyCents !== null || entries(r.months).length ? "brut" : "auto",
     goalCents: cents(r.goalCents),
     extraCents: cents(r.extraCents) ?? 0,
     from: isMonth(r.from) ? r.from : null,

@@ -1,7 +1,8 @@
 import { PrintButton } from "@/components/print-button";
 import { requireAdmin } from "@/lib/admin-auth";
 import { cash, monthName } from "@/lib/pay-format";
-import { goalOf, summarize } from "@/lib/pay-plan";
+import { bankYears, estimateMortgage } from "@/lib/mortgage";
+import { goalOf, summarize, yearSheets } from "@/lib/pay-plan";
 import { activeOf } from "@/lib/pay-store";
 import { getSalaryInput } from "@/lib/salary-18-repo";
 import { computeSalary } from "@/lib/salary-season";
@@ -44,9 +45,44 @@ export default async function PayReport({ searchParams }: { searchParams: Promis
         {parts.map(({ title, e }) => {
           const rows = e.rows.filter((r) => inside(r.month));
           const s = summarize(rows);
+          const sheets = yearSheets(e);
+          const banks = bankYears(input.store.mortgage, sheets, plan.profile.otherIncomeCents);
+          const lines: [string, (string | number)[]][] = [
+            ["Salaire brut", sheets.map((x) => x.grossCents)],
+            ["Dividendes", sheets.map((x) => x.dividendCents)],
+            ["Impôt du Québec", sheets.map((x) => x.quebecCents)],
+            ["Impôt fédéral", sheets.map((x) => x.federalCents)],
+            ["RRQ, RQAP et autres cotisations", sheets.map((x) => x.rrqCents + x.rqapCents + x.eiCents + x.healthCents)],
+            ["Dans ses poches", sheets.map((x) => x.netCents)],
+            ["Bien au maximum, avec le revenu de l'année (estimation)", banks.map((b) => estimateMortgage(input.store.mortgage, b.incomeCents)?.priceCents ?? "aucun")],
+            ["Prêt correspondant", banks.map((b) => estimateMortgage(input.store.mortgage, b.incomeCents)?.loanCents ?? "aucun")]
+          ];
           return (
             <section key={title}>
               <h2>{title}</h2>
+              <table className="payr-years">
+                <thead>
+                  <tr>
+                    <th scope="col">Par année, plan au complet</th>
+                    {sheets.map((x) => (
+                      <th key={x.year} scope="col">
+                        {x.year}
+                        {x.estimated ? " (estimation)" : ""}, {x.paidMonths} mois
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map(([label, values]) => (
+                    <tr key={label}>
+                      <th scope="row">{label}</th>
+                      {values.map((v, i) => (
+                        <td key={sheets[i].year}>{typeof v === "number" ? cash(v) : v}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
               <table>
                 <thead>
                   <tr>
@@ -92,6 +128,7 @@ export default async function PayReport({ searchParams }: { searchParams: Promis
         <section>
           <h2>À savoir</h2>
           <ul>
+            <li>Hypothèque : une estimation d&apos;après les règles de la SCHL et du BSIF, jamais une préapprobation. Un propriétaire d&apos;entreprise doit souvent montrer deux ans de revenus.</li>
             <li>Net final : ce qui reste après la déclaration de l&apos;année, pas un dépôt de paie.</li>
             <li>Barème {p.version}. Une année pas encore publiée reprend ce barème, comme estimation.</li>
             {p.carried.map((x) => (
@@ -118,6 +155,7 @@ const CSS = `
 .admin-shell .payr th:first-child { text-align: left; }
 .admin-shell .payr thead th { color: var(--adm-text-3); }
 .admin-shell .payr tfoot > tr > * { font-weight: 600; border-bottom: 0; }
+.admin-shell .payr .payr-years { max-width: 720px; margin-bottom: 18px; }
 .admin-shell .payr ul { margin: 0 0 12px; padding-left: 18px; }
 @media print {
   @page { size: letter landscape; margin: 12mm; }

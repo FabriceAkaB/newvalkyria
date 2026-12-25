@@ -70,7 +70,7 @@ describe("salaire sur 18 mois", () => {
     const list = trio().map((s, i) => (i ? { ...s, source: "estimation" as const } : s));
     const plan = { ...EMPTY_PLAN, seasons: { "Été 2027": n(1), "Été 2028": n(500) } };
     expect(withWritten(list, plan).map((s) => [s.source, s.inCents])).toEqual([["lancement", 10_000_000], ["estimation", 9_000_000], ["ecrit", 500]]);
-    expect(normalizePlan(JSON.stringify({ monthlyCents: -5, months: { "2027-13": 4, "2027-05": 0 } }))).toEqual({ ...EMPTY_PLAN, months: { "2027-05": 0 } });
+    expect(normalizePlan(JSON.stringify({ monthlyCents: -5, months: { "2027-13": 4, "2027-05": 0 } }))).toEqual({ ...EMPTY_PLAN, mode: "brut", months: { "2027-05": 0 } });
   });
 });
 
