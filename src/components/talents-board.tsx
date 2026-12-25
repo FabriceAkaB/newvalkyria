@@ -171,6 +171,10 @@ function Card({ c, today, onOpen }: { c: TalentCard; today: string; onOpen: () =
             <i data-star>
               <Star size={12} aria-hidden /> Talent
             </i>
+          ) : p.rising ? (
+            <i data-rising>
+              <Star size={12} aria-hidden /> Potentiel étoile
+            </i>
           ) : c.kind === "membre" && p.chosen === false ? (
             <i>En progression</i>
           ) : null}
@@ -334,6 +338,10 @@ function Fiche({ c, today, site, groups, onClose, onCreated }: { c: TalentCard; 
                 {isTalent(p) ? (
                   <i data-star>
                     <Star size={12} aria-hidden /> Talent
+                  </i>
+                ) : p.rising ? (
+                  <i data-rising>
+                    <Star size={12} aria-hidden /> Potentiel étoile
                   </i>
                 ) : c.kind === "membre" && p.chosen === false ? (
                   <i>En progression</i>
@@ -530,9 +538,10 @@ function Editor({ c, groups, busy, onSave, onCancel }: { c: TalentCard; groups: 
       )}
       <label data-wide>
         Est-ce un talent ?
-        <select className="admin-input" value={p.chosen === null ? "" : String(p.chosen)} onChange={(e) => set({ chosen: e.target.value === "" ? null : e.target.value === "true" })}>
+        <select className="admin-input" value={p.rising ? "etoile" : p.chosen === null ? "" : String(p.chosen)} onChange={(e) => set({ chosen: e.target.value === "" ? null : e.target.value === "true", rising: e.target.value === "etoile" })}>
           <option value="">Selon ma règle : licence C et plus, pro, ou grande expérience</option>
           <option value="true">Oui, c&apos;est un talent</option>
+          <option value="etoile">Potentiel étoile : pas encore, mais je la vois le devenir</option>
           <option value="false">Pas encore, en progression</option>
         </select>
       </label>
@@ -609,6 +618,7 @@ const CSS = `
 .admin-shell .tb-tags i { display: inline-flex; gap: 4px; align-items: center; padding: 3px 8px; border-radius: 999px; background: var(--adm-surface-3); color: var(--adm-text-2); font-style: normal; font-size: 0.78rem; }
 .admin-shell .tb-tags i[data-star] { background: var(--adm-accent-soft); color: var(--adm-accent); font-weight: 600; }
 .admin-shell .tb-tags i[data-warn] { background: var(--adm-warn-soft); color: var(--adm-warn); }
+.admin-shell .tb-tags i[data-rising] { background: var(--adm-warn-soft); color: var(--adm-warn); font-weight: 600; }
 .admin-shell .tb-tags i[data-top] { background: var(--adm-good-soft); color: var(--adm-good); font-weight: 600; }
 .admin-shell .tb-dlg .tb-check { display: flex; gap: 10px; align-items: center; min-height: 44px; }
 .admin-shell .tb-check input { width: 20px; height: 20px; accent-color: var(--adm-accent); }
