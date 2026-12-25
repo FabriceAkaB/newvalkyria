@@ -115,3 +115,10 @@ export function surveyedFor(src: SeatSource, links: (string | null)[]): { sure: 
     return { sure: t.sure + s.sure.length, probable: t.probable + s.probable.length };
   }, { sure: 0, probable: 0 });
 }
+
+/** Du plus sûr au moins sûr (JP, 25 déc. 2026) : la part des places déjà sûres, puis celle des « peut-être » ; ce qui ne
+ *  compte pas encore dans la saison vient après. */
+export function bySurety<T extends { live: boolean; included: boolean; capacity: number; sure: number; probable: number; name: string }>(list: T[]): T[] {
+  const share = (n: number, p: T) => (p.capacity ? Math.min(1, n / p.capacity) : 0);
+  return [...list].sort((a, b) => Number(b.included) - Number(a.included) || Number(b.live) - Number(a.live) || share(b.sure, b) - share(a.sure, a) || share(b.probable, b) - share(a.probable, a) || a.name.localeCompare(b.name, "fr"));
+}

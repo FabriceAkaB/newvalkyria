@@ -16,6 +16,7 @@ import { FamilyPayments, GroupBoard, KeyDates, PayrollAccount, SalaryChapter, SA
 import { AdminAttentions, type AttentionsView } from "@/components/admin-attentions";
 import { ChannelBoard, CHANNELS_CSS, EmployeeReferrals } from "@/components/launch-channels";
 import { DASHBOARD_CSS, LaunchDashboard } from "@/components/launch-dashboard";
+import { bySurety } from "@/lib/program-demand";
 import { ProgramSeats } from "@/components/program-seats";
 import { ExperienceChapter } from "@/components/launch-experience";
 import { channelRows, programMargin } from "@/lib/launch-channels";
@@ -458,7 +459,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
           onShared={(sharedPractices) => up({ sharedPractices })}
         />
         <ul className="sl-projects">
-          {[...view.projects].sort((a, b) => Number(b.included) - Number(a.included) || Number(b.live) - Number(a.live)).map((p) => {
+          {bySurety(view.projects).map((p) => {
             return (
               <li key={p.id} data-off={(!p.included && !p.developing) || undefined}>
                 <div className="sl-ph">

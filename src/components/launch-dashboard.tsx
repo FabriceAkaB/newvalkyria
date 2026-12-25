@@ -4,6 +4,7 @@ import { ArrowRight, Check, ChevronRight, FileText, Plus } from "lucide-react";
 import Link from "next/link";
 
 import { ChannelIcon } from "@/components/channel-icon";
+import { bySurety } from "@/lib/program-demand";
 import { ProgramSeats } from "@/components/program-seats";
 import { LineChart } from "@/components/line-chart";
 import { CHAPTER_GROUPS, CHAPTER_STATE, CHAPTERS, type ChapterKey, type ChapterState, type PayTruth } from "@/lib/launch-budget";
@@ -244,7 +245,7 @@ export function LaunchDashboard(p: DashboardProps) {
           <small>
             sur qui compter, pour {places} places. Sondages : {p.sure} sûres, {p.probable} peut-être.
           </small>
-          {p.projects.map((x) => {
+          {bySurety(p.projects).map((x) => {
             const b = seatBar(x.capacity, x.sure, x.probable);
             return (
               <div key={x.id} className="ld-row">
@@ -368,11 +369,11 @@ export function LaunchDashboard(p: DashboardProps) {
 
 /** Les programmes offerts, leur prix à l'unité et leur marge ; on simule un projet d'ici et on y revient (JP, 24 déc. 2026). */
 function Offers({ demandLabel, offers, lines, season, rate, busy, error, onCount }: DashboardProps & { rate: number }) {
-  const list = [...offers].sort((a, b) => Number(b.included) - Number(a.included));
+  const list = bySurety(offers);
   return (
     <section id="offres">
       <div className="ld-bar">
-        <h2>Tes programmes et leurs prix</h2>
+        <h2>Tes programmes, du plus sûr au moins sûr</h2>
         <Link className="admin-btn-primary ld-report" href={`/admin/lancement/simulation?saison=${encodeURIComponent(season)}`}>
           <Plus size={16} aria-hidden /> Simuler un projet
         </Link>

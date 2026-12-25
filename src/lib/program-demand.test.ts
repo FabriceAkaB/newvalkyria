@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADVANCED, demandOptions, guessDemand, matchAdvanced, seatsFor, surveyedFor, type SeatGirl, type SeatSource } from "@/lib/program-demand";
+import { ADVANCED, bySurety, demandOptions, guessDemand, matchAdvanced, seatsFor, surveyedFor, type SeatGirl, type SeatSource } from "@/lib/program-demand";
 
 const LUN = "Lundi à Rosemère, de 18 h à 20 h 55";
 const DIM = "Dimanche matin à Rosemère, de 9 h à 12 h";
@@ -37,6 +37,10 @@ describe("qui veut chaque programme", () => {
   });
   it("le total de la saison ne compte jamais une fille de l'avancé deux fois", () => {
     expect(surveyedFor(src, [ADVANCED, "valkyria-ete-2027|@rosemere", `valkyria-ete-2027|${MAR}`, null])).toEqual({ sure: 3, probable: 3 });
+  });
+  it("range du plus sûr au moins sûr, les simulations à la fin", () => {
+    const p = (name: string, capacity: number, sure: number, probable: number, included = true) => ({ name, capacity, sure, probable, included, live: true });
+    expect(bySurety([p("Camp", 480, 0, 38), p("Montréal", 40, 0, 0, false), p("Roses", 120, 0, 67), p("Rosemère", 40, 11, 10), p("Académie", 40, 20, 11)]).map((x) => x.name)).toEqual(["Académie", "Rosemère", "Roses", "Camp", "Montréal"]);
   });
   it("rapproche les noms de MonClubSportif, sans deviner", () => {
     expect(matchAdvanced(["Éva Roy", "Lina-Rose Tremblay"], ["EVA ROY", "Lina-Rose Dubé Tremblay", "Léa Roy"])).toEqual(["evaroy", "linarosedubetremblay"]);
