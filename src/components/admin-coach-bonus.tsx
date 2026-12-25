@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { BonusPlanRules } from "@/components/coach-bonus-plan";
 import type { BonusTier } from "@/lib/coach-bonus";
-import type { BonusPlan } from "@/lib/coach-bonus-plan";
+import { DEFAULT_MAX_LATE, type BonusPlan } from "@/lib/coach-bonus-plan";
 
 /** Admin : le barème du bonus (nombre de fois et montant de chaque palier) et « Versé » par coach. */
 
@@ -158,6 +158,18 @@ export function BonusPlanEditor({ plan, coaches, noting }: { plan: BonusPlan; co
           <div key={e.id}>{field(e.label, e.cents, (cents) => setP({ ...p, extras: p.extras.map((x, j) => (j === i ? { ...x, cents } : x)) }))}</div>
         ))}
       </details>
+      <div style={{ display: "grid", gap: 6 }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44 }}>
+          <input type="checkbox" checked={p.reports !== null} onChange={(e) => setP({ ...p, reports: e.target.checked ? { maxLate: DEFAULT_MAX_LATE } : null })} />
+          <span>Trop de rapports en retard = pas de bonus</span>
+        </label>
+        {p.reports ? (
+          <label style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+            <span>Rapports en retard permis dans la saison</span>
+            <input className="admin-input" type="number" min={0} max={50} style={{ width: 80, minHeight: 44, fontSize: "1rem" }} value={p.reports.maxLate} onChange={(e) => setP({ ...p, reports: { maxLate: Math.min(50, Math.max(0, Math.round(Number(e.target.value) || 0))) } })} />
+          </label>
+        ) : null}
+      </div>
       {noting ? (
         <details>
           <summary style={{ cursor: "pointer", minHeight: 44, display: "flex", alignItems: "center" }}>Noter les autres gains de chaque coach</summary>

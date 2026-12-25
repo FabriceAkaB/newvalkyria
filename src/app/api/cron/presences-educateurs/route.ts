@@ -5,6 +5,7 @@ import { getPayrollRows, holdDetail, type PayrollRow } from "@/lib/coach-payroll
 import { markPresenceReminded } from "@/lib/coach-portal-repo";
 import { activityEndMs } from "@/lib/coach-report";
 import { getCoaches } from "@/lib/coaches-repo";
+import { remindReports } from "@/lib/evening-check-repo";
 import { env } from "@/lib/env";
 import { getResendClient, isEmailConfigured } from "@/lib/resend";
 
@@ -53,5 +54,7 @@ export async function GET(request: Request) {
     await markPresenceReminded(list.map((r) => r.assignmentId));
     sent.push(coach.first_name);
   }
-  return NextResponse.json({ ok: true, due: due.length, sent, noEmail });
+  // Rapport près de sa limite de 3 jours (JP, 24 déc. 2026) : un seul rappel par rapport, éteint tant que JP ne l'allume pas.
+  const reports = await remindReports(now, rows).catch((e) => ({ sent: 0, error: e instanceof Error ? e.message : "erreur" }));
+  return NextResponse.json({ ok: true, due: due.length, sent, noEmail, reports });
 }

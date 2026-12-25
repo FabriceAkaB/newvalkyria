@@ -2,7 +2,7 @@ import { AdminEntraineurs, type CoachSummary } from "@/components/admin-entraine
 import { requireAdmin } from "@/lib/admin-auth";
 import { computeCertificationAlerts, getAllCertificationsWithCoach } from "@/lib/certifications-repo";
 import { startOfMonth, startOfWeek } from "@/lib/coach-payroll";
-import { computeCoachNotifications, type CoachNotification, getPayrollRows, paidCentsOf } from "@/lib/coach-payroll-data";
+import { computeCoachNotifications, type CoachNotification, getPayrollRows, owedCentsOf, paidCentsOf } from "@/lib/coach-payroll-data";
 import { getActivities, getCoaches } from "@/lib/coaches-repo";
 
 export const metadata = { title: "Entraîneurs — Admin New Valkyria", robots: "noindex" };
@@ -30,7 +30,7 @@ export default async function AdminEntraineursPage() {
       if (r.activityDate >= monthStartISO) hoursMonth += r.hours;
       if (r.activityDate >= weekStartISO) hoursWeek += r.hours;
       payPaidCents += paidCentsOf(r);
-      payOwedCents += r.payCents - paidCentsOf(r);
+      payOwedCents += owedCentsOf(r);
     }
 
     return { coach, hoursWeek, hoursMonth, hoursTotal, payOwedCents, payPaidCents, balanceCents: payOwedCents };

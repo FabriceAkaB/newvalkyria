@@ -36,6 +36,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Courriels refusés rangés pour Aujourd'hui",
     "Robot MonClubSportif : équipes, invitations, calendrier, photos ; qui est dans quelle équipe (aux 3 heures)",
     "Présences du jour et du soir lues dans MonClubSportif",
+    "À 22 h et 23 h, vérification du soir : éducateurs présents ou pas, rapports manquants, en retard ou près de leur limite de 3 jours, et budget paie ; un relevé par jour dans Suivi du soir",
     "Vidéo du match pas encore chez les parents 6 h après le match : tâche pour JP, cochée toute seule à la publication",
     "À 23 h : présence exacte de chaque fille pour son bulletin, relue dans toutes les pratiques de MonClubSportif depuis le début de la période",
     "Rappels des tâches confiées (la veille, puis aux 2 jours) et liste du mois le 1er",
@@ -64,7 +65,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Vœux des Fêtes et de la nouvelle année : une tâche pour les relire et les valider ; rien ne part sans le clic de JP",
     "Académies partenaires : une tâche à JP quand une part est à verser, ou quand une offre est sans réponse depuis 4 jours"
   ],
-  "presences-educateurs": ["Rappel aux éducateurs d'entrer les présences de leurs pratiques"],
+  "presences-educateurs": ["Rappel aux éducateurs d'entrer les présences de leurs pratiques", "Rapport près de sa limite de 3 jours : un courriel à l'éducateur, une fois par rapport (seulement si JP l'a allumé dans Suivi du soir)"],
   "mandalart-report": ["Reporte au lendemain les tâches Mandalart pas faites (sauf celles à date fixe)"],
   "mcs-sync": ["Relit tout le calendrier de la saison dans MonClubSportif (pratiques données, à venir, annulées)"],
   arbitres: ["Invite les arbitres aux matchs à venir qui n'en ont pas encore"],

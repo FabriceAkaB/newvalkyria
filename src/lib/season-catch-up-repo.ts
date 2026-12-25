@@ -1,4 +1,4 @@
-import { getPayrollRows, paidCentsOf } from "@/lib/coach-payroll-data";
+import { getPayrollRows, owedCentsOf, pendingCentsOf } from "@/lib/coach-payroll-data";
 import { getBonusBoard } from "@/lib/coach-bonus-repo";
 import { CLUB_ID } from "@/lib/club";
 import { getRecovery } from "@/lib/mandalart-levers";
@@ -51,7 +51,7 @@ export async function getCatchUpFacts(ownSeasonId: string, startsOn: string | nu
 
   // Déjà gagné et pas versé, heures retenues comprises : elles seront dues dès que le rapport est fini.
   const until = prev.endsOn && prev.endsOn < today ? prev.endsOn : today;
-  const earned = payroll.filter((r) => r.activityDate <= until).reduce((s, r) => s + r.payCents - paidCentsOf(r) + (r.paid ? 0 : (r.heldPayCents ?? 0)), 0);
+  const earned = payroll.filter((r) => r.activityDate <= until).reduce((s, r) => s + owedCentsOf(r) + pendingCentsOf(r), 0);
   if (earned) lines.push({ key: "salaires:gagnes", kind: "salaire", label: "Salaires des coachs déjà gagnés, pas encore versés", cents: earned, due: null, estimate: false, detail: "D'après la paie." });
   if (left.size) {
     const recentPay = payroll.filter((r) => recent.has(r.activityId)).reduce((s, r) => s + r.payCents + (r.heldPayCents ?? 0), 0);
