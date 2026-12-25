@@ -8,6 +8,7 @@
 
 import { normalizeDeals, type Deals } from "@/lib/launch-budget";
 import { commissionCents, DEFAULT_CHANNELS, normalizeChannels, type ChannelPlan } from "@/lib/launch-channels";
+import { usualDates } from "@/lib/salary-18";
 import { DEFAULT_CASH, normalizeCash, planFees, presaleShare, type CashSettings } from "@/lib/launch-cash";
 import { DEFAULT_GROUPS, defaultMilestones, normalizeGroups, normalizeMilestones, type GroupPlan, type Milestone } from "@/lib/launch-groups";
 import { DEFAULT_CONCEPTS, normalizeConcepts, type Concept } from "@/lib/launch-concepts";
@@ -260,9 +261,8 @@ export function defaultLaunch(season: string): LaunchData {
   const l = (id: string, label: string, extra: Partial<MoneyLine> = {}): MoneyLine => ({ id, label, cents: null, estimate: false, url: "", note: "", ...extra });
   return {
     mediaDay: { mode: "groupe", chosen: null, eliteShare: 0.5, pick: "La diversité d'abord (âges, groupes, origines, postes), et nos joueuses vedettes.", on: null, place: "", photographerCents: null, placeCents: null, perGirlCents: null, sellCents: null, take: 0.5, gets: "5 photos retouchées, 1 courte vidéo verticale, 1 photo d'équipe" },
-    opensOn: summer ? `${year}-02-01` : null,
-    startsOn: summer ? `${year}-05-01` : null,
-    endsOn: summer ? `${year}-08-31` : null,
+    // Les saisons reviennent aux mêmes dates : l'été se vend en février, l'hiver en août (JP, 24 déc. 2026).
+    ...(summer || /hiver/i.test(season) ? usualDates(`${summer ? "Été" : "Hiver"} ${year}`) : { opensOn: null, startsOn: null, endsOn: null }),
     coaches: 5,
     newShare: 0.3,
     demand: {},

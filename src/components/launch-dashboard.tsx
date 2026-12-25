@@ -108,6 +108,7 @@ export function LaunchDashboard(p: DashboardProps) {
             <Card title="Ce que tu te paies" action="Détails" onAction={() => p.go("salaire")}>
               <Big>{dollars(p.payCents)}</Big>
               <small>{p.payCents < p.wantCents ? `Tu vises ${dollars(p.wantCents)} : il manque ${dollars(p.wantCents - p.payCents)}` : `Et ${dollars(Math.max(0, p.leftCents))} restent dans la compagnie`}</small>
+              <Link className="ld-more" href="/admin/lancement/salaire">Planifier 18 mois, mois par mois</Link>
             </Card>
           </div>
           <Card title="Argent rentré, mois après mois">
@@ -570,6 +571,7 @@ export const DASHBOARD_CSS = `
 .admin-shell .ld-card header { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
 .admin-shell .ld-card h3 { margin: 0; font-size: 0.92rem; font-weight: 600; color: var(--adm-text); }
 .admin-shell .ld-card header button, .admin-shell .ld-card header a { padding: 10px 0 10px 10px; margin: -10px 0; border: 0; background: none; color: var(--adm-accent); font: inherit; font-size: 0.85rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.admin-shell .ld-more { color: var(--adm-accent); font-size: 0.85rem; font-weight: 500; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
 .admin-shell .ld-big { margin: 0; font-size: 1.6rem; line-height: 1.2; font-weight: 600; color: var(--adm-text); }
 .admin-shell .ld-big span { font-size: 0.9rem; font-weight: 400; color: var(--adm-text-3); }
 .admin-shell .ld-big[data-tone="bad"] { color: var(--adm-bad); }

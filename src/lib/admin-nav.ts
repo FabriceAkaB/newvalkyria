@@ -429,6 +429,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
               { href: "/admin/lancement/saisons", label: "Plans de saison", adminOnly: true }
             ]
           },
+          { href: "/admin/lancement/salaire", label: "Ton salaire, 18 mois", adminOnly: true },
           { href: "/admin/lancement/interet", label: "Intérêt des familles", adminOnly: true },
           { href: "/admin/lancement/voyage", label: "Voyage 2028", adminOnly: true }
         ]
