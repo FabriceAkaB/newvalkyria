@@ -2,7 +2,7 @@
  *  « Hiver 2027-2028 ») additionnés, au remplissage choisi ; puis le salaire de JP pour la saison et les autres charges
  *  de la saison, pour savoir ce qu'il peut se verser et ce qui reste dans l'entreprise. Règles pures, sans base. */
 
-import { projectIsLive, type LaunchInputs, type LaunchResults } from "@/lib/launch-calculator";
+import { fillCount, projectIsLive, type LaunchInputs, type LaunchResults } from "@/lib/launch-calculator";
 
 /** Valeur d'une heure de JP par défaut (même cible que les Projets à lancer : 50 $ par heure). */
 export const DEFAULT_JP_HOUR_VALUE_CENTS = 5_000;
@@ -169,10 +169,19 @@ export function budgetVsSpent(budget: BudgetLine[], spentByCategory: Record<stri
 }
 
 /** Additionne les scénarios d'une saison au remplissage choisi. */
-export function seasonTotals(list: { id: string; name: string; inputs: LaunchInputs; results: LaunchResults }[], settings: SeasonSettings, withDeveloping = false): SeasonTotals {
+/** Un programme rempli à n'importe quel taux (0 à 1), avec les mêmes règles que sa fiche. */
+export function resultAt(capacity: number, r: Pick<LaunchResults, "revenuePerSignupCents" | "variableCents" | "fixedCents" | "grantCents">, rate: number) {
+  const count = fillCount(capacity, rate);
+  const revenueCents = Math.round(count * r.revenuePerSignupCents + r.grantCents);
+  const costCents = Math.round(r.fixedCents + count * r.variableCents);
+  return { count, revenueCents, costCents, profitCents: revenueCents - costCents };
+}
+
+/** `rates` : hypothèse de JP, le taux de remplissage de chaque programme (sinon celui des réglages de la saison). */
+export function seasonTotals(list: { id: string; name: string; inputs: LaunchInputs; results: LaunchResults }[], settings: SeasonSettings, withDeveloping = false, rates: Record<string, number> | null = null): SeasonTotals {
   const excluded = new Set(settings.excluded);
   const lines: SeasonLine[] = list.map((s) => {
-    const sc = s.results.scenarios.find((x) => x.key === settings.fill) ?? s.results.scenarios.find((x) => x.key === "pessimistic");
+    const sc = rates && s.results.ready ? resultAt(s.inputs.capacity, s.results, rates[s.id] ?? 0) : s.results.scenarios.find((x) => x.key === settings.fill) ?? s.results.scenarios.find((x) => x.key === "pessimistic");
     return {
       id: s.id,
       name: s.name,

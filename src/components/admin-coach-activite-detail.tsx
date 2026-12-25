@@ -153,6 +153,15 @@ function PaymentPanel({ assignment, onSaved }: { assignment: AssignmentWithCoach
   const [notes, setNotes] = useState(assignment.payment_notes ?? "");
   const [saving, setSaving] = useState(false);
 
+  const payExtra = async () => {
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/coach-assignments/${assignment.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ extraPaid: true }) });
+      if (res.ok) onSaved({ extra_pay_paid: true });
+    } finally {
+      setSaving(false);
+    }
+  };
   const togglePaid = async () => {
     const nextPaid = !assignment.paid;
     setSaving(true);
@@ -185,6 +194,11 @@ function PaymentPanel({ assignment, onSaved }: { assignment: AssignmentWithCoach
       >
         {assignment.paid ? "✓ Payé — annuler" : "Marquer payé"}
       </button>
+      {assignment.paid && assignment.extra_pay_paid === false && assignment.extra_pay_cents ? (
+        <button type="button" className="admin-btn-primary" style={{ padding: "0.3rem 0.6rem", fontSize: "0.68rem", marginTop: "0.4rem", display: "block" }} disabled={saving} onClick={payExtra}>
+          Verser : {assignment.extra_pay_label ?? "ajout"} ({(assignment.extra_pay_cents / 100).toLocaleString("fr-CA")} $)
+        </button>
+      ) : null}
       {open && !assignment.paid && (
         <div style={{ marginTop: "0.5rem", display: "flex", flexWrap: "wrap", gap: "0.4rem", alignItems: "center" }}>
           <input type="date" className="admin-input" style={{ fontSize: "0.7rem", padding: "0.25rem 0.4rem" }} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />

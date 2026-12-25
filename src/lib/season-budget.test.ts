@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeLaunch, normalizeInputs, type LaunchInputs } from "@/lib/launch-calculator";
-import { DEFAULT_SEASON_SETTINGS, NO_SEASON, budgetVsSpent, parseSeasonSettingsMap, seasonLabels, seasonTotals, unitMargin } from "@/lib/season-budget";
+import { DEFAULT_SEASON_SETTINGS, NO_SEASON, budgetVsSpent, parseSeasonSettingsMap, seasonLabels, resultAt, seasonTotals, unitMargin } from "@/lib/season-budget";
 
 const sc = (id: string, over: Partial<LaunchInputs>) => {
   const inputs = normalizeInputs({ priceCents: 30_000, capacity: 20, sessions: 10, hoursPerSession: 2, fieldHourlyCents: 5_000, coachCount: 2, coachHourlyCents: 2_500, ...over });
@@ -100,6 +100,14 @@ describe("budget de la saison et coût d'opportunité", () => {
     expect(post("stripe")).toBeLessThan(t.revenueCents * 0.03 + t.signups * 31);
   });
 
+  it("une hypothèse à 70, 80 ou 100 % redonne exactement les chiffres de la fiche", () => {
+    const one = sc("h", { season: "Été 2027", format: "camp", weeks: 8, perWeek: 30, daysPerWeek: 5, hoursPerSession: 7 });
+    for (const [key, rate] of [["pessimistic", 0.7], ["method", 0.8], ["full", 1]] as const) {
+      const x = one.results.scenarios.find((y) => y.key === key)!;
+      expect(resultAt(one.inputs.capacity, one.results, rate)).toEqual({ count: x.count, revenueCents: x.revenueCents, costCents: x.costCents, profitCents: x.profitCents });
+      expect(seasonTotals([one], DEFAULT_SEASON_SETTINGS, false, { h: rate }).revenueCents).toBe(x.revenueCents);
+    }
+  });
   it("la marge à l'unité vient de la fiche ; sans assez de chiffres, aucune marge inventée", () => {
     const full = sc("u", { season: "Été 2027" });
     const l = seasonTotals([full], DEFAULT_SEASON_SETTINGS).lines[0];

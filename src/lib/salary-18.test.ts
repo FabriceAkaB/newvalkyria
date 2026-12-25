@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_PLAN, normalizePlan, payRuns, payWindows, roughFlows, salaryPlan, sameKindBefore, seasonChain, usualDates, withWritten, type SalarySeason, type SeasonNumbers } from "@/lib/salary-18";
+import { byYear, defaultStart, dividendPlan, EMPTY_PLAN, normalizePlan, payRuns, payWindows, roughFlows, salaryPlan, sameKindBefore, seasonChain, usualDates, withWritten, type SalarySeason, type SeasonNumbers } from "@/lib/salary-18";
 
 const season = (label: string, n: SeasonNumbers, payLoad = 0): SalarySeason => ({ label, ...usualDates(label), ...n, source: "lancement", from: "", flows: roughFlows(n, usualDates(label)), payLoad });
 const n = (inCents: number, fieldCents = 0, coachCents = 0, otherCents = 0) => ({ inCents, fieldCents, coachCents, otherCents });
@@ -71,5 +71,34 @@ describe("salaire sur 18 mois", () => {
     const plan = { ...EMPTY_PLAN, seasons: { "Été 2027": n(1), "Été 2028": n(500) } };
     expect(withWritten(list, plan).map((s) => [s.source, s.inCents])).toEqual([["lancement", 10_000_000], ["estimation", 9_000_000], ["ecrit", 500]]);
     expect(normalizePlan(JSON.stringify({ monthlyCents: -5, months: { "2027-13": 4, "2027-05": 0 } }))).toEqual({ ...EMPTY_PLAN, months: { "2027-05": 0 } });
+  });
+});
+
+describe("janvier, dividendes et années", () => {
+  it("en décembre, le plan part de janvier ; avant la prochaine saison, rien n'est payé sans demande", () => {
+    expect([defaultStart("2026-12-25"), defaultStart("2027-03-02")]).toEqual(["2027-01", "2027-03"]);
+    const r = salaryPlan(trio(), { ...EMPTY_PLAN, monthlyCents: 100_000 }, [], 500_000, 0, "2027-01");
+    expect(r.blocks[0].season.source).toBe("cours");
+    expect(r.blocks[0].months.map((m) => [m.month, m.payCents, m.missingCents])).toEqual(["2027-01", "2027-02", "2027-03", "2027-04"].map((m) => [m, 0, 0]));
+    const asked = salaryPlan(trio(), { ...EMPTY_PLAN, months: { "2027-02": 800_000 } }, [], 500_000, 0, "2027-01");
+    expect(asked.blocks[0].months[1]).toMatchObject({ payCents: 500_000, missingCents: 300_000 });
+  });
+  it("un dividende prend ce qui reste après tous les salaires, moins l'impôt de la compagnie", () => {
+    const plan = { ...EMPTY_PLAN, monthlyCents: 100_000, dividends: { "2027-12": 3_000_000 } };
+    const raw = salaryPlan(trio(), plan, [], 0, 200_000);
+    const free = dividendPlan(raw, plan, 200_000);
+    expect(free.list.map((d) => d.month)).toEqual(["2027-12", "2028-10"]);
+    expect(free.list[0].payCents).toBe(3_000_000);
+    expect(free.result.leftCents).toBe(raw.leftCents - 3_000_000);
+    expect(free.result.blocks.flatMap((b) => b.months).every((m) => m.bankCents >= 200_000)).toBe(true);
+    const taxed = dividendPlan(raw, { ...plan, companyTax: 0.2 }, 200_000);
+    expect(taxed.list[0].costCents).toBe(3_750_000);
+    const greedy = { ...plan, dividends: { "2027-12": 90_000_000, "2028-10": 90_000_000 } };
+    const g = dividendPlan(raw, greedy, 200_000);
+    expect(g.list.every((d) => d.payCents === d.maxCents && d.missingCents > 0)).toBe(true);
+    expect(g.result.leftCents).toBeGreaterThanOrEqual(200_000);
+    const auto = dividendPlan(salaryPlan(trio(), EMPTY_PLAN, [], 0, 0), EMPTY_PLAN, 0);
+    expect(auto.list[1].maxCents).toBeLessThan(5_000);
+    expect(byYear(raw, free.list)).toEqual([{ year: "2027", salaryCents: 800_000, dividendCents: 3_000_000 }, { year: "2028", salaryCents: 1_000_000, dividendCents: 0 }]);
   });
 });

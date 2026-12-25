@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { FinanceRequirement } from "@/components/finance-requirement";
 import { CoachBonusMoneyCard, PromisedRevenueCard, TournamentMoneyCard } from "@/components/promised-revenue";
 import { ProjectActions } from "@/components/project-actions";
 import { SeasonLaunchMoneyCard } from "@/components/season-launch-money";
+import { SalaryMoneyCard } from "@/components/salary-money";
 import { requireAdmin } from "@/lib/admin-auth";
 import { DEFAULT_LAUNCH_SEASON } from "@/lib/season-launch";
 import { getLaunchSummary } from "@/lib/season-launch-repo";
@@ -162,6 +164,9 @@ export default async function FinanceOfficerPage() {
           <PromisedRevenueCard rows={f.promised} />
           <TournamentMoneyCard rows={f.tournaments} today={f.today} />
           <SeasonLaunchMoneyCard launch={launch} season={DEFAULT_LAUNCH_SEASON} />
+          <Suspense fallback={<p className="mda-muted" id="ma-paie">Calcul de ta paie…</p>}>
+            <SalaryMoneyCard />
+          </Suspense>
           <CoachBonusMoneyCard bonus={f.coachBonus} />
           {tournamentsToPay.length ? (
             <p className="mda-muted" style={{ margin: 0, fontSize: "0.8125rem" }}>

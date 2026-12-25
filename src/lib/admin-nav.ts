@@ -364,6 +364,14 @@ export const ADMIN_NAV: AdminNavSection[] = [
     dotColor: "#ff9999",
     hubs: [
       {
+        // Sa propre entrée (JP, 25 déc. 2026 : « le dossier de ma paye est super important »).
+        key: "ma-paie",
+        label: "Ma paie",
+        icon: "user",
+        description: "Ce que tu te paies : salaire mois par mois, dividendes, et ce que ça donnerait si tes programmes étaient plus remplis.",
+        tabs: [{ href: "/admin/lancement/salaire", label: "Ma paie", adminOnly: true }]
+      },
+      {
         key: "revenus",
         label: "Revenus & paiements",
         icon: "chart",
@@ -429,7 +437,6 @@ export const ADMIN_NAV: AdminNavSection[] = [
               { href: "/admin/lancement/saisons", label: "Plans de saison", adminOnly: true }
             ]
           },
-          { href: "/admin/lancement/salaire", label: "Ton salaire, 18 mois", adminOnly: true },
           { href: "/admin/lancement/interet", label: "Intérêt des familles", adminOnly: true },
           { href: "/admin/lancement/voyage", label: "Voyage 2028", adminOnly: true }
         ]

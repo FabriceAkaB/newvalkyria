@@ -46,10 +46,10 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
             Ma paie · du {day(period.from, { day: "numeric", month: "long" })} au {day(period.to, { day: "numeric", month: "long" })}
           </p>
           <h1 className="coach-title coach-title--xl">
-            {money(s.netCents)} <span style={{ fontSize: "0.5em", fontWeight: 500, color: "var(--adm-text-3)" }}>dans ta poche le {day(period.payDate, { weekday: "long", day: "numeric", month: "long" })}</span>
+            {money(s.dueCents)} <span style={{ fontSize: "0.5em", fontWeight: 500, color: "var(--adm-text-3)" }}>dans ta poche le {day(period.payDate, { weekday: "long", day: "numeric", month: "long" })}</span>
           </h1>
           <p className="coach-sub">
-            {hrs(s.hoursEarned)} comptées ({money(s.earnedCents)})
+            {s.dueCents !== s.netCents ? `${money(s.paidCents)} déjà versés sur ${money(s.netCents)}. ` : ""}{hrs(s.hoursEarned)} comptées ({money(s.earnedCents)})
             {s.deductions.length ? ` · retenues : ${s.deductions.map((d) => `${d.label} ${money(d.cents)}`).join(", ")}` : " · aucune retenue"}
             {s.heldCents ? ` · ${money(s.heldCents)} en attente (présence ou rapport à faire)` : ""}
             {s.plannedCents ? ` · ${money(s.plannedCents)} prévus d'ici la fin de la période` : ""}.
@@ -63,7 +63,7 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
                   {gift.label} : {money(gift.cents)}, déjà compris dans ta paie
                 </p>
               ) : null}
-              {grouped ? <p className="coach-sub" style={{ margin: 0 }}>La paie du {day(grouped, { day: "numeric", month: "long" })} est regroupée avec celle du {day(period.payDate, { day: "numeric", month: "long" })}.</p> : null}
+              {grouped && s.dueCents === s.netCents ? <p className="coach-sub" style={{ margin: 0 }}>La paie du {day(grouped, { day: "numeric", month: "long" })} est regroupée avec celle du {day(period.payDate, { day: "numeric", month: "long" })}.</p> : null}
             </div>
           ) : null}
 
@@ -90,7 +90,7 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
                     </span>
                     <span style={{ textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                       {l.hours ? `${hrs(l.hours)} · ` : ""}{money(l.cents)}
-                      <span style={{ display: "block", fontSize: "0.75rem", color: STATE[l.state].c }}>{STATE[l.state].t}</span>
+                      <span style={{ display: "block", fontSize: "0.75rem", color: STATE[l.state].c }}>{l.paid && l.state === "compte" ? "Versé" : STATE[l.state].t}</span>
                     </span>
                   </Link>
                 ))}

@@ -27,7 +27,7 @@ export function buildPayLines(coachId: string, today: string, rows: PayrollRow[]
       why: r.hold ? (r.hold === "rapport" && r.missingDetail.length ? `Rapport pas fini : ${r.missingDetail.join(", ")}` : PAY_HOLD_LABEL[r.hold]) : null
     });
     // Montant ajouté par JP : déjà approuvé, il n'attend ni présence ni rapport.
-    if (r.extraCents) lines.push({ ...base, label: r.extraLabel || "Ajout approuvé par JP", hours: 0, cents: r.extraCents, state: "compte", why: null });
+    if (r.extraCents) lines.push({ ...base, paid: r.extraPaid ?? r.paid, label: r.extraLabel || "Ajout approuvé par JP", hours: 0, cents: r.extraCents, state: "compte", why: null });
     // Heure de rapport (coachs) : gagnée quand le rapport est fini.
     if (r.reportHourDue) {
       const earned = r.reportHourEarned && !r.hold;

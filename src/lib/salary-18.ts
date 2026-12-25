@@ -73,7 +73,7 @@ export interface SalarySeason extends SeasonNumbers {
   startsOn: string;
   endsOn: string;
   /** « lancement » = ses vrais programmes ; « estimation » = repris d'une autre saison ; « ecrit » = noté par JP. */
-  source: "lancement" | "estimation" | "ecrit" | "vide";
+  source: "lancement" | "estimation" | "ecrit" | "vide" | "cours";
   from: string;
   flows: Flow[];
   /** Charges de l'employeur sur chaque dollar que JP se paie. */
@@ -120,8 +120,23 @@ export interface SalaryPlan {
   payFrom: Record<string, string>;
   /** Dernier mois du plan ; null = 6 mois après que la dernière saison commence à payer. */
   payTo: string | null;
+  /** Premier mois du plan, avant que la prochaine saison paie ; null = le mois qui vient. */
+  start: string | null;
+  /** Dividendes voulus : un gros montant, une fois, dans le mois écrit. */
+  dividends: Record<string, number>;
+  /** Impôt de la compagnie sur le profit qui paie un dividende (0 à 0,5) ; null = pas encore confirmé avec le comptable. */
+  companyTax: number | null;
+  hypo: Hypothesis;
 }
-export const EMPTY_PLAN: SalaryPlan = { monthlyCents: null, months: {}, bankCents: null, reserveCents: null, seasons: {}, payFrom: {}, payTo: null };
+/** Mode hypothèse : « et si mes programmes étaient remplis à 70 % ? ». Ne change jamais le lancement. */
+export interface Hypothesis {
+  on: boolean;
+  /** Taux de tous les programmes comptés dans la saison (0,1 à 1). */
+  fill: number;
+  /** Taux d'un programme en particulier ; 0 = pas compté. Une simulation ne compte que si JP lui met un taux. */
+  programs: Record<string, number>;
+}
+export const EMPTY_PLAN: SalaryPlan = { monthlyCents: null, months: {}, bankCents: null, reserveCents: null, seasons: {}, payFrom: {}, payTo: null, start: null, dividends: {}, companyTax: null, hypo: { on: false, fill: 0.7, programs: {} } };
 const isMonth = (v: unknown): v is string => typeof v === "string" && /^20\d{2}-(0[1-9]|1[0-2])$/.test(v);
 
 export function normalizePlan(raw: unknown): SalaryPlan {
@@ -143,7 +158,15 @@ export function normalizePlan(raw: unknown): SalaryPlan {
     reserveCents: cents(r.reserveCents),
     seasons: Object.fromEntries(entries(r.seasons).slice(0, 12).map(([k, v]) => [k.slice(0, 40), { inCents: cents(v?.inCents) ?? 0, fieldCents: cents(v?.fieldCents) ?? 0, coachCents: cents(v?.coachCents) ?? 0, otherCents: cents(v?.otherCents) ?? 0 }])),
     payFrom: Object.fromEntries(entries(r.payFrom).filter(([, v]) => isMonth(v)).slice(0, 12).map(([k, v]) => [k.slice(0, 40), v as string])),
-    payTo: isMonth(r.payTo) ? r.payTo : null
+    payTo: isMonth(r.payTo) ? r.payTo : null,
+    start: isMonth(r.start) ? r.start : null,
+    dividends: Object.fromEntries(entries(r.dividends).flatMap(([k, v]) => (isMonth(k) && cents(v) ? [[k, cents(v)!]] : [])).slice(0, 12)),
+    companyTax: typeof r.companyTax === "number" && r.companyTax >= 0 && r.companyTax <= 0.5 ? r.companyTax : null,
+    hypo: {
+      on: r.hypo?.on === true,
+      fill: typeof r.hypo?.fill === "number" && r.hypo.fill >= 0.1 && r.hypo.fill <= 1 ? r.hypo.fill : 0.7,
+      programs: Object.fromEntries(entries(r.hypo?.programs).filter(([, v]) => typeof v === "number" && v >= 0 && v <= 1).slice(0, 60).map(([k, v]) => [k.slice(0, 60), v as number]))
+    }
   };
 }
 
@@ -185,11 +208,20 @@ export interface SalaryResult {
   leftCents: number;
 }
 
+/** Le premier mois montré : en décembre, on prépare déjà janvier (JP, 25 déc. 2026 : « la paie commence en janvier »). */
+export const defaultStart = (today: string) => (today.slice(5, 7) === "12" ? addMonths(today.slice(0, 7), 1) : today.slice(0, 7));
+
+/** Les mois avant que la prochaine saison paie : l'argent de la saison en cours, rien par défaut. */
+const current = (): SalarySeason => ({ label: "Saison en cours", opensOn: "", startsOn: "", endsOn: "", source: "cours", from: "", flows: [], payLoad: 0, inCents: 0, fieldCents: 0, coachCents: 0, otherCents: 0 });
+
 const dollar = (c: number) => Math.floor(c / 100) * 100;
 
 /** `dues` : ce que la saison en cours laisse à payer (ou à recevoir, négatif), au mois où c'est dû. */
-export function salaryPlan(seasons: SalarySeason[], plan: SalaryPlan, dues: { month: string; cents: number }[], bankCents: number, reserveCents: number): SalaryResult {
-  const windows = payWindows(seasons.map((s) => s.opensOn), seasons.map((s) => plan.payFrom[s.label] ?? null), plan.payTo);
+export function salaryPlan(seasons: SalarySeason[], plan: SalaryPlan, dues: { month: string; cents: number }[], bankCents: number, reserveCents: number, start: string | null = null): SalaryResult {
+  const own = payWindows(seasons.map((s) => s.opensOn), seasons.map((s) => plan.payFrom[s.label] ?? null), plan.payTo);
+  const early = start !== null && start < own[0].from;
+  const list0 = early ? [current(), ...seasons] : seasons;
+  const windows = early ? [{ from: start, to: addMonths(own[0].from, -1) }, ...own] : own;
   const end = windows[windows.length - 1].to;
   const all = [...seasons.flatMap((s) => s.flows.map((f) => ({ month: f.month, cents: f.inCents - f.outCents }))), ...dues.map((x) => ({ month: x.month, cents: -x.cents }))];
   // L'argent en banque à la fin d'un mois, sans aucun salaire.
@@ -201,9 +233,10 @@ export function salaryPlan(seasons: SalarySeason[], plan: SalaryPlan, dues: { mo
   const debt = dues.reduce((s, x) => s + x.cents, 0) - bankCents;
   let pot = Math.max(0, -debt) - reserveCents;
   let spent = 0;
-  const blocks = seasons.map((season, k): SalaryBlock => {
+  const blocks = list0.map((season, k): SalaryBlock => {
     const window = windows[k];
-    const debtCents = k === 0 ? Math.max(0, debt) : 0;
+    const now = season.source === "cours";
+    const debtCents = k === (early ? 1 : 0) ? Math.max(0, debt) : 0;
     const availableCents = season.inCents - season.fieldCents - season.coachCents - season.otherCents - debtCents;
     const carryCents = pot;
     pot += availableCents;
@@ -216,11 +249,11 @@ export function salaryPlan(seasons: SalarySeason[], plan: SalaryPlan, dues: { mo
       const autos = rest.filter((m) => plan.months[m] === undefined).length + 1;
       const share = (pot - keep) / autos / load;
       const cap = Math.min(pot, room(month) - spent) / load;
-      const want = asked ?? plan.monthlyCents;
+      const want = asked ?? (now ? 0 : plan.monthlyCents);
       const payCents = Math.max(0, dollar(Math.min(cap, want ?? share)));
       pot -= payCents * load;
       spent += payCents * load;
-      const next = seasons[k + 1];
+      const next = list0[k + 1];
       return { month, season: season.label, askedCents: asked, payCents, missingCents: want === null ? 0 : Math.max(0, want - payCents), bankCents: Math.round(horizon.find((x) => x.m === month)!.cents - spent), selling: next && month >= next.opensOn.slice(0, 7) ? next.label : null };
     });
     const payCents = months.reduce((s, m) => s + m.payCents, 0);
@@ -238,4 +271,49 @@ export function withWritten(seasons: SalarySeason[], plan: SalaryPlan): SalarySe
     const n = plan.seasons[s.label];
     return !n || s.source === "lancement" ? s : { ...s, ...n, source: "ecrit", from: "", flows: roughFlows(n, s) };
   });
+}
+
+/* ── Dividendes ────────────────────────────────────────────── */
+
+export interface Dividend {
+  month: string;
+  askedCents: number;
+  /** Le plus gros dividende possible ce mois-là, une fois tous les salaires du plan payés. */
+  maxCents: number;
+  payCents: number;
+  missingCents: number;
+  /** Ce qui sort de la compagnie : le dividende et l'impôt sur le profit qui le paie. */
+  costCents: number;
+}
+
+/** Un dividende se paie avec le profit qui reste après les salaires, la réserve et l'impôt de la compagnie, jamais avec les
+ *  ventes d'une saison qui n'a pas commencé à payer. Proposé chaque mois de décembre et à la fin du plan. */
+export function dividendPlan(r: SalaryResult, plan: Pick<SalaryPlan, "dividends" | "companyTax">, reserveCents: number): { list: Dividend[]; result: SalaryResult } {
+  const months = r.blocks.flatMap((b, k) => b.months.map((m) => ({ m: m.month, k, bank: m.bankCents })));
+  const last = months[months.length - 1].m;
+  const dates = [...new Set([...months.filter((x) => x.m.endsWith("-12")).map((x) => x.m), last, ...Object.keys(plan.dividends).filter((m) => months.some((x) => x.m === m))])].sort();
+  const keep = 1 - (plan.companyTax ?? 0);
+  let spent = 0;
+  const list = dates.map((month): Dividend => {
+    const k = months.find((x) => x.m === month)!.k;
+    const room = Math.min(...r.blocks.slice(k).map((b) => b.leftCents), ...months.filter((x) => x.m >= month).map((x) => x.bank - reserveCents)) - spent;
+    const maxCents = Math.max(0, dollar(room * keep));
+    const askedCents = plan.dividends[month] ?? 0;
+    const payCents = Math.min(askedCents, maxCents);
+    const costCents = Math.round(payCents / keep);
+    spent += costCents;
+    return { month, askedCents, maxCents, payCents, missingCents: askedCents - payCents, costCents };
+  });
+  const before = (m: string) => list.filter((d) => d.month <= m).reduce((s, d) => s + d.costCents, 0);
+  const blocks = r.blocks.map((b) => ({ ...b, carryCents: b.carryCents - list.filter((d) => d.month < b.window.from).reduce((s, d) => s + d.costCents, 0), leftCents: b.leftCents - before(b.window.to), months: b.months.map((m) => ({ ...m, bankCents: m.bankCents - before(m.month) })) }));
+  return { list, result: { ...r, blocks, leftCents: r.leftCents - spent } };
+}
+
+/** Salaire et dividendes de chaque année civile, pour le comptable. */
+export function byYear(r: SalaryResult, dividends: Dividend[]): { year: string; salaryCents: number; dividendCents: number }[] {
+  const out = new Map<string, { year: string; salaryCents: number; dividendCents: number }>();
+  const at = (m: string) => out.get(m.slice(0, 4)) ?? { year: m.slice(0, 4), salaryCents: 0, dividendCents: 0 };
+  for (const m of r.blocks.flatMap((b) => b.months)) out.set(m.month.slice(0, 4), { ...at(m.month), salaryCents: at(m.month).salaryCents + m.payCents });
+  for (const d of dividends) out.set(d.month.slice(0, 4), { ...at(d.month), dividendCents: at(d.month).dividendCents + d.payCents });
+  return [...out.values()].sort((a, b) => a.year.localeCompare(b.year));
 }

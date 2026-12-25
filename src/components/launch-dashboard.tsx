@@ -109,7 +109,7 @@ export function LaunchDashboard(p: DashboardProps) {
             <Card title="Ce que tu te paies" action="Détails" onAction={() => p.go("salaire")}>
               <Big>{dollars(p.payCents)}</Big>
               <small>{p.payCents < p.wantCents ? `Tu vises ${dollars(p.wantCents)} : il manque ${dollars(p.wantCents - p.payCents)}` : `Et ${dollars(Math.max(0, p.leftCents))} restent dans la compagnie`}</small>
-              <Link className="ld-more" href="/admin/lancement/salaire">Planifier 18 mois, mois par mois</Link>
+              <Link className="ld-more" href="/admin/lancement/salaire">Ouvrir Ma paie, mois par mois</Link>
             </Card>
           </div>
           <Card title="Argent rentré, mois après mois">

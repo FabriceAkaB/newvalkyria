@@ -88,6 +88,8 @@ export interface CoachAssignment {
   /** Montant ajouté par JP à la paie de cette séance, avec sa raison (ex. rapport d'après-match). */
   extra_pay_cents?: number | null;
   extra_pay_label?: string | null;
+  /** null = versé avec la séance ; false = encore à verser alors que la séance est payée. */
+  extra_pay_paid?: boolean | null;
   paid: boolean;
   paid_on: string | null;
   payment_method: string | null;
@@ -339,6 +341,7 @@ export async function updateAssignment(
     confirmed: boolean;
     confirmedBy: "educateur" | "admin";
     paid: boolean;
+    extraPaid: boolean;
     paidOn: string | null;
     paymentMethod: string | null;
     paymentReference: string | null;
@@ -356,6 +359,7 @@ export async function updateAssignment(
     columnPatch.confirmed_by = patch.confirmed ? (patch.confirmedBy ?? "admin") : null;
   }
   if (patch.paid !== undefined) columnPatch.paid = patch.paid;
+  if (patch.extraPaid !== undefined) columnPatch.extra_pay_paid = patch.extraPaid;
   if (patch.paidOn !== undefined) columnPatch.paid_on = patch.paidOn;
   if (patch.paymentMethod !== undefined) columnPatch.payment_method = patch.paymentMethod;
   if (patch.paymentReference !== undefined) columnPatch.payment_reference = patch.paymentReference;

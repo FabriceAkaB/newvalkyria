@@ -47,6 +47,8 @@ export interface PayrollRow {
   reportHourCents: number;
   /** Montant ajouté par JP, déjà compris dans `payCents`, et sa raison. */
   extraCents?: number;
+  /** Le montant ajouté est-il versé ? (un bonus peut suivre plus tard que la séance) */
+  extraPaid?: boolean;
   extraLabel?: string | null;
   reminderSentAt: string | null;
   coachHasEmail: boolean;
@@ -93,6 +95,9 @@ export interface CoachPayrollTotal {
   absences: number;
 }
 
+/** Ce qui est vraiment versé d'une séance : tout, moins un montant ajouté encore à verser. */
+export const paidCentsOf = (r: Pick<PayrollRow, "paid" | "payCents" | "extraCents" | "extraPaid">) => (r.paid ? r.payCents - (r.extraPaid === false ? (r.extraCents ?? 0) : 0) : 0);
+
 export function groupPayrollByCoach(rows: PayrollRow[]): CoachPayrollTotal[] {
   const map = new Map<string, { name: string; hours: number; payCents: number; paidCents: number; heldHours: number; heldPayCents: number; absences: number }>();
   for (const r of rows) {
@@ -100,7 +105,7 @@ export function groupPayrollByCoach(rows: PayrollRow[]): CoachPayrollTotal[] {
     if (r.attendance === "absent") entry.absences++;
     entry.hours += r.hours;
     entry.payCents += r.payCents;
-    if (r.paid) entry.paidCents += r.payCents;
+    entry.paidCents += paidCentsOf(r);
     entry.heldHours += r.heldHours ?? 0;
     entry.heldPayCents += r.heldPayCents ?? 0;
     map.set(r.coachId, entry);
@@ -173,6 +178,7 @@ export async function getPayrollRows(): Promise<PayrollRow[]> {
       payCents: (hold ? 0 : computed.payCents) + (rhCounts ? rhCents : 0) + (a.extra_pay_cents ?? 0),
       extraCents: a.extra_pay_cents ?? 0,
       extraLabel: a.extra_pay_label ?? null,
+      extraPaid: a.paid && a.extra_pay_paid !== false,
       fieldHours: computed.hours,
       fieldPayCents: computed.payCents,
       reportHourDue: rh.due,

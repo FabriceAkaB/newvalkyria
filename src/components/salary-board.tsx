@@ -7,8 +7,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { safeFetch } from "@/lib/admin-post";
 import { dollars } from "@/lib/launch-calculator";
 import { addMonths } from "@/lib/launch-cash";
-import { monthsOf, payRuns, salaryPlan, withWritten, type SalaryBlock, type SalaryPlan, type SalarySeason, type SeasonNumbers } from "@/lib/salary-18";
-import type { SalaryInput } from "@/lib/salary-18-repo";
+import { byYear, defaultStart, monthsOf, payRuns, type Dividend, type Hypothesis, type SalaryBlock, type SalaryPlan, type SalarySeason, type SeasonNumbers } from "@/lib/salary-18";
+import { computeSalary, neededFill, programsOf, rateOf, type SalaryInput } from "@/lib/salary-season";
 
 const monthName = (m: string, year = true) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("fr-CA", { month: "long", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" });
 const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(/^1 /, "1er ");
@@ -41,7 +41,8 @@ const SOURCE: Record<SalarySeason["source"], (s: SalarySeason) => string> = {
   lancement: () => "Chiffres de ton lancement",
   estimation: (s) => `Estimation : comme ${s.from}`,
   ecrit: () => "Chiffres écrits par toi",
-  vide: () => "Pas encore chiffrée"
+  vide: () => "Pas encore chiffrée",
+  cours: () => "L'argent déjà en banque, une fois les factures payées"
 };
 
 export function SalaryBoard({ input }: { input: SalaryInput }) {
@@ -57,11 +58,18 @@ export function SalaryBoard({ input }: { input: SalaryInput }) {
     setPlan((x) => ({ ...x, ...p }));
   };
 
-  const bankCents = plan.bankCents ?? input.bank.cents;
-  const reserveCents = plan.reserveCents ?? input.reserveCents ?? 0;
-  const r = useMemo(() => salaryPlan(withWritten(input.seasons, plan), plan, input.dues, bankCents, reserveCents), [input, plan, bankCents, reserveCents]);
+  const h = plan.hypo.on ? plan.hypo : null;
+  const view = useMemo(() => computeSalary(input, plan, h), [input, plan, h]);
+  // En hypothèse, le lancement tel quel reste à côté pour comparer.
+  const real = useMemo(() => (h ? computeSalary(input, plan, null) : view), [input, plan, h, view]);
+  const need = useMemo(() => (real.missingCents ? neededFill(input, plan) : null), [real.missingCents, input, plan]);
+  const r = view.result;
   const months = r.blocks.flatMap((b) => b.months);
-  const first = r.blocks[0];
+  const paying = months.filter((m) => m.payCents > 0);
+  const wanted = months.some((m) => m.askedCents || (plan.monthlyCents && m.season !== "Saison en cours"));
+  const first = r.blocks.find((b) => b.season.source !== "cours")!;
+  const years = byYear(r, view.dividends);
+  const hypo = (p: Partial<Hypothesis>) => up({ hypo: { ...plan.hypo, ...p } });
 
   const post = async (body: unknown) => {
     const res = await safeFetch("/api/admin/lancement-salaire", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -84,8 +92,9 @@ export function SalaryBoard({ input }: { input: SalaryInput }) {
     return () => clearTimeout(t);
   }, [plan]);
 
-  const ready = r.blocks.filter((b) => b.season.source === "lancement");
-  const same = ready.length > 0 && ready.every((b) => input.targets[b.season.label]?.cents === b.payCents);
+  // Le lancement reçoit toujours le plan réel, jamais une hypothèse.
+  const ready = real.result.blocks.filter((b) => b.season.source === "lancement");
+  const same = ready.length > 0 && ready.every((b) => input.packs.find((p) => p.season === b.season.label)?.settings.jpSalaryCents === b.payCents);
   const apply = async () => {
     setBusy(true);
     try {
@@ -111,29 +120,40 @@ export function SalaryBoard({ input }: { input: SalaryInput }) {
     <div className="sb">
       <style>{CSS}</style>
       <header>
-        <h1 className="mda-h1">{dollars(r.averageCents)} par mois</h1>
+        <p className="mda-eyebrow">Ma paie, de {monthName(months[0].month)} à {monthName(months[months.length - 1].month)}</p>
+        <h1 className="mda-h1">{dollars(r.totalCents + view.dividends.reduce((x, d) => x + d.payCents, 0))} pour toi</h1>
         <p className="mda-lead">
-          En moyenne, de {monthName(months[0].month)} à {monthName(months[months.length - 1].month)} : {dollars(r.totalCents)} pour toi en {months.length} mois. Les terrains, les coachs et les autres coûts de chaque saison sont déjà enlevés.
+          {paying.length ? `${dollars(Math.round(r.totalCents / paying.length))} par mois en moyenne, pendant les ${paying.length} mois où l'argent est là.` : "Avec ces chiffres, il n'y a pas encore d'argent pour te payer."} Les terrains, les coachs et les autres coûts sont déjà enlevés.
         </p>
       </header>
+
+      <div className="sb-mode" role="group" aria-label="Quels chiffres utiliser">
+        <button type="button" aria-pressed={!h} onClick={() => hypo({ on: false })}>
+          Mon lancement
+        </button>
+        <button type="button" aria-pressed={Boolean(h)} onClick={() => hypo({ on: true })}>
+          Mode hypothèse
+        </button>
+      </div>
+      {h ? <HypothesisCard input={input} h={h} real={real.result.totalCents} now={r.totalCents} onChange={hypo} /> : null}
 
       <div className="mda-card sb-want">
         <Amount label="Combien tu veux par mois ?" value={plan.monthlyCents} placeholder="Le plus possible" onChange={(monthlyCents) => up({ monthlyCents })} />
         <Amount label="En banque aujourd'hui" value={plan.bankCents} placeholder={show(input.bank.cents) || "0"} onChange={(c) => up({ bankCents: c })} />
         <Amount label="À toujours garder dans la compagnie" value={plan.reserveCents} placeholder={show(input.reserveCents ?? 0)} onChange={(c) => up({ reserveCents: c })} />
-        <div className="sb-verdict" data-ok={r.missingCents === 0}>
-          {r.missingCents ? (
+        <div className="sb-verdict" data-ok={view.missingCents === 0}>
+          {view.missingCents ? (
             <>
               <CircleAlert size={18} aria-hidden />
               <p>
-                Il manque <b>{dollars(r.missingCents)}</b> sur {months.length} mois pour te payer tout ce que tu demandes. Plus bas, tu vois ce que tu peux vraiment prendre chaque mois.
+                <b>Il manque {dollars(view.missingCents)}</b> pour te payer tout ce que tu demandes. {need && !h ? (need.fill !== null ? <>Il faudrait remplir tes programmes à <b>{Math.round(need.fill * 100)} %</b>.</> : need.missingAtFullCents < 100_000 ? <>Il faudrait remplir tous tes programmes à <b>100 %</b>.</> : <>Même avec tous tes programmes pleins, il manquerait <b>{dollars(need.missingAtFullCents)}</b> : il faut plus de programmes, de meilleurs prix ou moins de dépenses.</>) : null}
               </p>
             </>
           ) : (
             <>
               <Check size={18} aria-hidden />
               <p>
-                {plan.monthlyCents === null && !Object.keys(plan.months).length ? "Le site te donne le plus possible chaque mois." : "Ton plan tient."} À la fin, il reste <b>{dollars(r.leftCents)}</b> dans la compagnie.
+                {wanted ? <b>Ton plan passe.</b> : "Le site te donne le plus possible chaque mois."} À la fin, il reste <b>{dollars(r.leftCents)}</b> dans la compagnie.
               </p>
             </>
           )}
@@ -147,6 +167,30 @@ export function SalaryBoard({ input }: { input: SalaryInput }) {
           </div>
         ) : null}
       </div>
+
+      <section className="mda-card sb-runs">
+        <h2>Ce que tu reçois chaque année</h2>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Année</th>
+              <th scope="col">Salaire</th>
+              <th scope="col">Dividendes</th>
+              <th scope="col">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {years.map((y) => (
+              <tr key={y.year}>
+                <th scope="row">{y.year}{y.year === months[months.length - 1].month.slice(0, 4) && !months[months.length - 1].month.endsWith("-12") ? <small>jusqu&apos;en {monthName(months[months.length - 1].month, false)}</small> : null}</th>
+                <td>{dollars(y.salaryCents)}</td>
+                <td>{dollars(y.dividendCents)}</td>
+                <td><b>{dollars(y.salaryCents + y.dividendCents)}</b></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
 
       <Period key={`${months[0].month}:${months.length}`} months={months.map((m) => m.month)} onApply={(from, to, cents) => setMonths(monthsOf(from, to), cents)} />
 
@@ -162,13 +206,21 @@ export function SalaryBoard({ input }: { input: SalaryInput }) {
         </ul>
       </section>
 
+      <Dividends list={view.dividends} months={months.map((m) => m.month)} tax={plan.companyTax} auto={!wanted} onTax={(companyTax) => up({ companyTax })} onChange={(month, cents) => {
+        const dividends = { ...plan.dividends };
+        if (cents) dividends[month] = cents;
+        else delete dividends[month];
+        up({ dividends });
+      }} />
+
+      <h2 className="mda-h2" style={{ margin: "8px 0 -8px" }}>Saison par saison</h2>
       <p className="sb-rule">
         <b>Comment ça marche :</b> une saison te paie seulement 3 mois après l&apos;ouverture de ses ventes. {first.season.opensOn.slice(0, 7) < first.window.from ? <>{first.season.opensOn.slice(0, 7) === addMonths(first.window.from, -1) ? "En" : `De ${monthName(first.season.opensOn.slice(0, 7), false)} à`} {monthName(addMonths(first.window.from, -1))}, </> : null}tu vends {first.season.label}, mais tu vis encore sur la saison en cours. Tu peux changer ces dates dans chaque saison.
       </p>
 
       {r.blocks.map((b, i) => (
-        <Season key={b.season.label} b={b} plan={plan} dates={
-          <Dates key={`${b.season.opensOn}${b.season.startsOn}${b.season.endsOn}`} b={b} min={i ? addMonths(r.blocks[i - 1].window.from, 1) : input.today.slice(0, 7)} last={i === r.blocks.length - 1} plan={plan} onPlan={up} onSave={async (d) => {
+        <Season key={b.season.label} b={b} plan={plan} dates={b.season.source === "cours" ? null :
+          <Dates key={`${b.season.opensOn}${b.season.startsOn}${b.season.endsOn}`} b={b} min={i ? addMonths(r.blocks[i - 1].window.from, 1) : (plan.start ?? defaultStart(input.today))} last={i === r.blocks.length - 1} plan={plan} onPlan={up} onSave={async (d) => {
             try {
               await post({ action: "dates", season: b.season.label, ...d });
               router.refresh();
@@ -193,8 +245,127 @@ export function SalaryBoard({ input }: { input: SalaryInput }) {
         ) : null}
         <span role="status">{msg ?? (state === "saving" ? "Enregistrement…" : state === "saved" ? "Plan enregistré." : state === "error" ? "Pas enregistré : change un montant pour réessayer." : "")}</span>
       </div>
-      <p className="sb-note">Montants avant tes impôts personnels. Les ventes de {first.season.label} viennent de tes programmes, au remplissage choisi dans l&apos;aperçu.</p>
+      <p className="sb-note">Montants avant tes impôts personnels. Le même calcul se lit dans <a href="/admin/revenus/responsable#ma-paie">Responsable financier</a>. Les ventes de {first.season.label} viennent de tes programmes, au remplissage choisi dans l&apos;aperçu. Salaire et dividendes : la forme exacte et les impôts se décident avec ton comptable. Sans compagnie incorporée, il n&apos;y a pas de dividende.</p>
     </div>
+  );
+}
+
+const PCTS = [50, 60, 70, 80, 90, 100];
+/** « Et si mes programmes étaient remplis à 70 % ? » : tous d'un coup, puis un par un, simulations comprises. */
+function HypothesisCard({ input, h, real, now, onChange }: { input: SalaryInput; h: Hypothesis; real: number; now: number; onChange: (p: Partial<Hypothesis>) => void }) {
+  const packs = input.packs.map((p) => ({ season: p.season, list: programsOf(p) })).filter((p) => p.list.length);
+  const diff = now - real;
+  return (
+    <section className="mda-card sb-hypo">
+      <h2>Et si tous tes programmes étaient remplis à…</h2>
+      <div className="sb-mode" role="group" aria-label="Remplissage de tous les programmes">
+        {PCTS.map((x) => (
+          <button key={x} type="button" aria-pressed={Math.round(h.fill * 100) === x} onClick={() => onChange({ fill: x / 100 })}>
+            {x} %
+          </button>
+        ))}
+      </div>
+      <p>
+        {diff === 0 ? "Ça donne le même salaire que ton lancement." : <>Ça te paie <b>{dollars(Math.abs(diff))}</b> de {diff > 0 ? "plus" : "moins"} que ton lancement ({dollars(real)} de salaire).</>} Ton lancement ne bouge pas.
+      </p>
+      {packs.map((p) => (
+        <details key={p.season}>
+          <summary>Régler chaque programme ({p.season})</summary>
+          <ul className="sb-lines">
+            {p.list.map((x) => {
+              const rate = Math.round(rateOf(h, x) * 100);
+              return (
+                <li key={x.id}>
+                  <span>
+                    {x.name}
+                    <small>
+                      {rate ? `${Math.floor((x.capacity * rate) / 100 + 1e-9)} sur ${x.capacity} places` : "Pas compté"}
+                      {x.counted ? "" : ", simulation"}
+                    </small>
+                  </span>
+                  <select className="admin-input" aria-label={`Remplissage de ${x.name}`} value={x.id in h.programs ? String(rate) : "tous"} onChange={(e) => {
+                    const programs = { ...h.programs };
+                    if (e.target.value === "tous") delete programs[x.id];
+                    else programs[x.id] = Number(e.target.value) / 100;
+                    onChange({ programs });
+                  }}>
+                    <option value="tous">{x.counted ? `Comme les autres (${Math.round(h.fill * 100)} %)` : "Pas compté"}</option>
+                    {x.counted ? <option value="0">Pas compté</option> : null}
+                    {PCTS.map((n) => (
+                      <option key={n} value={n}>
+                        {n} %
+                      </option>
+                    ))}
+                  </select>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      ))}
+    </section>
+  );
+}
+
+/** Dividendes : un gros montant d'un coup, avec ce qui reste une fois tous les salaires payés. */
+function Dividends({ list, months, tax, auto, onTax, onChange }: { list: Dividend[]; months: string[]; tax: number | null; auto: boolean; onTax: (t: number | null) => void; onChange: (month: string, cents: number | null) => void }) {
+  const [other, setOther] = useState("");
+  const rest = months.filter((m) => !list.some((d) => d.month === m));
+  return (
+    <section className="mda-card sb-div" id="dividendes">
+      <h2>Dividendes : un gros montant d&apos;un coup</h2>
+      <p>Il se paie avec le profit qui reste après tes salaires, à la fin de l&apos;année ou quand tu veux.{auto ? " En ce moment, le site te donne déjà tout en salaire : écris un montant par mois plus haut pour garder de l'argent pour un dividende." : ""}</p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Quand</th>
+            <th scope="col">Je veux</th>
+            <th scope="col">Je peux prendre</th>
+            <th scope="col">Je me verse</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((d) => (
+            <tr key={d.month}>
+              <th scope="row">
+                {monthName(d.month)}
+                <small>{d.month.endsWith("-12") ? "fin de l'année" : d.month === months[months.length - 1] ? "fin du plan" : "choisi par toi"}</small>
+              </th>
+              <td>
+                <Amount bare label={`Dividende voulu, ${monthName(d.month)}`} value={d.askedCents || null} placeholder="0" onChange={(c) => onChange(d.month, c)} />
+              </td>
+              <td>{dollars(d.maxCents)}</td>
+              <td>
+                <b>{dollars(d.payCents)}</b>
+                {d.missingCents ? <small data-bad>manque {dollars(d.missingCents)}</small> : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="sb-nums">
+        <label className="sb-field">
+          <span>Ajouter un autre mois</span>
+          <select className="admin-input" value={other} onChange={(e) => (setOther(""), e.target.value && onChange(e.target.value, 100_000))}>
+            <option value="">Choisir…</option>
+            {rest.map((m) => (
+              <option key={m} value={m}>
+                {monthName(m)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="sb-field">
+          <span>Impôt de la compagnie</span>
+          <select className="admin-input" value={tax === null ? "" : String(tax)} onChange={(e) => onTax(e.target.value === "" ? null : Number(e.target.value))}>
+            <option value="">Pas encore compté</option>
+            <option value="0.122">12,2 %</option>
+            <option value="0.205">20,5 %</option>
+          </select>
+        </label>
+      </div>
+      <p className="sb-note">Un dividende se paie après l&apos;impôt de la compagnie : 12,2 % ou 20,5 % au Québec pour une petite entreprise, selon les heures de tes employés. Demande le bon taux à ton comptable{tax === null ? ". Sans lui, les montants ci-dessus sont trop hauts" : ""}.</p>
+    </section>
   );
 }
 
@@ -283,7 +454,8 @@ function Dates({ b, min, last, plan, onPlan, onSave }: { b: SalaryBlock; min: st
 function Season({ b, plan, dates, onMonth, onAll, onNumbers }: { b: SalaryBlock; plan: SalaryPlan; dates: React.ReactNode; onMonth: (m: string, c: number | null) => void; onAll: (c: number | null) => void; onNumbers: (n: SeasonNumbers | null) => void }) {
   const s = b.season;
   const n: SeasonNumbers = { inCents: s.inCents, fieldCents: s.fieldCents, coachCents: s.coachCents, otherCents: s.otherCents };
-  const lines: [string, number][] = [
+  const now = s.source === "cours";
+  const lines: [string, number][] = now ? [["En banque, factures payées", b.carryCents]] : [
     ["Rapporte", s.inCents],
     ["Terrains", -s.fieldCents],
     ["Coachs", -s.coachCents],
@@ -293,8 +465,8 @@ function Season({ b, plan, dates, onMonth, onAll, onNumbers }: { b: SalaryBlock;
   ];
   const free = b.availableCents + b.carryCents;
   return (
-    <section className="mda-card sb-season">
-      <header>
+    <details className="mda-card sb-season">
+      <summary>
         <div>
           <h2>{s.label}</h2>
           <small>{SOURCE[s.source](s)}</small>
@@ -305,7 +477,7 @@ function Season({ b, plan, dates, onMonth, onAll, onNumbers }: { b: SalaryBlock;
             pour toi, de {monthName(b.window.from, false)} à {monthName(b.window.to)}
           </small>
         </p>
-      </header>
+      </summary>
       <div className="sb-two">
         <div>
           <ul className="sb-lines">
@@ -326,11 +498,11 @@ function Season({ b, plan, dates, onMonth, onAll, onNumbers }: { b: SalaryBlock;
               </li>
             ) : null}
           </ul>
-          <p className="sb-note">
+          {now ? null : <p className="sb-note">
             Ventes dès le {day(s.opensOn)}. Pratiques du {day(s.startsOn)} au {day(s.endsOn)}.
-          </p>
+          </p>}
           {dates}
-          {s.source === "lancement" ? null : (
+          {s.source === "lancement" || now ? null : (
             <details>
               <summary>Changer ces chiffres</summary>
               <div className="sb-nums">
@@ -376,7 +548,7 @@ function Season({ b, plan, dates, onMonth, onAll, onNumbers }: { b: SalaryBlock;
                     {m.selling ? <small>ventes {m.selling}</small> : null}
                   </th>
                   <td>
-                    <Amount bare label={`Salaire voulu, ${monthName(m.month)}`} value={plan.months[m.month] ?? null} placeholder={plan.monthlyCents === null ? "auto" : show(plan.monthlyCents)} onChange={(c) => onMonth(m.month, c)} />
+                    <Amount bare label={`Salaire voulu, ${monthName(m.month)}`} value={plan.months[m.month] ?? null} placeholder={now ? "0" : plan.monthlyCents === null ? "auto" : show(plan.monthlyCents)} onChange={(c) => onMonth(m.month, c)} />
                   </td>
                   <td>
                     <b>{dollars(m.payCents)}</b>
@@ -389,7 +561,7 @@ function Season({ b, plan, dates, onMonth, onAll, onNumbers }: { b: SalaryBlock;
           </table>
         </div>
       </div>
-    </section>
+    </details>
   );
 }
 
@@ -416,11 +588,23 @@ const CSS = `
 .admin-shell .sb-verdict svg { flex: none; margin-top: 3px; }
 .admin-shell .sb-verdict[data-ok="true"] svg { color: var(--adm-good); }
 .admin-shell .sb-verdict[data-ok="false"] svg { color: var(--adm-bad); }
-.admin-shell .sb-season { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
-.admin-shell .sb-season > header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
+.admin-shell .sb-mode { display: inline-flex; flex-wrap: wrap; justify-self: start; padding: 3px; gap: 2px; border-radius: 10px; background: var(--adm-surface-3); }
+.admin-shell .sb-mode button { min-width: 60px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--adm-text-2); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.admin-shell .sb-mode button[aria-pressed="true"] { background: var(--adm-surface); color: var(--adm-accent); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.admin-shell .sb-hypo { display: grid; gap: 12px; border-color: var(--adm-accent); }
+.admin-shell .sb-hypo .sb-lines li { align-items: center; }
+.admin-shell .sb-hypo .sb-lines small { display: block; }
+.admin-shell .sb-hypo .sb-lines select { width: 210px; min-height: 44px; flex: none; }
+.admin-shell .sb-div { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.admin-shell .sb .sb-hypo h2, .admin-shell .sb .sb-div h2 { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--adm-text); }
+.admin-shell .sb-season[open] > summary { padding-bottom: 14px; }
+.admin-shell .sb-season > summary h2::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 10px; border-right: 2px solid var(--adm-accent); border-bottom: 2px solid var(--adm-accent); transform: translateY(-3px) rotate(45deg); }
+.admin-shell .sb-season[open] > summary h2::after { transform: translateY(1px) rotate(225deg); }
+.admin-shell .sb-season > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; }
 .admin-shell .sb-season h2 { margin: 0; font-size: 1.15rem; font-weight: 600; color: var(--adm-text); }
-.admin-shell .sb-season > header p { display: grid; text-align: right; }
-.admin-shell .sb-season > header p b { font-size: 1.35rem; }
+.admin-shell .sb .sb-season > summary { display: flex; width: 100%; align-items: center; color: inherit; font-weight: 400; }
+.admin-shell .sb-season > summary p { display: grid; text-align: right; }
+.admin-shell .sb-season > summary p b { font-size: 1.35rem; }
 .admin-shell .sb-two { display: grid; gap: 20px 36px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: start; }
 .admin-shell .sb-two > div { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .admin-shell .sb-lines { list-style: none; margin: 0; padding: 0; font-size: 0.9rem; }
@@ -447,8 +631,11 @@ const CSS = `
 }
 @media (max-width: 640px) {
   .admin-shell .sb-want { grid-template-columns: minmax(0, 1fr); }
-  .admin-shell .sb-season > header p { text-align: left; }
+  .admin-shell .sb-season > summary p { text-align: left; }
+  .admin-shell .sb-hypo .sb-lines select { width: 150px; }
+  .admin-shell .sb-mode button { min-width: 48px; padding: 0 10px; }
   .admin-shell .sb table { font-size: 0.82rem; }
+  .admin-shell .sb thead th { white-space: normal; }
   .admin-shell .sb th, .admin-shell .sb td { padding: 7px 3px; }
   .admin-shell .sb td .sb-field { width: 74px; }
   .admin-shell .sb td .admin-input { padding: 0 18px 0 8px; }

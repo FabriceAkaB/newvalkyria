@@ -43,7 +43,7 @@ export function SalaryChapter({ v, cash, yearCents, reserveCents, periods, next,
   return (
     <>
       <p style={{ margin: 0 }}>
-        Pour décider combien tu te paies chaque mois sur trois saisons de suite : <Link href="/admin/lancement/salaire">ton salaire sur 18 mois</Link>. Ici, c&apos;est cette saison toute seule.
+        Pour décider combien tu te paies chaque mois sur trois saisons de suite, dividendes compris : <Link href="/admin/lancement/salaire">Ma paie</Link>. Ici, c&apos;est cette saison toute seule.
       </p>
       <div className="ls-head">
         <div>

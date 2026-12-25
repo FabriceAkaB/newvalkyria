@@ -2,7 +2,7 @@ import { SalaryBoard } from "@/components/salary-board";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getSalaryInput } from "@/lib/salary-18-repo";
 
-export const metadata = { title: "Ton salaire sur 18 mois — Admin", robots: "noindex" };
+export const metadata = { title: "Ma paie — Admin", robots: "noindex" };
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
