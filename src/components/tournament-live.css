@@ -12,9 +12,15 @@
 .tl-match { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid #ece7f2; }
 .tl-match:first-of-type { border-top: 0; }
 .tl-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
-.tl-row span:first-child { overflow-wrap: anywhere; font-weight: 600; }
-.tl-row[data-known="false"] span:first-child { font-weight: 400; color: #5a5368; }
-.tl-row[data-lost="true"] span:first-child { font-weight: 400; }
+.tl-row > span:first-child { overflow-wrap: anywhere; font-weight: 600; }
+.tl-named { display: inline-flex; align-items: center; gap: 10px; min-width: 0; text-align: left; }
+.tl-named > span { min-width: 0; overflow-wrap: anywhere; }
+.tl-crest { flex: none; display: inline-grid; place-items: center; border-radius: 50%; overflow: hidden; background: #fff; border: 1px solid #ddd5e8; font-style: normal; font-weight: 700; box-sizing: border-box; }
+.tl-crest img { width: 100%; height: 100%; object-fit: contain; }
+.tl-crest img[data-ours] { width: 80%; height: 80%; }
+.tl-crest[data-empty] { border-style: dashed; background: transparent; color: #6b6478; }
+.tl-row[data-known="false"] > span:first-child { font-weight: 400; color: #5a5368; }
+.tl-row[data-lost="true"] > span:first-child { font-weight: 400; }
 .tl-row b { font-size: 1.35rem; font-variant-numeric: tabular-nums; min-width: 1.6em; text-align: right; }
 .tl-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.95rem; color: #5a5368; }
 .tl-live { color: #a30f38; font-weight: 700; }
@@ -25,7 +31,7 @@
 .tl :is(th, td):first-child { text-align: left; width: 1.8em; }
 .tl-scroll { overflow-x: auto; }
 .tl-podium { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
-.tl-podium li { display: grid; grid-template-columns: 2.6em 1fr; font-weight: 600; }
+.tl-podium li { display: grid; grid-template-columns: 2.6em 1fr; align-items: center; font-weight: 600; }
 .tl-step { display: grid; grid-template-columns: 52px 2.2ch 52px; gap: 8px; align-items: center; text-align: center; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tl-step button { width: 52px; height: 52px; border: 1px solid #a99dbd; border-radius: 12px; background: #fff; color: #1d1730; font-size: 1.6rem; line-height: 1; cursor: pointer; touch-action: manipulation; }
 .tl-btn { min-height: 52px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--v); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }

@@ -1,4 +1,4 @@
-import { clubPart, findLogo, isUnknownOpponent } from "@/lib/match-faces-core";
+import { clubPart, findLogo, isUnknownOpponent, clubByInitials } from "@/lib/match-faces-core";
 import { orgKey } from "@/lib/match-slots-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -74,7 +74,14 @@ export async function getClubLogos(): Promise<Map<string, string>> {
 
 /** Le logo d'un club d'après son nom, où qu'il soit écrit (MonClubSportif, fiche du match, réservation). */
 export async function getLogoFinder(): Promise<(name: string | null | undefined) => string | null> {
-  const [{ data }, { data: book }] = await Promise.all([db().from("match_team_profiles").select("org_key, logo_url"), db().from("match_clubs").select("org_key, logo_url").not("logo_url", "is", null)]);
+  const [{ data }, { data: book }] = await Promise.all([db().from("match_team_profiles").select("org_key, logo_url"), db().from("match_clubs").select("org_key, logo_url")]);
   const clubs = [...((data ?? []) as any[]), ...((book ?? []) as any[])].map((r) => ({ key: String(r.org_key ?? ""), logo: (r.logo_url as string | null) ?? null }));
-  return (name) => (isUnknownOpponent(name) ? null : findLogo(orgKey(clubPart(name)), clubs));
+  return (name) => {
+    if (isUnknownOpponent(name)) return null;
+    const part = clubPart(name);
+    const key = orgKey(part);
+    // « ESM » = « E.S.M. Canada » : un sigle court qui commence le nom d'un seul club. Jamais un simple mot commun
+    // (« Saint-Jérôme » prenait le blason de Saint-Louis) : un mauvais blason est pire que des initiales.
+    return findLogo(key, clubs) ?? findLogo(clubByInitials(key, clubs), clubs);
+  };
 }

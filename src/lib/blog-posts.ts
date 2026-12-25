@@ -86,7 +86,7 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: "soccer-hiver-filles-laurentides",
-    title: "Soccer l'hiver pour les filles dans les Laurentides : comment continuer à progresser",
+    title: "Soccer d'hiver dans les Laurentides pour les filles : où jouer en 2027",
     description:
       "Gymnase, futsal, terrain intérieur : comment une joueuse de soccer peut continuer à progresser pendant l'hiver dans les Laurentides et Lanaudière.",
     publishedOn: "2026-12-09",
@@ -110,6 +110,13 @@ export const BLOG_POSTS: BlogPost[] = [
         paragraphs: [
           "New Valkyria s'entraîne tout l'hiver : le lundi et le mercredi soir à Sainte-Thérèse (École de la Voltige), le jeudi soir à Prévost (École des Falaises), et le dimanche à Terrebonne (Complexe sportif Terrebonne) pour les pratiques d'équipe et les matchs.",
           "Les groupes sont formés par année de naissance, pour les filles de 8 à 14 ans. Une pratique d'essai gratuite permet de voir si le groupe lui convient."
+        ]
+      },
+      {
+        heading: "Soccer d'hiver 2027 dans les Laurentides : les dates",
+        paragraphs: [
+          "Les pratiques reprennent le lundi 4 janvier 2027 et vont jusqu'à la mi-avril. Du 4 au 20 janvier, celles du lundi et du mercredi ont lieu à Blainville ; dès le 25 janvier, elles sont à Sainte-Thérèse. À Prévost, c'est le jeudi, du 7 janvier au 15 avril.",
+          "Pour l'horaire de la ligue ou des sélections régionales, il faut voir le site de l'association régionale. Pour des cours de soccer l'hiver, juste entre filles, on peut commencer en cours de saison : le premier essai est gratuit."
         ]
       }
     ]

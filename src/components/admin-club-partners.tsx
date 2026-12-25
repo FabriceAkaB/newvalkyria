@@ -176,14 +176,14 @@ function PayoutForm({ p, today, run }: { p: PartnerView; today: string; run: (bo
   );
 }
 
-function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: string; isAdmin: boolean; today: string }) {
+function PartnerCard({ p, girls, origin, isAdmin, today }: { p: PartnerView; girls: GirlOption[]; origin: string; isAdmin: boolean; today: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const { partner, results: r } = p;
   const offer = offerLink(origin, p.token);
   const link = familyLink(origin, p.code);
-  const mail = pitchEmail(p.name, p.contactName || null, partner.terms, offer, today);
+  const mail = pitchEmail(p.name, p.contactName || null, partner.terms, offer, today, partner.before.length);
 
   const run = async (body: Record<string, unknown>, done: string) => {
     setBusy(true);
@@ -323,9 +323,11 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
         </div>
       ) : null}
 
+      <Credit p={p} girls={girls} run={run} busy={busy} />
+
       {r.girls.length ? (
         <details>
-          <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Les filles arrivées par son lien · {r.girls.length}</summary>
+          <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Les filles qu&apos;elle nous a envoyées · {r.girls.length}</summary>
           <div className="mda-scroll" style={{ marginTop: 10 }}>
             <table className="mda-table" style={{ minWidth: isAdmin ? 520 : 360 }}>
               <thead><tr><th>Fille</th><th>Depuis</th><th>Programme</th>{isAdmin ? <><th className="r">Reçu</th><th className="r">Sa part</th></> : null}</tr></thead>
@@ -334,7 +336,7 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
                   <tr key={`${g.name}-${g.since}`}>
                     <td style={{ fontWeight: 600 }}>{g.name}</td>
                     <td>{day(g.since)}</td>
-                    <td>{g.knownBefore ? "Déjà connue : ne compte pas" : g.programs.join(", ") || "Pas encore inscrite"}</td>
+                    <td>{g.knownBefore ? "Déjà connue : ne compte pas" : (g.programs.join(", ") || "Pas encore inscrite") + (g.free ? " · avant l'entente, sans part" : "")}</td>
                     {isAdmin ? <><td className="r">{g.knownBefore ? "—" : dollars(g.receivedCents)}</td><td className="r">{g.knownBefore ? "—" : dollars(g.shareCents)}</td></> : null}
                   </tr>
                 ))}
@@ -418,6 +420,29 @@ function Funnel({ p, link }: { p: PartnerView; link: string }) {
         </details>
       ) : null}
     </div>
+  );
+}
+
+interface GirlOption {
+  id: string;
+  name: string;
+}
+/** Une fille envoyée avant toute entente : on le reconnaît, sans part à verser. */
+function Credit({ p, girls, run, busy }: { p: PartnerView; girls: GirlOption[]; run: (body: Record<string, unknown>, done: string) => Promise<void>; busy: boolean }) {
+  const [id, setId] = useState("");
+  const mine = p.partner.before;
+  return (
+    <details>
+      <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Filles envoyées avant l&apos;entente{mine.length ? ` · ${mine.length}` : ""}</summary>
+      <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+        <p style={small}>Elles comptent dans ce qu&apos;elle nous rapporte. Aucune part à verser pour elles.</p>
+        {mine.map((x) => <div key={x} style={{ ...row, justifyContent: "space-between" }}><span style={{ ...small, color: "var(--adm-text)" }}>{girls.find((g) => g.id === x)?.name ?? "Fille retirée"}</span><button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => run({ action: "credit", key: p.key, registrationId: x, on: false }, "Retirée.")}>Retirer</button></div>)}
+        <div style={row}>
+          <select className="admin-input" aria-label="Choisir une fille" value={id} onChange={(e) => setId(e.target.value)} style={{ flex: "1 1 180px" }}><option value="">Choisir une fille…</option>{girls.filter((g) => !mine.includes(g.id)).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
+          <button type="button" className="admin-btn-ghost" disabled={busy || !id} onClick={() => run({ action: "credit", key: p.key, registrationId: id, on: true }, "Ajoutée à son crédit.").then(() => setId(""))}>Ajouter</button>
+        </div>
+      </div>
+    </details>
   );
 }
 
@@ -548,7 +573,7 @@ function Ranking({ partners, isAdmin }: { partners: PartnerView[]; isAdmin: bool
   );
 }
 
-export function AdminClubPartners({ partners, known, origin, isAdmin, today }: { partners: PartnerView[]; known: Known[]; origin: string; isAdmin: boolean; today: string }) {
+export function AdminClubPartners({ partners, known, girls, origin, isAdmin, today }: { partners: PartnerView[]; known: Known[]; girls: GirlOption[]; origin: string; isAdmin: boolean; today: string }) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -588,7 +613,7 @@ export function AdminClubPartners({ partners, known, origin, isAdmin, today }: {
           </div>
           <Ranking partners={partners} isAdmin={isAdmin} />
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 400px), 1fr))", gap: 16, alignItems: "start" }}>
-            {partners.map((p) => <PartnerCard key={p.key} p={p} origin={origin} isAdmin={isAdmin} today={today} />)}
+            {partners.map((p) => <PartnerCard key={p.key} p={p} girls={girls} origin={origin} isAdmin={isAdmin} today={today} />)}
           </div>
         </>
       ) : (

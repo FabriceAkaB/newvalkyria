@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z, ZodError } from "zod";
 
 import { getCurrentAdminRole } from "@/lib/admin-auth";
-import { addPayout, createPartner, markAsked, markMessageSent, sendPartnerKit, removePayout, setPartnerNotify, setPartnerTransfer, setPartnerStatus, setPartnerTerms } from "@/lib/club-partners-repo";
+import { addPayout, createPartner, markAsked, markMessageSent, sendPartnerKit, setCredit, removePayout, setPartnerNotify, setPartnerTransfer, setPartnerStatus, setPartnerTerms } from "@/lib/club-partners-repo";
 import { jsonError } from "@/lib/http";
 import { setClubPlace } from "@/lib/match-opponents-repo";
 
@@ -18,6 +18,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("transfer"), key, transfer: z.boolean() }),
   z.object({ action: z.literal("kit_send"), key }),
   z.object({ action: z.literal("asked"), key }),
+  z.object({ action: z.literal("credit"), key, registrationId: z.string().uuid(), on: z.boolean() }),
   z.object({ action: z.literal("message_sent"), key, on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
   z.object({ action: z.literal("payout"), key, cents: z.number().int().min(1).max(5_000_000), on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().trim().max(200).default("") }),
   z.object({ action: z.literal("payout_remove"), key, id: z.string().min(1).max(60) })
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
     if (b.action === "status") await setPartnerStatus(b.key, b.status, actor);
     else if (b.action === "notify") await setPartnerNotify(b.key, b.notify, actor);
     else if (b.action === "transfer") await setPartnerTransfer(b.key, b.transfer, actor);
+    else if (b.action === "credit") await setCredit(b.key, b.registrationId, b.on, actor);
     else if (b.action === "asked") await markAsked(b.key, actor);
     else if (b.action === "message_sent") await markMessageSent(b.key, b.on, actor);
     else {

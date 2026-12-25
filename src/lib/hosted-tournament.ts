@@ -503,7 +503,8 @@ export function shifts(t: Tournament): Shift[] {
   return spans.flatMap(([a, b]) => [...t.fields.map((f) => ({ role: ROLES[0] as string, field: f, from: a, to: b, who: find(ROLES[0], f, a, b) })), { role: "Accueil", field: "", from: a, to: b, who: find("Accueil", "", a, b) }, { role: "Premiers soins", field: "", from: a, to: b, who: find("Premiers soins", "", a, b) }]);
 }
 /** Notre propre équipe ne paie pas son inscription. */
-export const dueOf = (t: Tournament, x: Team) => (/new valkyria/i.test(`${x.club} ${x.name}`) ? 0 : t.priceCents);
+export const isOurs = (x: Pick<Team, "club" | "name">) => /new valkyria/i.test(`${x.club} ${x.name}`);
+export const dueOf = (t: Tournament, x: Team) => (isOurs(x) ? 0 : t.priceCents);
 export function money(t: Tournament) {
   const teams = playing(t);
   const costs = t.costs.reduce((s, c) => s + c.cents, 0);
@@ -514,6 +515,13 @@ export function money(t: Tournament) {
 
 /* ── Ce que les parents peuvent voir ───────────────────── */
 
+/** `logo` : le blason du club ; null = ses initiales. */
+export interface PublicSide {
+  name: string;
+  known: boolean;
+  logo: string | null;
+  ours: boolean;
+}
 export interface PublicMatch {
   id: string;
   category: string;
@@ -522,8 +530,8 @@ export interface PublicMatch {
   time: string;
   start: number;
   field: string;
-  a: { name: string; known: boolean };
-  b: { name: string; known: boolean };
+  a: PublicSide;
+  b: PublicSide;
   score: { a: number; b: number; pa: number | null; pb: number | null; done: boolean } | null;
 }
 export interface PublicView {
@@ -531,19 +539,23 @@ export interface PublicView {
   date: string;
   place: string;
   rules: string;
-  categories: { id: string; name: string; pools: { id: string; rows: (Row & { name: string })[] }[]; podium: (string | null)[] }[];
+  categories: { id: string; name: string; pools: { id: string; rows: (Row & PublicSide)[] }[]; podium: (PublicSide | null)[] }[];
   matches: PublicMatch[];
 }
 /** Noms d'équipes, horaire, scores et classements. Jamais une joueuse, un contact ni un montant. */
-export function publicView(t: Tournament, list: Score[]): PublicView {
+export function publicView(t: Tournament, list: Score[], logoOf: (club: string) => string | null = () => null): PublicView {
   const scores: Scores = new Map(list.map((s) => [s.matchId, s]));
-  const name = (id: string | null) => (id ? (t.teams.find((x) => x.id === id)?.name ?? null) : null);
+  const face = (id: string | null): PublicSide | null => {
+    const x = id ? t.teams.find((y) => y.id === id) : null;
+    return x ? { name: x.name, known: true, logo: logoOf(x.club || x.name), ours: isOurs(x) } : null;
+  };
+  const sideOf = (cat: string, s: Side): PublicSide => face(resolve(t, cat, s, scores)) ?? { ...sideLabel(t, cat, s, scores), logo: null, ours: false };
   return {
     name: t.name, date: t.date, place: t.place, rules: t.rules,
-    categories: t.categories.filter((c) => t.matches.some((m) => m.categoryId === c.id)).map((c) => ({ id: c.id, name: c.name, pools: poolsOf(t, c.id).map((p) => ({ id: p, rows: table(t, c.id, p, scores).map((r) => ({ ...r, name: name(r.teamId) ?? "Équipe retirée" })) })), podium: podium(t, c.id, scores).map(name) })),
+    categories: t.categories.filter((c) => t.matches.some((m) => m.categoryId === c.id)).map((c) => ({ id: c.id, name: c.name, pools: poolsOf(t, c.id).map((p) => ({ id: p, rows: table(t, c.id, p, scores).map((r) => ({ ...r, ...(face(r.teamId) ?? { name: "Équipe retirée", known: false, logo: null, ours: false }) })) })), podium: podium(t, c.id, scores).map(face) })),
     matches: [...t.matches].sort((a, b) => a.start - b.start || a.field - b.field).map((m) => {
       const s = scores.get(m.id);
-      return { id: m.id, category: t.categories.find((c) => c.id === m.categoryId)?.name ?? "", label: m.label, phase: m.phase, time: hour(m.start), start: m.start, field: t.fields[m.field] ?? "", a: sideLabel(t, m.categoryId, m.a, scores), b: sideLabel(t, m.categoryId, m.b, scores), score: s ? { a: s.a, b: s.b, pa: s.pa, pb: s.pb, done: s.done } : null };
+      return { id: m.id, category: t.categories.find((c) => c.id === m.categoryId)?.name ?? "", label: m.label, phase: m.phase, time: hour(m.start), start: m.start, field: t.fields[m.field] ?? "", a: sideOf(m.categoryId, m.a), b: sideOf(m.categoryId, m.b), score: s ? { a: s.a, b: s.b, pa: s.pa, pb: s.pb, done: s.done } : null };
     })
   };
 }

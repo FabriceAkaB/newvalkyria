@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import { CLUB_ID } from "@/lib/club";
 import { normalizeTournament, publicView, resolve, type PublicView, type Score, type Side, type Tournament } from "@/lib/hosted-tournament";
+import { getLogoFinder } from "@/lib/club-logos";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Les tournois qu'on organise, côté base. Règles : hosted-tournament.ts. */
@@ -90,10 +91,15 @@ export async function putScore(rec: TournamentRecord, matchId: string, s: Omit<S
   if (error) throw new Error(error.message);
 }
 
+/** Le blason de chaque équipe, retrouvé par le nom de son club (même carnet que les matchs). */
+async function view(r: TournamentRecord): Promise<PublicView> {
+  const logoOf = await getLogoFinder().catch(() => () => null);
+  return publicView(r.t, r.scores, logoOf);
+}
 /** La page des parents : seulement si JP l'a ouverte (ou si c'est lui qui regarde). */
 export async function getFollow(value: string, admin: boolean): Promise<PublicView | null> {
   const r = await byToken("token", value);
-  return r && (r.t.open || admin) ? publicView(r.t, r.scores) : null;
+  return r && (r.t.open || admin) ? view(r) : null;
 }
 /** Le pointage des tables : ouvert la veille, le jour même et le lendemain, sauf pour JP et Christine. */
 export async function getScoring(value: string, admin: boolean): Promise<{ rec: TournamentRecord; view: PublicView; openNow: boolean } | null> {
@@ -101,7 +107,7 @@ export async function getScoring(value: string, admin: boolean): Promise<{ rec: 
   if (!r) return null;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const gap = r.t.date ? Math.abs(Date.parse(r.t.date) - Date.parse(today)) / 86_400_000 : 99;
-  return { rec: r, view: publicView(r.t, r.scores), openNow: admin || gap <= 1 };
+  return { rec: r, view: await view(r), openNow: admin || gap <= 1 };
 }
 
 export interface KnownClub {
@@ -112,6 +118,8 @@ export interface KnownClub {
   years: number[];
   girls: boolean;
   blocked: boolean;
+  key: string;
+  logo: string | null;
 }
 /** Le carnet des clubs : tout club qu'on connaît est une équipe possible. */
 export async function knownClubs(): Promise<KnownClub[]> {
@@ -119,6 +127,6 @@ export async function knownClubs(): Promise<KnownClub[]> {
   return (await getClubs()).filter((c) => !c.archived && !c.name.startsWith("DÉMO")).map((c) => ({
     name: c.name, contactName: c.contact.name, email: c.contact.email, phone: c.contact.phone,
     years: [...new Set(c.teams.filter((x) => x.team_gender !== "garcons").flatMap((x) => (x.team_birth_year ? Array.from({ length: Math.min(4, Math.max(1, (x.team_birth_year_to ?? x.team_birth_year) - x.team_birth_year + 1)) }, (_, i) => x.team_birth_year! + i) : [])))],
-    girls: c.teams.some((x) => x.team_gender !== "garcons"), blocked: c.status === "ne-plus-inviter"
+    girls: c.teams.some((x) => x.team_gender !== "garcons"), blocked: c.status === "ne-plus-inviter", key: c.key, logo: c.logo
   }));
 }

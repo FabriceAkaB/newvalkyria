@@ -5,8 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, Copy, ExternalLink, Plus, Trash2 } from "lucide-react";
 
+import { ClubBubble } from "@/components/match-bubbles";
 import { postJson, safeFetch } from "@/lib/admin-post";
-import { checkPlan, dueOf, FINISHES, fingerprint, hour, money, parseRoster, planDay, playing, podium, poolSizes, publicView, ROLES, shifts, TEAM_STATUS, teamDays, toMin, type Score, type Team, type Tournament } from "@/lib/hosted-tournament";
+import { checkPlan, dueOf, FINISHES, fingerprint, hour, isOurs, money, parseRoster, planDay, playing, podium, poolSizes, publicView, ROLES, shifts, TEAM_STATUS, teamDays, toMin, type Score, type Team, type Tournament } from "@/lib/hosted-tournament";
 import type { KnownClub } from "@/lib/hosted-tournament-repo";
 
 /** Un tournoi qu'on organise, de l'idée au podium (JP, 24 déc. 2026). Tout s'enregistre tout seul. */
@@ -73,11 +74,14 @@ const TABS = [["equipes", "Équipes"], ["reglages", "Réglages"], ["horaire", "H
 type Tab = (typeof TABS)[number][0];
 type Up = (f: (t: Tournament) => Tournament) => void;
 
-export function HostedTournamentAdmin({ id, initial, rev: firstRev, scores: firstScores, token, scoreToken, clubs, origin, today }: { id: string; initial: Tournament; rev: number; scores: Score[]; token: string; scoreToken: string; clubs: KnownClub[]; origin: string; today: string }) {
+export function HostedTournamentAdmin({ id, initial, rev: firstRev, scores: firstScores, token, scoreToken, clubs, logos: firstLogos, origin, today }: { logos: Record<string, string>; id: string; initial: Tournament; rev: number; scores: Score[]; token: string; scoreToken: string; clubs: KnownClub[]; origin: string; today: string }) {
   const router = useRouter();
   const [t, setT] = useState(initial);
   const [scores] = [firstScores];
   const [tab, setTab] = useState<Tab>("equipes");
+  // Le blason d'un club : lu dans le carnet, ou ajouté ici à l'instant.
+  const [logos, setLogos] = useState(firstLogos);
+  const logoOf = (club: string) => logos[club] ?? clubs.find((c) => c.name === club)?.logo ?? null;
   const [state, setState] = useState<{ kind: "ok" | "busy" | "bad"; text: string }>({ kind: "ok", text: "Tout est enregistré" });
   const rev = useRef(firstRev);
   const dirty = useRef(false);
@@ -154,17 +158,20 @@ export function HostedTournamentAdmin({ id, initial, rev: firstRev, scores: firs
       <div role="tablist" aria-label="Parties du tournoi" style={{ display: "flex", gap: 4, overflowX: "auto", borderBottom: "1px solid var(--adm-line)" }}>
         {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} style={{ minHeight: 44, padding: "0 14px", border: 0, borderBottom: `2px solid ${tab === k ? "var(--adm-accent)" : "transparent"}`, background: "none", color: tab === k ? "var(--adm-accent)" : "var(--adm-text-2)", font: "inherit", fontWeight: 600, whiteSpace: "nowrap", cursor: "pointer" }}>{l}</button>)}
       </div>
-      {tab === "equipes" ? <Teams t={t} up={up} clubs={clubs} today={today} /> : null}
+      {tab === "equipes" ? <Teams t={t} up={up} clubs={clubs} today={today} logoOf={logoOf} onLogo={(club, url) => setLogos((l) => ({ ...l, [club]: url }))} /> : null}
       {tab === "reglages" ? <Settings t={t} up={up} id={id} onDeleted={() => router.push("/admin/nos-tournois")} /> : null}
-      {tab === "horaire" ? <Schedule t={t} up={up} stale={stale} onPlan={plan} follow={follow} /> : null}
-      {tab === "jour" ? <Day t={t} up={up} scores={scores} follow={follow} table={`${origin}/pointage/${scoreToken}`} /> : null}
+      {tab === "horaire" ? <Schedule t={t} up={up} logoOf={logoOf} stale={stale} onPlan={plan} follow={follow} /> : null}
+      {tab === "jour" ? <Day t={t} up={up} logoOf={logoOf} scores={scores} follow={follow} table={`${origin}/pointage/${scoreToken}`} /> : null}
       {tab === "benevoles" ? <Volunteers t={t} up={up} /> : null}
-      {tab === "argent" ? <Money t={t} up={up} today={today} /> : null}
+      {tab === "argent" ? <Money t={t} up={up} today={today} logoOf={logoOf} /> : null}
     </div>
   );
 }
 
-function Teams({ t, up, clubs, today }: { t: Tournament; up: Up; clubs: KnownClub[]; today: string }) {
+type LogoOf = (club: string) => string | null;
+const Face = ({ x, logoOf, size = 36 }: { x: Pick<Team, "club" | "name">; logoOf: LogoOf; size?: number }) => <ClubBubble name={x.club || x.name} logo={logoOf(x.club || x.name)} ours={isOurs(x)} size={size} />;
+
+function Teams({ t, up, clubs, today, logoOf, onLogo }: { t: Tournament; up: Up; clubs: KnownClub[]; today: string; logoOf: LogoOf; onLogo: (club: string, url: string) => void }) {
   const [cat, setCat] = useState(t.categories[0]?.id ?? "");
   const [open, setOpen] = useState<string | null>(null);
   const [d, setD] = useState({ name: "", club: "" });
@@ -208,7 +215,7 @@ function Teams({ t, up, clubs, today }: { t: Tournament; up: Up; clubs: KnownClu
           {mine.map((x) => (
             <li key={x.id} style={{ borderTop: "1px solid var(--adm-line)", padding: "12px 0", display: "grid", gap: 10, minWidth: 0 }}>
               <div style={{ ...row, justifyContent: "space-between" }}>
-                <span style={{ minWidth: 0, flex: "1 1 220px" }}><strong style={{ color: "var(--adm-text)", overflowWrap: "anywhere" }}>{x.name}</strong><span style={{ display: "block", ...small }}>{[x.club !== x.name ? x.club : "", x.players.length ? `${x.players.length} joueuse${x.players.length > 1 ? "s" : ""}` : "", x.phone || x.email].filter(Boolean).join(" · ")}</span></span>
+                <span style={{ minWidth: 0, flex: "1 1 220px", display: "flex", gap: 12, alignItems: "center" }}><Face x={x} logoOf={logoOf} size={40} /><span style={{ minWidth: 0 }}><strong style={{ color: "var(--adm-text)", overflowWrap: "anywhere" }}>{x.name}</strong><span style={{ display: "block", ...small }}>{[x.club !== x.name ? x.club : "", x.players.length ? `${x.players.length} joueuse${x.players.length > 1 ? "s" : ""}` : "", x.phone || x.email].filter(Boolean).join(" · ")}</span></span></span>
                 <span style={row}>
                   <span className="mda-pill" data-tone={TONE[x.status]}>{x.paidCents ? cash(x.paidCents) : TEAM_STATUS.find((s) => s.id === x.status)?.label}</span>
                   <select className="admin-input" aria-label={`Où en est ${x.name}`} value={x.status} style={{ width: "auto" }} onChange={(e) => { const status = e.target.value as Team["status"]; patch(x.id, status === "payee" ? { status, paidCents: x.paidCents || t.priceCents, paidOn: x.paidOn ?? today } : { status }); }}>{TEAM_STATUS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
@@ -226,6 +233,7 @@ function Teams({ t, up, clubs, today }: { t: Tournament; up: Up; clubs: KnownClu
                   <Roster key={x.id} team={x} onChange={(players) => patch(x.id, { players })} />
                   <div style={row}>
                     <CopyLink text={invite(x)} label="Copier l'invitation" />
+                    {isOurs(x) ? null : <LogoButton club={x.club || x.name} has={Boolean(logoOf(x.club || x.name))} onDone={(url) => onLogo(x.club || x.name, url)} />}
                     <button type="button" className="admin-btn-ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => window.confirm(`Retirer ${x.name} du tournoi ?`) && up((o) => ({ ...o, teams: o.teams.filter((y) => y.id !== x.id) }))}><Trash2 size={15} aria-hidden /> Retirer</button>
                   </div>
                 </div>
@@ -239,10 +247,37 @@ function Teams({ t, up, clubs, today }: { t: Tournament; up: Up; clubs: KnownClu
         <section className="mda-card" style={{ display: "grid", gap: 8 }}>
           <h2 className="mda-h2" style={{ margin: 0 }}>Équipes possibles, tirées de notre carnet</h2>
           <p style={small}>Ces clubs ont une équipe de ces années. Un clic l&apos;ajoute à la liste à inviter.</p>
-          <div style={row}>{ideas.map((k) => <button key={k.name} type="button" className="admin-btn-ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => add(k, k.name, k.name, "potentielle")}><Plus size={14} aria-hidden /> {k.name}</button>)}</div>
+          <div style={row}>{ideas.map((k) => <button key={k.name} type="button" className="admin-btn-ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => add(k, k.name, k.name, "potentielle")}><Plus size={14} aria-hidden /> <ClubBubble name={k.name} logo={k.logo} size={24} /> {k.name}</button>)}</div>
         </section>
       ) : null}
     </>
+  );
+}
+/** Ajouter le blason d'un club : il va au carnet, et sert partout (matchs, tournois, familles). */
+function LogoButton({ club, has, onDone }: { club: string; has: boolean; onDone: (url: string) => void }) {
+  const [state, setState] = useState<string | null>(null);
+  return (
+    <label className="admin-btn-ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", position: "relative" }}>
+      {state ?? (has ? "Changer le blason" : "Ajouter le blason")}
+      <input type="file" accept="image/png,image/jpeg,image/webp" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} onChange={async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        setState("Envoi…");
+        // Un club déjà connu n'est jamais créé en double : la route rend sa clé.
+        const r = await safeFetch("/api/admin/matchs/adversaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "club_add", orgName: club }) });
+        const key = (await r.json().catch(() => null))?.key;
+        if (!r.ok || !key) return setState("Raté. Réessaie.");
+        const form = new FormData();
+        form.set("orgKey", key);
+        form.set("file", file);
+        const up = await safeFetch("/api/admin/matchs/logo", { method: "POST", body: form });
+        const j = await up.json().catch(() => null);
+        if (!up.ok || !j?.url) return setState(j?.error ?? "Raté. Réessaie.");
+        setState(null);
+        onDone(j.url);
+      }} />
+    </label>
   );
 }
 function Roster({ team, onChange }: { team: Team; onChange: (p: Team["players"]) => void }) {
@@ -307,12 +342,13 @@ function Settings({ t, up, id, onDeleted }: { t: Tournament; up: Up; id: string;
   );
 }
 
-function Schedule({ t, up, stale, onPlan, follow }: { t: Tournament; up: Up; stale: boolean; onPlan: () => void; follow: string }) {
+function Schedule({ t, up, stale, onPlan, follow, logoOf }: { logoOf: LogoOf; t: Tournament; up: Up; stale: boolean; onPlan: () => void; follow: string }) {
   const [edit, setEdit] = useState<string | null>(null);
   const v = useMemo(() => publicView(t, []), [t]);
   const problems = useMemo(() => checkPlan(t), [t]);
   const days = useMemo(() => teamDays(t), [t]);
   const name = new Map(t.teams.map((x) => [x.id, x.name]));
+  const clubOf = (team: string) => t.teams.find((x) => x.name === team)?.club || team;
   const times = [...new Set(v.matches.map((m) => m.start))];
   const bad = new Set(problems.flatMap((p) => p.matchIds));
   const last = v.matches.length ? Math.max(...v.matches.map((m) => m.start)) + t.matchMin : 0;
@@ -348,7 +384,7 @@ function Schedule({ t, up, stale, onPlan, follow }: { t: Tournament; up: Up; sta
                       {v.matches.filter((m) => m.start === s && m.field === f).map((m) => (
                         <button key={m.id} type="button" onClick={() => setEdit(edit === m.id ? null : m.id)} aria-expanded={edit === m.id} style={{ display: "block", width: "100%", textAlign: "left", font: "inherit", fontSize: "0.875rem", padding: "8px 10px", borderRadius: 8, cursor: "pointer", color: "var(--adm-text)", background: bad.has(m.id) ? "var(--adm-bad-soft)" : m.phase === "poule" ? "var(--adm-surface-2)" : "var(--adm-accent-soft)", border: `1px solid ${edit === m.id ? "var(--adm-accent)" : "transparent"}` }}>
                           <span style={{ display: "block", fontSize: "0.75rem", color: "var(--adm-text-2)" }}>{m.category}{m.phase === "poule" ? "" : ` · ${m.label}`}</span>
-                          <span style={{ display: "block" }}>{m.a.name}</span><span style={{ display: "block" }}>{m.b.name}</span>
+                          {[m.a, m.b].map((s, k) => <span key={k} style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}><ClubBubble name={s.known ? clubOf(s.name) : null} logo={s.known ? logoOf(clubOf(s.name)) : null} ours={s.ours} size={24} /><span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{s.name}</span></span>)}
                         </button>
                       ))}
                     </td>
@@ -386,10 +422,10 @@ function Schedule({ t, up, stale, onPlan, follow }: { t: Tournament; up: Up; sta
   );
 }
 
-function Day({ t, up, scores, follow, table }: { t: Tournament; up: Up; scores: Score[]; follow: string; table: string }) {
+function Day({ t, up, scores, follow, table, logoOf }: { logoOf: LogoOf; t: Tournament; up: Up; scores: Score[]; follow: string; table: string }) {
   const map = new Map(scores.map((s) => [s.matchId, s]));
   const done = scores.filter((s) => s.done).length;
-  const name = (id: string | null) => (id ? (t.teams.find((x) => x.id === id)?.name ?? null) : null);
+  const team = (id: string | null) => (id ? (t.teams.find((x) => x.id === id) ?? null) : null);
   return (
     <>
       <section className="mda-card" style={{ display: "grid", gap: 10 }}>
@@ -411,8 +447,8 @@ function Day({ t, up, scores, follow, table }: { t: Tournament; up: Up; scores: 
         </div>
       </section>
       {t.categories.map((c) => {
-        const p = podium(t, c.id, map).map(name);
-        return p[0] ? <section key={c.id} className="mda-card"><h2 className="mda-h2" style={{ margin: "0 0 8px" }}>{c.name}</h2><ol style={{ margin: 0, paddingLeft: 22, listStyle: "decimal", color: "var(--adm-text)" }}>{p.map((n, i) => (n ? <li key={i}>{n}</li> : null))}</ol></section> : null;
+        const p = podium(t, c.id, map).map(team);
+        return p[0] ? <section key={c.id} className="mda-card"><h2 className="mda-h2" style={{ margin: "0 0 8px" }}>{c.name}</h2><ol style={{ margin: 0, paddingLeft: 22, listStyle: "decimal", color: "var(--adm-text)" }}>{p.map((n, i) => (n ? <li key={i} style={{ padding: "4px 0" }}><span style={{ display: "inline-flex", gap: 10, alignItems: "center" }}><Face x={n} logoOf={logoOf} size={32} />{n.name}</span></li> : null))}</ol></section> : null;
       })}
     </>
   );
@@ -455,7 +491,7 @@ function Volunteers({ t, up }: { t: Tournament; up: Up }) {
   );
 }
 
-function Money({ t, up, today }: { t: Tournament; up: Up; today: string }) {
+function Money({ t, up, today, logoOf }: { t: Tournament; up: Up; today: string; logoOf: LogoOf }) {
   const m = money(t);
   const teams = playing(t);
   const tiles: [string, string, string][] = [["Reçu", cash(m.received), `${m.teams - m.unpaid} équipe${m.teams - m.unpaid > 1 ? "s" : ""} payée${m.teams - m.unpaid > 1 ? "s" : ""}`], ["À recevoir", cash(m.owed), m.unpaid ? `${m.unpaid} équipe${m.unpaid > 1 ? "s" : ""}` : "personne"], ["Coûts", t.costs.length ? cash(m.costs) : "—", t.costs.length ? `${t.costs.length} dépense${t.costs.length > 1 ? "s" : ""}` : "à noter"], ["Ce qu'il reste", t.costs.length ? cash(m.left) : "—", m.breakEven ? `il faut ${m.breakEven} équipes pour ne rien perdre` : "ajoute le prix et les coûts"]];
@@ -470,7 +506,7 @@ function Money({ t, up, today }: { t: Tournament; up: Up; today: string }) {
           const paid = x.paidCents >= t.priceCents && x.paidCents > 0;
           return (
             <div key={x.id} style={{ ...row, justifyContent: "space-between", padding: "10px 0", borderTop: "1px solid var(--adm-line)" }}>
-              <span style={{ flex: "1 1 200px", minWidth: 0, color: "var(--adm-text)", fontWeight: 600 }}>{x.name}<span style={{ display: "block", ...small }}>{x.paidCents ? `${cash(x.paidCents)} reçus${x.paidOn ? `, le ${x.paidOn}` : ""}` : dueOf(t, x) ? "Rien reçu" : "Notre équipe : rien à payer"}</span></span>
+              <span style={{ flex: "1 1 200px", minWidth: 0, color: "var(--adm-text)", fontWeight: 600, display: "flex", gap: 12, alignItems: "center" }}><Face x={x} logoOf={logoOf} /><span style={{ minWidth: 0 }}>{x.name}<span style={{ display: "block", ...small }}>{x.paidCents ? `${cash(x.paidCents)} reçus${x.paidOn ? `, le ${x.paidOn}` : ""}` : dueOf(t, x) ? "Rien reçu" : "Notre équipe : rien à payer"}</span></span></span>
               {!dueOf(t, x) && !x.paidCents ? null : paid ? <button type="button" className="admin-btn-ghost" onClick={() => patch({ status: "inscrite", paidCents: 0, paidOn: null })}>Annuler le paiement</button> : <><input className="admin-input" aria-label={`Montant reçu de ${x.name}`} inputMode="decimal" style={{ width: 110 }} defaultValue={x.paidCents ? String(x.paidCents / 100) : ""} placeholder={String(t.priceCents / 100)} onBlur={(e) => e.target.value && patch({ paidCents: cents(e.target.value), paidOn: today, status: cents(e.target.value) >= t.priceCents ? "payee" : "inscrite" })} /><button type="button" className="admin-btn-primary" disabled={!t.priceCents} onClick={() => patch({ status: "payee", paidCents: t.priceCents, paidOn: today })}>Paiement reçu</button></>}
             </div>
           );

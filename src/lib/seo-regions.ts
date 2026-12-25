@@ -60,13 +60,15 @@ export const regionBySlug = (slug: string) => SEO_REGIONS.find((r) => r.slug ===
 export interface NearTown {
   slug: string;
   name: string;
-  /** « de Joliette », « de L'Assomption ». */
-  region: string;
+  /** Page de sa région ; null = ville voisine de nos deux régions. */
+  region: string | null;
   title: string;
   description: string;
   /** Propre à la ville : comment une famille d'ici s'organise vraiment. */
   text: string[];
   around: string[];
+  /** Ce que les parents d'ici tapent vraiment : cours, intérieur, inscription. */
+  more?: { title: string; text: string }[];
 }
 export const NEAR_TOWNS: NearTown[] = [
   {
@@ -79,7 +81,12 @@ export const NEAR_TOWNS: NearTown[] = [
       "Nous n'avons pas encore de gymnase à Joliette. Pour l'instant, votre fille peut venir nous voir à Terrebonne, certains dimanches en fin d'après-midi : pas de route un soir d'école.",
       "Le dimanche, c'est une pratique d'équipe : des filles de son âge, sur un grand terrain intérieur, avec des jeux et de vrais petits matchs. C'est la meilleure journée pour un premier essai quand on vient de Joliette."
     ],
-    around: ["Notre-Dame-des-Prairies", "Saint-Charles-Borromée", "Saint-Thomas", "Saint-Paul", "Crabtree"]
+    around: ["Notre-Dame-des-Prairies", "Saint-Charles-Borromée", "Saint-Thomas", "Saint-Paul", "Crabtree"],
+    more: [
+      { title: "Des cours de soccer, pas une ligue", text: "À Joliette, votre club de ville organise la saison. Nous, on donne des cours : une pratique dirigée, le ballon au pied du début à la fin, et une coach qui vous dit ce que votre fille a travaillé. C'est ce que cherchent les parents qui tapent « cours de soccer Joliette »." },
+      { title: "Soccer intérieur, tout l'hiver", text: "De janvier à avril, tout se passe à l'intérieur. Le dimanche à Terrebonne, c'est un vrai terrain synthétique couvert. La semaine, à Prévost et à Sainte-Thérèse, c'est en gymnase." },
+      { title: "Inscription : par où commencer", text: "Commencez par l'essai gratuit, sans rien payer. Le quiz d'une minute vous donne la prochaine date pour son âge. Si elle aime ça, l'inscription se fait en ligne, et on déduit les pratiques déjà passées." }
+    ]
   },
   {
     slug: "repentigny",
@@ -91,7 +98,8 @@ export const NEAR_TOWNS: NearTown[] = [
       "De Repentigny, Terrebonne est tout près. Nos équipes de filles y jouent à l'intérieur certains dimanches, de janvier à avril, au Complexe sportif Terrebonne.",
       "Votre fille joue peut-être déjà dans une équipe où il y a peu de filles. Ici, il y a seulement des filles, classées par année de naissance, avec une coach qui lui dit quoi travailler."
     ],
-    around: ["Le Gardeur", "L'Assomption", "Charlemagne", "Saint-Sulpice", "Lavaltrie"]
+    around: ["Le Gardeur", "L'Assomption", "Charlemagne", "Saint-Sulpice", "Lavaltrie"],
+    more: [{ title: "Soccer intérieur pour enfants, l'hiver", text: "Le dimanche à Terrebonne, votre fille joue sur un terrain synthétique couvert, avec des filles de son âge. C'est du vrai soccer, pas seulement des exercices en ligne." }]
   },
   {
     slug: "mascouche",
@@ -115,6 +123,7 @@ export const NEAR_TOWNS: NearTown[] = [
       "Mirabel est grande, alors l'endroit le plus pratique dépend de votre secteur. De Saint-Janvier ou du Domaine-Vert, c'est Sainte-Thérèse ou Blainville. De Saint-Canut, c'est Prévost, le jeudi soir.",
       "On joue en gymnase tout l'hiver : le ballon va vite, l'espace est petit, et chaque fille le touche beaucoup plus que sur un grand terrain."
     ],
+    more: [{ title: "Pour les enfants et les ados, de 8 à 14 ans", text: "Les groupes suivent l'année de naissance. Une fille de 9 ans ne joue pas avec une fille de 13 ans, et les plus avancées ont leur propre groupe." }],
     around: ["Saint-Janvier", "Saint-Canut", "Sainte-Scholastique", "Saint-Augustin", "Sainte-Anne-des-Plaines"]
   },
   {
@@ -176,6 +185,18 @@ export const NEAR_TOWNS: NearTown[] = [
       "Les filles de Saint-Sauveur, de Sainte-Adèle et de Piedmont y retrouvent des joueuses de leur âge, du début janvier à la mi-avril."
     ],
     around: ["Sainte-Adèle", "Piedmont", "Morin-Heights", "Sainte-Anne-des-Lacs", "Sainte-Marguerite-du-Lac-Masson"]
+  },
+  {
+    slug: "laval",
+    name: "Laval",
+    region: null,
+    title: "Soccer pour filles près de Laval : 8 à 14 ans, essai gratuit",
+    description: "Soccer pour filles de Laval, de 8 à 14 ans : en gymnase à Sainte-Thérèse, juste de l'autre côté du pont. Lundi et mercredi soir, groupes 100 % filles. Essai gratuit.",
+    text: [
+      "Nous n'avons pas de gymnase à Laval. Mais Sainte-Thérèse est juste au nord de la rivière, par l'autoroute 15. Pour une famille d'Auteuil, de Vimont ou de Sainte-Rose, c'est souvent plus simple que de traverser l'île.",
+      "Laval a de grands clubs. Ce qu'on offre est différent : une école où il n'y a que des filles, en petits groupes, avec un suivi écrit de sa progression."
+    ],
+    around: ["Sainte-Rose", "Auteuil", "Vimont", "Fabreville", "Rosemère"]
   }
 ];
 export const nearTownBySlug = (slug: string) => NEAR_TOWNS.find((t) => t.slug === slug) ?? null;

@@ -44,6 +44,13 @@ export function findLogo(key: string, clubs: ClubLogo[]): string | null {
   return start.length ? pick(start) : null;
 }
 
+/** Un sigle de 3 ou 4 lettres qui commence la clé d'un seul club (« esm » = « esmcanada »), sinon rien. */
+export function clubByInitials(key: string, clubs: ClubLogo[]): string {
+  if (key.length < 3 || key.length > 4) return "";
+  const keys = [...new Set(clubs.map((c) => c.key))].filter((k) => k.startsWith(key));
+  return keys.length === 1 ? keys[0] : "";
+}
+
 /** Notre équipe, écrite pareil partout : « Équipe 2015 avancé (filles) » = « Équipe 2015 AV ». */
 export const teamKey = (s: string | null | undefined) =>
   String(s ?? "")

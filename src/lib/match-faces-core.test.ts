@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clubPart, findLogo, isUnknownOpponent, teamKey } from "@/lib/match-faces-core";
+import { clubByInitials, clubPart, findLogo, isUnknownOpponent, teamKey } from "@/lib/match-faces-core";
 
 const clubs = [
   { key: "atlheticmontreal", logo: "a" },
@@ -59,5 +59,9 @@ describe("le formulaire d'un club retrouve le club déjà connu (JP, 8 déc. 202
     expect(r("Eagles")).toBe("eagles");
     expect(r("Académie Canada")).toBeNull();
     expect(r("Studio Soccer")).toBeNull();
+  });
+  it("un sigle court retrouve un seul club, un mot commun jamais", () => {
+    const clubs = ["esmcanada", "saintlouisarsenal", "elitea", "eliteb"].map((key) => ({ key, logo: "x" }));
+    expect(["esm", "saintjerome", "elit", "es"].map((k) => clubByInitials(k, clubs))).toEqual(["esmcanada", "", "", ""]);
   });
 });

@@ -10,6 +10,8 @@ const pages = [
   "/inscription/essai",
   "/trouver-son-groupe",
   "/soccer-filles",
+  "/academie-soccer-rive-nord",
+  "/camp-soccer-filles",
   "/avis-des-parents",
   ...SEO_CITIES.map((c) => `/soccer-filles/${c.slug}`),
   ...REGION_SLUGS.map((s) => `/soccer-filles/${s}`),

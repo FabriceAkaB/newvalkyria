@@ -127,6 +127,7 @@ export async function runGrowthDaily(): Promise<Record<string, unknown>> {
   const err = (e: unknown) => (e instanceof Error ? e.message : "erreur");
   const metrics = await recordMetrics().catch(err);
   const changes = await syncChangelog().catch(err);
+  const pages = await import("@/lib/indexnow").then((m) => m.announcePages()).catch(err);
   await db().from("site_views").delete().lt("day", plus(today(), -400));
   const g = await getGrowth();
   const { syncRefTask } = await import("@/lib/team-tasks-repo");
@@ -134,5 +135,5 @@ export async function runGrowthDaily(): Promise<Record<string, unknown>> {
   for (const j of fresh)
     await syncRefTask(`decision:${j.id}`, { title: `Verdict : ${j.title}`, details: `${j.verdict === "garder" ? "Ça a donné des résultats : on garde et on en remet." : "Les résultats ont baissé : on coupe ou on change."} Avant ${j.before}, après ${j.after}. Confirme dans /admin/decisions.`, due: today(), done: false, skipIfDone: true });
   for (const j of g.judged.filter((x) => x.final)) await syncRefTask(`decision:${j.id}`, { title: `Verdict : ${j.title}`, due: today(), done: true });
-  return { metrics, changes, verdicts: fresh.length };
+  return { metrics, changes, pages, verdicts: fresh.length };
 }

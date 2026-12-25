@@ -119,6 +119,9 @@ describe("ce que les parents voient, l'argent et les bénévoles", () => {
     const v = JSON.stringify(publicView(make([4]), []));
     expect(v).toContain("Équipe 0.0");
     expect(v).not.toMatch(/Secret|secret|40000|club/);
+    const w = publicView(make([4]), [], (c) => (c === "X" ? "https://x/logo.png" : null));
+    expect(w.matches[0].a).toMatchObject({ known: true, logo: "https://x/logo.png", ours: false });
+    expect(w.matches.find((m) => m.phase === "finale")!.a).toMatchObject({ known: false, logo: null });
   });
   it("compte ce qui est reçu, ce qui manque et le seuil", () => {
     const t = make([4]);

@@ -89,6 +89,8 @@ export interface Partner {
   kitSentAt: string | null;
   /** Dernière fois qu'on lui a demandé s'il a des filles (JP, 24 déc. 2026 : chaque mois). */
   askedOn: string | null;
+  /** Inscriptions des filles envoyées avant toute entente (JP, 24 déc. 2026 : Eagles) : à son crédit, mais sans part. */
+  before: string[];
 }
 
 const num = (v: unknown, min: number, max: number, fallback: number) => {
@@ -132,7 +134,8 @@ export function normalizePartner(raw: any): Partner | null {
     notify: raw.notify !== false,
     transfer: raw.transfer === true,
     kitSentAt: raw.kitSentAt ? String(raw.kitSentAt) : null,
-    askedOn: dayOrNull(raw.askedOn)
+    askedOn: dayOrNull(raw.askedOn),
+    before: Array.isArray(raw.before) ? raw.before.map(String).filter((x: string) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 50) : []
   };
 }
 
@@ -202,6 +205,8 @@ export interface PartnerGirl {
   shareCents: number;
   /** Déjà inscrite ou déjà venue à l'essai avant le lien : elle ne compte pas. */
   knownBefore: boolean;
+  /** Envoyée avant l'entente : elle compte, sans part à verser. */
+  free: boolean;
 }
 
 export interface PartnerResults {
@@ -252,19 +257,20 @@ export function partnerResults(code: string, partner: Partner, rows: PartnerRow[
     if (!first) continue;
     // Même nom, autre date de naissance = une autre fille.
     const same = all.filter((r) => !r.dob || !first.dob || r.dob === first.dob);
-    const knownBefore = same.some((r) => r.createdAt < first.createdAt && (r.isTrial || r.status === "paid" || (r.partnerCode !== null && r.partnerCode !== code)));
+    const free = partner.before.includes(first.id);
+    const knownBefore = !free && same.some((r) => r.createdAt < first.createdAt && (r.isTrial || r.status === "paid" || (r.partnerCode !== null && r.partnerCode !== code)));
     const paid = same
       .filter((r) => r.status === "paid" && !r.isTrial && !r.excluded && r.receipts.length)
       .map((r) => ({ ...r, receipts: [...r.receipts].sort((a, b) => a.on.localeCompare(b.on)) }))
       .sort((a, b) => a.receipts[0].on.localeCompare(b.receipts[0].on));
     const firstPaidOn = paid[0]?.receipts[0].on ?? null;
     const until = firstPaidOn ? addMonths(firstPaidOn, t.months) : null;
-    const g: PartnerGirl = { name: `${first.firstName} ${first.lastName}`.trim(), since: first.createdAt.length > 10 ? new Date(first.createdAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }) : first.createdAt, firstPaidOn, until, programs: [], receivedCents: 0, shareCents: 0, knownBefore };
+    const g: PartnerGirl = { name: `${first.firstName} ${first.lastName}`.trim(), since: first.createdAt.length > 10 ? new Date(first.createdAt).toLocaleDateString("en-CA", { timeZone: "America/Toronto" }) : first.createdAt, firstPaidOn, until, programs: [], receivedCents: 0, shareCents: 0, knownBefore, free };
     if (!knownBefore && until) {
       paid.forEach((r, i) => {
         const inYear = r.receipts.filter((x) => x.on < until);
         if (!inYear.length) return;
-        const rate = i === 0 ? t.rateFirst : t.rateNext;
+        const rate = free ? 0 : i === 0 ? t.rateFirst : t.rateNext;
         const cap = t.capCents;
         const sum = (xs: { cents: number }[]) => xs.reduce((s, x) => s + x.cents, 0);
         const share = shareOf(sum(inYear), rate, cap);
@@ -350,13 +356,13 @@ export const promisesFor = (transfer: boolean) => (transfer ? ["Une fille qui s'
 const hello = (contact: string | null | undefined) => `Bonjour${contact?.trim() ? ` ${contact.trim().split(/\s+/)[0]}` : ""},`;
 
 /** Courriel à copier pour l'académie : court, une seule question. */
-export function pitchEmail(club: string, contact: string | null, t: PartnerTerms, url: string, today: string): { subject: string; body: string } {
+export function pitchEmail(club: string, contact: string | null, t: PartnerTerms, url: string, today: string, before = 0): { subject: string; body: string } {
   const held = heldSentence(t, today);
   return {
     subject: `Un programme filles pour ${club}`,
     body: `${hello(contact)}
 
-Combien de filles avez-vous chez ${club} en ce moment ?
+${before ? `Vous nous avez déjà envoyé ${before} fille${before > 1 ? "s" : ""}, et vous n'avez rien reçu en retour. Merci, et je veux que ce soit gagnant pour vous aussi : à partir de la prochaine, vous touchez votre part.\n\n` : ""}Combien de filles avez-vous chez ${club} en ce moment ?
 
 Si vous en avez, mais pas assez pour leur faire un groupe, je vous propose d'offrir votre programme filles dès maintenant : sans embaucher, sans louer de terrain, sans rien payer. New Valkyria est une école de soccer 100 % filles. Vous envoyez un message déjà écrit à vos familles, avec nos deux logos, et nous faisons tout le reste.
 

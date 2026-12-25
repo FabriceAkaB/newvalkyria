@@ -33,19 +33,19 @@ export const KEYWORDS: Keyword[] = [
   { q: "soccer fille repentigny", worth: "fort", why: "Grande ville, près de Terrebonne.", top: true, typed: false, page: `${V}repentigny`, todo: "Nouvelle page : Google doit la découvrir." },
   { q: "soccer fille mirabel", worth: "moyen", why: "Ville étendue, entre nos deux gymnases.", typed: false, page: `${V}mirabel`, todo: "Nouvelle page : Google doit la découvrir." },
   { q: "soccer pour filles", worth: "moyen", why: "Très cherché, mais Google montre surtout Montréal quand on ne nomme pas de ville.", top: true, typed: true, page: "/soccer-filles", todo: "Avis Google et liens d'autres sites : c'est l'autorité qui décide ici." },
-  { q: "camp de soccer pour filles", worth: "fort", why: "Nos camps d'été 2027, juste entre filles : peu de monde le fait.", top: true, typed: false, page: "à créer : camp d'été 2027", todo: "Donner les dates et les prix : la page doit être en ligne en janvier." },
-  { q: "école de soccer pour filles", worth: "fort", why: "C'est mot pour mot ce qu'on est.", typed: false, page: "/", todo: "Être inscrits au répertoire ecoles-de-soccer-montreal.com, qui est 1er." },
-  { q: "soccer féminin rive-nord", worth: "moyen", why: "Le parent cherche souvent un club ou une ligue.", typed: false, page: "/soccer-filles", todo: "Être inscrits chez passion-soccer.com, qui est 1er." },
-  { q: "soccer pour fille laval", worth: "moyen", why: "Google le propose, Laval est grande et voisine de Rosemère. On n'y a pas de gymnase.", typed: true, page: "à créer si on ouvre à Laval", todo: "Attendre : une page sans gymnase proche ne tiendrait pas." },
+  { q: "camp de soccer pour filles", worth: "fort", why: "Nos camps d'été 2027, juste entre filles : peu de monde le fait.", top: true, typed: false, page: "/camp-soccer-filles", todo: "Page en ligne. Y mettre les dates et les prix dès que tu les décides : c'est ce qui la fera monter." },
+  { q: "école de soccer pour filles", worth: "fort", why: "C'est mot pour mot ce qu'on est.", typed: false, page: "/soccer-filles", todo: "Le 1er est un concurrent de Montréal. Il nous faut des avis Google et des liens d'autres sites." },
+  { q: "soccer féminin rive-nord", worth: "moyen", why: "Le parent cherche souvent un club ou une ligue.", typed: false, page: "/academie-soccer-rive-nord", todo: "Nouvelle page : la laisser monter." },
+  { q: "soccer pour fille laval", worth: "moyen", why: "Google le propose, Laval est grande et voisine de Rosemère. On n'y a pas de gymnase.", typed: true, page: `${V}laval`, todo: "Nouvelle page : elle dit franchement qu'on est de l'autre côté du pont." },
   { q: "foot pour fille", worth: "faible", why: "Google montre des souliers et du football américain : pas nos parents.", typed: true, page: "/soccer-filles", todo: "Laisser tomber." },
   { q: "soccer joliette inscription", worth: "moyen", why: "Vraie recherche, mais le parent veut souvent son club de ville.", typed: true, page: `${V}joliette`, todo: "Le club local est 1er : viser d'abord les filles." },
-  { q: "cours de soccer joliette", worth: "fort", why: "Un parent qui veut des cours, pas un club : notre client.", typed: true, page: `${V}joliette`, todo: "Un premier groupe à Joliette ferait toute la différence." },
+  { q: "cours de soccer joliette", worth: "fort", why: "Un parent qui veut des cours, pas un club : notre client.", typed: true, page: `${V}joliette`, todo: "Page enrichie. Un premier groupe à Joliette ferait toute la différence." },
   { q: "soccer intérieur joliette", worth: "fort", why: "L'hiver, on est à l'intérieur : notre client.", typed: true, page: `${V}joliette`, todo: "Un premier groupe à Joliette ferait toute la différence." },
   { q: "soccer blainville hiver", worth: "fort", why: "Vraie recherche, l'hiver, à côté de chez nous.", typed: true, page: `${V}blainville`, todo: "Valider la fiche Google : la carte sort avant les sites." },
   { q: "soccer terrebonne inscription", worth: "fort", why: "Vraie recherche, là où on joue.", typed: true, page: `${V}terrebonne`, todo: "Valider la fiche Google : la carte sort avant les sites." },
-  { q: "soccer laurentides hiver", worth: "moyen", why: "Vraie recherche, mais souvent pour l'horaire de la ligue.", typed: true, page: "/blogue/soccer-hiver-filles-laurentides", todo: "Un article à jour chaque automne." },
-  { q: "camp de soccer laurentides", worth: "fort", why: "La recherche de février à mai : nos camps d'été.", typed: true, page: "à créer : camp d'été 2027", todo: "Donner les dates et les prix des camps : la page se fait en janvier." },
-  { q: "académie de soccer rive-nord", worth: "fort", why: "Le parent prêt à payer pour mieux qu'un club.", typed: false, page: "/methode", todo: "Avis Google, puis une page « académie » pour la Rive-Nord." }
+  { q: "soccer laurentides hiver", worth: "moyen", why: "Vraie recherche, mais souvent pour l'horaire de la ligue.", typed: true, page: "/blogue/soccer-hiver-filles-laurentides", todo: "Article refait avec les dates de 2027 : à relire chaque automne." },
+  { q: "camp de soccer laurentides", worth: "fort", why: "La recherche de février à mai : nos camps d'été.", typed: true, page: "/camp-soccer-filles", todo: "Page en ligne. Y mettre les dates et les prix dès que tu les décides." },
+  { q: "académie de soccer rive-nord", worth: "fort", why: "Le parent prêt à payer pour mieux qu'un club.", typed: false, page: "/academie-soccer-rive-nord", todo: "Nouvelle page : la laisser monter, puis des avis Google." }
 ];
 
 export interface RankReading {

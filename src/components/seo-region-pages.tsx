@@ -117,12 +117,12 @@ async function NextDates({ town }: { town: string }) {
 
 export function NearTownPage({ town }: { town: NearTown }) {
   const faq = nearTownFaq(town);
-  const region = regionBySlug(town.region)!;
+  const region = town.region ? regionBySlug(town.region) : null;
   const near = venuesNear(town.name).filter((v) => v.slug !== "blainville").slice(0, 2);
   return (
     <>
-      <Ld faq={faq} trail={[{ name: region.name, path: `/soccer-filles/${region.slug}` }, { name: town.name, path: `/soccer-filles/${town.slug}` }]} />
-      <Hero label={region.name} title="Soccer pour filles" second={`près de ${town.name}`} sub="École de soccer 100 % filles, de 8 à 14 ans. L'essai est gratuit." />
+      <Ld faq={faq} trail={[...(region ? [{ name: region.name, path: `/soccer-filles/${region.slug}` }] : []), { name: town.name, path: `/soccer-filles/${town.slug}` }]} />
+      <Hero label={region?.name ?? "Rive-Nord"} title="Soccer pour filles" second={`près de ${town.name}`} sub="École de soccer 100 % filles, de 8 à 14 ans. L'essai est gratuit." />
       <section className="nv-section-band-dark">
         <Container>
           <h2 className="nv-heading">Où jouer quand on vient de {town.name}</h2>
@@ -137,12 +137,13 @@ export function NearTownPage({ town }: { town: NearTown }) {
           </ul>
           <p style={{ ...body, marginTop: "1.5rem" }}>Aussi pour les familles de {town.around.slice(0, -1).join(", ")} et {town.around.at(-1)}.</p>
           <NextDates town={town.name} />
+          {town.more?.map((m) => <div key={m.title} style={{ marginTop: "2.5rem" }}><h2 className="nv-heading">{m.title}</h2><p style={body}>{m.text}</p></div>)}
           <SeoPromises />
         </Container>
       </section>
       <QuizCta town={town.name} />
       <SeoFaq items={faq} title={`Soccer pour filles à ${town.name} : vos questions`} />
-      <section className="nv-section-band-dark"><Container><p style={body}>Aussi : <Link href={`/soccer-filles/${region.slug}`} style={link}>soccer pour filles {region.in}</Link> · <Link href="/soccer-filles" style={link}>toutes nos villes</Link></p></Container></section>
+      <section className="nv-section-band-dark"><Container><p style={body}>Aussi : {region ? <><Link href={`/soccer-filles/${region.slug}`} style={link}>soccer pour filles {region.in}</Link> · </> : null}<Link href="/soccer-filles" style={link}>toutes nos villes</Link></p></Container></section>
     </>
   );
 }

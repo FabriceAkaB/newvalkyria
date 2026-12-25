@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import type { PublicMatch, PublicView } from "@/lib/hosted-tournament";
+import type { PublicMatch, PublicSide, PublicView } from "@/lib/hosted-tournament";
+import { clubInitials, crestColors } from "@/lib/match-results-core";
 
 import "./tournament-live.css";
 
@@ -27,21 +28,33 @@ const store = {
 };
 type Draft = { a: number; b: number; pa: number | null; pb: number | null; done: boolean };
 
+/** Le blason du club ; ses initiales tant qu'on ne l'a pas ; rien pour une place pas encore connue. */
+function Crest({ s, size = 34 }: { s: PublicSide; size?: number }) {
+  if (!s.known) return <i className="tl-crest" data-empty aria-hidden style={{ width: size, height: size }}>?</i>;
+  // eslint-disable-next-line @next/next/no-img-element
+  if (s.ours || s.logo) return <i className="tl-crest" aria-hidden style={{ width: size, height: size }}><img src={s.ours ? "/logo.png" : s.logo!} data-ours={s.ours || undefined} alt="" loading="lazy" /></i>;
+  // « ESM 2016 » : les initiales du club, sans l'année.
+  const club = s.name.replace(/\b(19|20)\d{2}\b/g, "").trim() || s.name;
+  const c = crestColors(club);
+  return <i className="tl-crest" aria-hidden style={{ width: size, height: size, background: c.bg, color: c.fg, fontSize: size * 0.36 }}>{clubInitials(club)}</i>;
+}
+const Named = ({ s }: { s: PublicSide }) => <span className="tl-named"><Crest s={s} /><span>{s.name}</span></span>;
+
 function Result({ m }: { m: PublicMatch }) {
   const s = m.score;
   const w = s?.done ? (s.a !== s.b ? s.a > s.b : s.pa !== null && s.pb !== null ? s.pa > s.pb : null) : null;
   const pens = (p: number | null | undefined) => (p === null || p === undefined ? "" : ` (${p})`);
   return (
     <>
-      <div className="tl-row" data-known={m.a.known} data-lost={w === false}><span>{m.a.name}</span><b>{s ? `${s.a}${pens(s.pa)}` : ""}</b></div>
-      <div className="tl-row" data-known={m.b.known} data-lost={w === true}><span>{m.b.name}</span><b>{s ? `${s.b}${pens(s.pb)}` : ""}</b></div>
+      <div className="tl-row" data-known={m.a.known} data-lost={w === false}><Named s={m.a} /><b>{s ? `${s.a}${pens(s.pa)}` : ""}</b></div>
+      <div className="tl-row" data-known={m.b.known} data-lost={w === true}><Named s={m.b} /><b>{s ? `${s.b}${pens(s.pb)}` : ""}</b></div>
     </>
   );
 }
-function Step({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
+function Step({ label, side, value, onChange }: { label: string; side: PublicSide; value: number; onChange: (n: number) => void }) {
   return (
     <div className="tl-row">
-      <span>{label}</span>
+      <Named s={side} />
       <div className="tl-step">
         <button type="button" aria-label={`Un de moins pour ${label}`} onClick={() => onChange(Math.max(0, value - 1))}>−</button>
         <output aria-live="polite">{value}</output>
@@ -64,13 +77,13 @@ function ScoreForm({ m, onSend, onClose }: { m: PublicMatch; onSend: (d: Draft) 
   };
   return (
     <div style={{ display: "grid", gap: 12 }}>
-      <Step label={m.a.name} value={d.a} onChange={(a) => setD({ ...d, a })} />
-      <Step label={m.b.name} value={d.b} onChange={(b) => setD({ ...d, b })} />
+      <Step side={m.a} label={m.a.name} value={d.a} onChange={(a) => setD({ ...d, a })} />
+      <Step side={m.b} label={m.b.name} value={d.b} onChange={(b) => setD({ ...d, b })} />
       {tie ? (
         <>
           <p className="tl-soft">Égalité : tirs au but</p>
-          <Step label={m.a.name} value={d.pa ?? 0} onChange={(pa) => setD({ ...d, pa })} />
-          <Step label={m.b.name} value={d.pb ?? 0} onChange={(pb) => setD({ ...d, pb })} />
+          <Step side={m.a} label={m.a.name} value={d.pa ?? 0} onChange={(pa) => setD({ ...d, pa })} />
+          <Step side={m.b} label={m.b.name} value={d.pb ?? 0} onChange={(pb) => setD({ ...d, pb })} />
         </>
       ) : null}
       {err ? <p role="alert" className="tl-err">{err}</p> : null}
@@ -164,7 +177,7 @@ export function TournamentLive({ initial, token, table }: { initial: PublicView;
       {cats.some((c) => c.podium[0]) ? cats.filter((c) => c.podium[0]).map((c) => (
         <section key={c.id} className="tl-card">
           <h2>{c.name} : le podium</h2>
-          <ol className="tl-podium">{c.podium.map((n, i) => (n ? <li key={i}><span>{i ? `${i + 1}e` : "1re"}</span><span>{n}</span></li> : null))}</ol>
+          <ol className="tl-podium">{c.podium.map((n, i) => (n ? <li key={i}><span>{i ? `${i + 1}e` : "1re"}</span><Named s={n} /></li> : null))}</ol>
         </section>
       )) : null}
 
@@ -207,7 +220,7 @@ export function TournamentLive({ initial, token, table }: { initial: PublicView;
           <div className="tl-scroll">
             <table>
               <thead><tr><th scope="col"></th><th scope="col">Équipe</th><th scope="col">J</th><th scope="col">G</th><th scope="col">N</th><th scope="col">P</th><th scope="col">Diff.</th><th scope="col">Pts</th></tr></thead>
-              <tbody>{p.rows.map((r, i) => <tr key={r.teamId}><td>{i + 1}</td><td>{r.name}</td><td>{r.played}</td><td>{r.won}</td><td>{r.drawn}</td><td>{r.lost}</td><td>{r.gf - r.ga > 0 ? "+" : ""}{r.gf - r.ga}</td><td><b>{r.points}</b></td></tr>)}</tbody>
+              <tbody>{p.rows.map((r, i) => <tr key={r.teamId}><td>{i + 1}</td><td><Named s={r} /></td><td>{r.played}</td><td>{r.won}</td><td>{r.drawn}</td><td>{r.lost}</td><td>{r.gf - r.ga > 0 ? "+" : ""}{r.gf - r.ga}</td><td><b>{r.points}</b></td></tr>)}</tbody>
             </table>
           </div>
         </section>

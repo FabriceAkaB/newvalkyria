@@ -2,7 +2,7 @@ import { AdminClubPartners, type PartnerView } from "@/components/admin-club-par
 import { AdminTopbar } from "@/components/admin-topbar";
 import { requireAdmin } from "@/lib/admin-auth";
 import { needsFollowUp } from "@/lib/club-partners";
-import { getPartners } from "@/lib/club-partners-repo";
+import { getPartners, girlsToCredit } from "@/lib/club-partners-repo";
 import { env } from "@/lib/env";
 import { getClubs } from "@/lib/match-opponents-repo";
 
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function PartnersPage() {
   const role = await requireAdmin({ roles: ["admin", "gerante"] });
   const isAdmin = role === "admin";
-  const [partners, clubs] = await Promise.all([getPartners(), getClubs()]);
+  const [partners, clubs, girls] = await Promise.all([getPartners(), getClubs(), girlsToCredit().catch(() => [])]);
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   // Les montants reçus, dus et gardés sont pour JP : ils ne sont pas envoyés au navigateur de la gérante.
   const views: PartnerView[] = partners.map((p) => ({
@@ -27,7 +27,7 @@ export default async function PartnersPage() {
     <>
       <AdminTopbar />
       <div className="admin-content">
-        <AdminClubPartners partners={views} known={known} origin={env.publicSiteUrl} isAdmin={isAdmin} today={today} />
+        <AdminClubPartners partners={views} known={known} girls={girls} origin={env.publicSiteUrl} isAdmin={isAdmin} today={today} />
       </div>
     </>
   );
