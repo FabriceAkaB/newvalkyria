@@ -4,8 +4,7 @@ import { NextResponse } from "next/server";
 
 import { getCurrentAdminRole } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit-repo";
-import { env } from "@/lib/env";
-import { connectionOf, type ConnectionId } from "@/lib/social-board-core";
+import { callbackUrl, connectionOf, type ConnectionId } from "@/lib/social-board-core";
 import { syncConnectionTasks, syncPersoTask } from "@/lib/social-board-repo";
 import { extraScopesFor } from "@/lib/content-machine-repo";
 import { authUrl, finishAuth, getAppKeys } from "@/lib/social-connect";
@@ -18,8 +17,8 @@ const STATE_COOKIE = "nv_reseaux_state";
 /** L'adresse de retour inscrite dans l'app du réseau : le site public en production, l'adresse locale en développement. */
 function redirectUri(request: Request, id: ConnectionId): string {
   const origin = new URL(request.url).origin;
-  const base = /localhost|127\.0\.0\.1/.test(origin) ? origin : env.publicSiteUrl.replace(/\/$/, "");
-  return `${base}/api/admin/reseaux/connexion/${id}`;
+  // Exactement l'adresse écrite dans les étapes de Branchements (avec www) : le réseau refuse la moindre différence.
+  return /localhost|127\.0\.0\.1/.test(origin) ? callbackUrl(id, origin) : callbackUrl(id);
 }
 
 const back = (request: Request, scope: SocialScope, params: Record<string, string>) => {
