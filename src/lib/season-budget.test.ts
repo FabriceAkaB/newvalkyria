@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeLaunch, normalizeInputs, type LaunchInputs } from "@/lib/launch-calculator";
-import { DEFAULT_SEASON_SETTINGS, NO_SEASON, budgetVsSpent, parseSeasonSettingsMap, seasonLabels, seasonTotals } from "@/lib/season-budget";
+import { DEFAULT_SEASON_SETTINGS, NO_SEASON, budgetVsSpent, parseSeasonSettingsMap, seasonLabels, seasonTotals, unitMargin } from "@/lib/season-budget";
 
 const sc = (id: string, over: Partial<LaunchInputs>) => {
   const inputs = normalizeInputs({ priceCents: 30_000, capacity: 20, sessions: 10, hoursPerSession: 2, fieldHourlyCents: 5_000, coachCount: 2, coachHourlyCents: 2_500, ...over });
@@ -98,6 +98,17 @@ describe("budget de la saison et coût d'opportunité", () => {
     expect(post("other")).toBe(fixed("other") + fixed("contingency") + t.signups * 400);
     expect(post("stripe")).toBeGreaterThan(0);
     expect(post("stripe")).toBeLessThan(t.revenueCents * 0.03 + t.signups * 31);
+  });
+
+  it("la marge à l'unité vient de la fiche ; sans assez de chiffres, aucune marge inventée", () => {
+    const full = sc("u", { season: "Été 2027" });
+    const l = seasonTotals([full], DEFAULT_SEASON_SETTINGS).lines[0];
+    const u = unitMargin(l, true)!;
+    expect(u.perSignupCents).toBe(Math.round(l.profitCents / l.count));
+    expect(u.pct).toBe(Math.round((l.profitCents / l.revenueCents) * 100));
+    expect(unitMargin(l, false)).toBeNull();
+    expect(unitMargin({ ...l, count: 0 }, true)).toBeNull();
+    expect(unitMargin(undefined, true)).toBeNull();
   });
 
   it("un projet reporté, laissé tomber ou une autre version ne compte jamais ; l'argent espéré se montre à part", () => {

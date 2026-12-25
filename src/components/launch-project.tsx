@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowRight, CalendarDays, Check, ChevronRight, CircleDashed, Copy, MapPin, Plus, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, CalendarDays, Check, ChevronRight, CircleDashed, Copy, MapPin, Plus, X } from "lucide-react";
+import { NO_SEASON, seasonOf } from "@/lib/season-budget";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { BudgetBar, ConflictList, Field, FillGauge, Kpi, LAUNCH_CSS, SignalList, count, hoursLabel, money2, optional, parse, showCents, showNum, toCents } from "@/components/launch-project-parts";
@@ -382,6 +383,7 @@ export function LaunchProject({
   versions,
   initialProgramKey,
   initialProjectKey,
+  initialSeason,
   loadError,
   academyBusy,
   academyError,
@@ -399,6 +401,8 @@ export function LaunchProject({
   versions: LaunchScenario[];
   initialProgramKey: string | null;
   initialProjectKey: string | null;
+  /** Simulation ouverte depuis l'aperçu d'une saison : sa période est déjà choisie. */
+  initialSeason: string | null;
   loadError: string | null;
   academyBusy: BusyItem[];
   academyError: string | null;
@@ -418,7 +422,7 @@ export function LaunchProject({
     if (p) return { form: toForm(applyProgram(EMPTY_INPUTS, p), p.label), source: { kind: p.kind, id: p.id, label: p.label } as Source, programKey: p.key, notice: p.note, projectKey: null as string | null };
     const proj = initialProjectKey ? projects.find((x) => x.key === initialProjectKey) : undefined;
     if (proj) return { form: toForm(normalizeInputs({ ...EMPTY_INPUTS, startDate: proj.start }), proj.label), source: null as Source | null, programKey: "", notice: null as string | null, projectKey: proj.key };
-    return { form: toForm(EMPTY_INPUTS, ""), source: null as Source | null, programKey: "", notice: null as string | null, projectKey: null as string | null };
+    return { form: toForm(normalizeInputs({ ...EMPTY_INPUTS, season: initialSeason ?? "" }), ""), source: null as Source | null, programKey: "", notice: null as string | null, projectKey: null as string | null };
   });
   const [form, setForm] = useState<Form>(initial.form);
   const [saved, setSaved] = useState<LaunchScenario | null>(scenario);
@@ -436,7 +440,7 @@ export function LaunchProject({
   const [active, setActive] = useState(FICHE_STEPS[0].anchor);
 
   const kept: Kept = useMemo(
-    () => ({ variantOf: saved?.inputs.variantOf ?? null, developing: saved?.inputs.developing ?? false, decision: saved?.inputs.decision ?? null, actuals: saved?.inputs.actuals ?? null }),
+    () => ({ variantOf: saved?.inputs.variantOf ?? null, developing: saved?.inputs.developing ?? true, decision: saved?.inputs.decision ?? null, actuals: saved?.inputs.actuals ?? null }),
     [saved]
   );
   const inputs = useMemo(() => toInputs(form, kept), [form, kept]);
@@ -471,11 +475,11 @@ export function LaunchProject({
 
   // Une page quittée avec des changements pas enregistrés : le navigateur demande d'abord.
   useEffect(() => {
-    if (!dirty || !saved) return;
+    if (!dirty || (!saved && form === initial.form)) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, saved]);
+  }, [dirty, saved, form, initial]);
 
   // L'étape à l'écran : pour la barre des étapes (et « Étape X sur 8 » au téléphone).
   useEffect(() => {
@@ -819,6 +823,8 @@ export function LaunchProject({
     );
   };
 
+  const homeSeason = saved ? seasonOf(saved.inputs) : initialSeason;
+  const home = homeSeason && homeSeason !== NO_SEASON ? { href: `/admin/lancement/saison?saison=${encodeURIComponent(homeSeason)}`, label: `Aperçu ${homeSeason}` } : { href: "/admin/lancement/saison", label: "Aperçu du lancement" };
   const saveLabel = busy === "save" ? "Enregistrement…" : saved ? (dirty ? "Enregistrer" : "Enregistré") : "Créer la fiche";
 
   return (
@@ -826,6 +832,13 @@ export function LaunchProject({
       <style>{LAUNCH_CSS}</style>
 
       <header className="lc-head">
+        {/* De vrais liens : une fiche pas enregistrée demande avant de partir. */}
+        <nav className="lc-back" aria-label="Retour">
+          <a href={home.href}>
+            <ArrowLeft size={16} aria-hidden="true" /> {home.label}
+          </a>
+          <a href="/admin/lancement">Mes projets</a>
+        </nav>
         <p className="mda-eyebrow">Lancer un projet · fiche{isVariant ? " · autre version" : ""}</p>
         <h1 className="mda-h1" style={{ margin: 0 }}>{form.name.trim() || "Nouveau projet"}</h1>
         <div className="lc-head-meta">
@@ -838,6 +851,7 @@ export function LaunchProject({
             {doneCount} étape{doneCount > 1 ? "s" : ""} sur 8
           </span>
         </div>
+        {kept.developing ? <p className="lc-hint" style={{ margin: "8px 0 0" }}>Simulation : elle ne change pas les chiffres de la saison. Elle s’ajoute quand tu cliques « On y va » ici, ou « Compter dans la saison » dans l’aperçu.</p> : null}
       </header>
 
       {loadError ? (
@@ -1876,6 +1890,11 @@ export function LaunchProject({
                 <button type="button" className="admin-btn-primary" disabled={busy !== null || (Boolean(saved) && !dirty)} onClick={save}>
                   {saveLabel}
                 </button>
+                {saved && !dirty ? (
+                  <a className="admin-btn-ghost lc-home" href={home.href}>
+                    Retour à l’aperçu
+                  </a>
+                ) : null}
               </div>
               <p className="lc-hint" style={{ margin: "8px 0 0" }}>{saved ? (dirty ? "Des changements ne sont pas enregistrés." : `Enregistrée le ${shortDate(torontoDay(saved.updatedAt))}.`) : "La fiche se crée même sans verdict : complète-la quand tu veux."}</p>
             </div>

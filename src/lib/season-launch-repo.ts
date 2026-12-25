@@ -38,6 +38,9 @@ export interface LaunchProjectView extends GateProject {
   included: boolean;
   /** Projet en développement : ses chiffres sont dans `totalsDev`, pas dans le résultat sûr. */
   developing: boolean;
+  /** Assez de chiffres pour une marge ; `provisional` = il manque encore un coût. */
+  ready: boolean;
+  provisional: boolean;
   count: number;
   profitCents: number;
   paymentsPerFamily: number;
@@ -284,6 +287,8 @@ export async function getLaunchView(wanted?: string | null, withClients = true, 
       location: s.inputs.location,
       when: whenOf(s.inputs),
       developing: s.inputs.developing,
+      ready: s.results.ready,
+      provisional: s.results.provisional,
       coaches: [...new Set(s.inputs.coachLines.map((c) => c.name.trim()).filter(Boolean))],
       count: l.count,
       profitCents: l.profitCents,

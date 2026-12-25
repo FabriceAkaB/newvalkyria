@@ -15,8 +15,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** La fiche d'un projet, avant tout lancement (Mandalart P7.2.02, AU11 ; JP 4 déc. 2026).
  *  ?scenario=<id> rouvre une fiche ; ?programme=session:garcons-2014 part d'un programme qui existe ;
+ *  ?saison=Été 2027 : simulation ouverte depuis l'aperçu du lancement, pas comptée dans la saison avant le oui de JP ;
  *  ?projet=<clé du sondage> part d'une idée du sondage « Nos projets 2027 » (bouton « Chiffrer » de Mes projets). */
-export default async function LaunchProjectPage({ searchParams }: { searchParams: Promise<{ programme?: string; scenario?: string; projet?: string }> }) {
+export default async function LaunchProjectPage({ searchParams }: { searchParams: Promise<{ programme?: string; scenario?: string; projet?: string; saison?: string }> }) {
   await requireAdmin({ roles: ["admin"] });
   const sp = await searchParams;
   const today = torontoToday();
@@ -71,7 +72,7 @@ export default async function LaunchProjectPage({ searchParams }: { searchParams
           </p>
         ) : null}
         <LaunchProject
-          key={scenario?.id ?? `nouveau:${sp.programme ?? ""}:${sp.projet ?? ""}`}
+          key={scenario?.id ?? `nouveau:${sp.programme ?? ""}:${sp.projet ?? ""}:${sp.saison ?? ""}`}
           today={today}
           sources={sources}
           scenarios={scenarios}
@@ -79,6 +80,7 @@ export default async function LaunchProjectPage({ searchParams }: { searchParams
           versions={versions}
           initialProgramKey={sp.programme ?? null}
           initialProjectKey={sp.projet ?? null}
+          initialSeason={sp.saison?.trim().slice(0, 40) || null}
           loadError={loadError}
           academyBusy={academy.items}
           academyError={academy.error}

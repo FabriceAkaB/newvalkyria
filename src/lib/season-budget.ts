@@ -242,6 +242,13 @@ export function seasonTotals(list: { id: string; name: string; inputs: LaunchInp
   };
 }
 
+/** Ce qu'une inscription laisse d'après la fiche du programme (avant le salaire de JP et les charges de la saison) ;
+ *  null = pas assez de chiffres, jamais un faux 100 %. */
+export function unitMargin(line: Pick<SeasonLine, "count" | "revenueCents" | "profitCents"> | undefined, ready: boolean): { perSignupCents: number; pct: number } | null {
+  if (!line || !ready || line.count <= 0 || line.revenueCents <= 0) return null;
+  return { perSignupCents: Math.round(line.profitCents / line.count), pct: Math.round((line.profitCents / line.revenueCents) * 100) };
+}
+
 /** Taux moyen pondéré par les heures ; une ligne sans taux ne baisse pas la moyenne. */
 export function averageRate(pay: { hours: number; hourlyCents: number }[]): number {
   const paid = pay.filter((x) => x.hourlyCents > 0 && x.hours > 0);

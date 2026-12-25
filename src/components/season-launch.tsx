@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Check, ChevronDown, CircleAlert, ExternalLink, Plus, Rocket, Trash2 } from "lucide-react";
+import { Archive, ArrowLeft, Check, ChevronDown, CircleAlert, ExternalLink, Plus, Rocket, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -838,7 +838,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
       {glance ? null : (
         <nav className="lb-crumb" aria-label="Sections du lancement">
           <button type="button" className="admin-btn-ghost" onClick={toDashboard}>
-            Tableau de bord
+            <ArrowLeft size={16} aria-hidden /> Aperçu
           </button>
           <select className="admin-input" aria-label="Aller à une section" value={chapter} onChange={(e) => toChapter(e.target.value as ChapterKey)}>
             {CHAPTER_GROUPS.map((g) => (
@@ -876,6 +876,11 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
           salary={salary}
           compare={compare}
           projects={live.filter((p) => p.included)}
+          offers={live}
+          lines={totals.lines}
+          busy={busy}
+          error={err}
+          onCount={(id, on) => void act({ action: "developing", id, on: !on })}
           sure={view.surveyed.sure}
           probable={view.surveyed.probable}
           satisfaction={satisfaction}

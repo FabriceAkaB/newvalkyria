@@ -409,17 +409,17 @@ export const ADMIN_NAV: AdminNavSection[] = [
     ]
   },
   {
-    // Lancer un projet (JP, 4 déc. 2026) : « nécessaire avant le lancement de n'importe quel projet ». La fiche d'un
-    // projet (/admin/lancement/projet) s'ouvre depuis Mes projets : ce n'est pas un onglet.
+    // Lancer un projet (JP, 4 déc. 2026) : « nécessaire avant le lancement de n'importe quel projet ». Trois entrées de
+    // même rang (JP, 24 déc. 2026) : la prochaine saison, la simulation d'un projet, la méthode de lancement de lieu.
     key: "lancement",
     label: "Lancer un projet",
     dotColor: "#c9a7ff",
     hubs: [
       {
         key: "lancement",
-        label: "Lancer un projet",
-        icon: "flask",
-        description: "Avant de lancer quoi que ce soit : l'idée, ce que ça coûte, qui paie, si les familles en veulent, puis on décide.",
+        label: "Lancement de saison",
+        icon: "calendar",
+        description: "La prochaine saison : ce qu'elle rapporte, ce que tu te paies, tes programmes et leurs prix, et chaque section à remplir.",
         tabs: [
           {
             href: "/admin/lancement/saison",
@@ -429,26 +429,21 @@ export const ADMIN_NAV: AdminNavSection[] = [
               { href: "/admin/lancement/saisons", label: "Plans de saison", adminOnly: true }
             ]
           },
-          {
-            href: "/admin/lancement",
-            label: "Mes projets",
-            views: [
-              { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
-              { href: "/admin/lancement/calendrier", label: "Calendrier", adminOnly: true }
-            ]
-          },
           { href: "/admin/lancement/interet", label: "Intérêt des familles", adminOnly: true },
           { href: "/admin/lancement/voyage", label: "Voyage 2028", adminOnly: true }
         ]
-      }
-    ]
-  },
-  {
-    // Méthode de lancement de lieu (JP, 24 déc. 2026) : « à ça, tout seul, ça doit être une section de l'admin ».
-    key: "methode-lieux",
-    label: "Ouvrir des lieux",
-    dotColor: "#5fd38a",
-    hubs: [
+      },
+      {
+        key: "simulation",
+        label: "Simulation de projet",
+        icon: "flask",
+        description: "Essaie un projet avant de le lancer : ce qu'il coûte, son prix, sa marge, et si c'est une bonne idée.",
+        tabs: [
+          { href: "/admin/lancement/projet", label: "Simuler un projet", adminOnly: true },
+          { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
+          { href: "/admin/lancement/calendrier", label: "Calendrier", adminOnly: true }
+        ]
+      },
       {
         key: "methode-lieux",
         label: "Méthode de lancement de lieu",
@@ -467,8 +462,19 @@ export const ADMIN_NAV: AdminNavSection[] = [
     dotColor: "#a0c8ff",
     hubs: [
       {
+        // Sa propre entrée dans l'Académie (JP, 24 déc. 2026 : il ne la trouvait pas dans les onglets d'Équipe).
+        key: "staff",
+        label: "Staff et recrutement",
+        icon: "users",
+        description: "Les personnes de l'académie, celles à recruter et où on en est avec chacune.",
+        tabs: [
+          { href: "/admin/structure/talents", label: "Mon équipe et à recruter" },
+          { href: "/admin/structure", label: "Structure et besoins" }
+        ]
+      },
+      {
         key: "equipe",
-        label: "Équipe",
+        label: "Fiches, paie et contrats",
         icon: "users",
         description: "Les éducateurs côté employeur : fiches, tout leur argent (paie et bonus), contrats d'embauche et statistiques. Le terrain est dans l'espace Coaching.",
         tabs: [
@@ -488,9 +494,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
               { href: "/admin/entraineurs/paie", label: "Paie", adminOnly: true }
             ]
           },
-          { href: "/admin/contrats", label: "Contrats", adminOnly: true },
-          { href: "/admin/structure/talents", label: "Talents" },
-          { href: "/admin/structure", label: "Structure" }
+          { href: "/admin/contrats", label: "Contrats", adminOnly: true }
         ]
       },
       {

@@ -111,7 +111,8 @@ export async function decideProject(id: string, status: DecisionStatus | null, n
   if (!previous) throw new Error("Cette fiche n'existe plus.");
   if (status === "annule" && note.trim().length < 3) throw new Error("Dis en une phrase pourquoi on laisse tomber.");
   if (status === "go" && !previous.results.ready) throw new Error("Il faut d'abord un verdict : le prix, les places et les coûts.");
-  const inputs = { ...previous.inputs, decision: status ? { status, date: torontoToday(), note: note.trim().slice(0, 300) } : null };
+  // « On y va » : ce n'est plus une simulation, le projet compte dans sa saison.
+  const inputs = { ...previous.inputs, ...(status === "go" ? { developing: false } : {}), decision: status ? { status, date: torontoToday(), note: note.trim().slice(0, 300) } : null };
   const scenario = await patchScenario(id, { inputs });
   if (!scenario) throw new Error("Cette fiche n'existe plus.");
   await syncLaunchTasks(scenario, previous);
