@@ -73,6 +73,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Lit Instagram, Facebook, YouTube et TikTok branchés : abonnés du jour, publications, vues, % qui restent, enregistrements et partages",
     "Relie les publications au calendrier 90 jours (le crochet retrouvé dans la légende) pour trouver le crochet gagnant",
     "Relit ce qui cartonne chez les comptes de référence (Instagram)",
+    "Lit aussi les comptes personnels de JP une fois branchés (Espace JP › Ma marque), gardés à part de l'académie",
     "Une tâche de JP pour chaque réseau pas encore branché, cochée toute seule une fois branché",
     "Machine à contenu : la leçon des reels publiés (ce qui retient le mieux), les 3 scripts du jour sans IA (réécrits par la tâche programmée de l'app Claude quand le Mac est ouvert) et les 10 contacts du jour",
     "Le lundi : la vigie internationale (vidéos de soccer à 5 fois la normale de leur compte aux États-Unis, en Angleterre, en Espagne, au Brésil et en France, par la recherche YouTube et les comptes Instagram suivis ; JP choisit 2 concepts pour le labo) et le rapport du lundi du contenu (abonnés contre le rythme, gagnant, règle des 100, réserve, une décision dans les tâches de JP)",

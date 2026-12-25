@@ -20,7 +20,12 @@ const SOURCE_PARAMS: Record<string, { source: "reseaux" | "google"; detail: stri
   facebook: { source: "reseaux", detail: "Facebook" },
   youtube: { source: "reseaux", detail: "YouTube" },
   tiktok: { source: "reseaux", detail: "TikTok" },
-  google: { source: "google", detail: "" }
+  google: { source: "google", detail: "" },
+  // Liens de bio de JP Coach, la marque personnelle de JP (25 déc. 2026) : comptés à part de l'académie.
+  "jpcoach-instagram": { source: "reseaux", detail: "JP Coach · Instagram" },
+  "jpcoach-facebook": { source: "reseaux", detail: "JP Coach · Facebook" },
+  "jpcoach-youtube": { source: "reseaux", detail: "JP Coach · YouTube" },
+  "jpcoach-tiktok": { source: "reseaux", detail: "JP Coach · TikTok" }
 };
 
 export function parseSourceParam(raw: unknown): { source: "reseaux" | "google"; detail: string } | null {

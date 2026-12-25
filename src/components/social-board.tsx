@@ -2,30 +2,43 @@
 
 import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
+
+import { safeFetch } from "@/lib/admin-post";
+import type { SocialScope } from "@/lib/social-scope";
 
 /** Gestes du tableau de bord du contenu (/admin/contenu/tableau) : tous passent par /api/admin/reseaux/tableau. */
 
-async function post(body: object): Promise<any> {
-  const res = await fetch("/api/admin/reseaux/tableau", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+/** À quel compte s'appliquent les boutons : l'académie par défaut, « perso » dans Ma marque. */
+const Scope = createContext<SocialScope>("academie");
+export function ScopeProvider({ scope, children }: { scope: SocialScope; children: React.ReactNode }) {
+  return <Scope.Provider value={scope}>{children}</Scope.Provider>;
+}
+
+async function post(body: object, scope: SocialScope): Promise<any> {
+  // La lecture de tous les réseaux peut durer : jusqu'à 5 minutes, comme la route.
+  const res = await safeFetch("/api/admin/reseaux/tableau", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, scope }) }, { timeoutMs: "action" in body && body.action === "refresh" ? 290_000 : 30_000 });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error ?? "Erreur");
   return data;
 }
 
-function useAction() {
+export function useBoardAction() {
   const router = useRouter();
+  const scope = useContext(Scope);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
-  const run = async (body: object, ok: (d: any) => string) => {
+  const run = async (body: object, ok: (d: any) => string): Promise<boolean> => {
     setBusy(true);
     setMsg(null);
     try {
-      const d = await post(body);
+      const d = await post(body, scope);
       setMsg({ tone: "good", text: ok(d) });
       router.refresh();
+      return true;
     } catch (e) {
       setMsg({ tone: "bad", text: e instanceof Error ? e.message : "Erreur" });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -33,7 +46,7 @@ function useAction() {
   return { busy, msg, run };
 }
 
-const Msg = ({ msg }: { msg: { tone: "good" | "bad"; text: string } | null }) =>
+export const Msg = ({ msg }: { msg: { tone: "good" | "bad"; text: string } | null }) =>
   msg ? (
     <p className="sb-msg" data-tone={msg.tone} role="status">
       {msg.text}
@@ -41,7 +54,7 @@ const Msg = ({ msg }: { msg: { tone: "good" | "bad"; text: string } | null }) =>
   ) : null;
 
 export function RefreshButton() {
-  const { busy, msg, run } = useAction();
+  const { busy, msg, run } = useBoardAction();
   return (
     <div>
       <button
@@ -65,7 +78,7 @@ export function RefreshButton() {
 }
 
 export function LinkSelect({ postId, options, current }: { postId: number; options: { id: string; label: string }[]; current: string | null }) {
-  const { busy, msg, run } = useAction();
+  const { busy, msg, run } = useBoardAction();
   return (
     <div>
       <select
@@ -88,7 +101,7 @@ export function LinkSelect({ postId, options, current }: { postId: number; optio
 }
 
 export function WinnerButton({ planRowId, monday, count }: { planRowId: string; monday: string; count: number }) {
-  const { busy, msg, run } = useAction();
+  const { busy, msg, run } = useBoardAction();
   return (
     <div>
       <button type="button" className="sb-btn sb-btn-primary" disabled={busy} onClick={() => run({ action: "winner", planRowId, monday }, (d) => `Crochet inscrit dans ${d.filled} reprise${d.filled > 1 ? "s" : ""} de la semaine.`)}>
@@ -100,7 +113,7 @@ export function WinnerButton({ planRowId, monday, count }: { planRowId: string; 
 }
 
 export function ReferencesForm({ usernames }: { usernames: string[] }) {
-  const { busy, msg, run } = useAction();
+  const { busy, msg, run } = useBoardAction();
   const [value, setValue] = useState(usernames.map((u) => `@${u}`).join(", "));
   return (
     <form
@@ -121,7 +134,7 @@ export function ReferencesForm({ usernames }: { usernames: string[] }) {
 }
 
 export function KeysForm({ id, labels, hasKeys }: { id: string; labels: [string, string]; hasKeys: boolean }) {
-  const { busy, msg, run } = useAction();
+  const { busy, msg, run } = useBoardAction();
   const [appId, setAppId] = useState("");
   const [appSecret, setAppSecret] = useState("");
   return (
@@ -154,7 +167,7 @@ export function KeysForm({ id, labels, hasKeys }: { id: string; labels: [string,
 }
 
 export function DisconnectButton({ id }: { id: string }) {
-  const { busy, msg, run } = useAction();
+  const { busy, msg, run } = useBoardAction();
   return (
     <div>
       <button

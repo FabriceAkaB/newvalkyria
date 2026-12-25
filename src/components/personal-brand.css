@@ -1,0 +1,37 @@
+/* Ma marque (Espace JP) : compléments à social-board.css. Couleurs : jetons --adm-* seulement (jour et nuit). */
+.pb-fields { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.pb-fields label { display: grid; gap: 4px; font-size: 12.5px; color: var(--adm-text-3); min-width: 0; }
+.pb-fields .sb-input, .pb-account .sb-input { width: 100%; }
+.pb-wide { grid-column: 1 / -1; }
+.pb-text { width: 100%; padding: 10px 12px; line-height: 1.55; font-size: 14px; resize: vertical; margin-bottom: 8px; display: block; }
+.pb-lines { margin: 0; padding: 0; list-style: none; display: grid; }
+.pb-lines li { font-size: 14px; line-height: 1.5; color: var(--adm-text); padding: 8px 0; border-top: 1px solid var(--adm-line); overflow-wrap: anywhere; }
+.pb-lines li:first-child { border-top: 0; padding-top: 0; }
+.pb-para { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--adm-text); white-space: pre-line; overflow-wrap: anywhere; }
+.pb-group { margin: 12px 0 -6px; font-size: 13px; font-weight: 600; color: var(--adm-text-3); }
+.pb-limits { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--adm-text-2); }
+.pb-limits [data-over="true"] { color: var(--adm-bad); font-weight: 600; }
+.pb-bios { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pb-bios li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--adm-surface); font-size: 14px; line-height: 1.45; color: var(--adm-text); }
+.pb-bios small { display: block; font-size: 12px; color: var(--adm-text-3); }
+.pb-bios .sb-btn { flex: none; }
+.pb-accounts { display: grid; gap: 8px; }
+.pb-account { display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; font-size: 14px; color: var(--adm-text); }
+.pb-manual { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--adm-line); }
+.pb-goal { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--adm-line); }
+.pb-goal:first-child { border-top: 0; padding-top: 0; }
+.pb-goal > div:first-child { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--adm-text); }
+.pb-goal > div:first-child span { font-variant-numeric: tabular-nums; }
+.pb-bar { height: 6px; border-radius: 99px; background: var(--adm-surface-3); overflow: hidden; }
+.pb-bar i { display: block; height: 100%; border-radius: 99px; background: var(--adm-accent); }
+.pb-links { display: grid; gap: 8px; }
+.pb-links > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; color: var(--adm-text); }
+.pb-links a { color: var(--adm-accent); text-decoration: none; }
+.pb-details > summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--adm-text); padding: 10px 0; }
+.pb-details + .pb-details { border-top: 1px solid var(--adm-line); }
+.pb-details > form { padding-bottom: 14px; }
+@media (max-width: 640px) {
+  .pb-account { grid-template-columns: 1fr 1fr; }
+  .pb-account strong { grid-column: 1 / -1; }
+  .pb-bios li { align-items: flex-start; flex-direction: column; }
+}

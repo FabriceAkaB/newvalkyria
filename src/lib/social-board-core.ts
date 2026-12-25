@@ -76,6 +76,29 @@ export const CONNECTIONS: ConnectionInfo[] = [
   }
 ];
 
+/** Les étapes pour le compte personnel de JP. Avec les clés de l'académie déjà entrées, la même app sert aux deux. */
+export function personalSteps(id: ConnectionId, sharedKeys: boolean): string[] {
+  const c = CONNECTIONS.find((x) => x.id === id)!;
+  const account: Record<ConnectionId, string[]> = {
+    meta: [
+      "Dans l'app Instagram, passer ton compte personnel en compte professionnel (Paramètres › Type de compte › Créateur ou Entreprise).",
+      "Créer une page Facebook à ton nom (ex. JP Coach) et y relier ton Instagram : sans page, Meta ne donne aucun chiffre."
+    ],
+    youtube: ["Se connecter à Google avec le compte de TA chaîne, pas celui de l'académie."],
+    tiktok: ["Se déconnecter de @newvalkyria dans le navigateur, puis se connecter à TikTok avec TON compte."]
+  };
+  const app = sharedKeys
+    ? id === "tiktok"
+      ? ["Tant que TikTok n'a pas approuvé l'app : ajouter ton compte dans « Target users » du mode Sandbox (developers.tiktok.com)."]
+      : []
+    : [
+        `L'app de l'académie sert aussi pour toi : si tu entres d'abord ses clés dans Création de contenu › Tableau de bord › Branchements, tu n'as rien d'autre à créer.`,
+        `Sinon, créer une app chez ${c.label} avec cette adresse de retour : ${callbackUrl(id)}`,
+        "Coller ses deux clés ici."
+      ];
+  return [...account[id], ...app, "Cliquer « Brancher » et te connecter toi-même : aucun mot de passe ne passe par le site."];
+}
+
 export const connectionOf = (id: string) => CONNECTIONS.find((c) => c.id === id);
 export const taskRef = (id: ConnectionId) => `reseaux:${id}`;
 

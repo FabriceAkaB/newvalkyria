@@ -6,14 +6,14 @@ import { getCurrentAdminRole } from "@/lib/admin-auth";
 import { logAudit } from "@/lib/audit-repo";
 import { env } from "@/lib/env";
 import { connectionOf, type ConnectionId } from "@/lib/social-board-core";
-import { syncConnectionTasks } from "@/lib/social-board-repo";
+import { syncConnectionTasks, syncPersoTask } from "@/lib/social-board-repo";
 import { extraScopesFor } from "@/lib/content-machine-repo";
-import { authUrl, finishAuth, getConnection } from "@/lib/social-connect";
+import { authUrl, finishAuth, getAppKeys } from "@/lib/social-connect";
+import { scopeHome, type SocialScope } from "@/lib/social-scope";
 
 export const dynamic = "force-dynamic";
 
 const STATE_COOKIE = "nv_reseaux_state";
-const BACK = "/admin/contenu/tableau/branchements";
 
 /** L'adresse de retour inscrite dans l'app du réseau : le site public en production, l'adresse locale en développement. */
 function redirectUri(request: Request, id: ConnectionId): string {
@@ -22,8 +22,8 @@ function redirectUri(request: Request, id: ConnectionId): string {
   return `${base}/api/admin/reseaux/connexion/${id}`;
 }
 
-const back = (request: Request, params: Record<string, string>) => {
-  const url = new URL(BACK, request.url);
+const back = (request: Request, scope: SocialScope, params: Record<string, string>) => {
+  const url = new URL(`${scopeHome(scope)}/branchements`, request.url);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   return url;
 };
@@ -41,31 +41,35 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const denied = url.searchParams.get("error_description") ?? url.searchParams.get("error");
 
   if (code || denied) {
-    const cookie = request.headers.get("cookie")?.match(new RegExp(`${STATE_COOKIE}=([^;]+)`))?.[1];
+    // Le témoin dit pour quel compte JP était parti se connecter : « compte:réseau:état ».
+    const raw = request.headers.get("cookie")?.match(new RegExp(`${STATE_COOKIE}=([^;]+)`))?.[1];
+    const cookie = raw ? decodeURIComponent(raw) : null;
+    const scope: SocialScope = cookie?.startsWith("perso:") ? "perso" : "academie";
     const res = (dest: URL) => {
       const r = NextResponse.redirect(dest);
       r.cookies.set(STATE_COOKIE, "", { path: "/api/admin/reseaux", maxAge: 0 });
       return r;
     };
-    if (denied) return res(back(request, { erreur: `${info.label} : ${denied.slice(0, 200)}` }));
-    if (!cookie || decodeURIComponent(cookie) !== `${id}:${url.searchParams.get("state")}`)
-      return res(back(request, { erreur: `${info.label} : la connexion a expiré, recommencer « Brancher ».` }));
+    if (denied) return res(back(request, scope, { erreur: `${info.label} : ${denied.slice(0, 200)}` }));
+    if (!cookie || cookie !== `${scope}:${id}:${url.searchParams.get("state")}`)
+      return res(back(request, scope, { erreur: `${info.label} : la connexion a expiré, recommencer « Brancher ».` }));
     try {
-      const account = await finishAuth(id, code!, redirectUri(request, id));
-      await logAudit({ actorRole: "admin", actorLabel: "JP", action: "reseau_branche", entityType: "app_settings", entityId: `reseau_${id}`, entityLabel: `${info.label} branché : ${account}` }).catch(() => undefined);
-      await syncConnectionTasks().catch(() => undefined);
-      return res(back(request, { ok: `${info.label} branché : ${account}` }));
+      const account = await finishAuth(id, code!, redirectUri(request, id), scope);
+      await logAudit({ actorRole: "admin", actorLabel: "JP", action: "reseau_branche", entityType: "app_settings", entityId: `reseau_${id}`, entityLabel: `${info.label} branché : ${account}${scope === "perso" ? " · compte personnel de JP" : ""}` }).catch(() => undefined);
+      await (scope === "perso" ? syncPersoTask() : syncConnectionTasks()).catch(() => undefined);
+      return res(back(request, scope, { ok: `${info.label} branché : ${account}` }));
     } catch (e) {
-      return res(back(request, { erreur: `${info.label} : ${e instanceof Error ? e.message : "échec"}` }));
+      return res(back(request, scope, { erreur: `${info.label} : ${e instanceof Error ? e.message : "échec"}` }));
     }
   }
 
-  const conn = await getConnection(id);
-  if (!conn?.appId || !conn.appSecret) return NextResponse.redirect(back(request, { erreur: `${info.label} : entrer d'abord les deux clés de l'application.` }));
+  const scope: SocialScope = url.searchParams.get("compte") === "perso" ? "perso" : "academie";
+  const conn = await getAppKeys(id, scope);
+  if (!conn) return NextResponse.redirect(back(request, scope, { erreur: `${info.label} : entrer d'abord les deux clés de l'application.` }));
   const state = randomBytes(16).toString("hex");
   // Publier et répondre ne sont demandés à Meta que si JP a activé lui-même ces interrupteurs (Agents du contenu).
-  const extra = await extraScopesFor(id).catch(() => []);
+  const extra = scope === "perso" ? [] : await extraScopesFor(id).catch(() => []);
   const r = NextResponse.redirect(authUrl(id, conn, redirectUri(request, id), state, extra));
-  r.cookies.set(STATE_COOKIE, `${id}:${state}`, { path: "/api/admin/reseaux", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 900 });
+  r.cookies.set(STATE_COOKIE, `${scope}:${id}:${state}`, { path: "/api/admin/reseaux", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 900 });
   return r;
 }

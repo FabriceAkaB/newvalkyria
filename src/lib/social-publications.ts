@@ -181,6 +181,10 @@ export function networkOfFamily(source: string | null | undefined, detail: strin
   return null;
 }
 
+/** Famille amenée par le compte personnel de JP (« JP Coach · TikTok », coché par le lien de sa bio) : comptée dans sa
+ *  marque, jamais dans les réseaux de l'académie. */
+export const isJpCoachDetail = (detail: string | null | undefined) => /^jp coach\b/i.test(String(detail ?? "").trim());
+
 export interface FamilyForm {
   day: string;
   source: string | null;

@@ -1,4 +1,5 @@
 import { CLUB_ID } from "@/lib/club";
+import { scopeId, type SocialScope } from "@/lib/social-scope";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Statistiques des réseaux sociaux et de la publicité (pilier 3). Saisie manuelle pour l'instant ;
@@ -37,11 +38,11 @@ export async function getChannelStats(): Promise<ChannelStat[]> {
   return data ?? [];
 }
 
-export async function addChannelStat(input: { channel: Channel; measuredAt?: string; followers?: number | null; posts?: number | null; views?: number | null; spendCents?: number | null; leads?: number | null; note?: string | null }) {
+export async function addChannelStat(input: { channel: Channel; measuredAt?: string; followers?: number | null; posts?: number | null; views?: number | null; spendCents?: number | null; leads?: number | null; note?: string | null }, scope: SocialScope = "academie") {
   const { error } = await db()
     .from("marketing_channel_stats")
     .insert({
-      club_id: CLUB_ID,
+      club_id: scopeId(scope),
       channel: input.channel,
       measured_at: input.measuredAt ?? new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" }),
       followers: input.followers ?? null,

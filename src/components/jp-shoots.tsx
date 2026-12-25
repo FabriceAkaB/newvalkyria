@@ -47,7 +47,7 @@ const shortDate = (iso: string) => {
 
 const label: React.CSSProperties = { fontSize: "0.78rem", color: "var(--adm-text-2)", display: "grid", gap: 4 };
 
-export function ShootForm({ shoot, defaultDate, onClose, endpoint, calendar = false }: { shoot?: Shoot; defaultDate?: string; onClose?: () => void; endpoint?: string; calendar?: boolean }) {
+export function ShootForm({ shoot, defaultDate, onClose, endpoint, calendar = false, account }: { shoot?: Shoot; defaultDate?: string; onClose?: () => void; endpoint?: string; calendar?: boolean; account?: "newvalkyria" | "jpcoach" }) {
   const { busy, error, run } = useAction();
   const [f, setF] = useState({
     title: shoot?.title ?? "",
@@ -65,9 +65,9 @@ export function ShootForm({ shoot, defaultDate, onClose, endpoint, calendar = fa
     publishOn: shoot?.publish_on ?? "",
     postKind: shoot?.post_kind ?? "organique",
     angle: shoot?.angle ?? "",
-    networks: (shoot?.networks ?? ["instagram", "facebook"]) as string[],
-    filmedBy: shoot?.filmed_by ?? (calendar ? DEFAULT_FILMER : ""),
-    account: (shoot?.account === "jpcoach" ? "jpcoach" : "newvalkyria") as "newvalkyria" | "jpcoach"
+    networks: (shoot?.networks ?? (account === "jpcoach" ? ["tiktok", "instagram", "youtube"] : ["instagram", "facebook"])) as string[],
+    filmedBy: shoot?.filmed_by ?? (account === "jpcoach" ? "JP" : calendar ? DEFAULT_FILMER : ""),
+    account: ((shoot?.account ?? account) === "jpcoach" ? "jpcoach" : "newvalkyria") as "newvalkyria" | "jpcoach"
   });
   const showCalendar = calendar || !!shoot?.publish_on;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });

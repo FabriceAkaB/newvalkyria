@@ -12,6 +12,7 @@ import {
   type PostFormat
 } from "@/lib/marketing-posts-core";
 import { addChannelStat } from "@/lib/marketing-stats";
+import { scopeId, type SocialScope } from "@/lib/social-scope";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Réseaux sociaux (pilier 3) : une ligne par publication dans marketing_posts, abonnés par réseau
@@ -37,8 +38,8 @@ export async function listPosts(): Promise<MarketingPost[]> {
 }
 
 /** Relevés d'abonnés et de publicité (marketing_channel_stats). */
-export async function listChannelStats(): Promise<ChannelStatRow[]> {
-  const { data, error } = await db().from("marketing_channel_stats").select("id, channel, measured_at, followers, spend_cents, leads, note").eq("club_id", CLUB_ID).order("measured_at").order("id");
+export async function listChannelStats(scope: SocialScope = "academie"): Promise<ChannelStatRow[]> {
+  const { data, error } = await db().from("marketing_channel_stats").select("id, channel, measured_at, followers, spend_cents, leads, note").eq("club_id", scopeId(scope)).order("measured_at").order("id");
   if (error) throw error;
   return (data ?? []).map((r: any) => ({ ...r, id: Number(r.id), measured_at: String(r.measured_at).slice(0, 10) }));
 }
@@ -86,12 +87,12 @@ export interface NewPost extends PostStats {
 
 /** Ajoute une publication : une ligne par réseau, toutes avec le même group_id (même contenu).
  *  Publiée sur plusieurs réseaux, ses chiffres s'entrent ensuite réseau par réseau. */
-export async function addPost(input: NewPost): Promise<{ groupId: string; count: number }> {
+export async function addPost(input: NewPost, scope: SocialScope = "academie"): Promise<{ groupId: string; count: number }> {
   const networks = [...new Set(input.networks)];
   const withStats = networks.length === 1 && hasStats(input);
   const groupId = crypto.randomUUID();
   const rows = networks.map((network) => ({
-    club_id: CLUB_ID,
+    club_id: scopeId(scope),
     group_id: groupId,
     network,
     format: input.format,
@@ -151,16 +152,16 @@ export async function updatePost(id: number, patch: PostPatch): Promise<boolean>
 }
 
 /** Supprime une publication (une ligne, un réseau) ; renvoie la ligne effacée pour le journal d'audit. */
-export async function deletePost(id: number): Promise<MarketingPost | null> {
-  const { data, error } = await db().from("marketing_posts").delete().eq("club_id", CLUB_ID).eq("id", id).select(POST_COLUMNS).maybeSingle();
+export async function deletePost(id: number, scope: SocialScope = "academie"): Promise<MarketingPost | null> {
+  const { data, error } = await db().from("marketing_posts").delete().eq("club_id", scopeId(scope)).eq("id", id).select(POST_COLUMNS).maybeSingle();
   if (error) throw error;
   return data ? toPost(data) : null;
 }
 
 /** Abonnés du jour, réseau par réseau : une ligne par réseau dans marketing_channel_stats. */
-export async function addFollowers(entries: { network: FollowerNetwork; followers: number }[], measuredAt?: string): Promise<number> {
+export async function addFollowers(entries: { network: FollowerNetwork; followers: number }[], measuredAt?: string, scope: SocialScope = "academie"): Promise<number> {
   const valid = entries.filter((e) => (FOLLOWER_NETWORKS as readonly string[]).includes(e.network));
-  for (const e of valid) await addChannelStat({ channel: e.network, measuredAt: measuredAt ?? today(), followers: e.followers });
+  for (const e of valid) await addChannelStat({ channel: e.network, measuredAt: measuredAt ?? today(), followers: e.followers }, scope);
   return valid.length;
 }
 

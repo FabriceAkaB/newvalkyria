@@ -881,6 +881,20 @@ export const ADMIN_NAV: AdminNavSection[] = [
         ]
       },
       {
+        // Le même système que l'académie, pour le compte personnel de JP (JP, 25 déc. 2026).
+        key: "ma-marque",
+        label: "Ma marque",
+        icon: "user",
+        description: "JP Coach, ton compte à toi : tes abonnés, tes vidéos, ton rythme et ton cahier de marque. Jamais mélangé avec l'académie.",
+        tabs: [
+          { href: "/admin/moi/marque", label: "Tableau de bord", adminOnly: true },
+          { href: "/admin/moi/marque/videos", label: "Mes vidéos", adminOnly: true },
+          { href: "/admin/moi/marque/publications", label: "Mes publications", adminOnly: true },
+          { href: "/admin/moi/marque/cahier", label: "Mon cahier de marque", adminOnly: true },
+          { href: "/admin/moi/marque/branchements", label: "Branchements", adminOnly: true }
+        ]
+      },
+      {
         key: "mes-finances",
         label: "Mes finances",
         icon: "chart",

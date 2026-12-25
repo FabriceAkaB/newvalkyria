@@ -1,7 +1,7 @@
-import { CLUB_ID } from "@/lib/club";
 import { decryptSecret, encryptSecret } from "@/lib/mail-config";
 import type { PostFormat } from "@/lib/marketing-posts-core";
 import { connectionOf, type AccountReading, type ConnectionId, type ImportedPost, type ReferencePost } from "@/lib/social-board-core";
+import { scopeId, type SocialScope } from "@/lib/social-scope";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Branchement des réseaux au tableau de bord du contenu (JP, 9 déc. 2026). Pour le serveur seulement.
@@ -36,6 +36,8 @@ export interface StoredConnection {
 export interface ConnectionStatus {
   id: ConnectionId;
   hasKeys: boolean;
+  /** Les clés viennent de l'académie (une seule app par réseau suffit pour les deux comptes). */
+  sharedKeys: boolean;
   connected: boolean;
   /** Le compte branché (nom de la page, @instagram, chaîne). */
   account: string | null;
@@ -54,8 +56,8 @@ function db() {
   return getSupabaseAdminClient() as any;
 }
 
-export async function getConnection(id: ConnectionId): Promise<StoredConnection | null> {
-  const { data } = await db().from("app_settings").select("value").eq("club_id", CLUB_ID).eq("key", keyOf(id)).maybeSingle();
+export async function getConnection(id: ConnectionId, scope: SocialScope = "academie"): Promise<StoredConnection | null> {
+  const { data } = await db().from("app_settings").select("value").eq("club_id", scopeId(scope)).eq("key", keyOf(id)).maybeSingle();
   if (!data?.value) return null;
   try {
     return JSON.parse(decryptSecret(data.value)) as StoredConnection;
@@ -64,45 +66,55 @@ export async function getConnection(id: ConnectionId): Promise<StoredConnection 
   }
 }
 
-async function putConnection(id: ConnectionId, value: StoredConnection | null): Promise<void> {
+/** Les deux clés de l'application : celles du compte, sinon celles de l'académie (JP n'a pas à créer une 2e app). */
+export async function getAppKeys(id: ConnectionId, scope: SocialScope = "academie"): Promise<{ appId: string; appSecret: string; shared: boolean } | null> {
+  const own = await getConnection(id, scope);
+  if (own?.appId && own.appSecret) return { appId: own.appId, appSecret: own.appSecret, shared: false };
+  if (scope === "academie") return null;
+  const club = await getConnection(id);
+  return club?.appId && club.appSecret ? { appId: club.appId, appSecret: club.appSecret, shared: true } : null;
+}
+
+async function putConnection(id: ConnectionId, value: StoredConnection | null, scope: SocialScope): Promise<void> {
   if (!value) {
-    await db().from("app_settings").delete().eq("club_id", CLUB_ID).eq("key", keyOf(id));
+    await db().from("app_settings").delete().eq("club_id", scopeId(scope)).eq("key", keyOf(id));
     return;
   }
   const { error } = await db()
     .from("app_settings")
-    .upsert({ club_id: CLUB_ID, key: keyOf(id), value: encryptSecret(JSON.stringify(value)), updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
+    .upsert({ club_id: scopeId(scope), key: keyOf(id), value: encryptSecret(JSON.stringify(value)), updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
   if (error) throw new Error(error.message);
 }
 
-export async function updateConnection(id: ConnectionId, patch: Partial<StoredConnection>): Promise<void> {
-  const cur = await getConnection(id);
+export async function updateConnection(id: ConnectionId, patch: Partial<StoredConnection>, scope: SocialScope = "academie"): Promise<void> {
+  const cur = await getConnection(id, scope);
   if (!cur) return;
-  await putConnection(id, { ...cur, ...patch });
+  await putConnection(id, { ...cur, ...patch }, scope);
 }
 
 /** Nouvelles clés de l'app : le branchement précédent (jeton) est oublié, il faut rebrancher. */
-export async function saveAppKeys(id: ConnectionId, appId: string, appSecret: string): Promise<void> {
-  await putConnection(id, { appId: appId.trim(), appSecret: appSecret.trim() });
+export async function saveAppKeys(id: ConnectionId, appId: string, appSecret: string, scope: SocialScope = "academie"): Promise<void> {
+  await putConnection(id, { appId: appId.trim(), appSecret: appSecret.trim() }, scope);
 }
 
 /** Débrancher : garde les clés de l'app (pour rebrancher d'un clic) ou efface tout. */
-export async function disconnect(id: ConnectionId, forgetKeys: boolean): Promise<void> {
-  const cur = await getConnection(id);
+export async function disconnect(id: ConnectionId, forgetKeys: boolean, scope: SocialScope = "academie"): Promise<void> {
+  const cur = await getConnection(id, scope);
   if (!cur) return;
-  await putConnection(id, forgetKeys ? null : { appId: cur.appId, appSecret: cur.appSecret });
+  await putConnection(id, forgetKeys ? null : { appId: cur.appId, appSecret: cur.appSecret }, scope);
 }
 
-export async function connectionStatuses(): Promise<ConnectionStatus[]> {
+export async function connectionStatuses(scope: SocialScope = "academie"): Promise<ConnectionStatus[]> {
   return Promise.all(
     IDS.map(async (id) => {
-      const c = await getConnection(id);
+      const [c, keys] = await Promise.all([getConnection(id, scope), getAppKeys(id, scope)]);
       return {
         id,
-        hasKeys: !!(c?.appId && c?.appSecret),
+        hasKeys: !!keys,
+        sharedKeys: !!keys?.shared,
         connected: !!(c?.token || c?.refreshToken),
         account: c?.account ?? null,
-        appIdHint: c?.appId ? `${c.appId.slice(0, 4)}…` : null,
+        appIdHint: keys ? `${keys.appId.slice(0, 4)}…` : null,
         connectedAt: c?.connectedAt ?? null,
         lastSyncAt: c?.lastSyncAt ?? null,
         lastError: c?.lastError ?? null,
@@ -152,7 +164,7 @@ export const META_COMMUNITY_SCOPES = ["instagram_manage_comments", "instagram_ma
 const GOOGLE_SCOPES = ["https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/yt-analytics.readonly"];
 const TIKTOK_SCOPES = ["user.info.basic", "user.info.stats", "video.list"];
 
-export function authUrl(id: ConnectionId, c: StoredConnection, redirectUri: string, state: string, extraScopes: string[] = []): string {
+export function authUrl(id: ConnectionId, c: Pick<StoredConnection, "appId">, redirectUri: string, state: string, extraScopes: string[] = []): string {
   if (id === "meta") return `https://www.facebook.com/v25.0/dialog/oauth?${qs({ client_id: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: [...META_SCOPES, ...extraScopes].join(",") })}`;
   if (id === "youtube")
     return `https://accounts.google.com/o/oauth2/v2/auth?${qs({ client_id: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: [...GOOGLE_SCOPES, ...extraScopes].join(" "), access_type: "offline", prompt: "consent", include_granted_scopes: "true" })}`;
@@ -161,9 +173,16 @@ export function authUrl(id: ConnectionId, c: StoredConnection, redirectUri: stri
 
 const inSeconds = (s: unknown) => (n(s) ? new Date(Date.now() + Number(s) * 1000).toISOString() : undefined);
 
+/** Le compte de l'académie ne se branche jamais comme compte personnel (ses chiffres seraient comptés deux fois). */
+async function refuseClubAccount(id: ConnectionId, name: string, scope: SocialScope): Promise<void> {
+  if (scope !== "perso") return;
+  const club = (await getConnection(id))?.account;
+  if (/new\s*valkyria/i.test(name) || (club && club === name)) throw new Error(`« ${name} » est le compte de l'académie. Déconnecte-toi de ce compte chez le réseau, puis rebranche avec ton compte à toi.`);
+}
+
 /** Retour du réseau avec le code : échange contre les jetons, trouve le compte et garde le tout chiffré. */
-export async function finishAuth(id: ConnectionId, code: string, redirectUri: string): Promise<string> {
-  const c = await getConnection(id);
+export async function finishAuth(id: ConnectionId, code: string, redirectUri: string, scope: SocialScope = "academie"): Promise<string> {
+  const c = await getAppKeys(id, scope);
   if (!c?.appId) throw new Error("Les clés de l'application ne sont pas entrées.");
   const now = new Date().toISOString();
   if (id === "meta") {
@@ -171,7 +190,12 @@ export async function finishAuth(id: ConnectionId, code: string, redirectUri: st
     const long = await call(`${GRAPH}/oauth/access_token?${qs({ grant_type: "fb_exchange_token", client_id: c.appId, client_secret: c.appSecret, fb_exchange_token: short.access_token })}`);
     const pages = await call(`${GRAPH}/me/accounts?${qs({ fields: "id,name,access_token,instagram_business_account{id,username}", limit: "50", access_token: long.access_token })}`);
     const list: any[] = pages?.data ?? [];
-    const page = list.find((p) => p.id === FACEBOOK_PAGE_ID) ?? list.find((p) => p.instagram_business_account) ?? list[0];
+    const clubPages = new Set([FACEBOOK_PAGE_ID, (await getConnection("meta"))?.pageId ?? FACEBOOK_PAGE_ID]);
+    // Ta marque ne se branche jamais sur la page de l'académie, même si le même compte Facebook gère les deux.
+    const mine = scope === "perso" ? list.filter((p) => !(clubPages.has(String(p.id)) || /new\s*valkyria/i.test(String(p.name ?? "")))) : list;
+    if (scope === "perso" && !mine.length)
+      throw new Error("Aucune page Facebook à toi trouvée (seulement celle de l'académie). Crée une page Facebook « JP Coach », relie ton Instagram à cette page, puis rebranche.");
+    const page = (scope === "academie" ? mine.find((p) => p.id === FACEBOOK_PAGE_ID) : undefined) ?? mine.find((p) => p.instagram_business_account) ?? mine[0];
     if (!page) throw new Error("Aucune page Facebook trouvée : se connecter avec le compte qui gère la page New Valkyria et cocher la page.");
     const ig = page.instagram_business_account;
     const account = `${page.name}${ig?.username ? ` · @${ig.username}` : " (Instagram pas relié à la page)"}`;
@@ -181,7 +205,7 @@ export async function finishAuth(id: ConnectionId, code: string, redirectUri: st
     } catch {
       granted = [];
     }
-    await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: page.access_token, pageId: page.id, igUserId: ig?.id, account, connectedAt: now, lastError: null, scopes: granted });
+    await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: page.access_token, pageId: page.id, igUserId: ig?.id, account, connectedAt: now, lastError: null, scopes: granted }, scope);
     return account;
   }
   if (id === "youtube") {
@@ -189,24 +213,26 @@ export async function finishAuth(id: ConnectionId, code: string, redirectUri: st
     if (!t.refresh_token) throw new Error("Google n'a pas donné de jeton de rafraîchissement : retirer l'accès dans le compte Google puis rebrancher.");
     const ch = await call(`https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true`, { headers: { Authorization: `Bearer ${t.access_token}` } });
     const title = ch?.items?.[0]?.snippet?.title ?? "Chaîne YouTube";
-    await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: t.access_token, refreshToken: t.refresh_token, tokenExpiresAt: inSeconds(t.expires_in), account: title, connectedAt: now, lastError: null, scopes: String(t.scope ?? "").split(" ").filter(Boolean) });
+    await refuseClubAccount(id, title, scope);
+    await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: t.access_token, refreshToken: t.refresh_token, tokenExpiresAt: inSeconds(t.expires_in), account: title, connectedAt: now, lastError: null, scopes: String(t.scope ?? "").split(" ").filter(Boolean) }, scope);
     return title;
   }
   const t = await call("https://open.tiktokapis.com/v2/oauth/token/", form({ client_key: c.appId, client_secret: c.appSecret, code, grant_type: "authorization_code", redirect_uri: redirectUri }));
   const u = await call(`https://open.tiktokapis.com/v2/user/info/?fields=display_name`, { headers: { Authorization: `Bearer ${t.access_token}` } });
   const name = u?.data?.user?.display_name ?? "TikTok";
-  await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: t.access_token, refreshToken: t.refresh_token, tokenExpiresAt: inSeconds(t.expires_in), account: name, connectedAt: now, lastError: null, scopes: String(t.scope ?? "").split(",").filter(Boolean) });
+  await refuseClubAccount(id, name, scope);
+  await putConnection(id, { appId: c.appId, appSecret: c.appSecret, token: t.access_token, refreshToken: t.refresh_token, tokenExpiresAt: inSeconds(t.expires_in), account: name, connectedAt: now, lastError: null, scopes: String(t.scope ?? "").split(",").filter(Boolean) }, scope);
   return name;
 }
 
-async function freshToken(id: "youtube" | "tiktok", c: StoredConnection): Promise<string> {
+async function freshToken(id: "youtube" | "tiktok", c: StoredConnection, scope: SocialScope = "academie"): Promise<string> {
   if (c.token && c.tokenExpiresAt && Date.parse(c.tokenExpiresAt) - Date.now() > 5 * 60_000) return c.token;
   if (!c.refreshToken) throw new Error("Branchement à refaire (aucun jeton de rafraîchissement).");
   const t =
     id === "youtube"
       ? await call("https://oauth2.googleapis.com/token", form({ client_id: c.appId, client_secret: c.appSecret, refresh_token: c.refreshToken, grant_type: "refresh_token" }))
       : await call("https://open.tiktokapis.com/v2/oauth/token/", form({ client_key: c.appId, client_secret: c.appSecret, refresh_token: c.refreshToken, grant_type: "refresh_token" }));
-  await updateConnection(id, { token: t.access_token, tokenExpiresAt: inSeconds(t.expires_in), ...(t.refresh_token ? { refreshToken: t.refresh_token } : {}) });
+  await updateConnection(id, { token: t.access_token, tokenExpiresAt: inSeconds(t.expires_in), ...(t.refresh_token ? { refreshToken: t.refresh_token } : {}) }, scope);
   return t.access_token;
 }
 
@@ -349,8 +375,8 @@ const isoSeconds = (d: string | undefined): number | null => {
   return Number(m[1] ?? 0) * 86400 + Number(m[2] ?? 0) * 3600 + Number(m[3] ?? 0) * 60 + Number(m[4] ?? 0);
 };
 
-async function readYoutube(c: StoredConnection, out: NetworkRead): Promise<void> {
-  const tok = await freshToken("youtube", c);
+async function readYoutube(c: StoredConnection, out: NetworkRead, scope: SocialScope): Promise<void> {
+  const tok = await freshToken("youtube", c, scope);
   const h = { headers: { Authorization: `Bearer ${tok}` } };
   const ch = (await call(`https://www.googleapis.com/youtube/v3/channels?part=statistics,contentDetails&mine=true`, h))?.items?.[0];
   if (!ch) throw new Error("Aucune chaîne YouTube sur ce compte Google.");
@@ -397,8 +423,8 @@ async function readYoutube(c: StoredConnection, out: NetworkRead): Promise<void>
   }
 }
 
-async function readTiktok(c: StoredConnection, out: NetworkRead): Promise<void> {
-  const tok = await freshToken("tiktok", c);
+async function readTiktok(c: StoredConnection, out: NetworkRead, scope: SocialScope): Promise<void> {
+  const tok = await freshToken("tiktok", c, scope);
   const auth = { Authorization: `Bearer ${tok}` };
   const u = (await call(`https://open.tiktokapis.com/v2/user/info/?fields=display_name,follower_count,likes_count,video_count`, { headers: auth }))?.data?.user;
   out.readings.push({ network: "tiktok", followers: n(u?.follower_count), posts: n(u?.video_count) });
@@ -434,8 +460,9 @@ async function readTiktok(c: StoredConnection, out: NetworkRead): Promise<void> 
 }
 
 /** Lit un branchement. Une erreur est gardée dans `lastError` (affichée dans Branchements) et relancée. */
-export async function readConnection(id: ConnectionId, opts: { references?: string[] } = {}): Promise<NetworkRead | null> {
-  const c = await getConnection(id);
+export async function readConnection(id: ConnectionId, opts: { references?: string[]; scope?: SocialScope } = {}): Promise<NetworkRead | null> {
+  const scope = opts.scope ?? "academie";
+  const c = await getConnection(id, scope);
   if (!c || !(c.token || c.refreshToken)) return null;
   const out = empty();
   try {
@@ -443,13 +470,13 @@ export async function readConnection(id: ConnectionId, opts: { references?: stri
       await readInstagram(c, out);
       await readFacebook(c, out).catch((e) => out.warnings.push(`Facebook : ${e instanceof Error ? e.message : "erreur"}`));
       if (opts.references?.length) await readReferences(c, opts.references, out);
-    } else if (id === "youtube") await readYoutube(c, out);
-    else await readTiktok(c, out);
-    await updateConnection(id, { lastSyncAt: new Date().toISOString(), lastError: out.warnings.length ? out.warnings.join(" · ").slice(0, 500) : null });
+    } else if (id === "youtube") await readYoutube(c, out, scope);
+    else await readTiktok(c, out, scope);
+    await updateConnection(id, { lastSyncAt: new Date().toISOString(), lastError: out.warnings.length ? out.warnings.join(" · ").slice(0, 500) : null }, scope);
     return out;
   } catch (e) {
     const msg = e instanceof Error ? e.message : "erreur";
-    await updateConnection(id, { lastError: msg.slice(0, 500) });
+    await updateConnection(id, { lastError: msg.slice(0, 500) }, scope);
     throw new Error(`${connectionOf(id)?.label ?? id} : ${msg}`);
   }
 }

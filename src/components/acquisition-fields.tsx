@@ -65,7 +65,7 @@ export function AcquisitionFields({
             {detail.required ? " *" : ""}
           </p>
           <div role="radiogroup" aria-labelledby={`${uid}-d`} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: "0.5rem" }}>
-            {detail.options.map((o) => {
+            {(value.detail && !detail.options.includes(value.detail) ? [value.detail, ...detail.options] : detail.options).map((o) => {
               const on = value.detail === o;
               return (
                 <button key={o} type="button" role="radio" aria-checked={on} className={`nv27-source-chip${on ? " nv27-source-on" : ""}`} style={chip} onClick={() => onChange({ ...value, detail: o })}>

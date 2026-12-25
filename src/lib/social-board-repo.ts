@@ -15,8 +15,9 @@ import {
   type ReferencePost
 } from "@/lib/social-board-core";
 import { connectionStatuses, readConnection, type ConnectionStatus } from "@/lib/social-connect";
+import { scopeAccount, scopeId, type SocialScope } from "@/lib/social-scope";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
-import type { FamilyForm } from "@/lib/social-publications";
+import { isJpCoachDetail, type FamilyForm } from "@/lib/social-publications";
 import { syncRefTask } from "@/lib/team-tasks-repo";
 
 /** Tableau de bord du contenu (JP, 9 déc. 2026) : la lecture du matin (cron « reseaux ») range les publications des
@@ -35,13 +36,16 @@ const REFERENCES_CACHE_KEY = "reseaux_references_lus";
  *  relevé du 10 déc. 2026) ; JP en ajoute ou en retire dans le tableau de bord. */
 export const DEFAULT_REFERENCES = ["alexramostraining", "coervercoaching", "fitsoccerqueen", "girlssoccernetwork", "footie.elite", "rosesmtlfc"];
 
+/** Pour JP Coach : des entraîneurs qui parlent face caméra, déjà relevés dans la même étude. */
+export const DEFAULT_REFERENCES_PERSO = ["alexramostraining", "coervercoaching"];
+
 const BOARD_COLUMNS =
   "id, group_id, network, format, paid, posted_on, url, title, theme, views, likes, comments, shares, saves, followers_gained, spend_cents, leads, registrations, note, stats_updated_at, created_at, external_id, source, caption, thumbnail_url, duration_seconds, avg_watch_seconds, retention_pct, reach, posted_at";
 
 const numOrNull = (x: unknown) => (x === null || x === undefined ? null : Number(x));
 
-export async function listBoardPosts(): Promise<BoardPost[]> {
-  const { data, error } = await db().from("marketing_posts").select(BOARD_COLUMNS).eq("club_id", CLUB_ID).order("posted_on", { ascending: false }).order("id", { ascending: false });
+export async function listBoardPosts(scope: SocialScope = "academie"): Promise<BoardPost[]> {
+  const { data, error } = await db().from("marketing_posts").select(BOARD_COLUMNS).eq("club_id", scopeId(scope)).order("posted_on", { ascending: false }).order("id", { ascending: false });
   if (error) throw error;
   return (data ?? []).map((r: any) => ({
     ...r,
@@ -53,13 +57,13 @@ export async function listBoardPosts(): Promise<BoardPost[]> {
   }));
 }
 
-/** Les publications du calendrier (compte New Valkyria, avec une date de publication). */
-export async function listPlanRows(): Promise<PlanRow[]> {
+/** Les publications du calendrier (compte New Valkyria, ou JP Coach pour la marque de JP, avec une date de publication). */
+export async function listPlanRows(scope: SocialScope = "academie"): Promise<PlanRow[]> {
   const { data, error } = await db()
     .from("jp_video_shoots")
     .select("id, title, hook, publish_on, status, funnel, content_family, networks, post_group_id")
     .eq("club_id", CLUB_ID)
-    .eq("account", "newvalkyria")
+    .eq("account", scopeAccount(scope))
     .not("publish_on", "is", null)
     .order("publish_on")
     .order("sort_order");
@@ -79,29 +83,29 @@ export async function listPlanRows(): Promise<PlanRow[]> {
 
 /* ── Comptes de référence ─────────────────────────────────────────────── */
 
-async function setting(key: string): Promise<{ value: string; updated_at: string } | null> {
-  const { data } = await db().from("app_settings").select("value, updated_at").eq("club_id", CLUB_ID).eq("key", key).maybeSingle();
+async function setting(key: string, scope: SocialScope): Promise<{ value: string; updated_at: string } | null> {
+  const { data } = await db().from("app_settings").select("value, updated_at").eq("club_id", scopeId(scope)).eq("key", key).maybeSingle();
   return data ?? null;
 }
 
-async function putSetting(key: string, value: string): Promise<void> {
-  const { error } = await db().from("app_settings").upsert({ club_id: CLUB_ID, key, value, updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
+async function putSetting(key: string, value: string, scope: SocialScope): Promise<void> {
+  const { error } = await db().from("app_settings").upsert({ club_id: scopeId(scope), key, value, updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
   if (error) throw new Error(error.message);
 }
 
-export async function getReferenceUsernames(): Promise<string[]> {
-  const s = await setting(REFERENCES_KEY);
-  return s ? parseUsernames(s.value) : DEFAULT_REFERENCES;
+export async function getReferenceUsernames(scope: SocialScope = "academie"): Promise<string[]> {
+  const s = await setting(REFERENCES_KEY, scope);
+  return s ? parseUsernames(s.value) : scope === "perso" ? DEFAULT_REFERENCES_PERSO : DEFAULT_REFERENCES;
 }
 
-export async function saveReferenceUsernames(input: string): Promise<string[]> {
+export async function saveReferenceUsernames(input: string, scope: SocialScope = "academie"): Promise<string[]> {
   const list = parseUsernames(input);
-  await putSetting(REFERENCES_KEY, list.join(" "));
+  await putSetting(REFERENCES_KEY, list.join(" "), scope);
   return list;
 }
 
-async function getReferencePosts(): Promise<{ at: string | null; posts: ReferencePost[] }> {
-  const s = await setting(REFERENCES_CACHE_KEY);
+async function getReferencePosts(scope: SocialScope): Promise<{ at: string | null; posts: ReferencePost[] }> {
+  const s = await setting(REFERENCES_CACHE_KEY, scope);
   if (!s) return { at: null, posts: [] };
   try {
     return { at: s.updated_at, posts: JSON.parse(s.value) as ReferencePost[] };
@@ -113,7 +117,7 @@ async function getReferencePosts(): Promise<{ at: string | null; posts: Referenc
 /* ── Lecture du matin ─────────────────────────────────────────────────── */
 
 /** Une publication lue : mise à jour si on l'a déjà (le titre, le thème et le lien au calendrier restent), sinon ajoutée. */
-async function upsertPost(p: ImportedPost): Promise<"added" | "updated"> {
+async function upsertPost(p: ImportedPost, scope: SocialScope): Promise<"added" | "updated"> {
   const stats = {
     views: p.views,
     likes: p.likes,
@@ -129,7 +133,7 @@ async function upsertPost(p: ImportedPost): Promise<"added" | "updated"> {
     url: p.url,
     stats_updated_at: new Date().toISOString()
   };
-  const { data: found } = await db().from("marketing_posts").select("id").eq("club_id", CLUB_ID).eq("network", p.network).eq("external_id", p.externalId).maybeSingle();
+  const { data: found } = await db().from("marketing_posts").select("id").eq("club_id", scopeId(scope)).eq("network", p.network).eq("external_id", p.externalId).maybeSingle();
   if (found) {
     const { error } = await db().from("marketing_posts").update({ ...stats, updated_at: new Date().toISOString() }).eq("id", found.id);
     if (error) throw error;
@@ -138,7 +142,7 @@ async function upsertPost(p: ImportedPost): Promise<"added" | "updated"> {
   const { error } = await db()
     .from("marketing_posts")
     .insert({
-      club_id: CLUB_ID,
+      club_id: scopeId(scope),
       group_id: crypto.randomUUID(),
       network: p.network,
       format: p.format,
@@ -154,12 +158,12 @@ async function upsertPost(p: ImportedPost): Promise<"added" | "updated"> {
 }
 
 /** Abonnés du jour d'un réseau : un seul relevé automatique par jour (refait si la lecture repasse). */
-async function putReading(r: { network: string; followers: number | null; posts?: number | null; views?: number | null }, day: string): Promise<void> {
+async function putReading(r: { network: string; followers: number | null; posts?: number | null; views?: number | null }, day: string, scope: SocialScope): Promise<void> {
   if (r.followers === null) return;
-  await db().from("marketing_channel_stats").delete().eq("club_id", CLUB_ID).eq("channel", r.network).eq("measured_at", day).eq("note", AUTO_NOTE);
+  await db().from("marketing_channel_stats").delete().eq("club_id", scopeId(scope)).eq("channel", r.network).eq("measured_at", day).eq("note", AUTO_NOTE);
   const { error } = await db()
     .from("marketing_channel_stats")
-    .insert({ club_id: CLUB_ID, channel: r.network, measured_at: day, followers: r.followers, posts: r.posts ?? null, views: r.views ?? null, note: AUTO_NOTE });
+    .insert({ club_id: scopeId(scope), channel: r.network, measured_at: day, followers: r.followers, posts: r.posts ?? null, views: r.views ?? null, note: AUTO_NOTE });
   if (error) throw error;
 }
 
@@ -173,18 +177,32 @@ export async function syncConnectionTasks(statuses?: ConnectionStatus[]): Promis
   }
 }
 
+/** Marque personnelle : une seule tâche, la plateforme principale de JP (TikTok) ; les autres se branchent quand il veut. */
+export async function syncPersoTask(statuses?: ConnectionStatus[]): Promise<void> {
+  const s = (statuses ?? (await connectionStatuses("perso"))).find((x) => x.id === "tiktok");
+  const title = "Brancher ton TikTok personnel à « Ma marque »";
+  if (s?.connected) await syncRefTask("reseaux-perso:tiktok", { title, done: true, doneNote: `Branché : ${s.account ?? "TikTok"}` });
+  else
+    await syncRefTask("reseaux-perso:tiktok", {
+      title,
+      details: "Espace JP › Ma marque › Branchements. En attendant, tes abonnés et tes vidéos s'entrent à la main sur la page. Aucun mot de passe ne se donne au site : tu te connectes toi-même chez TikTok.",
+      due: "2027-01-10",
+      skipIfDone: true
+    });
+}
+
 /** Relie au calendrier, toutes seules, les publications lues dont le crochet se retrouve dans la légende. */
-async function autoLink(): Promise<number> {
-  const [posts, rows] = await Promise.all([listBoardPosts(), listPlanRows()]);
+async function autoLink(scope: SocialScope): Promise<number> {
+  const [posts, rows] = await Promise.all([listBoardPosts(scope), listPlanRows(scope)]);
   const usedGroups = new Set(rows.map((r) => r.postGroupId).filter(Boolean));
   let linked = 0;
   for (const p of posts) {
     if (p.source !== "api" || usedGroups.has(p.group_id)) continue;
     const { auto } = linkCandidates(p, rows);
     if (!auto) continue;
-    await linkPost(p.id, auto.id);
+    await linkPost(p.id, auto.id, scope);
     linked++;
-    const fresh = await listPlanRows();
+    const fresh = await listPlanRows(scope);
     rows.splice(0, rows.length, ...fresh);
     for (const r of fresh) if (r.postGroupId) usedGroups.add(r.postGroupId);
   }
@@ -201,23 +219,23 @@ export interface SyncReport {
 }
 
 /** La lecture du matin (cron « reseaux », 7 h) et le bouton « Actualiser maintenant ». */
-export async function syncSocial(): Promise<SyncReport> {
+export async function syncSocial(scope: SocialScope = "academie"): Promise<SyncReport> {
   const report: SyncReport = { read: [], added: 0, updated: 0, linked: 0, references: 0, errors: [] };
   const day = localDay(new Date());
-  const statuses = await connectionStatuses();
+  const statuses = await connectionStatuses(scope);
   // Les comptes de référence, plus les comptes étrangers de la vigie internationale (lus de la même façon).
-  const watch = await (await import("@/lib/content-agents-repo")).getWatchAccounts().catch(() => []);
-  const refs = [...new Set([...(await getReferenceUsernames()), ...watch.map((a) => a.username)])];
+  const watch = scope === "perso" ? [] : await (await import("@/lib/content-agents-repo")).getWatchAccounts().catch(() => []);
+  const refs = [...new Set([...(await getReferenceUsernames(scope)), ...watch.map((a) => a.username)])];
   for (const s of statuses) {
     if (!s.connected) continue;
     try {
-      const res = await readConnection(s.id, { references: s.id === "meta" ? refs : [] });
+      const res = await readConnection(s.id, { references: s.id === "meta" ? refs : [], scope });
       if (!res) continue;
       report.read.push(s.id);
-      for (const r of res.readings) await putReading(r, day);
-      for (const p of res.posts) report[(await upsertPost(p)) === "added" ? "added" : "updated"]++;
+      for (const r of res.readings) await putReading(r, day, scope);
+      for (const p of res.posts) report[(await upsertPost(p, scope)) === "added" ? "added" : "updated"]++;
       if (s.id === "meta") {
-        await putSetting(REFERENCES_CACHE_KEY, JSON.stringify(res.references));
+        await putSetting(REFERENCES_CACHE_KEY, JSON.stringify(res.references), scope);
         report.references = res.references.length;
       }
       report.errors.push(...res.warnings);
@@ -225,18 +243,19 @@ export async function syncSocial(): Promise<SyncReport> {
       report.errors.push(e instanceof Error ? e.message : String(e));
     }
   }
-  report.linked = await autoLink().catch(() => 0);
-  await snapshot72h().catch((e) => report.errors.push(e instanceof Error ? e.message : String(e)));
-  await syncConnectionTasks(await connectionStatuses());
+  report.linked = await autoLink(scope).catch(() => 0);
+  await snapshot72h(new Date(), scope).catch((e) => report.errors.push(e instanceof Error ? e.message : String(e)));
+  if (scope === "perso") await syncPersoTask(await connectionStatuses("perso"));
+  else await syncConnectionTasks(await connectionStatuses());
   return report;
 }
 
 /** Garde les mesures de chaque publication lue 72 h après sa sortie (verdicts du labo des formats). Lue plus tard
  *  (après 96 h), le relevé est marqué « en retard ». */
-export async function snapshot72h(now = new Date()): Promise<number> {
+export async function snapshot72h(now = new Date(), scope: SocialScope = "academie"): Promise<number> {
   const { retentionOf } = await import("@/lib/social-board-core");
   const { snapshotDue } = await import("@/lib/labo-formats");
-  const { data } = await db().from("marketing_posts").select("id, posted_at, views, shares, saves, retention_pct, avg_watch_seconds, duration_seconds").eq("club_id", CLUB_ID).is("metrics_72h", null).not("posted_at", "is", null).gte("posted_at", new Date(now.getTime() - 60 * 86_400_000).toISOString());
+  const { data } = await db().from("marketing_posts").select("id, posted_at, views, shares, saves, retention_pct, avg_watch_seconds, duration_seconds").eq("club_id", scopeId(scope)).is("metrics_72h", null).not("posted_at", "is", null).gte("posted_at", new Date(now.getTime() - 60 * 86_400_000).toISOString());
   let n = 0;
   for (const p of (data ?? []) as any[]) {
     if (!snapshotDue(p.posted_at, now)) continue;
@@ -276,14 +295,14 @@ export async function getLaboResults(): Promise<{ verdicts: ReturnType<typeof im
 
 /** Relie une publication (un réseau) à une publication du calendrier, ou la détache (planRowId null).
  *  Les publications d'un même contenu sur plusieurs réseaux partagent le group_id de la ligne du calendrier. */
-export async function linkPost(postId: number, planRowId: string | null): Promise<void> {
-  const { data: post } = await db().from("marketing_posts").select("id, group_id").eq("club_id", CLUB_ID).eq("id", postId).maybeSingle();
+export async function linkPost(postId: number, planRowId: string | null, scope: SocialScope = "academie"): Promise<void> {
+  const { data: post } = await db().from("marketing_posts").select("id, group_id").eq("club_id", scopeId(scope)).eq("id", postId).maybeSingle();
   if (!post) throw new Error("Publication introuvable.");
   if (!planRowId) {
     await db().from("marketing_posts").update({ group_id: crypto.randomUUID(), updated_at: new Date().toISOString() }).eq("id", postId);
     return;
   }
-  const { data: row } = await db().from("jp_video_shoots").select("id, post_group_id").eq("club_id", CLUB_ID).eq("id", planRowId).maybeSingle();
+  const { data: row } = await db().from("jp_video_shoots").select("id, post_group_id").eq("club_id", CLUB_ID).eq("account", scopeAccount(scope)).eq("id", planRowId).maybeSingle();
   if (!row) throw new Error("Publication du calendrier introuvable.");
   if (row.post_group_id) {
     await db().from("marketing_posts").update({ group_id: row.post_group_id, updated_at: new Date().toISOString() }).eq("id", postId);
@@ -348,19 +367,37 @@ export interface SocialBoardData {
   forms: FamilyForm[] | null;
 }
 
-export async function getSocialBoard(): Promise<SocialBoardData> {
+export async function getSocialBoard(scope: SocialScope = "academie"): Promise<SocialBoardData> {
   const today = localDay(new Date());
   const since = new Date(Date.parse(`${today}T12:00:00Z`) - 183 * 86_400_000).toISOString();
   const [posts, stats, rows, statuses, usernames, refPosts, forms] = await Promise.all([
-    listBoardPosts(),
-    listChannelStats(),
-    listPlanRows(),
-    connectionStatuses(),
-    getReferenceUsernames(),
-    getReferencePosts(),
-    listFamilyForms(since).catch(() => null)
+    listBoardPosts(scope),
+    listChannelStats(scope),
+    listPlanRows(scope),
+    connectionStatuses(scope),
+    getReferenceUsernames(scope),
+    getReferencePosts(scope),
+    listFamilyForms(since)
+      .then((all) => all.filter((f) => isJpCoachDetail(f.detail) === (scope === "perso")))
+      .catch(() => null)
   ]);
   const lastSync = statuses.map((s) => s.lastSyncAt).filter((x): x is string => !!x).sort().at(-1) ?? null;
   return { today, posts, stats, rows, statuses, references: { usernames, ...refPosts }, lastSync, forms };
 }
 
+
+/* ── Saisie à la main (marque personnelle, tant qu'un réseau n'est pas branché) ─────────────────────────────── */
+
+/** Relie toute une publication (même vidéo sur plusieurs réseaux) à la vidéo du calendrier. */
+export async function linkGroup(groupId: string, planRowId: string, scope: SocialScope): Promise<void> {
+  const { data } = await db().from("marketing_posts").select("id").eq("club_id", scopeId(scope)).eq("group_id", groupId);
+  for (const p of (data ?? []) as { id: number }[]) await linkPost(Number(p.id), planRowId, scope);
+}
+
+/** Met à jour seulement les chiffres d'une publication entrée à la main (jamais une publication lue chez le réseau). */
+export async function setManualStats(id: number, stats: Record<"views" | "likes" | "comments" | "shares" | "saves" | "followers_gained", number | null>, scope: SocialScope): Promise<void> {
+  const now = new Date().toISOString();
+  const { data, error } = await db().from("marketing_posts").update({ ...stats, stats_updated_at: now, updated_at: now }).eq("club_id", scopeId(scope)).eq("id", id).is("external_id", null).select("id");
+  if (error) throw error;
+  if (!data?.length) throw new Error("Cette publication est lue chez le réseau : ses chiffres se mettent à jour tout seuls.");
+}
