@@ -115,8 +115,8 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
   const share = top ? shareOf(top.cents, t.rateFirst, t.capCents) : 0;
   return (
     <div style={wrap}>
-      <Head name={p.name} logo={p.logo} title={"Votre programme filles, clé en\u00a0main."}>
-        Vous avez des filles, mais pas assez pour leur faire un groupe ? {p.name} peut leur offrir un vrai programme dès maintenant, sans embaucher, sans louer de terrain et sans rien payer. Elles s&apos;entraînent avec des filles de leur âge chez New Valkyria, une école de soccer 100 % filles, et elles restent vos joueuses.
+      <Head name={p.name} logo={p.logo} title={p.partner.transfer ? "Une vraie place pour vos filles, et votre part." : "Votre programme filles, clé en\u00a0main."}>
+        Vous avez des filles, mais pas assez pour leur faire un groupe ? {p.name} peut leur offrir un vrai programme dès maintenant, sans embaucher, sans louer de terrain et sans rien payer. Elles s&apos;entraînent avec des filles de leur âge chez New Valkyria, une école de soccer 100 % filles{p.partner.transfer ? ". Une fille qui s'inscrit devient une joueuse de New Valkyria, recommandée par vous." : ", et elles restent vos joueuses."}
       </Head>
       {p.partner.before.length ? <section style={card}><h2 style={h2}>{p.partner.before.length > 1 ? `Merci pour les ${p.partner.before.length} filles que vous nous avez déjà envoyées` : "Merci pour la fille que vous nous avez déjà envoyée"}</h2><p style={{ margin: 0, lineHeight: 1.5 }}>Il n&apos;y avait pas d&apos;entente entre nous. À partir de la prochaine, vous recevez votre part.</p></section> : null}
       <section style={{ ...card, background: "#f5effc", borderColor: "#dccdf0" }}>

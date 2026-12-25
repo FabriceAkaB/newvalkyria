@@ -147,4 +147,9 @@ describe("académies partenaires", () => {
     expect(pitchEmail("Eagles", "Sam", p.terms, "u", "2027-03-01", 2).body).toContain("déjà envoyé 2 filles");
     expect(pitchEmail("Eagles", "Sam", p.terms, "u", "2027-03-01").body).not.toContain("déjà envoyé");
   });
+  it("quand la fille quitte l'académie, aucun texte ne promet qu'elle reste", () => {
+    const t = normalizeTerms({});
+    expect(pitchEmail("Eagles", "Sam", t, "u", "2027-03-01", 0, true).body).not.toMatch(/restent vos|votre programme/);
+    expect(pitchEmail("Eagles", "Sam", t, "u", "2027-03-01").body).toContain("restent vos joueuses");
+  });
 });

@@ -355,7 +355,7 @@ export const promisesFor = (transfer: boolean) => (transfer ? ["Une fille qui s'
 const hello = (contact: string | null | undefined) => `Bonjour${contact?.trim() ? ` ${contact.trim().split(/\s+/)[0]}` : ""},`;
 
 /** Courriel à copier pour l'académie : court, une seule question. */
-export function pitchEmail(club: string, contact: string | null, t: PartnerTerms, url: string, today: string, before = 0): { subject: string; body: string } {
+export function pitchEmail(club: string, contact: string | null, t: PartnerTerms, url: string, today: string, before = 0, transfer = false): { subject: string; body: string } {
   const held = heldSentence(t, today);
   return {
     subject: `Un programme filles pour ${club}`,
@@ -363,9 +363,9 @@ export function pitchEmail(club: string, contact: string | null, t: PartnerTerms
 
 ${before ? `Vous nous avez déjà envoyé ${before} fille${before > 1 ? "s" : ""}, et vous n'avez rien reçu en retour. Merci, et je veux que ce soit gagnant pour vous aussi : à partir de la prochaine, vous touchez votre part.\n\n` : ""}Combien de filles avez-vous chez ${club} en ce moment ?
 
-Si vous en avez, mais pas assez pour leur faire un groupe, je vous propose d'offrir votre programme filles dès maintenant : sans embaucher, sans louer de terrain, sans rien payer. New Valkyria est une école de soccer 100 % filles. Vous envoyez un message déjà écrit à vos familles, avec nos deux logos, et nous faisons tout le reste.
+Si vous en avez, mais pas assez pour leur faire un groupe, ${transfer ? "je vous propose de leur offrir une vraie place dès maintenant" : "je vous propose d'offrir votre programme filles dès maintenant"} : sans embaucher, sans louer de terrain, sans rien payer. New Valkyria est une école de soccer 100 % filles. Vous envoyez un message déjà écrit à vos familles, avec nos deux logos, et nous faisons tout le reste.
 
-- Vos filles restent vos joueuses.
+- ${transfer ? "Une fille qui s'inscrit devient une joueuse de New Valkyria, et sa famille sait que c'est vous qui l'avez recommandée." : "Vos filles restent vos joueuses."}
 - Pour chaque fille inscrite, ${club} garde ${shareSentence(t)}.
 - Si aucune fille ne vient essayer dans les ${GUARANTEE_DAYS} jours après votre message, nous vous donnons quand même une Journée filles gratuite.${held ? `\n- ${held}` : ""}
 
@@ -394,7 +394,8 @@ export const CALL_SCRIPT: { step: string; say: string }[] = [
 
 /** Les réponses aux « non » les plus probables, de la plus douce à la plus simple. */
 export const ANSWERS: { no: string; say: string }[] = [
-  { no: "« On va perdre nos filles. »", say: "Elles partent surtout quand elles sont la seule fille du groupe. Avec nous, elles gardent leur place chez vous et elles ont en plus un groupe de filles. C'est écrit : elle reste votre joueuse." },
+  { no: "« On va perdre nos filles. » (elles restent chez eux)", say: "Elles partent surtout quand elles sont la seule fille du groupe. Avec nous, elles gardent leur place chez vous et elles ont en plus un groupe de filles. C'est écrit : elle reste votre joueuse." },
+  { no: "« On va perdre nos filles. » (elles viennent chez nous)", say: "Oui, une fille qui s'inscrit vient jouer chez nous. Mais seule dans son groupe, elle risque de partir de toute façon, et vous n'auriez rien. Là, sa famille vous remercie et vous recevez votre part pendant un an. On ne touche ni à vos garçons, ni à vos éducateurs." },
   { no: "« Vous allez prendre nos garçons. »", say: "Non, c'est écrit dans l'entente : on ne sollicite ni vos garçons, ni vos éducateurs. Et les garçons pour qui on n'a pas de groupe, on leur donne votre nom." },
   { no: "« On n'a pas le temps. »", say: "C'est un seul message à envoyer, il est déjà écrit. On s'occupe de l'essai, de l'inscription et des questions des parents." },
   { no: "« Je veux être sûr d'être payé. »", say: "Vous avez votre page : le nombre de filles et votre part, à jour. C'est versé 30 jours après chaque paiement." },

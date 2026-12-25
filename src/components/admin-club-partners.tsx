@@ -183,7 +183,7 @@ function PartnerCard({ p, girls, origin, isAdmin, today }: { p: PartnerView; gir
   const { partner, results: r } = p;
   const offer = offerLink(origin, p.token);
   const link = familyLink(origin, p.code);
-  const mail = pitchEmail(p.name, p.contactName || null, partner.terms, offer, today, partner.before.length);
+  const mail = pitchEmail(p.name, p.contactName || null, partner.terms, offer, today, partner.before.length, partner.transfer);
 
   const run = async (body: Record<string, unknown>, done: string) => {
     setBusy(true);
