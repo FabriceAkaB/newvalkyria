@@ -8,6 +8,7 @@ import { requireCoach } from "@/lib/coach-auth";
 import { planApplies, planLines } from "@/lib/coach-bonus-plan";
 import { getBonusBoard, getBonusPlan } from "@/lib/coach-bonus-repo";
 import { getCoachPay } from "@/lib/coach-pay-repo";
+import { mergedInto } from "@/lib/pay-periods";
 import { getCoach } from "@/lib/coaches-repo";
 import { DEBRIEF_POINT_MIN_WORDS, NOTE_MIN_WORDS } from "@/lib/coach-report";
 
@@ -33,6 +34,8 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
   const [coach, { period, lines, summary: s, bank }, bonus, plan] = await Promise.all([getCoach(coachId), getCoachPay(coachId, today, offset), getBonusBoard(today).catch(() => null), getBonusPlan().catch(() => null)]);
   // Chacun ne voit que son bonus ; JP et les comptes de démonstration n'en ont pas.
   const myBonus = bonus?.coaches.find((b) => b.coachId === coachId) ?? null;
+  const grouped = mergedInto(period.payDate);
+  const gift = lines.find((l) => l.label.startsWith("Bonus") && l.cents > 0) ?? null;
   const days = [...new Set(lines.map((l) => l.date))];
   return (
     <>
@@ -52,6 +55,17 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
             {s.plannedCents ? ` · ${money(s.plannedCents)} prévus d'ici la fin de la période` : ""}.
             {s.heldCents || s.plannedCents ? ` Si tout est fait : ${money(s.netIfAllCents)}.` : ""}
           </p>
+
+          {gift || grouped ? (
+            <div className="coach-card" style={{ marginTop: 16, padding: "14px 16px", display: "grid", gap: 4 }}>
+              {gift ? (
+                <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-good)" }}>
+                  {gift.label} : {money(gift.cents)}, déjà compris dans ta paie
+                </p>
+              ) : null}
+              {grouped ? <p className="coach-sub" style={{ margin: 0 }}>La paie du {day(grouped, { day: "numeric", month: "long" })} est regroupée avec celle du {day(period.payDate, { day: "numeric", month: "long" })}.</p> : null}
+            </div>
+          ) : null}
 
           {!offset ? <PayBankTiles bank={bank} /> : null}
           {myBonus ? (

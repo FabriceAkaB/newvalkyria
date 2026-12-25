@@ -74,7 +74,9 @@ async function loadPaySources(known?: PayrollRow[]) {
 /** Ma paie : la période de paie en cours (ou une précédente), activité par activité, et la banque d'heures. */
 export async function getCoachPay(coachId: string, today: string, offset = 0): Promise<{ period: PayPeriod; lines: PayLine[]; summary: PaySummary; bank: PayBank }> {
   const current = nextPayPeriod(today);
-  const period = offset ? payPeriodOf(new Date(Date.parse(`${current.from}T12:00:00Z`) - offset * 14 * 86_400_000).toISOString().slice(0, 10)) : current;
+  // Une paie à la fois vers l'arrière : une paie regroupée couvre deux périodes et ne revient pas deux fois.
+  let period = current;
+  for (let i = 0; i < offset; i++) period = payPeriodOf(new Date(Date.parse(`${period.from}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10));
   const { rows, all, rate, deductions } = await loadPaySources();
   const allLines = buildPayLines(coachId, today, rows, all, rate);
   // Les lignes de cette paie : celles de sa période, moins les rapports finis en retard (paie suivante), plus ceux
