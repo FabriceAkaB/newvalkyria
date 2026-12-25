@@ -299,7 +299,8 @@ export async function videosForParent(userId: string): Promise<{ verified: boole
 export async function playerDataForParent(userId: string, videoId: string): Promise<PlayerData | null> {
   const [base, v] = await Promise.all([loadAccessBase(), getVideo(videoId)]);
   if (!v || !videoReason(v, await girlsOfParent(userId, base), base)) return null;
-  await db().from("match_video_views").insert({ video_id: videoId, parent_user_id: userId });
+  const { isPreviewSession } = await import("@/lib/video-views-repo");
+  if (!(await isPreviewSession().catch(() => false))) await db().from("match_video_views").insert({ video_id: videoId, parent_user_id: userId });
   const data = await toPlayer(v);
   return data ? { ...data, highlights: familyHighlights(data.highlights) } : null;
 }

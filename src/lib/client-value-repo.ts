@@ -5,6 +5,7 @@ import { clientValue, type ClientValue, type Glance, type Paid } from "@/lib/cli
 import { CLUB_ID } from "@/lib/club";
 import { BOUTIQUE_KEY, getRevenueEvents, SESSION_PROGRAMS_KEY, SPORT_ETUDES_KEY, TOURNAMENTS_KEY } from "@/lib/revenue-calc";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import { realViews } from "@/lib/video-views";
 
 /** Valeur à vie et accueil en un coup d'œil, côté base. L'argent vient du même calcul que Finances. */
 
@@ -31,13 +32,14 @@ export async function getGlance(admin: boolean): Promise<Glance> {
   const today = dayOf(new Date());
   const days = Array.from({ length: 180 }, (_, i) => plus(today, i - 179));
   const from = days[0];
-  const [ev, paid, regs, conv, visits, programs] = await Promise.all([
+  const [ev, paid, regs, conv, visits, programs, views] = await Promise.all([
     events(),
     paidList(),
     db().from("registrations").select("id, created_at, trial_date, is_trial, status, partner_code").neq("season_id", "demo").limit(5000),
     db().from("audit_log").select("entity_id, created_at").eq("action", "trial_converted").limit(5000),
     db().from("growth_metrics").select("day, value").eq("club_id", CLUB_ID).eq("metric", "visites").gte("day", from).limit(400),
-    db().from("session_programs").select("name, gender").limit(1000)
+    db().from("session_programs").select("name, gender").limit(1000),
+    import("@/lib/video-views-repo").then((m) => m.getVideoViews())
   ]);
   for (const r of [regs, conv, visits, programs]) if (r.error) throw new Error(r.error.message);
   const count = (list: string[]) => {
@@ -66,6 +68,7 @@ export async function getGlance(admin: boolean): Promise<Glance> {
     closed: count((conv.data as any[]).map((r) => dayOf(r.created_at))),
     partners: count((regs.data as any[]).filter((r) => r.partner_code).map((r) => dayOf(r.created_at))),
     visits: days.map((d) => v.get(d) ?? null),
+    videos: count(realViews(views).map((x) => dayOf(x.at))),
     money: admin ? days.map((d) => cash.get(d) ?? 0) : null
   };
 }

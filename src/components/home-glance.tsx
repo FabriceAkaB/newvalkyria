@@ -70,6 +70,7 @@ export function HomeGlance({ g, families, avgCents, avgChildCents, payments }: {
         <Card title="Filles envoyées par nos partenaires" href="/admin/matchs/partenaires" series={g.partners} n={n} days={g.days} />
         {g.money ? <Card title="Argent reçu" href="/admin/revenus" series={g.money} n={n} days={g.days} format={cash} /> : null}
         <Card title="Visites du site" href="/admin/visites" series={g.visits} n={n} days={g.days} hint="Compteur démarré le 24 décembre" />
+        <Card title="Vidéos regardées par les parents" href="/admin/matchs/videos#vues" series={g.videos} n={n} days={g.days} />
         {payments ? (
           <Link href="/admin/revenus/paiements" className="hg-card">
             <span className="hg-title">Versements de la saison</span>

@@ -113,6 +113,8 @@ export interface Glance {
   closed: Daily;
   partners: Daily;
   visits: (number | null)[];
+  /** Vidéos regardées par les parents dans l'espace client. */
+  videos: Daily;
   /** Seulement pour JP. */
   money: Daily | null;
 }
