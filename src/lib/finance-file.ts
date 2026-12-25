@@ -24,6 +24,8 @@ export interface FileCheck {
 export interface PositionInput {
   bank: { cents: number; on: string } | null;
   incomingCents: number;
+  /** Réserve gardée par Stripe. */
+  heldCents?: number;
   billsCents: number;
   payrollCents: number;
   taxCents: number;
@@ -39,6 +41,7 @@ export interface PositionLine {
 export function position(p: PositionInput): { lines: PositionLine[]; totalCents: number | null } {
   const lines: PositionLine[] = [
     { label: "Versements des familles à recevoir", cents: p.incomingCents },
+    ...(p.heldCents ? [{ label: "Gardé en réserve par Stripe, à recevoir", cents: p.heldCents }] : []),
     { label: "Factures à payer", cents: -p.billsCents },
     { label: "Paie des coachs à verser", cents: -p.payrollCents },
     ...(p.debtsCents ? [{ label: "Dettes de l'entreprise", cents: -p.debtsCents }] : []),
@@ -117,7 +120,7 @@ export function fileChecks(i: CheckInput): FileCheck[] {
       state: gap === null ? "manque" : Math.abs(gap) <= Math.max(50_000, i.computedCents * 0.02) ? "solide" : Math.abs(gap) <= i.computedCents * 0.1 ? "moyen" : "manque",
       fact: gap === null ? `${plural(i.expenseCount, "dépense notée", "dépenses notées")}. Note ton solde pour voir l'écart.` : `Le site calcule ${dollars(i.computedCents)}, ta banque dit ${dollars(i.bank!.cents)} : ${dollars(Math.abs(gap))} ${gap > 0 ? "sortis sans être notés" : "entrés sans être notés"}.${i.missingCosts.length ? ` Rien d'écrit pour : ${i.missingCosts.map((x) => x.charAt(0).toLowerCase() + x.slice(1)).join(", ").replace(/, ([^,]*)$/, " et $1")}.` : ""}`,
       why: "Sans ça, personne ne peut dire si l'académie est vraiment rentable. C'est la première chose qu'une banque regarde.",
-      action: { label: "Ajouter les dépenses", href: "/admin/revenus" }
+      action: { label: "Ajouter les dépenses", href: "#regler" }
     },
     {
       key: "taxes", label: "TPS et TVQ réglées",
@@ -134,7 +137,7 @@ export function fileChecks(i: CheckInput): FileCheck[] {
       state: i.overdue.count ? "manque" : "solide",
       fact: i.overdue.count ? `${plural(i.overdue.count, "facture")} en retard, ${dollars(i.overdue.cents)}. Si elles sont payées, marque-les.` : "Tout est payé à temps.",
       why: "Des factures déjà payées mais pas marquées gonflent tes dettes.",
-      action: { label: "Voir les factures", href: "/admin/lancement/saison#rattrapage" }
+      action: { label: "Dire lesquelles sont payées", href: "#regler" }
     },
     {
       key: "dettes", label: "Tes dettes et charges fixes sont écrites",

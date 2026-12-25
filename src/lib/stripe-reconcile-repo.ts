@@ -23,7 +23,7 @@ const TABLES: Record<string, string> = {
 };
 
 /** Le compte Stripe réel : la clé du site si elle est live (production), sinon la clé restreinte live (ordinateur de JP). */
-function liveStripe(): Stripe | null {
+export function liveStripe(): Stripe | null {
   if (/^(sk|rk)_live_/.test(env.stripeSecretKey ?? "")) return getStripeClient();
   const key = process.env.STRIPE_LIVE_SYNC_KEY;
   return key ? new Stripe(key) : null;
@@ -40,21 +40,21 @@ interface SiteIndex {
   byEmail: Map<string, SitePayment[]>;
 }
 
-async function sitePayments(): Promise<SiteIndex> {
+export async function sitePayments(): Promise<SiteIndex> {
   const db = getSupabaseAdminClient() as any;
   const idx: SiteIndex = { byIntent: new Map(), bySession: new Map(), byEmail: new Map() };
-  await Promise.all(
-    Object.entries(TABLES).map(async ([table, label]) => {
-      const { data } = await db.from(table).select("*");
+  // Un même paiement peut être écrit à deux endroits (l'inscription et son offre) : la première table de la liste fait
+  // foi, toujours la même. Lire d'abord, ranger ensuite : l'ordre des réponses ne doit rien changer.
+  const read = await Promise.all(Object.entries(TABLES).map(async ([table, label]) => ({ table, label, data: (await db.from(table).select("*")).data })));
+  read.forEach(({ table, label, data }) => {
       for (const r of (data ?? []) as any[]) {
         const p: SitePayment = { table, status: r.status ?? null, label: `${label}${who(r) ? ` · ${who(r)}` : ""}` };
-        if (r.stripe_payment_intent_id) idx.byIntent.set(r.stripe_payment_intent_id, p);
-        if (r.stripe_checkout_session_id) idx.bySession.set(r.stripe_checkout_session_id, p);
+        if (r.stripe_payment_intent_id && !idx.byIntent.has(r.stripe_payment_intent_id)) idx.byIntent.set(r.stripe_payment_intent_id, p);
+        if (r.stripe_checkout_session_id && !idx.bySession.has(r.stripe_checkout_session_id)) idx.bySession.set(r.stripe_checkout_session_id, p);
         const email = String(r.parent_email ?? r.email ?? r.customer_email ?? r.contact_email ?? "").trim().toLowerCase();
         if (email) idx.byEmail.set(email, [...(idx.byEmail.get(email) ?? []), p]);
       }
-    })
-  );
+  });
   // Commanditaires et partenaires (souvent payés par un lien Stripe fait à la main) : reconnus par le courriel du contact.
   for (const [table, label] of [["sponsors", "Commandite"], ["partnership_offers", "Partenariat"]] as const) {
     const { data } = await db.from(table).select("company_name, contact_email, status");

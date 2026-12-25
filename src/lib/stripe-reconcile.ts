@@ -19,7 +19,7 @@ export interface SitePayment {
 }
 
 /** Statuts du site qui veulent dire « l'argent est gardé ». */
-const KEPT = new Set(["paid", "confirmed", "completed", "fulfilled", "essai", null as unknown as string]);
+export const KEPT = new Set(["paid", "confirmed", "completed", "fulfilled", "essai", null as unknown as string]);
 
 export interface ReconcileReport {
   checked: number;

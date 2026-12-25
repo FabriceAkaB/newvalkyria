@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { BankNote } from "@/components/bank-note";
+import { FinanceFix } from "@/components/finance-fix";
 import { safeFetch } from "@/lib/admin-post";
 import type { FileCheck, Solidity } from "@/lib/finance-file";
 import type { FinanceFile } from "@/lib/finance-file-repo";
@@ -71,6 +72,8 @@ export function FinanceFileBoard({ f }: { f: FinanceFile }) {
         </div>
         {f.taxFrom ? <p className="ff-note">Taxes : ventes encaissées depuis {monthName(f.taxFrom)}, si tes prix comprenaient déjà la TPS et la TVQ et si tes programmes sont taxables. Seul ton comptable peut le dire.</p> : null}
       </section>
+
+      <FinanceFix f={f} />
 
       <section className="mda-card">
         <h2>Ce qui rend ton dossier crédible</h2>
@@ -213,6 +216,17 @@ const CSS = `
 .admin-shell .ff-act em { font-style: normal; font-size: 0.8rem; color: var(--adm-text-3); }
 .admin-shell .ff-act a { min-height: 36px; display: inline-flex; align-items: center; }
 .admin-shell .ff button { min-height: 44px; }
+.admin-shell .ff-fix { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.admin-shell .ff-fix + .ff-fix { padding-top: 16px; border-top: 1px solid var(--adm-line); }
+.admin-shell .ff h3 { margin: 0; font-size: 0.98rem; font-weight: 600; color: var(--adm-text); }
+.admin-shell .ff-fix .ff-lines li { align-items: center; }
+.admin-shell .ff-fix .ff-lines button { flex: none; }
+.admin-shell .ff-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-shell .ff-chips button[aria-pressed="true"] { border-color: var(--adm-accent); color: var(--adm-accent); }
+.admin-shell .ff-form { display: grid; gap: 12px; grid-template-columns: 2fr 1fr 1fr 1fr auto; align-items: end; }
+.admin-shell .ff-form label { display: grid; gap: 6px; min-width: 0; font-size: 0.88rem; font-weight: 500; }
+.admin-shell .ff-form .admin-input { width: 100%; min-height: 44px; }
+.admin-shell .ff button.ff-link { min-height: 0; padding: 0; border: 0; background: none; color: var(--adm-accent); font: inherit; font-weight: 500; cursor: pointer; }
 .admin-shell .ff-scroll { overflow-x: auto; }
 .admin-shell .ff table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .admin-shell .ff th, .admin-shell .ff td { padding: 10px 8px; text-align: right; font-weight: 400; color: var(--adm-text); border-bottom: 1px solid var(--adm-line); white-space: nowrap; }
@@ -220,6 +234,8 @@ const CSS = `
 .admin-shell .ff th:first-child { text-align: left; padding-left: 0; white-space: normal; min-width: 130px; }
 .admin-shell .ff tr[data-on] th:first-child { font-weight: 600; }
 @media (max-width: 860px) {
+  .admin-shell .ff-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-shell .ff-form label:first-child, .admin-shell .ff-form button { grid-column: 1 / -1; }
   .admin-shell .ff-two { grid-template-columns: minmax(0, 1fr); }
   .admin-shell .ff-checks li { grid-template-columns: 28px minmax(0, 1fr); }
   .admin-shell .ff-act { grid-column: 2; justify-items: start; }

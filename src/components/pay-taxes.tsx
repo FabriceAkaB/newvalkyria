@@ -145,7 +145,7 @@ export function PayTaxes({ years, rows, step, plan, onPlan }: { years: PayYear[]
               </a>
             </span>
           ))}
-          . Avant une vraie paie, ton comptable doit comparer avec les calculateurs officiels (<a href="https://www.canada.ca/fr/agence-revenu/services/services-electroniques/services-numeriques-entreprises/calculateur-direct-retenues-paie.html" target="_blank" rel="noreferrer">CDRP</a> et <a href="https://www.revenuquebec.ca/fr/services-en-ligne/outils/webras-calculer-les-retenues-a-la-source/" target="_blank" rel="noreferrer">WebRAS</a>).
+          . {p.checkedOn ? "Une paie de test donne les mêmes retenues, au cent près, dans les deux calculateurs officiels (" : "Avant une vraie paie, compare avec les calculateurs officiels ("}<a href="https://www.canada.ca/fr/agence-revenu/services/services-electroniques/services-numeriques-entreprises/calculateur-direct-retenues-paie.html" target="_blank" rel="noreferrer">CDRP</a> et <a href="https://www.revenuquebec.ca/fr/services-en-ligne/outils/webras-calculer-les-retenues-a-la-source/" target="_blank" rel="noreferrer">WebRAS</a>). Ton comptable doit quand même valider ta situation.
         </p>
       </section>
     </div>

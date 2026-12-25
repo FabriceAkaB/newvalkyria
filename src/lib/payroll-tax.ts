@@ -21,6 +21,12 @@ const PERIODS = 12;
 const r = Math.round;
 export const sum = <T,>(list: T[], f: (x: T) => number) => list.reduce((s, x) => s + f(x), 0);
 const tiered = (brackets: { from: number; rate: number }[], x: number) => brackets.reduce((s, b, i) => s + Math.max(0, Math.min(x, brackets[i + 1]?.from ?? Infinity) - b.from) * b.rate, 0);
+/** Comme les tables de l'ARC : le taux de la tranche moins une constante arrondie au dollar. */
+const tabled = (brackets: { from: number; rate: number }[], x: number) => {
+  const i = brackets.reduce((k, b, j) => (x >= b.from ? j : k), 0);
+  const constant = brackets.slice(1, i + 1).reduce((s, b, j) => s + b.from * (b.rate - brackets[j].rate), 0);
+  return Math.max(0, x * brackets[i].rate - r(constant / 100) * 100);
+};
 const federalBasic = (p: TaxParameters, income: number) => {
   const b = p.federal.basic;
   return income <= b.from ? b.max : income >= b.to ? b.min : r(b.max - ((income - b.from) * (b.max - b.min)) / (b.to - b.from));
@@ -71,17 +77,17 @@ export function monthlyPay(p: TaxParameters, gross: number, ytd: Ytd, profile: P
   const ei = profile.insurable ? Math.min(maxEi - Math.min(maxEi, ytd.ei), r(gross * p.ei.employee)) : 0;
 
   // T4127, option 1 : le mois est ramené à l'année ; un plafond atteint compte au complet dans les crédits.
-  const extra = (rrq * q.extraRate) / q.rate + rrq2;
+  const extra = r((rrq * q.extraRate) / q.rate) + rrq2;
   const perYear = (now: number, before: number, max: number) => (now + before >= max ? max : Math.min(max, now * PERIODS));
   const incomeF = Math.max(0, PERIODS * (gross - extra));
   const credits = federalBasic(p, incomeF) + perYear(rrq, ytd.rrq, maxRrq) * (q.baseRate / q.rate) + perYear(rqap, ytd.rqap, maxRqap) + (profile.insurable ? perYear(ei, ytd.ei, maxEi) : 0) + Math.min(p.federal.employmentAmount, gross * PERIODS);
-  const federal = r((Math.max(0, tiered(p.federal.brackets, incomeF) - credits * p.federal.creditRate) * (1 - p.federal.abatement)) / PERIODS);
-  const incomeQ = Math.max(0, PERIODS * (gross - extra) - Math.min(p.quebec.worker.max, gross * PERIODS * p.quebec.worker.rate));
+  const federal = r((Math.max(0, tabled(p.federal.brackets, incomeF) - credits * p.federal.creditRate) * (1 - p.federal.abatement)) / PERIODS);
+  const incomeQ = Math.max(0, PERIODS * (gross - extra - Math.floor(Math.min(p.quebec.worker.max / PERIODS, gross * p.quebec.worker.rate))));
   const quebec = r(Math.max(0, tiered(p.quebec.brackets, incomeQ) - p.quebec.basic * p.quebec.creditRate) / PERIODS);
 
   const employer = {
     rrqCents: rrq + rrq2,
-    rqapCents: r(room(p.rqap.max, ytd.gross) * p.rqap.employer),
+    rqapCents: r((rqap * p.rqap.employer) / p.rqap.employee),
     eiCents: profile.insurable ? r(room(p.ei.max, ytd.gross) * p.ei.employer) : 0,
     healthCents: r(gross * p.employer.health),
     standardsCents: r(room(p.employer.standards.max, ytd.gross) * p.employer.standards.rate),

@@ -7,6 +7,8 @@ export interface TaxParameters {
   sources: { label: string; url: string }[];
   /** Ce qui n'a pas pu être confirmé dans un document officiel de cette année. */
   carried: string[];
+  /** Comparé à la main avec les calculateurs officiels ; null = pas encore. */
+  checkedOn: string | null;
   federal: {
     /** Seuils et taux ; le premier commence à 0. */
     brackets: { from: number; rate: number }[];
@@ -35,13 +37,15 @@ export type DividendKind = "ordinaire" | "determine";
 
 const Y2027: TaxParameters = {
   year: 2027,
-  version: "2027.1 (25 décembre 2026)",
+  version: "2027.2 (25 décembre 2026)",
   sources: [
     { label: "Agence du revenu du Canada, T4127, 124e édition, 1er janvier 2027", url: "https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/t4127-payroll-deductions-formulas/t4127-jan/t4127-jan-payroll-deductions-formulas-computer-programs.html" },
     { label: "Finances Québec, paramètres du régime d'imposition des particuliers 2027", url: "https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/finances/publications-adm/parametres/AUTFR_RegimeImpot2027.pdf" },
+    { label: "Revenu Québec, principaux changements pour 2027", url: "https://www.revenuquebec.ca/fr/entreprises/retenues-a-la-source-et-cotisations-de-lemployeur/employeur-principaux-changements-2027/" },
     { label: "Finances Québec, bulletin 2026-3 (petite entreprise et dividendes ordinaires)", url: "https://cdn-contenu.quebec.ca/cdn-contenu/adm/min/finances/publications-adm/Bulletins/FR/BULFR_2026-3.pdf" }
   ],
-  carried: ["Fonds des services de santé de l'employeur (1,65 %) : taux de 2026", "Normes du travail (0,06 %) : taux de 2026", "Crédit du Québec sur les dividendes déterminés (11,7 %) : taux de 2026"],
+  carried: ["Normes du travail (0,06 %) : taux de 2026", "Crédit du Québec sur les dividendes déterminés (11,7 %) : taux de 2026"],
+  checkedOn: "2026-12-25",
   federal: {
     brackets: [
       { from: 0, rate: 0.14 },

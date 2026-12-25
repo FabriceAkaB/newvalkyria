@@ -16,6 +16,11 @@ describe("impôt et paie 2027", () => {
     expect(marginal(40_000_000, 0, "ordinaire")).toBeCloseTo(49.54, 1);
     expect(marginal(40_000_000, 0, "determine")).toBeCloseTo(40.11, 1);
   });
+  it("une paie de 11 206,48 $ : les mêmes retenues que les calculateurs officiels (CDRP et WebRAS, lus le 25 déc. 2026)", () => {
+    const [x] = simulatePayroll(2027, [1_120_648], P);
+    expect(x).toMatchObject({ federalCents: 145_638, quebecCents: 170_472, rrqCents: 68_763, rrq2Cents: 0, rqapCents: 4_819 });
+    expect(x.employer).toMatchObject({ rrqCents: 68_763, rqapCents: 6_747, healthCents: 18_491 });
+  });
   it("les cotisations de l'année s'arrêtent aux maximums officiels", () => {
     const x = simulatePayroll(2027, Array(12).fill(1_200_000), P);
     expect([sum(x, (m) => m.rrqCents), sum(x, (m) => m.rrq2Cents), sum(x, (m) => m.rqapCents)]).toEqual([461_160, 42_800, 45_580]);

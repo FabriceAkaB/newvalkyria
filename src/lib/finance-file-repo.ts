@@ -2,7 +2,7 @@ import "server-only";
 
 import { CLUB_ID } from "@/lib/club";
 import { chargeForSeason } from "@/lib/season-launch";
-import { getPayrollRows } from "@/lib/coach-payroll-data";
+import { getPayrollRows, paidCentsOf } from "@/lib/coach-payroll-data";
 import { getMoneyItems } from "@/lib/debts-charges-repo";
 import { compareMonths, fileChecks, fileScore, hiddenTax, missingCosts, normalizeStore, position, type FileStore } from "@/lib/finance-file";
 import { getFinanceOfficer } from "@/lib/finance-officer-repo";
@@ -16,6 +16,8 @@ import { getSalaryInput } from "@/lib/salary-18-repo";
 import { breakEvenFill, computeSalary, forecastMonths, stressTests } from "@/lib/salary-season";
 import { DEFAULT_LAUNCH_SEASON } from "@/lib/season-launch";
 import { getDemandChoices, getLaunchView } from "@/lib/season-launch-repo";
+import { AUTO_MARK, bankTrail } from "@/lib/stripe-ledger";
+import { getStripeLedger } from "@/lib/stripe-ledger-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Le dossier financier, côté base : rien n'est recopié, chaque chiffre vient de sa section. */
@@ -46,7 +48,7 @@ export async function freezeForecast(): Promise<void> {
 }
 
 export async function getFinanceFile() {
-  const [officer, input, launch, items, summary, expenses, payroll, store, seats, choices] = await Promise.all([
+  const [officer, input, launch, items, summary, expenses, payroll, store, seats, choices, ledger] = await Promise.all([
     getFinanceOfficer(),
     getSalaryInput(),
     getLaunchView(DEFAULT_LAUNCH_SEASON, false),
@@ -56,7 +58,8 @@ export async function getFinanceFile() {
     getPayrollRows(),
     getFileStore(),
     getDemandOverview().then(getSeatSource).catch((e) => (console.error("sondages du dossier", e), null)),
-    getDemandChoices().catch(() => ({}) as Record<string, string>)
+    getDemandChoices().catch(() => ({}) as Record<string, string>),
+    getStripeLedger().catch((e) => (console.error("mouvements Stripe", e), null))
   ]);
   const today = officer.today;
   const plan = input.plan;
@@ -68,6 +71,8 @@ export async function getFinanceFile() {
   const coachTotal = payroll.reduce((s, r) => s + r.payCents, 0);
   const employerCents = employer ? (chargeForSeason(employer, launch.data.months, { ventes: 0, coachs: coachTotal, jp: 0 }) ?? 0) : 0;
   const overdue = expenses.filter((e) => e.status === "due" && String(e.due_date ?? e.expense_date).slice(0, 10) < today);
+  // Ce que Stripe garde lui-même (frais, remboursements) n'est jamais sorti de la banque ; le comptant et les cartes non plus.
+  const noted = expenses.filter((e) => e.status === "paid" && !e.label.endsWith(AUTO_MARK) && !/comptant|personnel|crédit/i.test(e.paid_with) && String(e.expense_date).slice(0, 10) <= today).reduce((s, e) => s + e.amount_cents, 0) + payroll.reduce((s, r) => s + paidCentsOf(r), 0);
   const pack = input.packs[0];
   const backed = seats && pack ? backedBySurveys(pack.list.map((p) => ({ id: p.id, name: p.name, location: p.inputs.location, days: p.inputs.days, format: p.inputs.format })), seats, choices) : {};
   const counted = launch.projects.filter((p) => p.included);
@@ -100,6 +105,7 @@ export async function getFinanceFile() {
     position: position({
       bank,
       incomingCents: officer.dashboard.parentPaymentsDueCents,
+      heldCents: ledger?.heldCents ?? 0,
       billsCents: officer.dashboard.billsDueCents,
       payrollCents: officer.dashboard.payrollDueCents,
       taxCents: tax?.cents ?? 0,
@@ -107,6 +113,8 @@ export async function getFinanceFile() {
       debtsCents: items.filter((x) => x.side === "entreprise" && x.kind === "dette").reduce((s, x) => s + (x.balanceCents ?? 0), 0)
     }),
     taxFrom: tax?.from ?? null,
+    overdue: overdue.map((e) => ({ id: e.id, label: e.label, cents: e.amount_cents, due: String(e.due_date ?? e.expense_date).slice(0, 10) })).sort((a, b) => a.due.localeCompare(b.due)),
+    trail: ledger ? { ...bankTrail(ledger, noted, bank?.cents ?? 0), readAt: ledger.readAt } : null,
     checks,
     score: fileScore(checks),
     stress: stressTests(input, plan, backed),

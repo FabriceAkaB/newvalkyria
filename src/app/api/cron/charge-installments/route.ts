@@ -17,6 +17,9 @@ import {
   markInstallmentPaid as markSportEtudesInstallmentPaid
 } from "@/lib/sport-etudes-repo";
 import { getStripeClient } from "@/lib/stripe";
+import { syncStripeLedger } from "@/lib/stripe-ledger-repo";
+
+export const maxDuration = 300;
 
 /** Prélève automatiquement les versements échus (saison Automne/Hiver +
  *  Sport-Études) sur la carte enregistrée à l'inscription. Déclenché
@@ -121,5 +124,7 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ processed: due.length, succeeded, failed, skipped, reminders });
+  // Une fois les versements prélevés : frais, remboursements et dépôts relus dans Stripe (JP, 25 déc. 2026).
+  const ledger = await syncStripeLedger().catch((e) => (console.error("mouvements Stripe", e), { error: e instanceof Error ? e.message : "erreur" }));
+  return NextResponse.json({ processed: due.length, succeeded, failed, skipped, reminders, ledger });
 }

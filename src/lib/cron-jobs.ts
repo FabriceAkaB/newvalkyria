@@ -50,7 +50,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Machine à contenu : publie les reels d'essai Instagram que JP a approuvés (jamais avant le 14 déc. 2026, seulement si la permission de publier est activée) et prépare une réponse pour chaque nouveau commentaire ou message (rien ne part sans un clic)",
     "Publicateur multi-réseaux : publie aussi sur Facebook (Reels), YouTube (Shorts) et TikTok (brouillon dans l'appli tant que l'app TikTok n'est pas vérifiée) les vidéos que JP a approuvées, seulement sur les réseaux qu'il a activés"
   ],
-  "charge-installments": ["Prélève les versements dus (programmes et saison)", "Rappel 3 jours avant le 2e versement des programmes garçons", "Versement refusé : lien à la famille pour payer avec une autre carte"],
+  "charge-installments": ["Prélève les versements dus (programmes et saison)", "Rappel 3 jours avant le 2e versement des programmes garçons", "Versement refusé : lien à la famille pour payer avec une autre carte", "Relit Stripe : les frais et les remboursements de chaque mois deviennent des dépenses, et le dossier financier montre ce qui est vraiment déposé en banque"],
   "mandalart-lundi": ["Courriel Mandalart du lundi et instantané de la semaine", "Résumé de la boîte à idées (s'il y en a eu)", "Rappel du bilan de la semaine"],
   pratiques: [
     "Commanditaires : la prochaine attention (post, merci, invitation, chiffres) dans les tâches de JP ; rien ne leur est envoyé",
