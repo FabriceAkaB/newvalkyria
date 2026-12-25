@@ -437,9 +437,9 @@ export const ADMIN_NAV: AdminNavSection[] = [
         key: "simulation",
         label: "Simulation de projet",
         icon: "flask",
-        description: "Essaie un projet avant de le lancer : ce qu'il coûte, son prix, sa marge, et si c'est une bonne idée.",
+        description: "Un nom, un prix, un nombre, les coûts : le responsable financier dit si la marge de 50 % y est, puis tu le lances ou tu le gardes en simulation.",
         tabs: [
-          { href: "/admin/lancement/projet", label: "Simuler un projet", adminOnly: true },
+          { href: "/admin/lancement/simulation", label: "Simulateur", adminOnly: true },
           { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
           { href: "/admin/lancement/calendrier", label: "Calendrier", adminOnly: true }
         ]

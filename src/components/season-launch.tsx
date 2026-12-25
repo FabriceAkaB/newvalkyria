@@ -514,7 +514,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
         <h3 className="sl-h3">Dates clés et rencontres</h3>
         <KeyDates list={d.milestones} today={view.today} onChange={(milestones) => up({ milestones })} Text={Text} />
         <div className="sl-foot">
-          <Link className="admin-btn-ghost sl-add" href="/admin/lancement/projet">
+          <Link className="admin-btn-ghost sl-add" href={`/admin/lancement/simulation?saison=${encodeURIComponent(view.season)}`}>
             <Plus size={16} aria-hidden /> Ajouter un programme
           </Link>
           <Link className="admin-btn-ghost sl-add" href={`/admin/lancement/saisons?saison=${encodeURIComponent(view.season)}#sp-settings`}>

@@ -370,7 +370,7 @@ function Offers({ offers, lines, season, rate, busy, error, onCount }: Dashboard
     <section id="offres">
       <div className="ld-bar">
         <h2>Tes programmes et leurs prix</h2>
-        <Link className="admin-btn-primary ld-report" href={`/admin/lancement/projet?saison=${encodeURIComponent(season)}`}>
+        <Link className="admin-btn-primary ld-report" href={`/admin/lancement/simulation?saison=${encodeURIComponent(season)}`}>
           <Plus size={16} aria-hidden /> Simuler un projet
         </Link>
       </div>
@@ -384,7 +384,7 @@ function Offers({ offers, lines, season, rate, busy, error, onCount }: Dashboard
               return (
                 <li key={x.id}>
                   <div className="ld-offer">
-                    <Link href={`/admin/lancement/projet?scenario=${x.id}`}>{x.name}</Link>
+                    <Link href={`/admin/lancement/simulation?scenario=${x.id}`}>{x.name}</Link>
                     <small>
                       {x.capacity ? `${x.capacity} places` : "Places à choisir"}
                       {x.sessions ? `, ${x.sessions} ${camp ? "jours" : "séances"}` : ""}
@@ -449,7 +449,7 @@ function DuoCard({ a, b, current }: { a: SeasonCard; b: SeasonCard; current: str
             {s.empty ? (
               <>
                 <p className="mda-muted" style={{ margin: 0 }}>Pas encore remplie. Ses programmes s&apos;ajoutent dans Lancer un projet, avec cette période.</p>
-                <Link className="admin-btn-ghost ld-cta" href={`/admin/lancement/projet?saison=${encodeURIComponent(s.season)}`}>
+                <Link className="admin-btn-ghost ld-cta" href={`/admin/lancement/simulation?saison=${encodeURIComponent(s.season)}`}>
                   Ajouter un programme <ArrowRight size={16} aria-hidden />
                 </Link>
               </>
