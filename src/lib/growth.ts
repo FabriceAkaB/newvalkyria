@@ -11,6 +11,8 @@ export interface Metric {
   unit?: "s";
   /** En dessous de ce total (avant + après), on ne conclut rien. */
   min: number;
+  /** Un chiffre qu'on veut voir baisser (absences). */
+  lower?: true;
 }
 export const METRICS: Metric[] = [
   { id: "visites", label: "Visites du site", area: "Marketing", kind: "flux", min: 60 },
@@ -20,6 +22,9 @@ export const METRICS: Metric[] = [
   { id: "google_page1", label: "Recherches en 1re page de Google", area: "Marketing", kind: "niveau", min: 0 },
   { id: "essais", label: "Essais demandés", area: "Ventes", kind: "flux", min: 6 },
   { id: "essais_dates", label: "Essais avec une date", area: "Ventes", kind: "flux", min: 6 },
+  { id: "essais_venues", label: "Essais : venues", area: "Ventes", kind: "flux", min: 6 },
+  { id: "essais_absentes", label: "Essais : absentes", area: "Ventes", kind: "flux", min: 6, lower: true },
+  { id: "essais_reportes", label: "Essais reportés", area: "Ventes", kind: "flux", min: 6, lower: true },
   { id: "inscriptions", label: "Inscriptions payées", area: "Ventes", kind: "flux", min: 6 },
   { id: "publications", label: "Publications", area: "Contenu", kind: "flux", min: 6 },
   { id: "abonnes_instagram", label: "Abonnés Instagram", area: "Contenu", kind: "niveau", min: 0 },
@@ -82,7 +87,8 @@ export function judge(d: Decision, readings: Reading[], all: Decision[], today: 
   if (d.final) return { ...base, verdict: d.final };
   if (today < judgeOn) return { ...base, verdict: "trop-tot" };
   if (before === null || after === null || !m || (m.kind === "flux" && before + after < m.min) || (m.kind === "moyenne" && (pre.length < 5 || post.length < 5))) return { ...base, verdict: "pas-assez" };
-  const rate = before === 0 ? (after > 0 ? 1 : 0) : (after - before) / before;
+  const move = before === 0 ? (after > 0 ? 1 : 0) : (after - before) / before;
+  const rate = m.lower ? -move : move;
   return { ...base, verdict: rate >= THRESHOLD ? "garder" : rate <= -THRESHOLD ? "couper" : "neutre" };
 }
 /** Ce que les agents gardent en tête : ce qui a donné, ce qui n'a rien donné. */

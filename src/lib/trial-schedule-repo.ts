@@ -115,7 +115,8 @@ export async function scheduleTrial(input: { registrationId: string; activityId:
       kind: "relance",
       notes: kind === "changement" ? `Date d'essai changée : ${activity.date} ${activity.start}, ${activity.title} (au lieu du ${previous?.date} ${previous?.start}). Par ${input.actor}.` : `Essai confirmé : ${activity.date} ${activity.start}, ${activity.title}. Par ${input.actor}.`,
       trialRef: `registrations:${reg.id}`,
-      trialStep: kind === "confirmation" ? "contact" : null
+      // Une nouvelle journée = essai reporté (compté dans les résultats des essais).
+      trialStep: kind === "confirmation" ? "contact" : previous && previous.date !== activity.date && activity.date > new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" }) ? "reportee" : null
     });
   }
   const { logAudit } = await import("@/lib/audit-repo");

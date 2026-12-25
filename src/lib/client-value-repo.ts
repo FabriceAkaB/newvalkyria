@@ -35,7 +35,7 @@ export async function getGlance(admin: boolean): Promise<Glance> {
   const [ev, paid, regs, conv, visits, programs, views] = await Promise.all([
     events(),
     paidList(),
-    db().from("registrations").select("id, created_at, trial_date, is_trial, status, partner_code").neq("season_id", "demo").limit(5000),
+    db().from("registrations").select("id, created_at, trial_date, trial_notice_at, is_trial, status, partner_code, player_first_name, player_last_name").neq("season_id", "demo").limit(5000),
     db().from("audit_log").select("entity_id, created_at").eq("action", "trial_converted").limit(5000),
     db().from("growth_metrics").select("day, value").eq("club_id", CLUB_ID).eq("metric", "visites").gte("day", from).limit(400),
     db().from("session_programs").select("name, gender").limit(1000),
@@ -56,7 +56,16 @@ export async function getGlance(admin: boolean): Promise<Glance> {
   }
   // Un essai devenu une inscription n'est plus « à l'essai » : il reste compté, grâce au journal.
   const converted = new Set((conv.data as any[]).map((r) => String(r.entity_id)));
-  const trials = (regs.data as any[]).filter((r) => r.is_trial || converted.has(String(r.id)));
+  const trials = (regs.data as any[]).filter((r) => r.is_trial || converted.has(String(r.id)) || r.trial_notice_at);
+  // Payée par son offre personnelle après l'essai : pas de ligne au journal, mais c'est un essai devenu une inscription.
+  const nameKey = (x: string) => x.normalize("NFD").replace(/[^a-zA-Z]/g, "").toLowerCase();
+  const closedByOffer = trials
+    .filter((r) => r.status === "paid" && !converted.has(String(r.id)))
+    .map((r) => {
+      const k = nameKey(`${r.player_first_name ?? ""} ${r.player_last_name ?? ""}`);
+      const asked = dayOf(r.created_at);
+      return paid.filter((p) => p.what !== "boutique" && p.date >= asked && nameKey(p.child) === k).map((p) => p.date).sort()[0] ?? (r.trial_date ? String(r.trial_date).slice(0, 10) : asked);
+    });
   const v = new Map((visits.data as any[]).map((r) => [String(r.day).slice(0, 10), Number(r.value)]));
   const cash = new Map<string, number>();
   for (const e of ev) cash.set(e.date, (cash.get(e.date) ?? 0) + e.amountCents);
@@ -65,7 +74,7 @@ export async function getGlance(admin: boolean): Promise<Glance> {
     newGirls: count([...first.values()]),
     trials: count(trials.map((r) => dayOf(r.created_at))),
     trialsDone: count(trials.filter((r) => r.trial_date && !["cancelled", "unavailable"].includes(r.status) && String(r.trial_date).slice(0, 10) <= today).map((r) => String(r.trial_date).slice(0, 10))),
-    closed: count((conv.data as any[]).map((r) => dayOf(r.created_at))),
+    closed: count([...(conv.data as any[]).map((r) => dayOf(r.created_at)), ...closedByOffer]),
     partners: count((regs.data as any[]).filter((r) => r.partner_code).map((r) => dayOf(r.created_at))),
     visits: days.map((d) => v.get(d) ?? null),
     videos: count(realViews(views).map((x) => dayOf(x.at))),

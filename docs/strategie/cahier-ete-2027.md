@@ -138,12 +138,12 @@ de l'ascenseur est longue, on ne refait pas l'ascenseur, on affiche quand il arr
 
 | Moteur | Qui | Objectif | Comment |
 |---|---|---|---|
-| **Académies partenaires** | Eagles Soccer Academy (Sofien Khayat, 514 464-1208, info@contacteaglessocceracademy.com), Perfo Soccer, d'autres académies loin de nos lieux | **10 filles** | Un partenariat direct : leurs filles viennent faire l'été chez nous (ou un groupe partagé), un prix partenaire, un match ou un tournoi entre académies. Ils gardent leurs joueuses, on ajoute ce qu'ils n'offrent pas. |
+| **Académies partenaires** | une académie voisine (coordonnées dans l’admin), Perfo Soccer, d'autres académies loin de nos lieux | **10 filles** | Un partenariat direct : leurs filles viennent faire l'été chez nous (ou un groupe partagé), un prix partenaire, un match ou un tournoi entre académies. Ils gardent leurs joueuses, on ajoute ce qu'ils n'offrent pas. |
 | **Parents** | Les 15 familles qui ont dit oui au parrainage, puis toutes les familles | **10 filles** | L'offre de parrainage d'été (25 % pour l'amie, 25 % pour la famille), lancée le 1er février. |
 | **Nous** | Contenu, avant-après, publicité dès février | **10 filles** | Le calendrier de contenu et les tunnels d'acquisition. |
 
 À faire en janvier : écrire l'offre de partenariat (ce que l'académie partenaire gagne, ce que les filles gagnent, le prix
-partenaire, comment on compte les inscriptions), puis l'envoyer à Eagles et à Perfo Soccer.
+partenaire, comment on compte les inscriptions), puis l'envoyer à une académie voisine et à Perfo Soccer.
 
 ---
 
@@ -177,7 +177,7 @@ C'est aussi une réponse à l'irritant 9 (l'équipe livre sans JP) et à l'irrit
 - [ ] Les prix : prix membre avant le 31 mars, prix régulier, plan de paiement, offre fratrie, parrainage.
 - [ ] Ce qui est inclus : maillot d'été, vidéo avant-après, matchs, tournoi en option.
 - [ ] Les règles écrites : discipline, temps de jeu en tournoi, changements d'horaire, blessures.
-- [ ] L'offre de partenariat aux académies, envoyée à Eagles et Perfo Soccer.
+- [ ] L'offre de partenariat aux académies, envoyée à une académie voisine et Perfo Soccer.
 - [ ] 5 places gardées par académie qui accepte (3 académies au plus), jusqu'au 15 février ; ensuite, elles vont au public.
 - [ ] La fiche du projet « Valkyria Été 2027 » dans `/admin/lancement` mise à jour avec tout ça (coûts, prix, verdict).
 

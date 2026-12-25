@@ -44,7 +44,7 @@ export function DecisionForm({ today }: { today: string }) {
       <label style={field}>Ce qu&apos;on décide<input className="admin-input" name="title" required maxLength={200} placeholder="Ex. Deux vidéos par jour au lieu d'une" /></label>
       <label style={field}>Pourquoi (facultatif)<input className="admin-input" name="why" maxLength={500} /></label>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))", gap: 12 }}>
-        <label style={field}>Quel chiffre ça doit faire monter<select className="admin-input" name="metric" defaultValue="essais">{METRICS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}<option value="">Aucun, je juge moi-même</option></select></label>
+        <label style={field}>Quel chiffre ça doit améliorer<select className="admin-input" name="metric" defaultValue="essais">{METRICS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}<option value="">Aucun, je juge moi-même</option></select></label>
         <label style={field}>On juge après<select className="admin-input" name="days" defaultValue="14"><option value="7">7 jours</option><option value="14">14 jours</option><option value="28">28 jours</option><option value="60">60 jours</option></select></label>
         <label style={field}>Décidé le<input className="admin-input" type="date" name="madeOn" required max={today} defaultValue={today} /></label>
       </div>

@@ -2,6 +2,7 @@ import { CLUB_ID } from "@/lib/club";
 import { judge, lessons, type Decision, type Judged, type Reading } from "@/lib/growth";
 import { visitStats, type ViewRow } from "@/lib/site-visits";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
+import { trialDays } from "@/lib/trial-results";
 
 /** Décisions et résultats, visites du site : côté base. Règles : growth.ts et site-visits.ts. */
 
@@ -46,7 +47,7 @@ export async function recordMetrics(back = 3): Promise<number> {
   ]);
   // Un essai devenu une inscription reste un essai demandé.
   const converted = new Set(conv.map((r) => String(r.entity_id)));
-  const isTrial = (r: any) => r.is_trial || converted.has(String(r.id));
+  const isTrial = (r: any) => r.is_trial || converted.has(String(r.id)) || Boolean(r.trial_notice_at);
   const firstView = (await db().from("site_views").select("day").eq("club_id", CLUB_ID).order("day").limit(1)).data?.[0]?.day;
   const out: { club_id: string; day: string; metric: string; value: number }[] = [];
   const put = (day: string, metric: string, value: number | null) => value !== null && out.push({ club_id: CLUB_ID, day, metric, value });
@@ -65,6 +66,14 @@ export async function recordMetrics(back = 3): Promise<number> {
     put(d, "inscriptions", regs.filter((r) => !r.is_trial && r.status === "paid" && dayOf(r.created_at) === d).length);
     put(d, "publications", posts.filter((p) => String(p.posted_on).slice(0, 10) === d).length);
   }
+  // Venue, absente, reportée : on relit 45 jours, parce qu'une présence se note parfois plus tard.
+  const trials = await import("@/lib/acquisition-goals-repo").then((m) => m.getTrialRows()).catch(() => []);
+  if (trials.length)
+    for (const t of trialDays(trials, plus(to, -45), to)) {
+      put(t.day, "essais_venues", t.came);
+      put(t.day, "essais_absentes", t.missed);
+      put(t.day, "essais_reportes", t.moved);
+    }
   const v = await import("@/lib/visibility-repo").then((m) => m.getVisibility()).catch(() => null);
   if (v?.summary.on) put(v.summary.on, "google_page1", v.summary.page1);
   for (const n of v?.networks ?? []) if (n.ours !== null && n.on && (n.network === "instagram" || n.network === "facebook")) put(n.on, `abonnes_${n.network}`, n.ours);

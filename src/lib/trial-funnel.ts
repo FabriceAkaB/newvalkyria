@@ -4,7 +4,7 @@
  *  Chaque étape faite est une ligne du journal des relances (outreach_log.trial_ref + trial_step) : ce fichier
  *  PUR calcule l'étape de chaque essai et ce qui est à faire aujourd'hui. Accès à la base : acquisition-goals-repo.ts. */
 
-export const TRIAL_STEPS = ["contact", "rappel", "offre", "relance-3", "relance-7", "relance-14", "absente", "liste-chaude", "refus"] as const;
+export const TRIAL_STEPS = ["contact", "rappel", "offre", "relance-3", "relance-7", "relance-14", "venue", "absente", "reportee", "liste-chaude", "refus"] as const;
 export type TrialStep = (typeof TRIAL_STEPS)[number];
 
 export const isTrialStep = (v: unknown): v is TrialStep => typeof v === "string" && (TRIAL_STEPS as readonly string[]).includes(v);
@@ -17,7 +17,9 @@ export const STEP_DEFS: Record<TrialStep, { label: string; done: string; kind: "
   "relance-3": { label: "Relance du jour 3 faite", done: "Relance jour 3", kind: "relance" },
   "relance-7": { label: "Relance du jour 7 faite", done: "Relance jour 7", kind: "relance" },
   "relance-14": { label: "Relance du jour 14 faite", done: "Relance jour 14", kind: "relance" },
+  venue: { label: "Venue", done: "Venue à l'essai", kind: "relance" },
   absente: { label: "N'est pas venue", done: "Absente à l'essai", kind: "relance" },
+  reportee: { label: "Reportée", done: "Essai reporté", kind: "relance" },
   "liste-chaude": { label: "Liste chaude", done: "Pas prête : liste chaude", kind: "plus-tard" },
   refus: { label: "Pas intéressée", done: "Pas intéressée", kind: "refus" }
 };
@@ -45,6 +47,8 @@ export interface FunnelTrial {
   /** La joueuse a payé une inscription le jour de l'essai ou après. */
   converted: boolean;
   source: string | null;
+  /** Présence notée à la pratique ou au match de l'essai (borne, éducateur, MonClubSportif) ; absent = personne ne l'a notée. */
+  attendance?: "venue" | "absente" | null;
 }
 
 /** Ligne du journal des relances (outreach_log). */
@@ -95,6 +99,8 @@ export interface FunnelRow extends FunnelTrial {
   /** Contactée dans les 24 h suivant la demande (null tant que les 24 h ne sont pas passées sans contact). */
   contactedIn24h: boolean | null;
   next: FunnelAction | null;
+  /** Venue ou pas à son essai ; null = pas encore eu lieu, ou personne ne l'a noté. */
+  came: "venue" | "absente" | null;
   /** Dernière note écrite par la gérante. */
   lastNote: string | null;
 }
@@ -158,7 +164,10 @@ export function funnelRow(t: FunnelTrial, logs: FunnelLog[], now: Date): FunnelR
   const deadline = Date.parse(t.createdAt) + DAY_MS;
   const contactedIn24h = contactAt ? Date.parse(contactAt) <= deadline : now.getTime() > deadline ? false : null;
 
-  const base = { ...t, steps, contactedIn24h, lastNote };
+  // Ce qu'on note à la main, le jour de l'essai ou après, passe avant la présence de la pratique. La dernière note gagne.
+  const noted = (["venue", "absente"] as const).filter((s) => steps[s] && t.trialDate && steps[s]! >= t.trialDate).sort((a, b) => stepAt[b]!.localeCompare(stepAt[a]!))[0];
+  const came = !t.trialDate || t.trialDate > today ? null : (noted ?? t.attendance ?? null);
+  const base = { ...t, steps, contactedIn24h, lastNote, came };
   const action = (step: FunnelAction["step"], label: string, due: string, late?: boolean): FunnelAction => ({
     step,
     label,
@@ -176,11 +185,12 @@ export function funnelRow(t: FunnelTrial, logs: FunnelLog[], now: Date): FunnelR
     return { ...base, stage: "demande", next: action("contact", "Appeler ou texter la famille", localDay(new Date(deadline)), late) };
   }
   // Absente : seulement si notée le jour de l'essai ou après (une nouvelle date plus tard efface l'absence).
-  if (steps.absente && (!t.trialDate || steps.absente >= t.trialDate)) {
-    return { ...base, stage: "absente", next: action("planifier", "Proposer une autre date d'essai", steps.absente) };
+  if (came === "absente" || (steps.absente && !t.trialDate)) {
+    return { ...base, stage: "absente", next: action("planifier", "Proposer une autre date d'essai", steps.absente ?? t.trialDate!) };
   }
+  if (steps.reportee && t.trialDate && came === null && steps.reportee >= t.trialDate) return { ...base, stage: "a-planifier", next: action("planifier", "Fixer la nouvelle date", steps.reportee) };
   if (!t.trialDate) return { ...base, stage: "a-planifier", next: action("planifier", "Fixer la date de l'essai", localDay(contactAt)) };
-  if (t.trialDate >= today) {
+  if (t.trialDate >= today && came !== "venue") {
     const eve = addDays(t.trialDate, -1);
     return { ...base, stage: "reserve", next: steps.rappel ? null : action("rappel", "Rappel : adresse, heure, quoi apporter", eve, false) };
   }

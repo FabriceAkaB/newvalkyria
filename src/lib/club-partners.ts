@@ -89,7 +89,7 @@ export interface Partner {
   kitSentAt: string | null;
   /** Dernière fois qu'on lui a demandé s'il a des filles (JP, 24 déc. 2026 : chaque mois). */
   askedOn: string | null;
-  /** Inscriptions des filles recommandées avant toute entente (JP, 24 déc. 2026 : Eagles) : l'origine, gardée en mémoire,
+  /** Inscriptions des filles recommandées avant toute entente (JP, 24 déc. 2026) : l'origine, gardée en mémoire,
    *  jamais dans les chiffres ni dans la part. */
   before: string[];
 }

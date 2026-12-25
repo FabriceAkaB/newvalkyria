@@ -17,7 +17,7 @@ const stamp = (iso: string) => new Date(iso).toLocaleString("fr-CA", { day: "num
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, "")}`;
 
 /** Ordre des étapes affichées dans « Noter autre chose ». */
-const OTHER_STEPS: TrialStep[] = ["contact", "rappel", "offre", "relance-3", "relance-7", "relance-14", "absente", "liste-chaude", "refus"];
+const OTHER_STEPS: TrialStep[] = ["contact", "rappel", "offre", "relance-3", "relance-7", "relance-14", "venue", "absente", "reportee", "liste-chaude", "refus"];
 
 /** Une ligne de l'entonnoir : qui, où elle en est, la prochaine action en un bouton et les autres étapes repliées. */
 export function TrialFunnelRow({
@@ -147,6 +147,17 @@ export function TrialFunnelRow({
           </div>
         ) : null}
       </div>
+      {row.trialDate && row.came === null && ["fait", "offre", "inscrite", "liste-chaude"].includes(row.stage) ? (
+        <div role="group" aria-label="Est-elle venue à son essai ?" style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <span style={{ fontSize: "0.875rem", color: "var(--adm-text)", fontWeight: 600 }}>Est-elle venue à son essai ?</span>
+          {(["venue", "absente", "reportee"] as const).map((s) => (
+            <button key={s} type="button" className="admin-btn-ghost" disabled={busy !== null} onClick={() => record(s)} style={{ minHeight: 44 }}>
+              {busy === s ? "…" : s === "venue" ? "Oui" : s === "absente" ? "Non" : "Reportée"}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {row.came === "venue" && !row.steps.venue ? <p style={{ margin: "6px 0 0", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Venue à son essai, d&apos;après les présences.</p> : null}
       {row.table === "registrations" && (row.stage === "fait" || row.stage === "offre") ? (
         <div style={{ marginTop: 8 }}>
           <TrialOfferPanel
