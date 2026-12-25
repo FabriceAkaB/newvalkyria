@@ -24,6 +24,7 @@ Chaque ajout doit garder cette structure.
 | Espace « Marketing et création de contenu » | Réseaux sociaux, d'où viennent nos familles, tournages, captation, entrevues |
 | Finances | Revenus & paiements (admin seulement) |
 | Lancer un projet | Une fiche par projet avant tout lancement (`/admin/lancement`) : idée, inclus, coûts, qui paie, verdict, décision ; calendrier, intérêt des familles, plans de saison (admin seulement) |
+| Ouvrir des lieux | Méthode de lancement de lieu (`/admin/methode-lieux`) : un livre par lieu, et la méthode commune (admin seulement) |
 | Équipe & partenaires | Entraîneurs, contrats, commandites, vente de matchs |
 | Outils (replié) | Historique, audit, exports, saisons passées |
 

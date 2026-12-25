@@ -1,18 +1,20 @@
 "use client";
 
-import { ArrowRight, Check, ChevronRight, FileText } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, FileText, Plus } from "lucide-react";
 import Link from "next/link";
 
 import { ChannelIcon } from "@/components/channel-icon";
+import { bySurety } from "@/lib/program-demand";
+import { ProgramSeats } from "@/components/program-seats";
 import { LineChart } from "@/components/line-chart";
 import { CHAPTER_GROUPS, CHAPTER_STATE, CHAPTERS, type ChapterKey, type ChapterState, type PayTruth } from "@/lib/launch-budget";
-import { dollars } from "@/lib/launch-calculator";
+import { dollars, VERDICT_LABEL, VERDICT_TONE } from "@/lib/launch-calculator";
 import type { ChannelRow } from "@/lib/launch-channels";
 import { inOrder, type AudienceExperience } from "@/lib/launch-experience";
 import { note, satisfactionHeadline, type Satisfaction } from "@/lib/launch-glance";
 import type { OverviewCategory } from "@/lib/launch-overview";
 import type { OfficerNote, SalaryView } from "@/lib/launch-pilot";
-import { SEASON_FILLS, type SeasonFill } from "@/lib/season-budget";
+import { SEASON_FILLS, unitMargin, type SeasonFill, type SeasonLine } from "@/lib/season-budget";
 import { seatBar } from "@/lib/season-launch";
 import type { LaunchProjectView, SeasonCard } from "@/lib/season-launch-repo";
 import { careProgress, touchesOf } from "@/lib/sponsor-care";
@@ -44,6 +46,13 @@ export interface DashboardProps {
   /** Les mêmes mois à un autre remplissage, pour comparer. */
   compare: { label: string; salary: SalaryView } | null;
   projects: LaunchProjectView[];
+  /** Tout ce qui est offert cette saison, simulations comprises. */
+  offers: LaunchProjectView[];
+  demandLabel: (key: string) => string;
+  lines: SeasonLine[];
+  busy: boolean;
+  error: string | null;
+  onCount: (id: string, on: boolean) => void;
   sure: number;
   probable: number;
   satisfaction: Satisfaction | null;
@@ -100,6 +109,7 @@ export function LaunchDashboard(p: DashboardProps) {
             <Card title="Ce que tu te paies" action="Détails" onAction={() => p.go("salaire")}>
               <Big>{dollars(p.payCents)}</Big>
               <small>{p.payCents < p.wantCents ? `Tu vises ${dollars(p.wantCents)} : il manque ${dollars(p.wantCents - p.payCents)}` : `Et ${dollars(Math.max(0, p.leftCents))} restent dans la compagnie`}</small>
+              <Link className="ld-more" href="/admin/lancement/salaire">Ouvrir Ma paie, mois par mois</Link>
             </Card>
           </div>
           <Card title="Argent rentré, mois après mois">
@@ -141,6 +151,8 @@ export function LaunchDashboard(p: DashboardProps) {
           ) : null}
         </aside>
       </div>
+
+      <Offers {...p} rate={rate} />
 
       <div className="ld-bar" id="sections">
         <h2>Les sections à remplir</h2>
@@ -233,7 +245,7 @@ export function LaunchDashboard(p: DashboardProps) {
           <small>
             sur qui compter, pour {places} places. Sondages : {p.sure} sûres, {p.probable} peut-être.
           </small>
-          {p.projects.map((x) => {
+          {bySurety(p.projects).map((x) => {
             const b = seatBar(x.capacity, x.sure, x.probable);
             return (
               <div key={x.id} className="ld-row">
@@ -355,6 +367,75 @@ export function LaunchDashboard(p: DashboardProps) {
   );
 }
 
+/** Les programmes offerts, leur prix à l'unité et leur marge ; on simule un projet d'ici et on y revient (JP, 24 déc. 2026). */
+function Offers({ demandLabel, offers, lines, season, rate, busy, error, onCount }: DashboardProps & { rate: number }) {
+  const list = bySurety(offers);
+  return (
+    <section id="offres">
+      <div className="ld-bar">
+        <h2>Tes programmes, du plus sûr au moins sûr</h2>
+        <Link className="admin-btn-primary ld-report" href={`/admin/lancement/simulation?saison=${encodeURIComponent(season)}`}>
+          <Plus size={16} aria-hidden /> Simuler un projet
+        </Link>
+      </div>
+      {error ? <p role="alert" style={{ color: "var(--adm-bad)" }}>{error}</p> : null}
+      {list.length ? (
+        <>
+          <ul className="ld-offers">
+            {list.map((x) => {
+              const u = unitMargin(lines.find((l) => l.id === x.id), x.ready);
+              const camp = x.format === "camp";
+              return (
+                <li key={x.id}>
+                  <div className="ld-offer">
+                    <Link href={`/admin/lancement/simulation?scenario=${x.id}`}>{x.name}</Link>
+                    <small>
+                      {x.capacity ? `${x.capacity} places` : "Places à choisir"}
+                      {x.sessions ? `, ${x.sessions} ${camp ? "jours" : "séances"}` : ""}
+                    </small>
+                  </div>
+                  <div>
+                    <small>Prix</small>
+                    <b>{x.priceCents ? dollars(x.priceCents) : "À fixer"}</b>
+                    <small>{camp ? "par semaine" : "par joueuse"}</small>
+                  </div>
+                  <div>
+                    <small>Il te reste</small>
+                    <b data-bad={(u && u.perSignupCents < 0) || undefined}>{u ? dollars(u.perSignupCents) : "—"}</b>
+                    <small>{u ? `${u.pct} % de marge${x.provisional ? ", provisoire" : ""}` : "coûts à remplir"}</small>
+                  </div>
+                  <div className="ld-offer-end">
+                    {x.ready ? <span className="mda-pill" data-tone={VERDICT_TONE[x.verdict]}>{VERDICT_LABEL[x.verdict]}</span> : <span className="mda-pill">À compléter</span>}
+                    {x.developing ? (
+                      <button type="button" className="admin-btn-ghost" disabled={busy || !x.ready} onClick={() => onCount(x.id, true)}>
+                        Compter dans la saison
+                      </button>
+                    ) : x.included ? (
+                      <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => onCount(x.id, false)}>
+                        Mettre en simulation
+                      </button>
+                    ) : (
+                      <small>Pas compté</small>
+                    )}
+                  </div>
+                  <div className="ld-offer-seats">
+                    {x.demandKey ? <ProgramSeats capacity={x.capacity} seats={x.seats} source={demandLabel(x.demandKey)} /> : <small>Aucun sondage relié à ce programme.</small>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <small>
+            Marge à {rate} % des places, d&apos;après la fiche de chaque programme, avant ton salaire et les charges de la saison. Une simulation ne change pas les chiffres du haut.
+          </small>
+        </>
+      ) : (
+        <p className="mda-muted">Aucun programme pour cette saison. Commence par en simuler un.</p>
+      )}
+    </section>
+  );
+}
+
 /** Les deux saisons de l'année, côte à côte, puis ensemble. */
 function DuoCard({ a, b, current }: { a: SeasonCard; b: SeasonCard; current: string }) {
   const list = inOrder(a, b);
@@ -375,7 +456,7 @@ function DuoCard({ a, b, current }: { a: SeasonCard; b: SeasonCard; current: str
             {s.empty ? (
               <>
                 <p className="mda-muted" style={{ margin: 0 }}>Pas encore remplie. Ses programmes s&apos;ajoutent dans Lancer un projet, avec cette période.</p>
-                <Link className="admin-btn-ghost ld-cta" href="/admin/lancement/projet">
+                <Link className="admin-btn-ghost ld-cta" href={`/admin/lancement/simulation?saison=${encodeURIComponent(s.season)}`}>
                   Ajouter un programme <ArrowRight size={16} aria-hidden />
                 </Link>
               </>
@@ -491,6 +572,7 @@ export const DASHBOARD_CSS = `
 .admin-shell .ld-card header { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
 .admin-shell .ld-card h3 { margin: 0; font-size: 0.92rem; font-weight: 600; color: var(--adm-text); }
 .admin-shell .ld-card header button, .admin-shell .ld-card header a { padding: 10px 0 10px 10px; margin: -10px 0; border: 0; background: none; color: var(--adm-accent); font: inherit; font-size: 0.85rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.admin-shell .ld-more { color: var(--adm-accent); font-size: 0.85rem; font-weight: 500; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
 .admin-shell .ld-big { margin: 0; font-size: 1.6rem; line-height: 1.2; font-weight: 600; color: var(--adm-text); }
 .admin-shell .ld-big span { font-size: 0.9rem; font-weight: 400; color: var(--adm-text-3); }
 .admin-shell .ld-big[data-tone="bad"] { color: var(--adm-bad); }
@@ -523,6 +605,16 @@ export const DASHBOARD_CSS = `
 .admin-shell .ld-tick { width: 22px; height: 22px; border-radius: 999px; border: 1.5px solid var(--adm-border); display: grid; place-items: center; color: var(--adm-surface); }
 .admin-shell .ld-tick[data-s="complete"] { background: var(--adm-good); border-color: transparent; }
 .admin-shell .ld-tick[data-s="revoir"] { background: var(--adm-warn); border-color: transparent; }
+.admin-shell .ld-offers { list-style: none; margin: 0 0 10px; padding: 0; }
+.admin-shell .ld-offers li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(90px, 0.7fr) minmax(130px, 0.9fr) 190px; gap: 8px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--adm-line); }
+.admin-shell .ld-offers li > div { display: grid; gap: 2px; min-width: 0; }
+.admin-shell .ld-offer a { color: var(--adm-text); font-weight: 600; text-decoration: none; padding: 8px 0; margin: -8px 0; overflow-wrap: anywhere; }
+.admin-shell .ld-offer a:hover { color: var(--adm-accent); }
+.admin-shell .ld-offers .ld-offer-seats { grid-column: 1 / -1; }
+.admin-shell .ld-offers b { font-size: 1.05rem; font-weight: 600; color: var(--adm-text); font-variant-numeric: tabular-nums; }
+.admin-shell .ld-offers b[data-bad] { color: var(--adm-bad); }
+.admin-shell .ld-offers .ld-offer-end { justify-items: end; gap: 6px; }
+.admin-shell .ld-offer-end button { min-height: 40px; font-size: 0.85rem; white-space: nowrap; }
 .admin-shell .ld-list { list-style: none; margin: 4px 0 0; padding: 0; }
 .admin-shell .ld-list li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--adm-line); font-size: 0.88rem; color: var(--adm-text-2); }
 .admin-shell .ld-list li:first-child { border-top: 0; }
@@ -554,6 +646,10 @@ export const DASHBOARD_CSS = `
 @media (max-width: 700px) {
   .admin-shell .ld-grid, .admin-shell .ld-duo, .admin-shell .ld-two { grid-template-columns: minmax(0, 1fr); }
   .admin-shell .ld-card[data-wide] { grid-column: auto; }
+  .admin-shell .ld-offers li { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-shell .ld-offers .ld-offer { grid-column: 1 / -1; }
+  .admin-shell .ld-offers .ld-offer-end { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+  .admin-shell .ld-offer-end button { min-height: 44px; }
   .admin-shell .ld-bar h2 { flex: 1 1 100%; }
   .admin-shell .ld-seg { flex: 1; }
   .admin-shell .ld-seg button { flex: 1; min-height: 44px; }

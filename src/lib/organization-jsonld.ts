@@ -34,7 +34,7 @@ export const organizationJsonLd = {
   areaServed: [
     { "@type": "AdministrativeArea", name: "Laurentides, Québec" },
     { "@type": "AdministrativeArea", name: "Lanaudière, Québec" },
-    ...["Terrebonne", "Mascouche", "Repentigny", "Saint-Jérôme", "Mirabel", "Blainville", "Boisbriand", "Sainte-Thérèse", "Rosemère", "Lorraine", "Bois-des-Filion", "Sainte-Anne-des-Plaines", "Saint-Eustache", "Deux-Montagnes", "Prévost", "Saint-Colomban", "Joliette", "L'Assomption"].map((name) => ({ "@type": "City", name }))
+    ...["Terrebonne", "Mascouche", "Repentigny", "Saint-Jérôme", "Mirabel", "Blainville", "Boisbriand", "Sainte-Thérèse", "Rosemère", "Lorraine", "Bois-des-Filion", "Sainte-Anne-des-Plaines", "Saint-Eustache", "Deux-Montagnes", "Prévost", "Saint-Colomban", "Joliette", "L'Assomption", "Rawdon", "Saint-Lin-Laurentides", "Saint-Sauveur", "Sainte-Adèle", "Lachute"].map((name) => ({ "@type": "City", name }))
   ],
   founder: {
     "@type": "Person",

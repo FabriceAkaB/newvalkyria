@@ -44,7 +44,7 @@ export function PayBankTiles({ bank }: { bank: PayBank }) {
     <section aria-label="Ma banque d'heures" style={{ marginTop: 20 }}>
       <p className="coach-card__label" style={{ margin: "0 0 8px" }}>Ma banque d&apos;heures</p>
       <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
-        <Tile icon={<Wallet style={iconStyle} aria-hidden />} label={`Paie du ${day(c.payDate)}`} hours={c.totalHours} cents={c.totalCents} detail={`${hrs(c.earnedHours)} déjà comptées${c.heldHours ? ` · ${hrs(c.heldHours)} en attente` : ""}${c.plannedHours ? ` · ${hrs(c.plannedHours)} à venir` : ""}`}>
+        <Tile icon={<Wallet style={iconStyle} aria-hidden />} label={`Paie du ${day(c.payDate)}`} hours={c.totalHours} cents={c.totalCents} detail={`${c.paidCents ? `${money(c.paidCents)} déjà versés · ` : ""}${hrs(c.earnedHours)} déjà comptées${c.heldHours ? ` · ${hrs(c.heldHours)} en attente` : ""}${c.plannedHours ? ` · ${hrs(c.plannedHours)} à venir` : ""}`}>
           <Bar earned={c.earnedCents} total={c.totalCents} />
         </Tile>
         <Tile icon={<CalendarClock style={iconStyle} aria-hidden />} label={`Prochaine paie, ${day(n.payDate)}`} hours={n.totalHours} cents={n.totalCents} detail={`Du ${short(n.from)} au ${short(n.to)}${n.plannedHours ? ` · ${hrs(n.plannedHours)} déjà assignées` : " · rien d'assigné encore"}`}>
@@ -90,7 +90,7 @@ export function PayBankTable({ banks }: { banks: { coachId: string; name: string
             {banks.map(({ coachId, name, bank: b }) => (
               <tr key={coachId}>
                 <td>{name}</td>
-                {cell(b.current.totalHours, b.current.totalCents, `${hrs(b.current.earnedHours)} compté${b.current.heldHours ? ` · ${hrs(b.current.heldHours)} en attente` : ""}`)}
+                {cell(b.current.totalHours, b.current.totalCents, `${b.current.paidCents ? `${money(b.current.paidCents)} déjà versés · ` : ""}${hrs(b.current.earnedHours)} compté${b.current.heldHours ? ` · ${hrs(b.current.heldHours)} en attente` : ""}`)}
                 {cell(b.next.totalHours, b.next.totalCents, b.next.plannedHours ? `${hrs(b.next.plannedHours)} assignées` : undefined)}
                 {cell(b.owed.hours, b.owed.cents, b.paid.cents ? `${money(b.paid.cents)} déjà versés` : undefined)}
                 {cell(b.upcoming.hours, b.upcoming.cents)}

@@ -20,8 +20,10 @@ export interface Payment {
   at: string;
   cents: number;
   hours: number;
-  /** Assignations dont le terrain (et l'ajout de JP) est couvert. */
+  /** Assignations dont le terrain est couvert. */
   field: string[];
+  /** Assignations dont le montant ajouté par JP est couvert : un bonus peut se verser après la séance. */
+  extra: string[];
   /** Assignations dont l'heure de rapport est couverte. */
   report: string[];
   source: "manuel" | "depot";
@@ -47,6 +49,7 @@ export function normalizeLedger(raw: unknown): Ledger {
         cents: Math.round(Number(p.cents) || 0),
         hours: Number(p.hours) || 0,
         field: ids(p.field),
+        extra: ids(p.extra),
         report: ids(p.report),
         source: p.source === "depot" ? "depot" : "manuel"
       }))
@@ -56,11 +59,12 @@ export function normalizeLedger(raw: unknown): Ledger {
 /** Séance → la paie où elle a été versée, terrain et heure de rapport à part. */
 export interface LedgerIndex {
   field: Map<string, string>;
+  extra: Map<string, string>;
   report: Map<string, string>;
 }
 export const ledgerIndex = (l: Ledger): LedgerIndex => {
-  const of = (part: "field" | "report") => new Map(l.payments.flatMap((p) => p[part].map((id) => [id, p.payDate] as const)));
-  return { field: of("field"), report: of("report") };
+  const of = (part: "field" | "extra" | "report") => new Map(l.payments.flatMap((p) => p[part].map((id) => [id, p.payDate] as const)));
+  return { field: of("field"), extra: of("extra"), report: of("report") };
 };
 
 /** Séance cochée à la main avant le registre : tout était payé d'un coup, l'heure de rapport comprise. */
@@ -81,7 +85,7 @@ export function makePayment(input: { id: string; coachId: string; payDate: strin
   const due = linesToPay(input.lines, input.payDate);
   if (!due.length) return null;
   const of = (f: (l: PayLine) => boolean) => [...new Set(due.filter(f).map((l) => l.assignmentId!))];
-  return { id: input.id, coachId: input.coachId, payDate: input.payDate, paidOn: input.paidOn, at: input.at, cents: sumC(due), hours: sumH(due), field: of((l) => l.part !== "rapport"), report: of((l) => l.part === "rapport"), source: "manuel" };
+  return { id: input.id, coachId: input.coachId, payDate: input.payDate, paidOn: input.paidOn, at: input.at, cents: sumC(due), hours: sumH(due), field: of((l) => l.part === "terrain"), extra: of((l) => l.part === "ajout"), report: of((l) => l.part === "rapport"), source: "manuel" };
 }
 
 export interface PayRow {
@@ -120,7 +124,7 @@ export function payRuns(coaches: { coachId: string; name: string; lines: PayLine
         .map((c): PayRow => {
           const due = linesToPay(c.lines, payDate);
           const mine = ledger.payments.filter((x) => x.coachId === c.coachId && x.payDate === payDate).sort((a, b) => a.at.localeCompare(b.at));
-          const covered = c.lines.filter((l) => l.assignmentId && mine.some((x) => (l.part === "rapport" ? x.report : x.field).includes(l.assignmentId!)));
+          const covered = c.lines.filter((l) => l.assignmentId && mine.some((x) => (l.part === "rapport" ? x.report : l.part === "ajout" ? x.extra : x.field).includes(l.assignmentId!)));
           const legacy = c.lines.filter((l) => l.payDate === payDate && l.paid && !covered.includes(l));
           const noted = mine.reduce((t, x) => t + x.cents, 0);
           return {

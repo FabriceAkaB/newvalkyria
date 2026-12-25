@@ -2,20 +2,20 @@ import type { Metadata } from "next";
 
 import { CopyBlock, MessageSent, PartnerAnswer } from "@/components/club-partner-offer";
 import { TwoLogos } from "@/components/two-logos";
-import { creditTerms, defaultMessageDay, dollars, effectiveTerms, familyLink, familyMessage, GUARANTEE, GUARANTEE_DAYS, heldSentence, longDay, pct, PROMISES, rules, shareOf, shareSentence } from "@/lib/club-partners";
-import { getExamplePrices, getPartnerByToken, getPartnerResults } from "@/lib/club-partners-repo";
-import { env } from "@/lib/env";
+import { creditTerms, defaultMessageDay, dollars, effectiveTerms, GUARANTEE, GUARANTEE_DAYS, heldSentence, longDay, pct, promisesFor, rules, shareOf, shareSentence } from "@/lib/club-partners";
+import { getExamplePrices, getPartnerByToken, getPartnerKit, getPartnerResults } from "@/lib/club-partners-repo";
 
 export const metadata: Metadata = { title: "Proposition de partenariat | New Valkyria", robots: { index: false, follow: false, nocache: true } };
 export const dynamic = "force-dynamic";
 
 const card: React.CSSProperties = { background: "#fff", borderRadius: 14, padding: "22px 20px", border: "1px solid #e6e0ee", display: "grid", gap: 12 };
+const h3: React.CSSProperties = { fontSize: "1.05rem", margin: "10px 0 0" };
 const h2: React.CSSProperties = { fontSize: "1.2rem", margin: 0 };
 const list: React.CSSProperties = { margin: 0, paddingLeft: 20, listStyle: "disc", display: "grid", gap: 8, lineHeight: 1.5 };
 
 function Head({ name, logo, title, children }: { name: string; logo: string | null; title: string; children: React.ReactNode }) {
   return (
-    <header style={{ display: "grid", gap: 10 }}>
+    <header style={{ display: "grid", gap: 12, justifyItems: "center", textAlign: "center", marginBottom: 6 }}>
       <TwoLogos name={name} logo={logo} />
       <p style={{ margin: 0, fontWeight: 700, color: "#5b2a86" }}>{name} et New Valkyria</p>
       <h1 style={{ fontSize: "1.8rem", lineHeight: 1.2, margin: 0 }}>{title}</h1>
@@ -24,8 +24,7 @@ function Head({ name, logo, title, children }: { name: string; logo: string | nu
   );
 }
 
-function ShareImage({ token, name }: { token: string; name: string }) {
-  const src = `/api/partenaire-club/${token}/image`;
+function ShareImage({ src, name }: { src: string; name: string }) {
   return (
     <div style={{ display: "grid", gap: 10, justifyItems: "start" }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -64,18 +63,29 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
   if (p.partner.status === "accepte" || p.partner.status === "termine") {
     const r = await getPartnerResults(p.code, p.partner);
     const open = p.partner.status === "accepte";
+    const kit = open ? await getPartnerKit(p) : null;
     const numbers: [string, string][] = [["Filles venues par votre lien", String(r.sent)], ["Inscrites", String(r.registered)], [credit ? "Votre crédit" : "Votre part", dollars(r.shareCents)], [credit ? "Déjà donné" : "Déjà versé", dollars(r.paidOutCents)]];
     return (
       <div style={wrap}>
         <Head name={p.name} logo={p.logo} title={open ? "Votre lien est prêt." : "L'entente est terminée."}>
-          {open ? "Envoyez ce message à vos familles. Nous nous occupons du reste : l'essai, les questions des parents et l'inscription." : "Votre lien est fermé. Votre part pour les filles déjà inscrites reste due."}
+          {open ? "Envoyez ces messages à vos familles. Nous nous occupons du reste : l'essai, les questions des parents et l'inscription." : "Votre lien est fermé. Votre part pour les filles déjà inscrites reste due."}
         </Head>
-        {open ? (
+        {kit ? (
           <section style={card}>
-            <h2 style={h2}>Le message pour vos familles</h2>
-            <p style={{ margin: 0, lineHeight: 1.5 }}>{p.partner.messageSentOn ? `Parti le ${longDay(p.partner.messageSentOn)}.` : `${p.partner.messageOn ? `Prévu le ${longDay(p.partner.messageOn)}. ` : ""}Envoyez-le par courriel, par texto ou dans votre groupe de parents, avec l'image.`}{held ? ` ${held}` : ""}</p>
-            <CopyBlock text={familyMessage(p.name, familyLink(env.publicSiteUrl, p.code))} label="Copier le message" />
-            <ShareImage token={token} name={p.name} />
+            <h2 style={h2}>Vos messages pour les parents</h2>
+            <p style={{ margin: 0, lineHeight: 1.5 }}>{p.partner.messageSentOn ? `Parti le ${longDay(p.partner.messageSentOn)}.` : `${p.partner.messageOn ? `Prévu le ${longDay(p.partner.messageOn)}. ` : ""}Envoyez le courriel et le texto : l'un explique, l'autre se lit tout de suite. Chaque lien est différent, pour voir ce qui marche.`}{held ? ` ${held}` : ""}</p>
+            <a href={`/avec/${p.code}?par=apercu`} target="_blank" rel="noreferrer" style={{ color: "#5b2a86", fontWeight: 600 }}>Voir la page que vos parents verront</a>
+            <h3 style={h3}>1. Le courriel</h3>
+            <p style={{ margin: 0, lineHeight: 1.5 }}>Mettez les adresses de vos parents en copie cachée (Cci). Objet : <strong>{kit.family.subject}</strong></p>
+            <CopyBlock text={kit.family.text} label="Copier le courriel" />
+            <h3 style={h3}>2. Le texto, le même jour</h3>
+            <CopyBlock text={kit.sms} label="Copier le texto" />
+            <h3 style={h3}>3. Le rappel, trois jours plus tard</h3>
+            <CopyBlock text={kit.smsReminder} label="Copier le rappel" />
+            <h3 style={h3}>En plus : la photo</h3>
+            <p style={{ margin: 0, lineHeight: 1.5 }}>Pour votre groupe de parents ou votre page Facebook, avec ce texte :</p>
+            <ShareImage src={`/api/avec/${p.code}/photo`} name={p.name} />
+            <CopyBlock text={kit.photoText} label="Copier le texte de la photo" />
             <MessageSent token={token} sentOn={p.partner.messageSentOn} today={today} />
           </section>
         ) : null}
@@ -94,7 +104,7 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
         <section style={card}>
           <h2 style={h2}>Notre entente</h2>
           <p style={{ margin: 0 }}>Pour chaque fille : {shareSentence(effectiveTerms(p.partner))}{credit ? ", en crédit chez nous" : ""}.</p>
-          <ul style={list}>{[...PROMISES, GUARANTEE, ...p.partner.extras, ...rules(effectiveTerms(p.partner))].map((x) => <li key={x}>{x}</li>)}</ul>
+          <ul style={list}>{[...promisesFor(p.partner.transfer), GUARANTEE, ...p.partner.extras, ...rules(effectiveTerms(p.partner))].map((x) => <li key={x}>{x}</li>)}</ul>
         </section>
       </div>
     );
@@ -105,9 +115,10 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
   const share = top ? shareOf(top.cents, t.rateFirst, t.capCents) : 0;
   return (
     <div style={wrap}>
-      <Head name={p.name} logo={p.logo} title={"Votre programme filles, clé en\u00a0main."}>
-        Vous avez des filles, mais pas assez pour leur faire un groupe ? {p.name} peut leur offrir un vrai programme dès maintenant, sans embaucher, sans louer de terrain et sans rien payer. Elles s&apos;entraînent avec des filles de leur âge chez New Valkyria, une école de soccer 100 % filles, et elles restent vos joueuses.
+      <Head name={p.name} logo={p.logo} title={p.partner.transfer ? "Une vraie place pour vos filles, et votre part." : "Votre programme filles, clé en\u00a0main."}>
+        Vous avez des filles, mais pas assez pour leur faire un groupe ? {p.name} peut leur offrir un vrai programme dès maintenant, sans embaucher, sans louer de terrain et sans rien payer. Elles s&apos;entraînent avec des filles de leur âge chez New Valkyria, une école de soccer 100 % filles{p.partner.transfer ? ". Une fille qui s'inscrit devient une joueuse de New Valkyria, recommandée par vous." : ", et elles restent vos joueuses."}
       </Head>
+      {p.partner.before.length ? <section style={card}><h2 style={h2}>{p.partner.before.length > 1 ? `Merci pour les ${p.partner.before.length} filles que vous nous avez déjà envoyées` : "Merci pour la fille que vous nous avez déjà envoyée"}</h2><p style={{ margin: 0, lineHeight: 1.5 }}>Il n&apos;y avait pas d&apos;entente entre nous. À partir de la prochaine, vous recevez votre part.</p></section> : null}
       <section style={{ ...card, background: "#f5effc", borderColor: "#dccdf0" }}>
         <h2 style={h2}>Et vous gardez la moitié de leur première inscription</h2>
         <p style={{ margin: 0, lineHeight: 1.5 }}>Pour chaque fille inscrite : {shareSentence(t)}.</p>
@@ -116,11 +127,11 @@ export default async function PartnerOfferPage({ params }: { params: Promise<{ t
       <section style={card}>
         <h2 style={h2}>Votre seule tâche : un message</h2>
         <p style={{ margin: 0, lineHeight: 1.5 }}>Il est déjà écrit, avec votre lien et cette image. Chaque fille vient d&apos;abord à un essai gratuit. Nous répondons aux parents, nous faisons l&apos;essai et l&apos;inscription, et vous voyez vos chiffres sur cette page.</p>
-        <ShareImage token={token} name={p.name} />
+        <ShareImage src={`/api/partenaire-club/${token}/image`} name={p.name} />
       </section>
       <section style={card}>
-        <h2 style={h2}>Vous ne perdez rien</h2>
-        <ul style={list}>{PROMISES.map((x) => <li key={x}>{x}</li>)}</ul>
+        <h2 style={h2}>{p.partner.transfer ? "Ce qu'on vous promet" : "Vous ne perdez rien"}</h2>
+        <ul style={list}>{promisesFor(p.partner.transfer).map((x) => <li key={x}>{x}</li>)}</ul>
       </section>
       <section style={{ ...card, borderColor: "#5b2a86" }}>
         <h2 style={h2}>Notre garantie de {GUARANTEE_DAYS} jours</h2>

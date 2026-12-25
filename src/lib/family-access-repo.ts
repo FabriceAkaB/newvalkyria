@@ -7,6 +7,7 @@ import { eventIdOf, type GirlAccess, type GirlMembership } from "@/lib/family-ac
 import { loadTeamTargets, openRobotSession } from "@/lib/mcs-robot-runner";
 import { personKey, sameMemberName, teamsFor, yearsOf, type TeamTarget } from "@/lib/mcs-rules";
 import { getChildrenForParent, getVerifiedParentEmail } from "@/lib/parent-repo";
+import { getSecondParents } from "@/lib/second-parent";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 function db() {
@@ -37,7 +38,8 @@ export interface SeasonPlayer {
 export async function loadSeasonPlayers(teams?: TeamTarget[]): Promise<SeasonPlayer[]> {
   const list = teams ?? (await loadTeamTargets());
   const { data: season } = await db().from("seasons").select("id").eq("is_active", true).maybeSingle();
-  const [{ data: regs }, { data: sessions }, { data: cats }] = await Promise.all([
+  const [second, { data: regs }, { data: sessions }, { data: cats }] = await Promise.all([
+    getSecondParents().catch(() => ({}) as Record<string, string[]>),
     db().from("registrations").select("id, season_id, player_id, player_first_name, player_last_name, parent_email, parent_name, program_id, time_slot_template_id, category_id, is_trial").eq("status", "paid").eq("season_id", season?.id ?? "automne-hiver-2026"),
     db().from("session_program_registrations").select("id, player_first_name, player_last_name, parent_email, parent_name, program_slug").eq("status", "paid"),
     db().from("birth_categories").select("id, season_id, label")
@@ -54,6 +56,7 @@ export async function loadSeasonPlayers(teams?: TeamTarget[]): Promise<SeasonPla
     if (r.parent_email && !p.emails.includes(low(r.parent_email))) p.emails.push(low(r.parent_email));
     if (r.player_id && !p.playerIds.includes(r.player_id)) p.playerIds.push(r.player_id);
     p.registrationIds.push(r.id);
+    for (const [email, ids] of Object.entries(second)) if (ids.includes(r.id) && !p.emails.includes(email)) p.emails.push(email);
     for (const t of r.targets as TeamTarget[]) if (!p.siteTeams.some((x) => x.id === t.id)) p.siteTeams.push(t);
     out.set(r.key, p);
   };

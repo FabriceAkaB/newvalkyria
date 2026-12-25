@@ -1,4 +1,4 @@
-import { ThanksPhoto, VenueContactForm, WishCard } from "@/components/admin-courtesy";
+import { SendAllWishes, ThanksPhoto, VenueContactForm, WishCard } from "@/components/admin-courtesy";
 import { requireAdmin } from "@/lib/admin-auth";
 import { thanksEmail } from "@/lib/courtesy";
 import { getThanksPhoto, getWishBoards, listVenues } from "@/lib/courtesy-repo";
@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function CourtesyPage() {
   const role = await requireAdmin({ roles: ["admin", "gerante"] });
   const [boards, venues, photo] = await Promise.all([getWishBoards(), listVenues(), getThanksPhoto()]);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   const sample = thanksEmail({ venue: "nom du gymnase", contactName: "Prénom" }, Boolean(photo));
   return (
     <div className="admin-content">
@@ -23,6 +24,7 @@ export default async function CourtesyPage() {
 
         <h2 className="mda-h" style={{ marginTop: 24 }}>Vœux</h2>
         <p className="mda-muted" style={{ marginTop: 0 }}>Les textes sont prêts. Ouvrir, relire, vérifier la liste, puis valider : rien ne part avant.</p>
+        {role === "admin" ? <SendAllWishes boards={boards.filter((b) => b.kind === "fetes" && b.date.slice(5) === "12-24" && b.proposedAt.slice(0, 10) === today)} /> : null}
         <div style={{ display: "grid", gap: 12 }}>
           {[...boards].sort((a, b) => a.date.localeCompare(b.date)).map((b) => (
             <WishCard key={b.campaign} board={b} canSend={role === "admin"} />

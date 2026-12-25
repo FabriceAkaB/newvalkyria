@@ -37,7 +37,7 @@ export function buildPayLines(coachId: string, today: string, rows: PayrollRow[]
       why: r.hold ? (r.hold === "rapport" && r.missingDetail.length ? `Rapport pas fini : ${r.missingDetail.join(", ")}` : PAY_HOLD_LABEL[r.hold]) : null
     });
     // Montant ajouté par JP : déjà approuvé, il n'attend ni présence ni rapport.
-    if (r.extraCents) lines.push({ ...base, part: "ajout", label: r.extraLabel || "Ajout approuvé par JP", hours: 0, cents: r.extraCents, state: "compte", why: null });
+    if (r.extraCents) lines.push({ ...base, part: "ajout", paid: r.extraPaid ?? r.paid, paidIn: r.paidIn?.extra ?? null, label: r.extraLabel || "Ajout approuvé par JP", hours: 0, cents: r.extraCents, state: "compte", why: null });
     // Heure de rapport (coachs) : gagnée quand le rapport est fini.
     if (r.reportHourDue) {
       const earned = r.reportHourEarned && !r.hold;
@@ -87,7 +87,9 @@ export async function loadPaySources(known?: PayrollRow[]) {
 /** Ma paie : la période de paie en cours (ou une précédente), activité par activité, et la banque d'heures. */
 export async function getCoachPay(coachId: string, today: string, offset = 0): Promise<{ period: PayPeriod; lines: PayLine[]; summary: PaySummary; bank: PayBank }> {
   const current = nextPayPeriod(today);
-  const period = offset ? payPeriodOf(new Date(Date.parse(`${current.from}T12:00:00Z`) - offset * 14 * 86_400_000).toISOString().slice(0, 10)) : current;
+  // Une paie à la fois vers l'arrière : une paie regroupée couvre deux périodes et ne revient pas deux fois.
+  let period = current;
+  for (let i = 0; i < offset; i++) period = payPeriodOf(new Date(Date.parse(`${period.from}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10));
   const { rows, all, rate, deductions } = await loadPaySources();
   const allLines = buildPayLines(coachId, today, rows, all, rate);
   // Les lignes de cette paie : celles de sa période, moins les rapports finis en retard (paie suivante), plus ceux

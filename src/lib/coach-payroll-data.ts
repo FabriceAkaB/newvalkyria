@@ -49,6 +49,8 @@ export interface PayrollRow {
   reportHourCents: number;
   /** Montant ajouté par JP, déjà compris dans `payCents`, et sa raison. */
   extraCents?: number;
+  /** Le montant ajouté est-il versé ? (un bonus peut suivre plus tard que la séance) */
+  extraPaid?: boolean;
   extraLabel?: string | null;
   reminderSentAt: string | null;
   coachHasEmail: boolean;
@@ -69,12 +71,13 @@ export interface PayrollRow {
   /** L'heure de rapport est-elle versée ? Elle peut l'être une paie plus tard que le terrain. */
   reportHourPaid?: boolean;
   /** Paies où le terrain et l'heure de rapport ont été versés, d'après le registre : une ligne payée n'en bouge plus. */
-  paidIn?: { field: string | null; report: string | null };
+  paidIn?: { field: string | null; extra: string | null; report: string | null };
 }
 
 /** Ce qui est versé et ce qui reste à verser pour une séance. */
-export const paidCentsOf = (r: Pick<PayrollRow, "paid" | "payCents" | "paidCents">) => r.paidCents ?? (r.paid ? r.payCents : 0);
-export const owedCentsOf = (r: Pick<PayrollRow, "paid" | "payCents" | "paidCents">) => r.payCents - paidCentsOf(r);
+type PaidRow = Pick<PayrollRow, "paid" | "payCents" | "paidCents" | "extraCents" | "extraPaid">;
+export const paidCentsOf = (r: PaidRow) => r.paidCents ?? (r.paid ? r.payCents - (r.extraPaid === false ? (r.extraCents ?? 0) : 0) : 0);
+export const owedCentsOf = (r: PaidRow) => r.payCents - paidCentsOf(r);
 /** En attente et encore dû : une séance versée au complet n'attend plus rien. */
 export const pendingCentsOf = (r: Pick<PayrollRow, "paid" | "heldPayCents" | "reportHourPaid">) => (r.paid && r.reportHourPaid !== false ? 0 : (r.heldPayCents ?? 0));
 
@@ -180,6 +183,8 @@ export async function getPayrollRows(): Promise<PayrollRow[]> {
     const rh = daily.get(a.id) ?? { due: false, earned: false };
     const rhCents = Math.round(REPORT_HOUR * computed.rateCents);
     const rhCounts = rh.earned && !hold;
+    // Payée par le registre sans son montant ajouté : il a été ajouté après le versement, il reste donc à verser.
+    const extraPaid = versed.extra.has(a.id) || (a.paid && (versed.field.has(a.id) ? a.extra_pay_paid === true : a.extra_pay_paid !== false));
     const reportHourPaid = isReportHourPaid(versed, a.id, a.paid);
     const granted = Boolean(a.report_hour_granted_at) && a.status === "present";
     const confirmedReport = (a as { report_confirmed_at?: string | null }).report_confirmed_at ?? null;
@@ -199,6 +204,7 @@ export async function getPayrollRows(): Promise<PayrollRow[]> {
       payCents: (hold ? 0 : computed.payCents) + (rhCounts ? rhCents : 0) + (a.extra_pay_cents ?? 0),
       extraCents: a.extra_pay_cents ?? 0,
       extraLabel: a.extra_pay_label ?? null,
+      extraPaid,
       fieldHours: computed.hours,
       fieldPayCents: computed.payCents,
       reportHourDue: rh.due,
@@ -228,8 +234,8 @@ export async function getPayrollRows(): Promise<PayrollRow[]> {
       role: a.coach.role,
       practiceCancelled: Boolean((a.activity as { mcs_cancelled?: boolean | null }).mcs_cancelled),
       reportHourPaid,
-      paidIn: { field: versed.field.get(a.id) ?? null, report: versed.report.get(a.id) ?? null },
-      paidCents: (a.paid ? (hold ? 0 : computed.payCents) + (a.extra_pay_cents ?? 0) : 0) + (reportHourPaid && rhCounts ? rhCents : 0)
+      paidIn: { field: versed.field.get(a.id) ?? null, extra: versed.extra.get(a.id) ?? null, report: versed.report.get(a.id) ?? null },
+      paidCents: (a.paid && !hold ? computed.payCents : 0) + (extraPaid ? (a.extra_pay_cents ?? 0) : 0) + (reportHourPaid && rhCounts ? rhCents : 0)
     };
   });
 }

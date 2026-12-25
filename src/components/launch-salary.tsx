@@ -42,6 +42,9 @@ export function SalaryChapter({ v, cash, yearCents, reserveCents, periods, next,
   const options = Array.from({ length: 12 }, (_, i) => addMonths(v.from < "2027-01" ? v.from : `${v.from.slice(0, 4)}-01`, i));
   return (
     <>
+      <p style={{ margin: 0 }}>
+        Pour décider combien tu te paies chaque mois sur trois saisons de suite, dividendes compris : <Link href="/admin/lancement/salaire">Ma paie</Link>. Ici, c&apos;est cette saison toute seule.
+      </p>
       <div className="ls-head">
         <div>
           <small>Chaque mois, sans jamais vider la compagnie</small>

@@ -332,6 +332,9 @@ export interface SessionProgramRevenueRow {
   programKind: string;
   parentName: string;
   playerName: string;
+  parentEmail: string;
+  /** Date de naissance, ou l'année seule. */
+  birth: string;
   createdAt: string;
   amountCents: number;
   installments: { amountCents: number; paidAt: string }[];
@@ -339,7 +342,7 @@ export interface SessionProgramRevenueRow {
 
 export async function getSessionProgramRevenueRows(): Promise<SessionProgramRevenueRow[]> {
   const [{ data: regs, error }, { data: programs }, { data: plans }] = await Promise.all([
-    db().from("session_program_registrations").select("id, program_slug, parent_name, player_first_name, player_last_name, created_at, price_cents, total_due_cents").eq("status", "paid"),
+    db().from("session_program_registrations").select("id, program_slug, parent_name, parent_email, player_first_name, player_last_name, player_dob, birth_year, created_at, price_cents, total_due_cents").eq("status", "paid"),
     db().from("session_programs").select("slug, name, program_kind"),
     db().from("session_program_payment_plans").select("id, registration_id, installments:session_program_payment_plan_installments(amount_cents, status, paid_at)")
   ]);
@@ -354,6 +357,8 @@ export async function getSessionProgramRevenueRows(): Promise<SessionProgramReve
     programKind: prog.get(r.program_slug)?.program_kind ?? "standard",
     parentName: String(r.parent_name ?? ""),
     playerName: [r.player_first_name, r.player_last_name].filter(Boolean).join(" "),
+    parentEmail: String(r.parent_email ?? ""),
+    birth: String(r.player_dob ?? r.birth_year ?? ""),
     createdAt: String(r.created_at),
     amountCents: Number(r.total_due_cents ?? r.price_cents ?? 0) || 0,
     installments: (planByReg.get(r.id) ?? []).filter((i) => i.status === "paid" && i.paid_at).map((i) => ({ amountCents: Number(i.amount_cents) || 0, paidAt: String(i.paid_at) }))

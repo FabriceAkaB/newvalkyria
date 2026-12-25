@@ -52,8 +52,8 @@ it("rapports finis : la date, et la paie qu'ils touchent", () => {
   const pays = (rows: PayrollRow[]) => finishedReports(reportItems(rows, { nowMs: at("2026-12-24T20:00:00Z") }), "2026-12-24").map((f) => f.payDate);
   expect(pays([dec("a", "2026-12-23T15:00:00Z")])).toEqual(["2027-01-08"]);
   expect(pays([dec("a", "2026-12-23T15:00:00Z"), dec("b", null)])).toEqual([null]);
-  // Pratique du 18 déc., rapport fini le 21 : encore dans la paie du 25.
-  expect(pays([dec("a", "2026-12-21T15:00:00Z", { activityDate: "2026-12-18" })])).toEqual(["2026-12-25"]);
+  // Pratique du 18 déc., rapport fini le 21 : paie du 25, regroupée avec le 8 janvier.
+  expect(pays([dec("a", "2026-12-21T15:00:00Z", { activityDate: "2026-12-18" })])).toEqual(["2027-01-08"]);
 });
 
 it("présences pas confirmées, et qui était là ce jour-là", () => {

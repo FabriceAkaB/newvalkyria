@@ -1,3 +1,4 @@
+import { CountedVideo } from "@/components/counted-video";
 import { beforeAfter, checkpointLabel, type Checkpoint } from "@/lib/progress-videos";
 import type { ProgressVideo } from "@/lib/progress-videos-repo";
 
@@ -6,7 +7,7 @@ import type { ProgressVideo } from "@/lib/progress-videos-repo";
 export function FamilyProgressVideos({ firstName, checkpoints, videos, photoUrl = null }: { firstName: string; checkpoints: Checkpoint[]; videos: ProgressVideo[]; photoUrl?: string | null }) {
   const pair = beforeAfter(videos.filter((v) => v.url));
   const player = (v: ProgressVideo) => (
-    <video src={v.url ?? undefined} controls playsInline preload="metadata" style={{ width: "100%", borderRadius: 10, background: "#000", aspectRatio: "16 / 9" }} />
+    <CountedVideo id={v.id} src={v.url ?? undefined} />
   );
   return (
     <div className="parent-card" style={{ display: "grid", gap: 14 }}>

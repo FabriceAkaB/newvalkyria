@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addMonths, codeBase, creditTerms, defaultMessageDay, familyMessage, guaranteeDue, heldSentence, messageLate, needsFollowUp, newPartner, normalizePartner, normalizeTerms, parsePartnerCode, partnerResults, pitchEmail, shareSentence, withStatus, type Partner, type PartnerRow } from "@/lib/club-partners";
+import { askText, nextAskOn, promisesFor, addMonths, codeBase, creditTerms, defaultMessageDay, guaranteeDue, heldSentence, messageLate, needsFollowUp, newPartner, normalizePartner, normalizeTerms, parsePartnerCode, partnerResults, pitchEmail, shareSentence, withStatus, type Partner, type PartnerRow } from "@/lib/club-partners";
 import { clubsToFollowUp, mergeClubBook, toMapInput } from "@/lib/match-opponents";
 
 const partner = (o: Partial<Partner> = {}): Partner => ({ ...newPartner(false), status: "accepte", ...o });
@@ -78,7 +78,9 @@ describe("académies partenaires", () => {
   it("dit la part clairement, et que l'académie est partenaire", () => {
     expect(shareSentence(normalizeTerms({}))).toBe("50 % de son premier programme, puis 20 % des suivants, pendant un an");
     expect(shareSentence(normalizeTerms({ rateNext: 0.5 }))).toBe("50 % de ses inscriptions pendant un an");
-    expect(familyMessage("Primo", "https://x/avec/PRIMO27")).toContain("reçoit une part de l'inscription");
+    // Une académie dont les filles viennent chez nous pour de bon ne promet jamais qu'elles restent ses joueuses.
+    expect(promisesFor(true).join()).not.toMatch(/reste (une|votre) joueuse/);
+    expect(normalizePartner({})!.transfer).toBe(false);
     expect(pitchEmail("Primo", "Marc Roy", normalizeTerms({}), "https://x", "2027-01-05").body).toContain("Bonjour Marc,");
   });
 
@@ -129,5 +131,25 @@ describe("académies partenaires", () => {
     expect(manual).toMatchObject({ partnerOnly: true, partnerStatus: "propose", city: "Pierrefonds" });
     expect(toMapInput(manual)).toMatchObject({ chips: ["Filles · 2015 AV"], teams: [{ gender: "filles", from: 2015, tier: "AV" }] });
     expect(mergeClubBook([opp("formulaire")], [base])[0].partnerOnly).toBe(false);
+  });
+  it("suit l'académie aux 2 semaines, et demande pourquoi une fille n'est pas venue", () => {
+    const p = normalizePartner({ status: "accepte", answeredOn: "2026-12-24" })!;
+    expect([nextAskOn(p), nextAskOn({ ...p, askedOn: "2027-01-07" }), nextAskOn({ ...p, status: "termine" })]).toEqual(["2027-01-07", "2027-01-21", null]);
+    expect(askText("Alex Roy", "u", 4, 1)).toContain("ce qui retient les 3 autres");
+    expect(askText(null, "u", 2, 2)).toContain("de nouvelles filles");
+  });
+  it("une fille recommandée avant l'entente ne compte pas ; la suivante donne une part", () => {
+    const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+    const p = normalizePartner({ status: "accepte", before: [id(1), "pirate"] })!;
+    const r = (n: number, girl: string): PartnerRow => ({ id: id(n), girl, firstName: girl, lastName: "X", dob: null, partnerCode: "VOISIN1", createdAt: "2026-10-01", isTrial: false, status: "paid", program: "TV", excluded: false, receipts: [{ cents: 80000, on: "2026-10-02" }] });
+    const x = partnerResults("VOISIN1", p, [r(1, "a"), r(2, "b")], "2026-12-24");
+    expect([p.before.length, x.sent, x.registered, x.receivedCents, x.shareCents]).toEqual([1, 1, 1, 80000, 40000]);
+    expect(pitchEmail("Voisine", "Sam", p.terms, "u", "2027-03-01", 2).body).toContain("déjà envoyé 2 filles");
+    expect(pitchEmail("Voisine", "Sam", p.terms, "u", "2027-03-01").body).not.toContain("déjà envoyé");
+  });
+  it("quand la fille quitte l'académie, aucun texte ne promet qu'elle reste", () => {
+    const t = normalizeTerms({});
+    expect(pitchEmail("Voisine", "Sam", t, "u", "2027-03-01", 0, true).body).not.toMatch(/restent vos|votre programme/);
+    expect(pitchEmail("Voisine", "Sam", t, "u", "2027-03-01").body).toContain("restent vos joueuses");
   });
 });

@@ -17,6 +17,8 @@ import { getBoxConcepts, getChristmasBoxUrl } from "@/lib/sponsor-uniforms";
 import { computeTrip } from "@/lib/trip-plan";
 import { getTrip } from "@/lib/trip-plan-repo";
 import { getQuizFacts } from "@/lib/trial-quiz-repo";
+import { gateOf } from "@/lib/venue-launch";
+import { getMethod, listBooks } from "@/lib/venue-launch-repo";
 
 export const metadata = { title: "Prochaine saison — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -33,7 +35,8 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
   const [view, boxConcepts, christmasBoxUrl, quizFacts] = await Promise.all([getLaunchView(saison, true, true), getBoxConcepts(), getChristmasBoxUrl(), getQuizFacts().catch((e) => (console.error("paris de la saison", e), null))]);
   const [files, funding] = await Promise.all([getLaunchFiles(view.season), getFunding().catch(missing("financement"))]);
   const [travel, bonus, coaches] = await Promise.all([trip, plan, board]);
-  const [attentions, satisfaction, sponsors] = await Promise.all([getAttentionsView().catch(missing("petites attentions")), getSatisfaction().catch(missing("satisfaction")), getSponsorCare().catch(missing("commanditaires"))]);
+  const [attentions, satisfaction, sponsors, books, method] = await Promise.all([getAttentionsView().catch(missing("petites attentions")), getSatisfaction().catch(missing("satisfaction")), getSponsorCare().catch(missing("commanditaires")), listBooks().catch(missing("livres de lancement")), getMethod().catch(missing("méthode"))]);
+  const opening = books && method ? books.filter((b) => b.state === "prepare").map((b) => ({ id: b.id, name: b.name, gate: gateOf(b, method) })) : null;
   const cost = travel ? computeTrip(travel.plan) : null;
   const card: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, minHeight: 48, cursor: "pointer" };
   const opens = day(view.data.opensOn);
@@ -55,6 +58,15 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
             ))}
           </nav>
         </header>
+        {/* La priorité de la saison (JP, 24 déc. 2026) : ouvrir des lieux, et garder la trace de comment on l'a fait. */}
+        <Link href="/admin/methode-lieux" className="mda-card" style={{ ...card, margin: 0, color: "var(--adm-text)", textDecoration: "none" }}>
+          <span>
+            <strong>Ouvrir des lieux</strong>
+            <br />
+            <span className="mda-muted">{opening === null ? "Les livres de lancement ne répondent pas en ce moment." : opening.length ? opening.map((o) => `${o.name} : ${o.gate.title.toLowerCase()}`).join(" · ") : "Aucun lieu en préparation. Crée le premier livre de lancement."}</span>
+          </span>
+          <span style={{ color: "var(--adm-accent)", whiteSpace: "nowrap" }}>Ouvrir</span>
+        </Link>
         <SeasonLaunch key={view.season} view={view} blocker={switchBlocker(view)} boxConcepts={boxConcepts} christmasBoxUrl={christmasBoxUrl} quizFacts={quizFacts}
           files={
             <details id="fichiers" className="mda-card" style={{ margin: 0 }}>

@@ -37,11 +37,11 @@ export function AdminTresorerie({ dashboard, movements }: Props) {
             <p className="admin-section-title" style={{ margin: 0 }}>Trésorerie</p>
           </div>
           <p style={{ fontSize: "0.78rem", color: "var(--adm-text-3)", marginBottom: "1.5rem" }}>
-            Encaisse actuelle et projection selon les versements de parents attendus et les factures à payer déjà enregistrées.
+            Ventes moins les dépenses notées, puis les versements et les factures à venir. Ton vrai solde se note dans le Dossier financier.
           </p>
 
           <div style={{ background: "var(--adm-surface-2)", border: "1px solid var(--adm-border)", borderRadius: "12px", padding: "1.25rem", marginBottom: "1.5rem" }}>
-            <p style={{ fontSize: "0.72rem", color: "var(--adm-text-2)", margin: "0 0 0.4rem", textTransform: "uppercase" }}>Encaisse actuelle</p>
+            <p style={{ fontSize: "0.72rem", color: "var(--adm-text-2)", margin: "0 0 0.4rem", textTransform: "uppercase" }}>Solde calculé, pas ta banque</p>
             <p style={{ fontSize: "1.8rem", fontWeight: 700, color: "var(--adm-text)", margin: "0 0 1rem" }}>{formatCAD(dashboard.cashAvailableCents / 100)}</p>
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>

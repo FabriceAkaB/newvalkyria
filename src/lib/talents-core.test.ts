@@ -14,6 +14,8 @@ describe("talents", () => {
     expect(isTalent(p({ chosen: true }))).toBe(true);
     // Le mot de JP passe avant la règle.
     expect(isTalent(p({ licence: "C", chosen: false }))).toBe(false);
+    // Potentiel étoile : jamais en même temps qu'un talent.
+    expect([normalizeProfile({ chosen: false, rising: true }).rising, normalizeProfile({ chosen: true, rising: true }).rising]).toEqual([true, false]);
     expect(normalizeProfile({ corps: ["marketing", "pirate", "educateur", "marketing"] }).corps).toEqual(["marketing", "educateur"]);
   });
   it("nettoie ce qui vient d'un formulaire : liens sûrs, pseudo seul, choix connus", () => {

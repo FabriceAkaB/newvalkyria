@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { FinanceRequirement } from "@/components/finance-requirement";
 import { CoachBonusMoneyCard, PromisedRevenueCard, TournamentMoneyCard } from "@/components/promised-revenue";
 import { ProjectActions } from "@/components/project-actions";
 import { SeasonLaunchMoneyCard } from "@/components/season-launch-money";
+import { SalaryMoneyCard } from "@/components/salary-money";
 import { requireAdmin } from "@/lib/admin-auth";
 import { DEFAULT_LAUNCH_SEASON } from "@/lib/season-launch";
 import { getLaunchSummary } from "@/lib/season-launch-repo";
@@ -95,7 +97,7 @@ export default async function FinanceOfficerPage() {
 
         <div className="admin-stats">
           <div className="admin-stat-card">
-            <p className="admin-stat-label">Encaisse</p>
+            <p className="admin-stat-label">Solde calculé, pas ta banque</p>
             <p
               className="admin-stat-value"
               style={{ color: HEALTH[d.health].c }}
@@ -137,6 +139,15 @@ export default async function FinanceOfficerPage() {
           </div>
         </div>
 
+        <Link href="/admin/revenus/dossier" className="mda-card" style={{ marginTop: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, color: "var(--adm-text)", textDecoration: "none" }}>
+          <span>
+            <strong>Dossier financier</strong>
+            <br />
+            <span className="mda-muted">Ce qui est solide, ce qui manque, et l&apos;argent vraiment là.</span>
+          </span>
+          <span style={{ color: "var(--adm-accent)", whiteSpace: "nowrap" }}>Ouvrir</span>
+        </Link>
+
         {alerts.length ? (
           <section className="mda-card" style={{ marginTop: 16 }}>
             {alerts.map((a, i) => (
@@ -162,6 +173,9 @@ export default async function FinanceOfficerPage() {
           <PromisedRevenueCard rows={f.promised} />
           <TournamentMoneyCard rows={f.tournaments} today={f.today} />
           <SeasonLaunchMoneyCard launch={launch} season={DEFAULT_LAUNCH_SEASON} />
+          <Suspense fallback={<p className="mda-muted" id="ma-paie">Calcul de ta paie…</p>}>
+            <SalaryMoneyCard />
+          </Suspense>
           <CoachBonusMoneyCard bonus={f.coachBonus} />
           {tournamentsToPay.length ? (
             <p className="mda-muted" style={{ margin: 0, fontSize: "0.8125rem" }}>

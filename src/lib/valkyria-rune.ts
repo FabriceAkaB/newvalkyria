@@ -60,7 +60,7 @@ const G: Record<string, Glyph> = {
   " ": { w: 2.6, s: [] }
 };
 
-const ACCENTS: Record<string, [string, string | null]> = { É: ["E", "aigu"], È: ["E", "grave"], Ê: ["E", "circ"], À: ["A", "grave"], Â: ["A", "circ"], Ô: ["O", "circ"], Î: ["I", "circ"], Ù: ["U", "grave"], Û: ["U", "circ"], Ç: ["C", "cedille"], "’": ["'", null] };
+const ACCENTS: Record<string, [string, string | null]> = { É: ["E", "aigu"], È: ["E", "grave"], Ê: ["E", "circ"], Ë: ["E", "trema"], À: ["A", "grave"], Â: ["A", "circ"], Ô: ["O", "circ"], Î: ["I", "circ"], Ù: ["U", "grave"], Û: ["U", "circ"], Ç: ["C", "cedille"], "’": ["'", null] };
 
 function glyphFor(ch: string): Glyph {
   if (G[ch]) return G[ch];
@@ -73,6 +73,7 @@ function glyphFor(ch: string): Glyph {
     aigu: [[[m - 0.8, -1.2], [m + 1, -3]]],
     grave: [[[m - 1, -3], [m + 0.8, -1.2]]],
     circ: [[[m - 1.4, -1.2], [m, -2.8], [m + 1.4, -1.2]]],
+    trema: [[[m - 1.5, -2.6], [m - 1.5, -1.9]], [[m + 1.5, -2.6], [m + 1.5, -1.9]]],
     cedille: [[[m, 10], [m + 0.8, 11.6], [m - 0.6, 12.4]]]
   } as Record<string, Pt[][]>)[acc[1]];
   return { w: base.w, s: [...base.s, ...marks], closed: base.closed };

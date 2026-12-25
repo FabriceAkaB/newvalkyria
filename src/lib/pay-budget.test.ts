@@ -8,7 +8,7 @@ const base = (settings: Partial<BudgetSettings> = {}, over = {}) =>
   payBudget({
     today: "2026-12-24",
     endsOn: "2027-02-06",
-    lines: [line("2026-12-15", 100_000, "compte", "2026-12-25"), line("2026-12-01", 20_000, "compte", "2026-12-11"), line("2026-12-02", 99_999, "compte", "2026-12-11", true), line("2027-01-05", 30_000, "prevu", "2027-01-22")],
+    lines: [line("2026-12-15", 100_000, "compte", "2027-01-08"), line("2026-12-01", 20_000, "compte", "2026-12-11"), line("2026-12-02", 99_999, "compte", "2026-12-11", true), line("2027-01-05", 30_000, "prevu", "2027-01-22")],
     activities: [{ date: "2027-01-05", hours: 1.5, coaches: 2, assignedCents: 30_000 }, { date: "2027-01-06", hours: 2, coaches: 0, assignedCents: 0 }, { date: "2027-02-20", hours: 2, coaches: 0, assignedCents: 0 }],
     hourCents: 8_000,
     bonus: { payDate: "2027-02-19", cents: 50_000 },
@@ -20,8 +20,8 @@ const base = (settings: Partial<BudgetSettings> = {}, over = {}) =>
 describe("budget paie", () => {
   it("chaque paie jusqu'à la fin de la saison, avec le bonus à la fin", () => {
     const b = base();
-    expect(b.rows.map((r) => [r.payDate, r.totalCents])).toEqual([["2026-12-25", 100_000], ["2027-01-08", 0], ["2027-01-22", 46_000], ["2027-02-05", 0], ["2027-02-19", 50_000]]);
-    expect(b.rows[2]).toMatchObject({ plannedCents: 30_000, estimatedCents: 16_000 });
+    expect(b.rows.map((r) => [r.payDate, r.totalCents])).toEqual([["2027-01-08", 100_000], ["2027-01-22", 46_000], ["2027-02-05", 0], ["2027-02-19", 50_000]]);
+    expect(b.rows[1]).toMatchObject({ plannedCents: 30_000, estimatedCents: 16_000 });
     expect(b.overdueCents).toBe(20_000);
     expect(b.totalCents).toBe(216_000);
   });
@@ -33,10 +33,10 @@ describe("budget paie", () => {
     expect(base({}, { bonus: { payDate: "2027-02-19", cents: null } }).missing).toContain("le montant du bonus de saison");
   });
   it("dit quelle paie manque en premier, la paie de JP comprise", () => {
-    // 5 paies à 500 $ pour JP = 2 500 $ de plus.
+    // 5 paies à 500 $ pour JP, dont deux regroupées le 8 janvier = 2 500 $ de plus.
     const b = base({ potCents: 300_000, jpCents: 50_000 });
     expect(b.jpCents).toBe(250_000);
-    expect(b.rows.map((r) => r.leftCents)).toEqual([130_000, 80_000, -16_000, -66_000, -166_000]);
+    expect(b.rows.map((r) => r.leftCents)).toEqual([80_000, -16_000, -66_000, -166_000]);
     expect([b.shortOn, b.shortCents]).toEqual(["2027-01-22", 166_000]);
     expect(base({ potCents: 500_000, jpCents: 50_000 }).shortOn).toBeNull();
   });

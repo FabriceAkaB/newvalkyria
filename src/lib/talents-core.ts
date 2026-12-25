@@ -66,8 +66,10 @@ export interface TalentProfile {
   minor: boolean;
   /** Le mot de JP : vrai = un talent, même sans licence ni carrière ; faux = en progression ; null = la règle décide. */
   chosen: boolean | null;
+  /** « Potentiel étoile » (JP, 24 déc. 2026) : pas encore un talent, mais il voit la personne le devenir. */
+  rising: boolean;
 }
-export const EMPTY_PROFILE: TalentProfile = { corps: [], licence: null, licenceDetail: "", played: null, clubs: "", studies: "", expertise: "", years: null, ages: "", strengths: "", roles: [], free: [], city: "", travels: null, languages: "", checkOk: null, instagram: "", link: "", photoUrl: "", photoPath: "", group: "", number: "", position: "", top: false, minor: false, chosen: null };
+export const EMPTY_PROFILE: TalentProfile = { corps: [], licence: null, licenceDetail: "", played: null, clubs: "", studies: "", expertise: "", years: null, ages: "", strengths: "", roles: [], free: [], city: "", travels: null, languages: "", checkOk: null, instagram: "", link: "", photoUrl: "", photoPath: "", group: "", number: "", position: "", top: false, minor: false, chosen: null, rising: false };
 
 const url = (v: unknown) => (typeof v === "string" && /^https:\/\/[^\s"'<>]+$/.test(v.trim()) ? v.trim().slice(0, 500) : "");
 export function normalizeProfile(raw: unknown): TalentProfile {
@@ -101,7 +103,8 @@ export function normalizeProfile(raw: unknown): TalentProfile {
     position: t("position", 80),
     top: r.top === true,
     minor: r.minor === true,
-    chosen: yes("chosen")
+    chosen: yes("chosen"),
+    rising: r.rising === true && r.chosen === false
   };
 }
 

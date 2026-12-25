@@ -20,6 +20,8 @@ export interface AdminVideoRow {
   moments: number;
   published: boolean;
   views: number;
+  /** Qui l'a regardée, dans l'espace client. */
+  viewers: { name: string; count: number; last: string }[];
   reason: string | null;
   veoUrl: string | null;
   /** État de la copie gardée par l'académie (« Gardée par l'académie (3,1 Go) », « Téléchargement : 40 % »…). */
@@ -247,8 +249,21 @@ function VideoRow({ v }: { v: AdminVideoRow }) {
             {v.goals ? <span>{v.goals} but{v.goals > 1 ? "s" : ""}</span> : null}
             {v.moments ? <span>{v.moments} temps forts</span> : null}
             <span>{v.archive}</span>
-            {v.kind === "match" ? <span>{v.published ? `Dans l'espace client · ${v.views} visionnement${v.views > 1 ? "s" : ""}` : "Retirée de l'espace client"}</span> : <span>Éducateurs seulement</span>}
+            {v.kind === "match" ? <span>{v.published ? `Dans l'espace client · ${v.views ? `regardée ${v.views} fois par ${v.viewers.length} parent${v.viewers.length > 1 ? "s" : ""}` : "pas encore regardée"}` : "Retirée de l'espace client"}</span> : <span>Éducateurs seulement</span>}
           </div>
+          {v.viewers.length ? (
+            <details>
+              <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text-2)", padding: "6px 0" }}>Qui l&apos;a regardée</summary>
+              <ul style={{ margin: "4px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 6 }}>
+                {v.viewers.map((x, i) => (
+                  <li key={i} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: "0.875rem", color: "var(--adm-text)" }}>
+                    <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{x.name}</span>
+                    <span style={{ flex: "none", color: "var(--adm-text-2)" }}>{x.count} fois · {x.last}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
             {v.kind === "match" ? (
               <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => run({ action: "publish", id: v.id, publish: !v.published })}>

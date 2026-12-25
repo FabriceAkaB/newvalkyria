@@ -1,7 +1,7 @@
 /** Piloter la saison (JP, 23 déc. 2026) : le nombre de pratiques à monter, et le mot du responsable financier sur chaque
  *  chapitre. Règles pures, testées ; tout vient des fiches et du résultat, rien n'est recopié. */
 
-import { cashMonths, monthsBetween, payPlan, payrollAccount, presaleShare, type PayPlan, type SeasonPeriod } from "@/lib/launch-cash";
+import { cashMonths, monthsBetween, payPlan, payrollAccount, presaleShare, type CashInput, type PayPlan, type SeasonPeriod } from "@/lib/launch-cash";
 import { commissionCents } from "@/lib/launch-channels";
 import type { CatchUpFacts } from "@/lib/season-catch-up";
 import { chargeForSeason, fillOf, usualPrice, type LaunchData, type LaunchMoney } from "@/lib/season-launch";
@@ -103,26 +103,28 @@ export interface SalaryView {
 /** Après un été, l'hiver du même duo : ses chiffres viennent de son propre lancement dès qu'il est rempli. */
 export const nextMoney = (season: string, duo: { empty: boolean; revenueCents: number; costCents: number } | null) => (/été|ete/i.test(season) && duo && !duo.empty ? { inCents: duo.revenueCents, outCents: duo.costCents } : null);
 
-/** null = l'ouverture, le début ou la fin de la saison n'est pas choisi. */
-export function salaryView(d: Pick<LaunchData, "opensOn" | "startsOn" | "endsOn" | "cash" | "yearSalaryCents" | "reserveCents" | "experience" | "charges" | "months" | "channels" | "catchUp">, m: LaunchMoney, t: SeasonTotals, season: string, next: SeasonPeriod | null, today: string, facts: CatchUpFacts | null = null, auto: { inCents: number; outCents: number } | null = null): SalaryView | null {
-  if (!d.opensOn || !d.startsOn || !d.endsOn || d.opensOn > d.startsOn || d.startsOn >= d.endsOn) return null;
-  const payFrom = d.cash.payFrom ?? d.opensOn.slice(0, 7);
-  // Dès ce mois-ci : les factures de janvier comptent aussi, même avant l'ouverture.
-  const from = [payFrom, d.opensOn.slice(0, 7), today.slice(0, 7)].sort()[0];
+type Dates = { opensOn: string; startsOn: string; endsOn: string };
+type CashData = Pick<LaunchData, "cash" | "experience" | "charges" | "months" | "channels">;
+
+/** Ce que la dernière saison laisse à payer (ou à recevoir, négatif), au mois où c'est dû, jamais avant ce mois-ci. */
+export function duesOf(d: Pick<LaunchData, "catchUp">, facts: CatchUpFacts | null, today: string): { month: string; cents: number }[] | undefined {
   const lines = d.catchUp.count && facts ? facts.lines.filter((l) => l.cents && !d.catchUp.skip.includes(l.key)) : null;
-  const dues = lines?.map((l) => ({ month: [l.due?.slice(0, 7) ?? today.slice(0, 7), today.slice(0, 7)].sort()[1], cents: l.kind === "entree" ? -l.cents! : l.cents! }));
+  return lines?.map((l) => ({ month: [l.due?.slice(0, 7) ?? today.slice(0, 7), today.slice(0, 7)].sort()[1], cents: l.kind === "entree" ? -l.cents! : l.cents! }));
+}
+
+/** L'argent d'une saison, prêt à répartir par mois. */
+export function seasonCash(d: CashData & Dates, m: LaunchMoney, t: SeasonTotals, season: string, dues: { month: string; cents: number }[] | undefined, next: SeasonPeriod | null = null, auto: { inCents: number; outCents: number } | null = null): CashInput {
   // Bonus, consultant, gérante et charges de l'employeur : de la paie aussi, déjà dans les dépenses.
   const people = ["alex", "gerante", "employeur"];
   const staffExtraCents = d.experience.filter((x) => x.id === "bonus-coachs").reduce((s, x) => s + (x.cents ?? 0), 0) + d.charges.filter((c) => people.includes(c.id)).reduce((s, c) => s + (chargeForSeason(c, d.months, m.chargeBase) ?? 0), 0) + commissionCents(d.channels, usualPrice(t)).employes;
   const camps = t.lines.filter((l) => l.included && l.format === "camp");
   const sumOf = (f: (l: (typeof camps)[number]) => number) => camps.reduce((s, l) => s + f(l), 0);
-  const campCents = sumOf((l) => l.revenueCents);
-  const months = cashMonths({
+  return {
     // Le solde en banque est l'argent de départ : il ne s'enlève pas une deuxième fois du rattrapage.
     m: { ...m, catchUp: { totalCents: m.catchUp.owedCents - m.catchUp.incomingCents } },
     dues,
     before: presaleShare(d.cash.presale, fillOf(t)),
-    campCents: Math.min(campCents, Math.max(0, m.revenueCents)),
+    campCents: Math.min(sumOf((l) => l.revenueCents), Math.max(0, m.revenueCents)),
     campTeamCents: sumOf((l) => l.posts?.coaches ?? 0),
     campFieldCents: sumOf((l) => l.posts?.field ?? 0),
     opensOn: d.opensOn,
@@ -132,7 +134,17 @@ export function salaryView(d: Pick<LaunchData, "opensOn" | "startsOn" | "endsOn"
     next,
     staffExtraCents,
     seasonLabel: season
-  }, from, 12 + Math.max(0, monthsBetween(from, payFrom)));
+  };
+}
+
+/** null = l'ouverture, le début ou la fin de la saison n'est pas choisi. */
+export function salaryView(d: Pick<LaunchData, "opensOn" | "startsOn" | "endsOn" | "cash" | "yearSalaryCents" | "reserveCents" | "experience" | "charges" | "months" | "channels" | "catchUp">, m: LaunchMoney, t: SeasonTotals, season: string, next: SeasonPeriod | null, today: string, facts: CatchUpFacts | null = null, auto: { inCents: number; outCents: number } | null = null): SalaryView | null {
+  if (!d.opensOn || !d.startsOn || !d.endsOn || d.opensOn > d.startsOn || d.startsOn >= d.endsOn) return null;
+  const payFrom = d.cash.payFrom ?? d.opensOn.slice(0, 7);
+  // Dès ce mois-ci : les factures de janvier comptent aussi, même avant l'ouverture.
+  const from = [payFrom, d.opensOn.slice(0, 7), today.slice(0, 7)].sort()[0];
+  const dues = duesOf(d, facts, today);
+  const months = cashMonths(seasonCash({ ...d, opensOn: d.opensOn, startsOn: d.startsOn, endsOn: d.endsOn }, m, t, season, dues, next, auto), from, 12 + Math.max(0, monthsBetween(from, payFrom)));
   const startCents = d.cash.startCents ?? m.catchUp.bankCents;
   const reserveCents = d.reserveCents ?? 0;
   const wantMonthlyCents = d.yearSalaryCents ? Math.round(d.yearSalaryCents / 12) : 0;

@@ -1,0 +1,60 @@
+/* Livres de lancement et méthode (JP, 24 déc. 2026) : pensé pour le téléphone, cibles de 44 px. */
+.admin-shell .vl { width: 100%; min-width: 0; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); font-variant-numeric: tabular-nums; }
+.admin-shell .vl h2, .admin-shell .vl h3, .admin-shell .vl p { margin: 0; }
+.admin-shell .vl h3 { font-size: 0.95rem; font-weight: 600; }
+.admin-shell .vl small { color: var(--adm-text-3); font-size: 0.82rem; font-weight: 400; line-height: 1.4; }
+.admin-shell .vl .mda-card { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); margin: 0; }
+.admin-shell .vl .mda-pill { align-self: center; justify-self: start; }
+.admin-shell .vl-stack { display: grid; grid-template-columns: minmax(0, 1fr); }
+.admin-shell .vl-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.admin-shell .vl-between { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.admin-shell .vl-between > :first-child { min-width: 0; }
+.admin-shell .vl-big { font-size: 2rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+.admin-shell .vl-big[data-tone="good"] { color: var(--adm-good); }
+.admin-shell .vl-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); align-items: end; }
+.admin-shell .vl-three { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+.admin-shell .vl-f { display: grid; gap: 4px; font-size: 0.85rem; color: var(--adm-text-2); min-width: 0; }
+.admin-shell .vl .admin-input { width: 100%; min-width: 0; min-height: 44px; font-size: 1rem; }
+.admin-shell .vl textarea.admin-input { min-height: 96px; padding: 10px 12px; line-height: 1.45; resize: vertical; }
+.admin-shell .vl .admin-btn-primary, .admin-shell .vl .admin-btn-ghost { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.admin-shell .vl-warn { padding: 12px 14px; border-radius: var(--adm-radius-sm); background: var(--adm-warn-soft); color: var(--adm-text); }
+.admin-shell .vl-warn[data-late="true"] { background: var(--adm-bad-soft); }
+.admin-shell .vl-list { list-style: none; margin: 0; padding: 0; }
+.admin-shell .vl-list > li { border-top: 1px solid var(--adm-line); padding: 12px 0; min-width: 0; overflow-wrap: anywhere; }
+.admin-shell .vl-list > li:first-child { border-top: 0; padding-top: 0; }
+.admin-shell .vl-list > li:last-child { padding-bottom: 0; }
+.admin-shell .vl-sec { padding: 0 !important; gap: 0 !important; }
+.admin-shell .vl-sec > summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; padding: 10px 20px; cursor: pointer; font-weight: 600; list-style: none; }
+.admin-shell .vl-sec > summary::-webkit-details-marker { display: none; }
+.admin-shell .vl-sec > summary span { font-weight: 400; font-size: 0.85rem; color: var(--adm-text-2); text-align: right; }
+.admin-shell .vl-sec > summary::after { content: ""; flex: none; width: 8px; height: 8px; border: solid var(--adm-text-3); border-width: 0 2px 2px 0; transform: rotate(45deg); margin-top: -4px; }
+.admin-shell .vl-sec[open] > summary::after { transform: rotate(-135deg); margin-top: 4px; }
+.admin-shell .vl-sec > summary > strong { flex: 1; font-weight: 600; }
+.admin-shell .vl-body { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); padding: 4px 20px 20px; }
+.admin-shell .vl-step { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px; align-items: start; }
+.admin-shell .vl-step .mda-check { margin: -10px 0 0 -10px; }
+.admin-shell .vl-step > div { display: grid; gap: 6px; }
+.admin-shell .vl-step[data-on="true"] strong { color: var(--adm-text-3); font-weight: 500; }
+.admin-shell .vl-learned { padding: 8px 12px; border-left: 3px solid var(--adm-accent); background: var(--adm-surface-2); border-radius: 0 var(--adm-radius-sm) var(--adm-radius-sm) 0; font-size: 0.88rem; }
+.admin-shell .vl-learned[data-kind="eviter"] { border-left-color: var(--adm-warn); }
+.admin-shell .vl-seg { display: inline-flex; max-width: 100%; justify-self: start; border: 1px solid var(--adm-border); border-radius: var(--adm-radius-sm); overflow: hidden; }
+.admin-shell .vl-seg button { min-height: 44px; min-width: 0; padding: 0 12px; border: 0; border-left: 1px solid var(--adm-border); background: var(--adm-surface); color: var(--adm-text-2); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.admin-shell .vl-seg button:first-child { border-left: 0; }
+.admin-shell .vl-seg button[aria-pressed="true"] { background: var(--adm-accent-soft); color: var(--adm-accent); font-weight: 600; }
+.admin-shell .vl-x { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; background: none; color: var(--adm-text-3); cursor: pointer; }
+.admin-shell .vl-link { min-height: 44px; border: 0; background: none; padding: 0; color: var(--adm-accent); font: inherit; font-size: 0.88rem; cursor: pointer; text-align: left; }
+.admin-shell .vl-text { white-space: pre-wrap; line-height: 1.5; }
+.admin-shell .vl-books { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
+.admin-shell .vl-books .mda-card { align-content: start; }
+.admin-shell .vl-books h3 a { color: var(--adm-text); text-decoration: none; font-size: 1.1rem; }
+.admin-shell .vl-dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; margin: 0; font-size: 0.9rem; }
+.admin-shell .vl-dl dt { color: var(--adm-text-2); }
+.admin-shell .vl-dl dd { margin: 0; text-align: right; font-weight: 600; }
+.admin-shell .vl-status { position: sticky; bottom: 12px; z-index: 5; justify-self: center; padding: 10px 16px; border-radius: 999px; background: var(--adm-text); color: var(--adm-bg); font-size: 0.88rem; max-width: 100%; }
+.admin-shell .vl-status:empty { display: none; }
+.admin-shell .vl-status[data-bad="true"] { background: var(--adm-bad); color: var(--adm-surface); border-radius: var(--adm-radius); }
+.admin-shell .vl :focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 2px; }
+@media (max-width: 480px) {
+  .admin-shell .vl .mda-card:not(.vl-sec) { padding: 16px; }
+  .admin-shell .vl-sec > summary, .admin-shell .vl-body { padding-left: 16px; padding-right: 16px; }
+}

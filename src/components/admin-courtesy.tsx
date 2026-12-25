@@ -23,7 +23,7 @@ export function WishCard({ board: b, canSend }: { board: WishBoard; canSend: boo
   const router = useRouter();
   const [subject, setSubject] = useState(b.subject);
   const [body, setBody] = useState(b.body);
-  const [at, setAt] = useState(`${b.date}T10:00`);
+  const [at, setAt] = useState(b.proposedAt);
   const [out, setOut] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -119,6 +119,53 @@ export function WishCard({ board: b, canSend }: { board: WishBoard; canSend: boo
         {msg ? <p role="status" style={{ margin: 0, color: msg.ok ? "var(--adm-good)" : "var(--adm-bad)" }}>{msg.text}</p> : null}
       </div>
     </details>
+  );
+}
+
+/** Un seul bouton pour tous les vœux des Fêtes pas encore validés, chacun avec le texte de son groupe. */
+export function SendAllWishes({ boards }: { boards: WishBoard[] }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const todo = boards.filter((b) => b.recipients.length && !b.pending && !b.sent);
+  const total = todo.reduce((n, b) => n + b.recipients.length, 0);
+  if (!todo.length && !msg) return null;
+
+  async function send() {
+    const list = todo.map((b) => `• ${b.label.split(" · ")[1]} : ${b.recipients.length}`).join("\n");
+    if (!confirm(`Envoyer maintenant les vœux à ${total} personne${total > 1 ? "s" : ""} ?\n\n${list}\n\nChaque groupe reçoit son propre message.`)) return;
+    setBusy(true);
+    setMsg(null);
+    let done = 0;
+    try {
+      for (const b of todo) {
+        const r = await post({ action: "wishes", kind: b.kind, group: b.group, emails: b.recipients.map((x) => x.email), subject: b.subject, body: b.body, sendAt: new Date(Date.now() + 2 * 60_000).toISOString() });
+        done += r.count ?? 0;
+      }
+      setMsg({ ok: true, text: `${done} message${done > 1 ? "s" : ""} en route : ils partent au prochain passage, dans l'heure, 60 à la fois.` });
+    } catch (e) {
+      setMsg({ ok: false, text: `${done} message${done > 1 ? "s" : ""} en route, puis un problème : ${e instanceof Error ? e.message : "erreur"} Touchez encore le bouton : personne ne le recevra deux fois.` });
+    } finally {
+      setBusy(false);
+      router.refresh();
+    }
+  }
+
+  return (
+    <div className="mda-card" style={{ margin: "0 0 12px", display: "grid", gap: 10 }}>
+      {todo.length ? (
+        <>
+          <p style={{ margin: 0 }}>
+            <strong>Joyeuses fêtes : {total} personne{total > 1 ? "s" : ""}</strong> <span className="mda-muted">· {todo.map((b) => `${b.label.split(" · ")[1]} ${b.recipients.length}`).join(", ")}</span>
+          </p>
+          <p className="mda-muted" style={{ margin: 0 }}>Chaque groupe a son message. Pour changer un texte ou retirer quelqu&apos;un, ouvrez plutôt le groupe plus bas.</p>
+          <button type="button" className="admin-btn-primary" style={{ minHeight: 48, justifySelf: "start" }} disabled={busy} onClick={() => void send()}>
+            {busy ? "Un instant…" : "Envoyer à tout le monde maintenant"}
+          </button>
+        </>
+      ) : null}
+      {msg ? <p role="status" style={{ margin: 0, color: msg.ok ? "var(--adm-good)" : "var(--adm-bad)" }}>{msg.text}</p> : null}
+    </div>
   );
 }
 

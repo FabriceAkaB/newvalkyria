@@ -7,11 +7,12 @@ import { ParentQuotes } from "@/components/parent-quotes";
 import { SeoFaq, SeoPromises, SeoTrialCta } from "@/components/seo-city-parts";
 import { breadcrumbJsonLd, faqJsonLd } from "@/lib/organization-jsonld";
 import { SEO_CITIES } from "@/lib/seo-cities";
+import { NEAR_TOWNS, SEO_REGIONS } from "@/lib/seo-regions";
 import { faqItems } from "@/lib/site-content";
 import heroImg from "@/content/image/photos/inscription-cta-547.jpg";
 
 export const metadata: Metadata = {
-  title: "Soccer pour filles dans les Laurentides et Lanaudière | New Valkyria",
+  title: "École de soccer pour filles, Laurentides et Lanaudière",
   description:
     "École de soccer 100 % filles de 8 à 14 ans à Sainte-Thérèse, Blainville, Prévost et Terrebonne : petits groupes, ballon au pied, progression suivie. Essai gratuit.",
   alternates: { canonical: "/soccer-filles" }
@@ -64,6 +65,18 @@ export default function SoccerFillesPage() {
               </Link>
             ))}
           </div>
+        </Container>
+      </section>
+
+      <section className="nv-section-band-dark">
+        <Container>
+          <span className="nv-label">Votre ville n&apos;est pas là ?</span>
+          <h2 className="nv-heading">Toute la région</h2>
+          <p style={{ fontSize: "0.95rem", color: "rgba(255,255,255,0.72)", lineHeight: 1.8, maxWidth: "60ch" }}>
+            {SEO_REGIONS.map((r, i) => <span key={r.slug}>{i ? " · " : ""}<Link href={`/soccer-filles/${r.slug}`} style={{ color: "var(--color-accent-soft)", textDecoration: "underline" }}>Soccer pour filles {r.in}</Link></span>)}
+            {" · "}<Link href="/academie-soccer-rive-nord" style={{ color: "var(--color-accent-soft)", textDecoration: "underline" }}>Académie de soccer sur la Rive-Nord</Link>{" · "}<Link href="/camp-soccer-filles" style={{ color: "var(--color-accent-soft)", textDecoration: "underline" }}>Camp de soccer pour filles, été 2027</Link>
+            {NEAR_TOWNS.map((t) => <span key={t.slug}>{" · "}<Link href={`/soccer-filles/${t.slug}`} style={{ color: "var(--color-accent-soft)" }}>{t.name}</Link></span>)}
+          </p>
         </Container>
       </section>
 

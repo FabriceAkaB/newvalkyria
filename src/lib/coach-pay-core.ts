@@ -35,6 +35,8 @@ export interface BankBucket {
   /** Tout (compté + retenu + prévu). */
   totalHours: number;
   totalCents: number;
+  /** Déjà versé dans cette paie. */
+  paidCents: number;
 }
 
 export interface PayBank {
@@ -68,7 +70,8 @@ export function bucketOf(lines: PayLine[]): BankBucket {
     plannedHours: sumH(p),
     plannedCents: sumC(p),
     totalHours: sumH(all),
-    totalCents: sumC(all)
+    totalCents: sumC(all),
+    paidCents: sumC(e.filter((l) => l.paid))
   };
 }
 

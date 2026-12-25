@@ -364,6 +364,22 @@ export const ADMIN_NAV: AdminNavSection[] = [
     dotColor: "#ff9999",
     hubs: [
       {
+        // La boussole (JP, 25 déc. 2026 : « je veux que ce document financier soit béton »).
+        key: "dossier-financier",
+        label: "Dossier financier",
+        icon: "shield",
+        description: "Ta boussole : ce qui est solide dans tes finances, ce qui manque, l'argent vraiment là, et ce qui arrive si ça va mal.",
+        tabs: [{ href: "/admin/revenus/dossier", label: "Dossier financier", adminOnly: true }]
+      },
+      {
+        // Sa propre entrée (JP, 25 déc. 2026 : « le dossier de ma paye est super important »).
+        key: "ma-paie",
+        label: "Ma paie",
+        icon: "user",
+        description: "Ce que tu te paies, brut et net, ce que l'académie peut payer, tes impôts et ta capacité pour une maison.",
+        tabs: [{ href: "/admin/lancement/salaire", label: "Ma paie", adminOnly: true }]
+      },
+      {
         key: "revenus",
         label: "Revenus & paiements",
         icon: "chart",
@@ -375,7 +391,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
             views: [
               { href: "/admin/revenus", label: "Vue d'ensemble", adminOnly: true },
               { href: "/admin/revenus/annuel", label: "Vue annuelle", adminOnly: true },
-              { href: "/admin/revenus/budget", label: "Budget annuel", adminOnly: true }
+              { href: "/admin/revenus/budget", label: "Budget annuel", adminOnly: true },
+              { href: "/admin/revenus/valeur", label: "Valeur à vie", adminOnly: true }
             ]
           },
           { href: "/admin/revenus/responsable", label: "Responsable financier", adminOnly: true },
@@ -408,17 +425,17 @@ export const ADMIN_NAV: AdminNavSection[] = [
     ]
   },
   {
-    // Lancer un projet (JP, 4 déc. 2026) : « nécessaire avant le lancement de n'importe quel projet ». La fiche d'un
-    // projet (/admin/lancement/projet) s'ouvre depuis Mes projets : ce n'est pas un onglet.
+    // Lancer un projet (JP, 4 déc. 2026) : « nécessaire avant le lancement de n'importe quel projet ». Trois entrées de
+    // même rang (JP, 24 déc. 2026) : la prochaine saison, la simulation d'un projet, la méthode de lancement de lieu.
     key: "lancement",
     label: "Lancer un projet",
     dotColor: "#c9a7ff",
     hubs: [
       {
         key: "lancement",
-        label: "Lancer un projet",
-        icon: "flask",
-        description: "Avant de lancer quoi que ce soit : l'idée, ce que ça coûte, qui paie, si les familles en veulent, puis on décide.",
+        label: "Lancement de saison",
+        icon: "calendar",
+        description: "La prochaine saison : ce qu'elle rapporte, ce que tu te paies, tes programmes et leurs prix, et chaque section à remplir.",
         tabs: [
           {
             href: "/admin/lancement/saison",
@@ -428,16 +445,29 @@ export const ADMIN_NAV: AdminNavSection[] = [
               { href: "/admin/lancement/saisons", label: "Plans de saison", adminOnly: true }
             ]
           },
-          {
-            href: "/admin/lancement",
-            label: "Mes projets",
-            views: [
-              { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
-              { href: "/admin/lancement/calendrier", label: "Calendrier", adminOnly: true }
-            ]
-          },
           { href: "/admin/lancement/interet", label: "Intérêt des familles", adminOnly: true },
           { href: "/admin/lancement/voyage", label: "Voyage 2028", adminOnly: true }
+        ]
+      },
+      {
+        key: "simulation",
+        label: "Simulation de projet",
+        icon: "flask",
+        description: "Un nom, un prix, un nombre, les coûts : le responsable financier dit si la marge de 50 % y est, puis tu le lances ou tu le gardes en simulation.",
+        tabs: [
+          { href: "/admin/lancement/simulation", label: "Simulateur", adminOnly: true },
+          { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
+          { href: "/admin/lancement/calendrier", label: "Calendrier", adminOnly: true }
+        ]
+      },
+      {
+        key: "methode-lieux",
+        label: "Méthode de lancement de lieu",
+        icon: "list",
+        description: "Un livre par lieu qu'on ouvre (étapes, familles, rapports, coûts, ce qu'on a appris), et la méthode à refaire ailleurs.",
+        tabs: [
+          { href: "/admin/methode-lieux", label: "Livres de lancement", adminOnly: true },
+          { href: "/admin/methode-lieux/methode", label: "La méthode", adminOnly: true }
         ]
       }
     ]
@@ -448,8 +478,19 @@ export const ADMIN_NAV: AdminNavSection[] = [
     dotColor: "#a0c8ff",
     hubs: [
       {
+        // Sa propre entrée dans l'Académie (JP, 24 déc. 2026 : il ne la trouvait pas dans les onglets d'Équipe).
+        key: "staff",
+        label: "Staff et recrutement",
+        icon: "users",
+        description: "Les personnes de l'académie, celles à recruter et où on en est avec chacune.",
+        tabs: [
+          { href: "/admin/structure/talents", label: "Mon équipe et à recruter" },
+          { href: "/admin/structure", label: "Structure et besoins" }
+        ]
+      },
+      {
         key: "equipe",
-        label: "Équipe",
+        label: "Fiches, paie et contrats",
         icon: "users",
         description: "Les éducateurs côté employeur : fiches, tout leur argent (paie et bonus), contrats d'embauche et statistiques. Le terrain est dans l'espace Coaching.",
         tabs: [
@@ -471,9 +512,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
               { href: "/admin/entraineurs/soir", label: "Suivi du soir", adminOnly: true }
             ]
           },
-          { href: "/admin/contrats", label: "Contrats", adminOnly: true },
-          { href: "/admin/structure/talents", label: "Talents" },
-          { href: "/admin/structure", label: "Structure" }
+          { href: "/admin/contrats", label: "Contrats", adminOnly: true }
         ]
       },
       {
@@ -485,6 +524,16 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/sponsors-2027", label: "Commandites 2027" },
           { href: "/admin/commandites", label: "Suivi des commanditaires" },
           { href: "/admin/financement", label: "Campagne de financement" }
+        ]
+      },
+      {
+        key: "tournois",
+        label: "Tournois",
+        icon: "calendar",
+        description: "Les tournois qu'on organise (équipes, horaire, scores, classements, bénévoles, argent) et ceux où nos filles participent.",
+        tabs: [
+          { href: "/admin/nos-tournois", label: "On l'organise" },
+          { href: "/admin/tournois", label: "On y participe" }
         ]
       },
       {
@@ -506,7 +555,6 @@ export const ADMIN_NAV: AdminNavSection[] = [
             ]
           },
           { href: "/admin/arbitres", label: "Arbitres" },
-          { href: "/admin/tournois", label: "Tournois" },
           { href: "/admin/matchs/videos", label: "Vidéos des matchs" }
         ]
       }
@@ -715,6 +763,17 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [
           { href: "/admin/acquisition", label: "D'où viennent nos familles" },
           { href: "/admin/acquisition/avatar", label: "Notre avatar client" }
+        ]
+      },
+      {
+        key: "visibilite",
+        label: "Notre visibilité",
+        icon: "chart",
+        description: "Les mots que les parents tapent sur Google et notre rang sur chacun, puis notre place sur Instagram, Facebook, TikTok et YouTube face aux clubs et académies de la région. Relevé chaque lundi. Puis les visites du site, et ce que chaque décision a vraiment donné.",
+        tabs: [
+          { href: "/admin/visibilite", label: "Google et réseaux" },
+          { href: "/admin/visites", label: "Visites du site" },
+          { href: "/admin/decisions", label: "Décisions et résultats" }
         ]
       }
     ]

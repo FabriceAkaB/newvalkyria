@@ -30,6 +30,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Envoi de masse (5 courriels ou plus) : Christine reçoit un seul exemplaire",
     "Tournois : une place pas payée à la date limite passe à la famille suivante",
     "Relances des sondages aux familles (2, 5 et 7 jours)",
+    "Le matin d'un essai réservé par la page d'une académie partenaire (7 h à midi) : l'heure, le lieu, arriver 20 minutes avant et l'uniforme en cadeau",
     "Rappel de l'essai la veille (16 h) : quand, où, quoi apporter, bouton pour confirmer ; noté dans l'entonnoir des essais",
     "Accueil des nouvelles familles (30 premiers jours, si activé)",
     "Courriels refusés rangés pour Aujourd'hui",
@@ -76,7 +77,8 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Une tâche de JP pour chaque réseau pas encore branché, cochée toute seule une fois branché",
     "Machine à contenu : la leçon des reels publiés (ce qui retient le mieux), les 3 scripts du jour sans IA (réécrits par la tâche programmée de l'app Claude quand le Mac est ouvert) et les 10 contacts du jour",
     "Le lundi : la vigie internationale (vidéos de soccer à 5 fois la normale de leur compte aux États-Unis, en Angleterre, en Espagne, au Brésil et en France, par la recherche YouTube et les comptes Instagram suivis ; JP choisit 2 concepts pour le labo) et le rapport du lundi du contenu (abonnés contre le rythme, gagnant, règle des 100, réserve, une décision dans les tâches de JP)",
-    "Chaque matin : garde chaque publication lue 72 h après sa sortie (verdicts du labo des formats)"
+    "Chaque matin : garde chaque publication lue 72 h après sa sortie (verdicts du labo des formats)",
+    "Décisions et résultats : note les chiffres du jour (visites, temps passé, essais, inscriptions, abonnés), ce qui a changé sur le site, compare avant et après chaque décision, et crée une tâche quand un verdict tombe"
   ],
   courriels: [
     "Lit la boîte info@ (10 derniers jours) et garde les courriels de familles, d'éducateurs et de partenaires sans réponse ; jamais les infolettres, avis automatiques ni nos propres envois",

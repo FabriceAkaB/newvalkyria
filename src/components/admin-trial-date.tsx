@@ -13,7 +13,7 @@ interface Preview { kind: "confirmation" | "changement" | "aucun"; to: string | 
 const STATE_COLOR: Record<TrialState, string> = { "sans-date": "var(--adm-text-3)", "a-envoyer": "var(--adm-warn)", envoye: "var(--adm-info)", confirme: "var(--adm-good)" };
 
 /** L'état de l'essai sur une ligne : activité, courriel envoyé, présence confirmée par la famille. */
-export function TrialStateLine({ activity, state, label }: { activity: TrialActivity | null; state: TrialState; label: string }) {
+export function TrialStateLine({ activity, state, label, partner }: { partner?: string | null; activity: TrialActivity | null; state: TrialState; label: string }) {
   const Icon = state === "confirme" ? CheckCircle2 : state === "envoye" ? Mail : Clock;
   return (
     <span style={{ display: "flex", alignItems: "flex-start", gap: 6, fontSize: "0.8rem", color: STATE_COLOR[state], minWidth: 0 }}>
@@ -22,6 +22,7 @@ export function TrialStateLine({ activity, state, label }: { activity: TrialActi
         {activity ? <strong style={{ color: "var(--adm-text)" }}>{`${dayFr(activity.date)}, ${hourFr(activity.start)} · ${activity.title}`}</strong> : null}
         {activity ? " · " : ""}
         {label}
+        {partner ? <strong style={{ color: "var(--adm-accent)" }}>{` · Envoyée par ${partner}`}</strong> : null}
       </span>
     </span>
   );

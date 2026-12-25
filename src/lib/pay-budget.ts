@@ -5,7 +5,7 @@
 
 import type { PayLine } from "@/lib/coach-pay";
 import { MIN_EDUCATORS } from "@/lib/coach-staffing";
-import { DEFAULT_PAY_SCHEDULE, montrealDay, nextPayPeriod, payPeriodOf, type PaySchedule } from "@/lib/pay-periods";
+import { DEFAULT_PAY_SCHEDULE, montrealDay, nextPayPeriod, payPeriodOf, type PayPeriod, type PaySchedule } from "@/lib/pay-periods";
 
 export interface BudgetSettings {
   /** Argent mis de côté pour la paie, et quand JP l'a noté ; null = pas noté. */
@@ -105,12 +105,14 @@ export function payBudget(i: {
   }
 
   const charges = (cents: number) => Math.round((cents * (i.settings.employerPct ?? 0)) / 100);
+  // Une paie regroupée (25 décembre avec 8 janvier) couvre deux périodes : la paie de JP y compte deux fois.
+  const jpFor = (p: PayPeriod) => (p.from <= i.endsOn ? (i.settings.jpCents ?? 0) * Math.round((Date.parse(p.to) - Date.parse(p.from) + 86_400_000) / 86_400_000 / s.everyDays) : 0);
   // La paie de JP n'a rien à cocher : une fois sa date passée, elle est sortie de l'argent mis de côté, comme les paies
   // marquées payées. Les charges de l'employeur suivent.
   let jpGoneCents = 0;
   if (i.settings.potAt && i.settings.jpCents) {
     const noted = montrealDay(i.settings.potAt);
-    for (let p = nextPayPeriod(addDays(noted, 1), s); p.payDate < first.payDate; p = nextPayPeriod(addDays(p.payDate, 1), s)) if (p.from <= i.endsOn) jpGoneCents += i.settings.jpCents;
+    for (let p = nextPayPeriod(addDays(noted, 1), s); p.payDate < first.payDate; p = nextPayPeriod(addDays(p.payDate, 1), s)) jpGoneCents += jpFor(p);
   }
   const goneCents = i.paidSincePotCents + jpGoneCents;
   const potCents = i.settings.potCents === null ? null : i.settings.potCents - goneCents - charges(goneCents);
@@ -124,7 +126,7 @@ export function payBudget(i: {
     const estimatedCents = extra.get(p.payDate) ?? 0;
     const bonusCents = i.bonus?.payDate === p.payDate ? (i.bonus.cents ?? 0) : 0;
     // La paie de JP suit la saison : elle s'arrête avec la dernière période de la saison.
-    const jpCents = p.from <= i.endsOn ? (i.settings.jpCents ?? 0) : 0;
+    const jpCents = jpFor(p);
     const chargesCents = charges(earnedCents + plannedCents + estimatedCents + bonusCents + jpCents);
     const totalCents = earnedCents + plannedCents + estimatedCents + bonusCents + jpCents + chargesCents;
     if (left !== null) left -= totalCents;

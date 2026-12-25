@@ -31,6 +31,7 @@ export async function getPulse(role: "admin" | "gerante"): Promise<{ stats: Puls
   const since = addDays(today, -7);
   const { data: season } = await db().from("seasons").select("id, label").eq("is_active", true).maybeSingle();
   const seasonId = season?.id ?? "automne-hiver-2026";
+  const seen = import("@/lib/visibility-repo").then((m) => m.getVisibility()).catch(() => null);
   const [players, coaches, sessions, regs, programs, orders, evals, month] = await Promise.all([
     db().from("registrations").select("id", { count: "exact", head: true }).eq("season_id", seasonId).eq("status", "paid").eq("is_trial", false),
     db().from("coaches").select("id", { count: "exact", head: true }).eq("status", "active"),
@@ -57,6 +58,12 @@ export async function getPulse(role: "admin" | "gerante"): Promise<{ stats: Puls
       : { label: "Séances aujourd'hui", value: String(todayCount), hint: "Pratiques et matchs", href: "/admin/coaching" },
     { label: "Séances cette semaine", value: String(real.length), hint: "Pratiques et matchs prévus", href: "/admin/coaching/calendrier" }
   ];
+
+  const v = await seen;
+  if (v?.summary.read) {
+    const ig = v.networks.find((n) => n.network === "instagram");
+    stats.push({ label: "1re page de Google", value: `${v.summary.page1} sur ${v.summary.read}`, hint: `1er sur ${v.summary.first} mots${ig?.rank ? ` · Instagram : ${ig.rank}e sur ${ig.of}` : ""}`, href: "/admin/visibilite" });
+  }
 
   const name = (r: any) => `${String(r.player_first_name ?? "").trim()} ${String(r.player_last_name ?? "").trim()}`.trim();
   const events: PulseEvent[] = [

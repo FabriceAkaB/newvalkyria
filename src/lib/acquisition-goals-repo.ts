@@ -60,7 +60,7 @@ interface Loaded {
 
 async function load(): Promise<Loaded> {
   const [regs, converted, spRegs, boys, seRegs, leads, programs, log, reviews, posts, shoots, stats, prospects] = await Promise.all([
-    rows(db().from("registrations").select("id, status, is_trial, trial_date, program_id, parent_name, parent_email, parent_phone, player_first_name, player_last_name, created_at, acquisition_source").limit(10000)),
+    rows(db().from("registrations").select("id, status, is_trial, trial_date, trial_activity_id, program_id, parent_name, parent_email, parent_phone, player_first_name, player_last_name, created_at, acquisition_source").limit(10000)),
     rows(db().from("audit_log").select("entity_id, created_at").eq("action", "trial_converted").limit(5000)),
     rows(db().from("session_program_registrations").select("id, program_slug, status, parent_name, parent_email, player_first_name, player_last_name, created_at, acquisition_source").limit(10000)),
     rows(db().from("boys_trials").select("id, program_slug, status, trial_date, parent_name, parent_email, parent_phone, player_first_name, player_last_name, created_at, acquisition_source").limit(5000)),
@@ -77,6 +77,15 @@ async function load(): Promise<Loaded> {
       return [] as TrialProspect[];
     })
   ]);
+  // Présence à l'essai : seulement une vraie marque (borne, éducateur, MonClubSportif), jamais « présente par défaut ».
+  const activityOf = new Map<string, string>(regs.filter((r: any) => r.trial_activity_id).map((r: any) => [String(r.id), String(r.trial_activity_id)]));
+  const marks = activityOf.size ? await rows(db().from("activity_player_attendance").select("registration_id, activity_id, status, status_source, mcs_status").in("activity_id", [...new Set(activityOf.values())]).limit(5000)) : [];
+  const attendance = new Map<string, "venue" | "absente">();
+  for (const m of marks) {
+    if (activityOf.get(String(m.registration_id)) !== String(m.activity_id)) continue;
+    if (m.status_source === "defaut" || (!m.status_source && m.mcs_status)) continue;
+    attendance.set(String(m.registration_id), m.status === "absent" ? "absente" : "venue");
+  }
   const programName = new Map<string, string>(programs.map((p: any) => [p.slug, p.name]));
   const convertedAt = new Map<string, string>(converted.map((c: any) => [String(c.entity_id), day(c.created_at)]));
 
@@ -111,7 +120,8 @@ async function load(): Promise<Loaded> {
         trialDate: dateCol(r.trial_date),
         cancelled: r.status === "cancelled" || r.status === "unavailable",
         converted: r.status === "paid",
-        source: r.acquisition_source ?? null
+        source: r.acquisition_source ?? null,
+        attendance: attendance.get(String(r.id)) ?? null
       });
     }
   }
@@ -311,6 +321,12 @@ export interface TrialFunnelView extends FunnelBoard {
 
 /** Les essais des 120 derniers jours, plus ceux encore ouverts ; un résultat (inscrite, fermée, liste chaude) disparaît
  *  du tableau 45 jours après la demande. */
+/** Ce que donnent les essais des filles : toutes les lignes, sans rien écrire. */
+export async function getTrialRows(now = new Date()): Promise<FunnelRow[]> {
+  const data = await load();
+  return buildFunnel(data.trials, data.logs, now).rows;
+}
+
 export async function getTrialFunnel(now = new Date()): Promise<TrialFunnelView> {
   const [data, seasons] = await Promise.all([load(), rows(db().from("seasons").select("id, is_active"))]);
   const board = buildFunnel(data.trials, data.logs, now);

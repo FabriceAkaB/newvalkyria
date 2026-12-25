@@ -8,7 +8,9 @@ import { Check, Copy, ExternalLink, ImagePlus, Plus, Trash2 } from "lucide-react
 import { safeFetch } from "@/lib/admin-post";
 import { CityInput } from "@/components/city-input";
 import { girlsLabel } from "@/lib/club-map-core";
-import { ANSWERS, CALL_SCRIPT, dollars, effectiveTerms, DOWNSELLS, familyLink, familyMessage, followUpText, offerLink, PARTNER_STATUS_LABEL, PARTNER_STATUSES, pitchEmail, shareSentence, type PartnerStatus } from "@/lib/club-partners";
+import { ANSWERS, CALL_SCRIPT, dollars, effectiveTerms, DOWNSELLS, familyLink, followUpText, askText, nextAskOn, offerLink, PARTNER_STATUS_LABEL, PARTNER_STATUSES, pitchEmail, shareSentence, type PartnerStatus } from "@/lib/club-partners";
+import { draftGaps, draftLine, partnerButton, unfinishedMessage } from "@/lib/partner-trial";
+import { channelLink } from "@/lib/partner-kit";
 import type { PartnerClub } from "@/lib/club-partners-repo";
 
 /** Académies partenaires (JP, 18 déc. 2026) : l'offre à chaque académie voisine, sa réponse, les filles arrivées par son
@@ -174,14 +176,14 @@ function PayoutForm({ p, today, run }: { p: PartnerView; today: string; run: (bo
   );
 }
 
-function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: string; isAdmin: boolean; today: string }) {
+function PartnerCard({ p, girls, origin, isAdmin, today }: { p: PartnerView; girls: GirlOption[]; origin: string; isAdmin: boolean; today: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const { partner, results: r } = p;
   const offer = offerLink(origin, p.token);
   const link = familyLink(origin, p.code);
-  const mail = pitchEmail(p.name, p.contactName || null, partner.terms, offer, today);
+  const mail = pitchEmail(p.name, p.contactName || null, partner.terms, offer, today, partner.before.length, partner.transfer);
 
   const run = async (body: Record<string, unknown>, done: string) => {
     setBusy(true);
@@ -265,6 +267,14 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
         </div>
       ) : null}
 
+      {partner.status === "accepte" || p.funnel.leads ? <Funnel p={p} link={link} /> : null}
+
+      {p.potential ? <Potential p={p} /> : null}
+      {partner.status === "accepte" ? (
+        <FollowUp p={p} offer={offer} run={run} busy={busy} />
+      ) : null}
+      {p.kit ? <Kit p={p} run={run} busy={busy} isAdmin={isAdmin} /> : null}
+
       <div style={row}>
         {partner.status === "a-proposer" ? (
           <>
@@ -275,11 +285,12 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
         {partner.status === "propose" ? <CopyButton primary={p.followUp} text={followUpText(p.name, p.contactName || null, offer)} label={p.followUp ? "Copier la relance" : "Copier un texto de suivi"} /> : null}
         {partner.status === "accepte" ? (
           <>
-            <CopyButton primary text={familyMessage(p.name, link)} label="Copier le message aux familles" />
             <CopyButton text={link} label="Copier son lien" />
+            <CopyButton text={partnerButton(channelLink(link, "site"))} label="Copier le bouton pour son site" />
           </>
         ) : null}
-        <a className="admin-btn-ghost" href={offer} target="_blank" rel="noreferrer" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}><ExternalLink size={15} aria-hidden /> Voir sa page</a>
+        <a className="admin-btn-ghost" href={offer} target="_blank" rel="noreferrer" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}><ExternalLink size={15} aria-hidden /> La page de l&apos;académie</a>
+        {partner.status === "accepte" ? <a className="admin-btn-ghost" href={link} target="_blank" rel="noreferrer" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}><ExternalLink size={15} aria-hidden /> La page des familles</a> : null}
         <select
           className="admin-input"
           aria-label={`Statut de ${p.name}`}
@@ -292,6 +303,17 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
         </select>
       </div>
 
+      <label style={{ ...small, display: "flex", gap: 10, alignItems: "center", minHeight: 40 }}>
+        <input type="checkbox" checked={partner.transfer} disabled={busy} onChange={(e) => run({ action: "transfer", key: p.key, transfer: e.target.checked }, e.target.checked ? "Sa page dit qu'elle nous recommande ses filles." : "Sa page dit que les filles restent ses joueuses.")} style={{ width: 20, height: 20, accentColor: "var(--adm-accent)" }} />
+        <span>Une fille qui s&apos;inscrit quitte {p.name} (sinon, elle y reste et vient chez nous en plus)</span>
+      </label>
+      {partner.status === "accepte" ? (
+        <label style={{ ...small, display: "flex", gap: 10, alignItems: "center", minHeight: 40 }}>
+          <input type="checkbox" checked={partner.notify} disabled={busy} onChange={(e) => run({ action: "notify", key: p.key, notify: e.target.checked }, e.target.checked ? "Un courriel lui part à chaque essai." : "Plus de courriel à l'académie.")} style={{ width: 20, height: 20, accentColor: "var(--adm-accent)" }} />
+          Lui écrire à chaque essai réservé par sa page{p.contactEmail ? ` (${p.contactEmail})` : " : ajoute son courriel dans le carnet"}
+        </label>
+      ) : null}
+
       {msg ? <p role={msg.ok ? "status" : "alert"} style={{ ...small, color: msg.ok ? "var(--adm-good)" : "var(--adm-bad)" }}>{msg.text}</p> : null}
 
       {partner.status === "refuse" ? (
@@ -301,9 +323,11 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
         </div>
       ) : null}
 
+      <Credit p={p} girls={girls} run={run} busy={busy} />
+
       {r.girls.length ? (
         <details>
-          <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Les filles arrivées par son lien · {r.girls.length}</summary>
+          <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>Les filles qu&apos;elle nous a envoyées · {r.girls.length}</summary>
           <div className="mda-scroll" style={{ marginTop: 10 }}>
             <table className="mda-table" style={{ minWidth: isAdmin ? 520 : 360 }}>
               <thead><tr><th>Fille</th><th>Depuis</th><th>Programme</th>{isAdmin ? <><th className="r">Reçu</th><th className="r">Sa part</th></> : null}</tr></thead>
@@ -350,7 +374,206 @@ function PartnerCard({ p, origin, isAdmin, today }: { p: PartnerView; origin: st
   );
 }
 
-export function AdminClubPartners({ partners, known, origin, isAdmin, today }: { partners: PartnerView[]; known: Known[]; origin: string; isAdmin: boolean; today: string }) {
+/** Où les familles s'arrêtent, et qui rappeler. */
+function Funnel({ p, link }: { p: PartnerView; link: string }) {
+  const f = p.funnel;
+  const steps: [string, number][] = [["Visites", f.visits], ["Coordonnées", f.leads], ["Essais", f.trials], ["Inscrites", f.signed]];
+  const top = Math.max(1, ...steps.map(([, n]) => n));
+  return (
+    <div style={{ display: "grid", gap: 10 }}>
+      <strong style={{ fontSize: "0.875rem", color: "var(--adm-text)" }}>Sa page, cette saison</strong>
+      <div style={{ display: "grid", gap: 6 }}>
+        {steps.map(([label, n], i) => (
+          <div key={label} style={{ display: "grid", gridTemplateColumns: "92px minmax(0, 1fr) 40px", gap: 10, alignItems: "center", fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>
+            <span>{label}</span>
+            <span style={{ height: 10, borderRadius: 4, background: "var(--adm-surface-3)", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: `${(n / top) * 100}%`, background: `color-mix(in srgb, var(--adm-accent) ${55 + i * 15}%, var(--adm-surface))` }} /></span>
+            <b style={{ textAlign: "right", color: "var(--adm-text)", fontVariantNumeric: "tabular-nums" }}>{n}</b>
+          </div>
+        ))}
+      </div>
+      {p.channels.length ? (
+        <div className="mda-scroll">
+          <table className="mda-table" style={{ minWidth: 340 }}>
+            <thead><tr><th>Ce qui marche</th><th className="r">Visites</th><th className="r">Coord.</th><th className="r">Essais</th><th className="r">Inscrites</th></tr></thead>
+            <tbody>
+              {p.channels.map((c) => (
+                <tr key={c.id}><td style={{ fontWeight: 600 }}>{c.label}</td><td className="r">{c.visits}</td><td className="r">{c.leads}</td><td className="r">{c.trials}</td><td className="r">{c.signed}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+      {f.unfinished.length ? (
+        <details open>
+          <summary style={{ cursor: "pointer", fontSize: "0.875rem", fontWeight: 600, color: "var(--adm-warn)", minHeight: 32 }}>À rappeler : {f.unfinished.length} famille{f.unfinished.length > 1 ? "s n'ont" : " n'a"} pas fini</summary>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            {f.unfinished.map((l) => (
+              <li key={l.id} style={{ display: "grid", gap: 6, padding: "12px 0", borderTop: "1px solid var(--adm-line)", minWidth: 0 }}>
+                <strong style={{ color: "var(--adm-text)" }}>{l.parentName || l.email}</strong>
+                <span style={small}><a href={`tel:${l.phone.replace(/[^\d+]/g, "")}`} style={{ color: "var(--adm-accent)" }}>{l.phone}</a> · <a href={`mailto:${l.email}`} style={{ color: "var(--adm-accent)", overflowWrap: "anywhere" }}>{l.email}</a> · {day(l.at)}</span>
+                <span style={{ ...small, color: "var(--adm-text)" }}>{draftLine(l.draft) || "Seulement ses coordonnées."}</span>
+                <span style={small}>Il manque {draftGaps(l.draft).join(", ") || "seulement l'envoi"}.</span>
+                <span><CopyButton text={unfinishedMessage(l.parentName, l.draft, p.name, link)} label="Copier le texto" /></span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+interface GirlOption {
+  id: string;
+  name: string;
+}
+/** L'origine : les filles recommandées avant toute entente. On s'en souvient, elles ne comptent pas. */
+function Credit({ p, girls, run, busy }: { p: PartnerView; girls: GirlOption[]; run: (body: Record<string, unknown>, done: string) => Promise<void>; busy: boolean }) {
+  const [id, setId] = useState("");
+  const mine = p.partner.before;
+  return (
+    <details>
+      <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: mine.length ? "var(--adm-text)" : "var(--adm-text-2)", fontWeight: mine.length ? 600 : 400 }}>{mine.length ? `À l'origine : nous a recommandé ${mine.length} fille${mine.length > 1 ? "s" : ""}, avant l'entente` : "Filles recommandées avant l'entente"}</summary>
+      <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+        <p style={small}>Gardé en mémoire seulement : elles ne comptent pas dans ses chiffres, et aucune part à verser.</p>
+        {mine.map((x) => <div key={x} style={{ ...row, justifyContent: "space-between" }}><span style={{ ...small, color: "var(--adm-text)" }}>{girls.find((g) => g.id === x)?.name ?? "Fille retirée"}</span><button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => run({ action: "credit", key: p.key, registrationId: x, on: false }, "Retirée.")}>Retirer</button></div>)}
+        <div style={row}>
+          <select className="admin-input" aria-label="Choisir une fille" value={id} onChange={(e) => setId(e.target.value)} style={{ flex: "1 1 180px" }}><option value="">Choisir une fille…</option>{girls.filter((g) => !mine.includes(g.id)).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
+          <button type="button" className="admin-btn-ghost" disabled={busy || !id} onClick={() => run({ action: "credit", key: p.key, registrationId: id, on: true }, "C'est noté.").then(() => setId(""))}>Ajouter</button>
+        </div>
+      </div>
+    </details>
+  );
+}
+
+const REASONS = ["Trop loin", "L'horaire", "Le prix", "Les parents n'ont pas vu le message", "Pas intéressée", "Déjà ailleurs"];
+/** Le suivi aux 2 semaines : la question prête, puis sa réponse gardée dans le carnet. */
+function FollowUp({ p, offer, run, busy }: { p: PartnerView; offer: string; run: (body: Record<string, unknown>, done: string) => Promise<void>; busy: boolean }) {
+  const [why, setWhy] = useState<string[]>([]);
+  const [text, setText] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const girls = p.potential?.girls ?? [];
+  const expected = girls.reduce((n, g) => n + g.count, 0);
+  const came = girls.reduce((n, g) => n + Math.min(g.count, g.came), 0);
+  const save = async () => {
+    setErr(null);
+    const note = [why.length ? `Pourquoi elles ne sont pas venues : ${why.join(", ").toLowerCase()}.` : "", text.trim()].filter(Boolean).join(" ");
+    if (note) {
+      const res = await safeFetch("/api/admin/matchs/adversaires", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "club_note", key: p.key, withWho: p.contactName, text: note, noteId: crypto.randomUUID() }) });
+      if (!res.ok) return setErr((await res.json().catch(() => null))?.error ?? "Pas enregistré. Réessaie.");
+    }
+    setWhy([]);
+    setText("");
+    await run({ action: "asked", key: p.key }, note ? "Réponse notée. On lui redemande dans 2 semaines." : "Noté. On lui redemande dans 2 semaines.");
+  };
+  return (
+    <div style={{ display: "grid", gap: 8, minWidth: 0 }}>
+      <strong style={{ fontSize: "0.875rem", color: "var(--adm-text)" }}>Le suivi aux 2 semaines{expected > came ? ` : ${expected - came} pas encore venue${expected - came > 1 ? "s" : ""}` : ""}</strong>
+      <p style={small}>{p.partner.askedOn ? `Demandé le ${day(p.partner.askedOn)}. ` : ""}Prochaine fois : {day(nextAskOn(p.partner)!)}. Une tâche arrive ce jour-là.</p>
+      <p style={{ ...small, color: "var(--adm-text)", overflowWrap: "anywhere" }}>{askText(p.contactName || null, offer, expected, came)}</p>
+      <div style={row}><CopyButton text={askText(p.contactName || null, offer, expected, came)} label="Copier la question" /></div>
+      <details>
+        <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text)", minHeight: 28 }}>Noter sa réponse</summary>
+        <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
+          <div style={row}>{REASONS.map((r) => <button key={r} type="button" className={why.includes(r) ? "admin-btn-primary" : "admin-btn-ghost"} aria-pressed={why.includes(r)} onClick={() => setWhy((w) => (w.includes(r) ? w.filter((x) => x !== r) : [...w, r]))}>{r}</button>)}</div>
+          <textarea className="admin-input" rows={2} aria-label="Ce qu'il a répondu" value={text} placeholder="Ex. La fille U12 a déjà une équipe. Une nouvelle fille U9." onChange={(e) => setText(e.target.value)} />
+          <div style={row}><button type="button" className="admin-btn-primary" disabled={busy} onClick={save}>C&apos;est demandé</button></div>
+          {err ? <p role="alert" style={{ ...small, color: "var(--adm-bad)" }}>{err}</p> : null}
+        </div>
+      </details>
+    </div>
+  );
+}
+
+/** Interne : les filles dont l'académie nous a parlé, lues dans les notes du carnet. Jamais montré à l'académie. */
+function Potential({ p }: { p: PartnerView }) {
+  const g = p.potential!;
+  const total = g.girls.reduce((s, x) => s + x.count, 0);
+  const came = g.girls.reduce((s, x) => s + Math.min(x.count, x.came), 0);
+  return (
+    <div style={{ display: "grid", gap: 8, padding: "12px 14px", borderRadius: 10, background: "var(--adm-surface-2)", minWidth: 0 }}>
+      <strong style={{ fontSize: "0.875rem", color: "var(--adm-text)" }}>{total} fille{total > 1 ? "s" : ""} à aller chercher{came ? `, ${came} déjà venue${came > 1 ? "s" : ""}` : ""}</strong>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6 }}>
+        {g.girls.map((x) => (
+          <li key={x.year} style={{ display: "grid", gridTemplateColumns: "28px minmax(0, 1fr)", gap: 8, fontSize: "0.8125rem", color: "var(--adm-text-2)" }}>
+            <b style={{ color: "var(--adm-text)", fontVariantNumeric: "tabular-nums" }}>{x.count}</b>
+            <span><b style={{ color: "var(--adm-text)" }}>{x.label.startsWith("U") ? `${x.label}, née${x.count > 1 ? "s" : ""} vers ${x.year}` : `Née${x.count > 1 ? "s" : ""} en ${x.year}`}</b> · {x.group}{x.came ? ` · ${x.came} venue${x.came > 1 ? "s" : ""} à l'essai` : ""}</span>
+          </li>
+        ))}
+      </ul>
+      <p style={small}>D&apos;après la note du {day(g.on)}. Visible par nous seulement. <Link href="/admin/matchs/adversaires" style={{ color: "var(--adm-accent)" }}>Ajouter une note</Link></p>
+    </div>
+  );
+}
+
+/** Les messages prêts : les 2 courriels partent au clic de JP, les textos et la photo se copient. */
+function Kit({ p, run, busy, isAdmin }: { p: PartnerView; run: (body: Record<string, unknown>, done: string) => Promise<void>; busy: boolean; isAdmin: boolean }) {
+  const k = p.kit!;
+  const sent = p.partner.kitSentAt;
+  const mails = [["1. L'entente, pour l'académie", k.welcome], ["2. Le courriel à transférer aux parents", k.family]] as const;
+  return (
+    <div style={{ display: "grid", gap: 10, minWidth: 0 }}>
+      <strong style={{ fontSize: "0.875rem", color: "var(--adm-text)" }}>Les messages prêts</strong>
+      <details open={!sent}>
+        <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text)", minHeight: 28 }}>Ton texto au responsable, avec le lien de sa page</summary>
+        <p style={{ ...small, margin: "6px 0 10px", overflowWrap: "anywhere" }}>{k.toPartner}</p>
+        <CopyButton text={k.toPartner} label="Copier" />
+      </details>
+      {mails.map(([title, m]) => (
+        <details key={title}>
+          <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text)", minHeight: 28 }}>{title}</summary>
+          <p style={{ ...small, margin: "6px 0" }}>Objet : <b style={{ color: "var(--adm-text)" }}>{m.subject}</b></p>
+          <iframe title={title} sandbox="" loading="lazy" srcDoc={`<body style="margin:16px;background:#fff">${m.html}</body>`} style={{ width: "100%", height: 460, border: "1px solid var(--adm-line)", borderRadius: 10, background: "white" }} />
+        </details>
+      ))}
+      {([["3. Le texto", k.sms], ["4. Le rappel, 3 jours plus tard", k.smsReminder], ["5. Le texte de la photo", k.photoText]] as const).map(([title, t]) => (
+        <details key={title}>
+          <summary style={{ cursor: "pointer", fontSize: "0.8125rem", color: "var(--adm-text)", minHeight: 28 }}>{title}</summary>
+          <p style={{ ...small, margin: "6px 0 10px", overflowWrap: "anywhere" }}>{t}</p>
+          <div style={row}>
+            <CopyButton text={t} label="Copier" />
+            {title.startsWith("5") ? <a className="admin-btn-ghost" href={`/api/avec/${p.code}/photo`} target="_blank" rel="noreferrer" style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}><ExternalLink size={15} aria-hidden /> Ouvrir la photo</a> : null}
+          </div>
+        </details>
+      ))}
+      {isAdmin ? (
+        <div style={row}>
+          <button type="button" className={sent ? "admin-btn-ghost" : "admin-btn-primary"} disabled={busy || !p.contactEmail} onClick={() => window.confirm(`Envoyer les 2 courriels à ${p.contactEmail} ? Christine est en copie.`) && run({ action: "kit_send", key: p.key }, "Les 2 courriels sont partis.")}>{sent ? "Renvoyer les 2 courriels" : "Envoyer les 2 courriels à l'académie"}</button>
+          <span style={small}>{sent ? `Partis le ${day(sent)}.` : p.contactEmail ? "Pas encore envoyés." : "Ajoute son courriel dans le carnet."}</span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Qui rapporte vraiment : une ligne par académie, la plus rentable d'abord. */
+function Ranking({ partners, isAdmin }: { partners: PartnerView[]; isAdmin: boolean }) {
+  return (
+    <section className="mda-card" style={{ minWidth: 0 }}>
+      <h2 className="mda-h2" style={{ margin: "0 0 10px" }}>Qui nous rapporte des clientes, cette saison</h2>
+      <div className="mda-scroll">
+        <table className="mda-table" style={{ minWidth: isAdmin ? 720 : 480 }}>
+          <thead><tr><th>Académie</th><th className="r">Visites</th><th className="r">Coordonnées</th><th className="r">Essais</th><th className="r">Inscrites</th>{isAdmin ? <><th className="r">Reçu</th><th className="r">Sa part</th><th className="r">Reste à nous</th></> : null}</tr></thead>
+          <tbody>
+            {partners.map((p) => (
+              <tr key={p.key}>
+                <td style={{ fontWeight: 600 }}><a href={`#partenaire-${p.key}`} style={{ color: "var(--adm-accent)" }}>{p.name}</a></td>
+                <td className="r">{p.funnel.visits}</td>
+                <td className="r">{p.funnel.leads}</td>
+                <td className="r">{p.funnel.trials}</td>
+                <td className="r">{p.funnel.signed}</td>
+                {isAdmin ? <><td className="r">{dollars(p.results.receivedCents)}</td><td className="r">{dollars(p.results.shareCents)}</td><td className="r" style={{ fontWeight: 600 }}>{dollars(p.results.netCents)}</td></> : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {isAdmin ? <p style={{ ...small, marginTop: 8 }}>L&apos;argent compte depuis le début de chaque entente.</p> : null}
+    </section>
+  );
+}
+
+export function AdminClubPartners({ partners, known, girls, origin, isAdmin, today }: { partners: PartnerView[]; known: Known[]; girls: GirlOption[]; origin: string; isAdmin: boolean; today: string }) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -358,6 +581,8 @@ export function AdminClubPartners({ partners, known, origin, isAdmin, today }: {
   const accepted = partners.filter((p) => p.partner.status === "accepte").length;
   const stats: [string, string][] = [
     ["Ont accepté", `${accepted} sur ${partners.length}`],
+    ["À rappeler", String(sum((p) => p.funnel.unfinished.length))],
+    ["Filles à aller chercher", String(sum((p) => p.potential?.girls.reduce((s, x) => s + Math.max(0, x.count - x.came), 0) ?? 0))],
     ["Filles envoyées", String(sum((p) => p.results.sent))],
     ["Inscrites", String(sum((p) => p.results.registered))],
     ...(isAdmin ? ([["Reste à nous", dollars(sum((p) => p.results.netCents))]] as [string, string][]) : [])
@@ -366,7 +591,7 @@ export function AdminClubPartners({ partners, known, origin, isAdmin, today }: {
     <div className="admin-section mda" style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 }}>
       <header style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "end" }}>
         <div style={{ minWidth: 0, maxWidth: 680 }}>
-          <h1 className="mda-h1" style={{ margin: 0 }}>Quelles académies nous envoient des filles ?</h1>
+          <h1 className="mda-h1" style={{ margin: 0 }}>Quelles académies nous envoient des filles&nbsp;?</h1>
           <p className="mda-lead" style={{ margin: "4px 0 0" }}>Une académie voisine a des filles, mais pas assez pour un groupe. Elle nous les réfère par son lien et garde une part de l&apos;inscription. Les plus rentables sont en haut.</p>
         </div>
         <button type="button" className="admin-btn-primary" onClick={() => setAdding((a) => !a)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Plus size={16} aria-hidden /> Ajouter une académie</button>
@@ -386,8 +611,9 @@ export function AdminClubPartners({ partners, known, origin, isAdmin, today }: {
             ))}
             {isAdmin ? <p style={{ ...small, gridColumn: "1 / -1" }}>« Reste à nous » : l&apos;argent reçu, moins la part de l&apos;académie et les frais Stripe (environ 3 %). Le terrain et les éducateurs ne sont pas enlevés.</p> : null}
           </div>
+          <Ranking partners={partners} isAdmin={isAdmin} />
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 400px), 1fr))", gap: 16, alignItems: "start" }}>
-            {partners.map((p) => <PartnerCard key={p.key} p={p} origin={origin} isAdmin={isAdmin} today={today} />)}
+            {partners.map((p) => <PartnerCard key={p.key} p={p} girls={girls} origin={origin} isAdmin={isAdmin} today={today} />)}
           </div>
         </>
       ) : (

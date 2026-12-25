@@ -41,6 +41,9 @@ export interface PaySummary {
   hoursPlanned: number;
   deductions: { label: string; cents: number }[];
   netCents: number;
+  /** Déjà versé dans cette paie, et ce qu'il reste à recevoir. */
+  paidCents: number;
+  dueCents: number;
   /** Net si tout ce qui est retenu et prévu est fait. */
   netIfAllCents: number;
 }
@@ -56,6 +59,8 @@ export function summarizePay(lines: PayLine[], deductions: Deduction[]): PaySumm
   const cut = (gross: number) => deductions.map((d) => ({ label: d.label, cents: Math.round(gross * d.rate) }));
   const ded = cut(earnedCents);
   const all = earnedCents + heldCents + plannedCents;
+  const paidCents = sum(of("compte").filter((l) => l.paid).map((l) => l.cents));
+  const netCents = earnedCents - sum(ded.map((d) => d.cents));
   return {
     earnedCents,
     heldCents,
@@ -64,7 +69,9 @@ export function summarizePay(lines: PayLine[], deductions: Deduction[]): PaySumm
     hoursHeld: round2(sum(of("retenu").map((l) => l.hours))),
     hoursPlanned: round2(sum(of("prevu").map((l) => l.hours))),
     deductions: ded,
-    netCents: earnedCents - sum(ded.map((d) => d.cents)),
+    netCents,
+    paidCents,
+    dueCents: paidCents && paidCents < earnedCents ? Math.max(0, netCents - paidCents) : netCents,
     netIfAllCents: all - sum(cut(all).map((d) => d.cents))
   };
 }

@@ -263,6 +263,10 @@ export function FillGauge({ r, capacity, presales, probable, promised = null }: 
 export const LAUNCH_CSS = `
 .admin-shell .lc { display: flex; flex-direction: column; gap: 24px; }
 .admin-shell .lc-head { display: flex; flex-direction: column; gap: 8px; }
+.admin-shell .lc-back { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.admin-shell .lc-back a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 0.9rem; font-weight: 500; color: var(--adm-accent); text-decoration: none; }
+.admin-shell .lc-back a:hover { text-decoration: underline; }
+.admin-shell .lc-home { min-height: 44px; display: inline-flex; align-items: center; }
 .admin-shell .lc-head-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 0.85rem; color: var(--adm-text-2); }
 .admin-shell .lc-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 24px; align-items: start; }
 .admin-shell .lc-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }

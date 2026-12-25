@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { env } from "@/lib/env";
 import { exactEmail } from "@/lib/parent-password";
+import { getSecondParents } from "@/lib/second-parent";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 function db() {
@@ -334,16 +335,19 @@ export async function getFamilyRegistrations(userId: string): Promise<FamilyRegi
   const [children, email] = await Promise.all([getChildrenForParent(userId), getVerifiedParentEmail(userId)]);
   const playerIds = children.map((c) => c.player_id).filter((x): x is string => Boolean(x));
   const cols = "id, player_id, player_first_name, player_last_name, season_id, created_at";
-  const [{ data: linked }, { data: byEmail }] = await Promise.all([
+  // Le deuxième parent : son courriel n'est pas sur l'inscription, l'équipe l'a relié à sa fille.
+  const second = email ? ((await getSecondParents())[email.trim().toLowerCase()] ?? []) : [];
+  const [{ data: linked }, { data: byEmail }, { data: bySecond }] = await Promise.all([
     playerIds.length
       ? db().from("registrations").select(cols).in("player_id", playerIds).eq("status", "paid").eq("is_trial", false).order("created_at", { ascending: false })
       : Promise.resolve({ data: [] }),
     email
       ? db().from("registrations").select(cols).ilike("parent_email", email.replace(/([\\%_])/g, "\\$1")).eq("status", "paid").eq("is_trial", false).order("created_at", { ascending: false })
-      : Promise.resolve({ data: [] })
+      : Promise.resolve({ data: [] }),
+    second.length ? db().from("registrations").select(cols).in("id", second).eq("status", "paid").eq("is_trial", false) : Promise.resolve({ data: [] })
   ]);
   const out = new Map<string, FamilyRegistration>();
-  for (const r of [...((linked ?? []) as any[]), ...((byEmail ?? []) as any[])]) {
+  for (const r of [...((linked ?? []) as any[]), ...((byEmail ?? []) as any[]), ...((bySecond ?? []) as any[])]) {
     const first = String(r.player_first_name ?? "").trim();
     const last = String(r.player_last_name ?? "").trim();
     const key = `${first} ${last}`.toLowerCase();

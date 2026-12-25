@@ -6,10 +6,12 @@ export interface PaySchedule {
   firstPayDate: string;
   everyDays: number;
   periodEndsDaysBefore: number;
+  /** Paies regroupées avec la suivante : date prévue → date où elles sont vraiment versées. */
+  merged?: Record<string, string>;
 }
 
 /** New Valkyria : aux 2 semaines, première paie le vendredi 13 novembre 2026 (contrats : périodes du dimanche au samedi). */
-export const DEFAULT_PAY_SCHEDULE: PaySchedule = { firstPayDate: "2026-11-13", everyDays: 14, periodEndsDaysBefore: 6 };
+export const DEFAULT_PAY_SCHEDULE: PaySchedule = { firstPayDate: "2026-11-13", everyDays: 14, periodEndsDaysBefore: 6, merged: { "2026-12-25": "2027-01-08" } };
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const diffDays = (a: string, b: string) => Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86_400_000);
@@ -20,10 +22,16 @@ export interface PayPeriod {
   to: string;
 }
 
-export function periodFor(payDate: string, s: PaySchedule = DEFAULT_PAY_SCHEDULE): PayPeriod {
+/** Une paie regroupée (JP, 24 déc. 2026 : celle du 25 décembre versée le 8 janvier) couvre aussi la période d'avant. */
+export function periodFor(date: string, s: PaySchedule = DEFAULT_PAY_SCHEDULE): PayPeriod {
+  const payDate = s.merged?.[date] ?? date;
   const to = addDays(payDate, -s.periodEndsDaysBefore);
-  return { payDate, from: addDays(to, -(s.everyDays - 1)), to };
+  let first = payDate;
+  while (s.merged?.[addDays(first, -s.everyDays)] === payDate) first = addDays(first, -s.everyDays);
+  return { payDate, from: addDays(addDays(first, -s.periodEndsDaysBefore), -(s.everyDays - 1)), to };
 }
+/** La paie prévue ce jour-là qui a été regroupée avec celle-ci ; null = aucune. */
+export const mergedInto = (payDate: string, s: PaySchedule = DEFAULT_PAY_SCHEDULE): string | null => Object.entries(s.merged ?? {}).find(([, to]) => to === payDate)?.[0] ?? null;
 
 /** La prochaine paie (aujourd'hui compris) et la période qu'elle couvre. */
 export function nextPayPeriod(today: string, s: PaySchedule = DEFAULT_PAY_SCHEDULE): PayPeriod {
@@ -61,7 +69,7 @@ export function montrealDay(iso: string): string {
 function firstOpenPay(payDate: string, day: string, s: PaySchedule): string {
   let p = payDate;
   while (day > payCloseDay(p)) p = addDays(p, s.everyDays);
-  return p;
+  return s.merged?.[p] ?? p;
 }
 
 /** La paie où entre une ligne de paie :

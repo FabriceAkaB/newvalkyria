@@ -17,10 +17,17 @@ export async function getPayRuns(today: string, known?: PayrollRow[]): Promise<P
   return payRuns([...names].map(([coachId, name]) => ({ coachId, name, lines: buildPayLines(coachId, today, rows, all, rate) })), ledger, today);
 }
 
-async function setAssignmentsPaid(ids: string[], paidOn: string | null): Promise<void> {
+async function update(ids: string[], patch: Record<string, unknown>): Promise<void> {
   if (!ids.length) return;
-  const { error } = await db().from("coach_assignments").update({ paid: paidOn !== null, paid_on: paidOn, updated_at: new Date().toISOString() }).in("id", ids);
+  const { error } = await db().from("coach_assignments").update({ ...patch, updated_at: new Date().toISOString() }).in("id", ids);
   if (error) throw new Error(error.message);
+}
+/** Note (ou annule) les séances et les montants ajoutés d'un versement. Annulé : un montant versé avec sa séance la suit
+ *  de nouveau (null) ; un montant versé seul redevient à verser (false), et la séance reste payée. */
+async function setPaid(p: Payment, on: boolean): Promise<void> {
+  await update(p.field, { paid: on, paid_on: on ? p.paidOn : null });
+  await update(on ? p.extra : p.extra.filter((id) => !p.field.includes(id)), { extra_pay_paid: on });
+  if (!on) await update(p.extra.filter((id) => p.field.includes(id)), { extra_pay_paid: null });
 }
 
 /** JP a fait le virement : tout ce qui est compté pour cet éducateur dans cette paie est noté versé. Le montant affiché
@@ -34,7 +41,7 @@ export async function markPayPaid(input: { coachId: string; payDate: string; exp
   // Le registre d'abord : sans lui, une heure de rapport à venir passerait pour payée.
   await saveLedger({ payments: [...ledger.payments, payment] });
   try {
-    await setAssignmentsPaid(payment.field, payment.paidOn);
+    await setPaid(payment, true);
   } catch (e) {
     await saveLedger(ledger);
     throw e;
@@ -47,7 +54,7 @@ export async function undoPayment(id: string): Promise<Payment> {
   const ledger = await getLedger();
   const payment = ledger.payments.find((p) => p.id === id);
   if (!payment) throw new PayChangedError("Ce versement est déjà annulé. Recharge la page.");
-  await setAssignmentsPaid(payment.field, null);
+  await setPaid(payment, false);
   await saveLedger({ payments: ledger.payments.filter((p) => p.id !== id) });
   return payment;
 }

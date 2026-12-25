@@ -15,6 +15,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     hourlyRateCents?: number | null;
     confirmed?: boolean;
     paid?: boolean;
+    extraPaid?: boolean;
     paidOn?: string | null;
     paymentMethod?: string | null;
     paymentReference?: string | null;
@@ -25,7 +26,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   // La gérante gère la présence et les heures, jamais le taux ni le paiement (la paie reste à l'admin).
   if ((await getCurrentAdminRole()) !== "admin") {
-    const { hourlyRateCents: _r, paid: _p, paidOn: _o, paymentMethod: _m, paymentReference: _f, paymentNotes: _n, ...rest } = body;
+    const { hourlyRateCents: _r, paid: _p, extraPaid: _e, paidOn: _o, paymentMethod: _m, paymentReference: _f, paymentNotes: _n, ...rest } = body;
     await updateAssignment(id, rest);
     return NextResponse.json({ ok: true });
   }

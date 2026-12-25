@@ -6,15 +6,23 @@ import { notFound } from "next/navigation";
 import { Container } from "@/components/container";
 import { SeoFaq, SeoPromises, SeoTrialCta } from "@/components/seo-city-parts";
 import { breadcrumbJsonLd, faqJsonLd } from "@/lib/organization-jsonld";
+import { NearTownPage, RegionPage } from "@/components/seo-region-pages";
 import { SEO_CITIES, cityBySlug, cityFaq } from "@/lib/seo-cities";
+import { nearTownBySlug, regionBySlug, REGION_SLUGS } from "@/lib/seo-regions";
 import heroImg from "@/content/image/photos/homepage-team-huddle.jpg";
 
+/** Les prochaines pratiques se relisent chaque heure. */
+export const revalidate = 3600;
+
 export function generateStaticParams() {
-  return SEO_CITIES.map((c) => ({ ville: c.slug }));
+  return [...SEO_CITIES.map((c) => c.slug), ...REGION_SLUGS].map((ville) => ({ ville }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ ville: string }> }): Promise<Metadata> {
-  const city = cityBySlug((await params).ville);
+  const { ville } = await params;
+  const other = regionBySlug(ville) ?? nearTownBySlug(ville);
+  if (other) return { title: other.title, description: other.description, alternates: { canonical: `/soccer-filles/${ville}` } };
+  const city = cityBySlug(ville);
   if (!city) return {};
   return {
     title: city.seoTitle ?? `Soccer pour filles à ${city.name} | École New Valkyria`,
@@ -24,7 +32,12 @@ export async function generateMetadata({ params }: { params: Promise<{ ville: st
 }
 
 export default async function SoccerFillesVillePage({ params }: { params: Promise<{ ville: string }> }) {
-  const city = cityBySlug((await params).ville);
+  const { ville } = await params;
+  const region = regionBySlug(ville);
+  if (region) return <RegionPage region={region} />;
+  const town = nearTownBySlug(ville);
+  if (town) return <NearTownPage town={town} />;
+  const city = cityBySlug(ville);
   if (!city) notFound();
   const faq = cityFaq(city);
   const others = SEO_CITIES.filter((c) => c.slug !== city.slug);

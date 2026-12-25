@@ -80,6 +80,18 @@ export interface Partner {
   payouts: Payout[];
   /** Académie ajoutée pour le partenariat, pas pour un match. */
   partnerOnly: boolean;
+  /** Un courriel à l'académie à chaque essai réservé par sa page (JP, 24 déc. 2026 : oui par défaut). */
+  notify: boolean;
+  /** Une fille qui s'inscrit quitte l'académie, qui la recommande chez nous (JP, 24 déc. 2026 : CDF SoccerPlus). Sinon, elle
+   *  reste sa joueuse et vient chez nous en plus. */
+  transfer: boolean;
+  /** Quand le courriel de l'entente et celui pour les parents lui sont partis (JP clique). */
+  kitSentAt: string | null;
+  /** Dernière fois qu'on lui a demandé s'il a des filles (JP, 24 déc. 2026 : chaque mois). */
+  askedOn: string | null;
+  /** Inscriptions des filles recommandées avant toute entente (JP, 24 déc. 2026) : l'origine, gardée en mémoire,
+   *  jamais dans les chiffres ni dans la part. */
+  before: string[];
 }
 
 const num = (v: unknown, min: number, max: number, fallback: number) => {
@@ -119,7 +131,12 @@ export function normalizePartner(raw: any): Partner | null {
     payouts: (Array.isArray(raw.payouts) ? raw.payouts : [])
       .filter((p: any) => p && Number(p.cents) > 0 && dayOrNull(p.on))
       .map((p: any) => ({ id: String(p.id), on: dayOrNull(p.on)!, cents: Math.round(Number(p.cents)), note: text(p.note, 200), by: String(p.by ?? "JP") })),
-    partnerOnly: raw.partnerOnly === true
+    partnerOnly: raw.partnerOnly === true,
+    notify: raw.notify !== false,
+    transfer: raw.transfer === true,
+    kitSentAt: raw.kitSentAt ? String(raw.kitSentAt) : null,
+    askedOn: dayOrNull(raw.askedOn),
+    before: Array.isArray(raw.before) ? raw.before.map(String).filter((x: string) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 50) : []
   };
 }
 
@@ -239,7 +256,8 @@ export function partnerResults(code: string, partner: Partner, rows: PartnerRow[
     if (!first) continue;
     // Même nom, autre date de naissance = une autre fille.
     const same = all.filter((r) => !r.dob || !first.dob || r.dob === first.dob);
-    const knownBefore = same.some((r) => r.createdAt < first.createdAt && (r.isTrial || r.status === "paid" || (r.partnerCode !== null && r.partnerCode !== code)));
+    // Recommandée avant l'entente, puis revenue par le lien : elle n'est pas une nouvelle fille.
+    const knownBefore = same.some((r) => partner.before.includes(r.id)) || same.some((r) => r.createdAt < first.createdAt && (r.isTrial || r.status === "paid" || (r.partnerCode !== null && r.partnerCode !== code)));
     const paid = same
       .filter((r) => r.status === "paid" && !r.isTrial && !r.excluded && r.receipts.length)
       .map((r) => ({ ...r, receipts: [...r.receipts].sort((a, b) => a.on.localeCompare(b.on)) }))
@@ -317,7 +335,7 @@ export function rules(t: PartnerTerms): string[] {
     "Elle compte pour une fille que nous ne connaissions pas et qui arrive par votre lien. Les tournois au prix coûtant, les solos privés, la boutique et les matchs n'en font pas partie.",
     "Elle est versée à l'académie, jamais à une personne, et les familles savent que nous sommes partenaires.",
     "Nous prenons les filles tant qu'il reste de la place dans leur groupe. Sinon, elles passent en premier sur la liste d'attente.",
-    "Vous ne nous envoyez aucune liste de noms : les familles s'inscrivent elles-mêmes. Vous voyez le nombre de filles, jamais leur dossier.",
+    "Vous ne nous envoyez aucune liste de noms : les familles s'inscrivent elles-mêmes. Vous êtes avisés quand une famille réserve un essai par votre page (son nom et la date), jamais de son dossier.",
     "Le crédit sert sur nos plages de match et de terrain encore libres. Il ne s'échange pas contre de l'argent.",
     "Vous pouvez annoncer « programme filles avec New Valkyria », avec nos deux logos, tant que l'entente est en cours.",
     "Vous pouvez arrêter quand vous voulez, sans frais. Ce qui est gagné vous reste dû."
@@ -331,20 +349,23 @@ export const PROMISES = [
   "Le jour où vous avez assez de filles pour votre propre groupe, nous venons jouer votre premier match."
 ];
 
+/** Quand une fille inscrite quitte l'académie, on ne lui promet pas le contraire. */
+export const promisesFor = (transfer: boolean) => (transfer ? ["Une fille qui s'inscrit devient une joueuse de New Valkyria. Sa famille sait que c'est vous qui l'avez recommandée.", ...PROMISES.slice(1)] : PROMISES);
+
 const hello = (contact: string | null | undefined) => `Bonjour${contact?.trim() ? ` ${contact.trim().split(/\s+/)[0]}` : ""},`;
 
 /** Courriel à copier pour l'académie : court, une seule question. */
-export function pitchEmail(club: string, contact: string | null, t: PartnerTerms, url: string, today: string): { subject: string; body: string } {
+export function pitchEmail(club: string, contact: string | null, t: PartnerTerms, url: string, today: string, before = 0, transfer = false): { subject: string; body: string } {
   const held = heldSentence(t, today);
   return {
     subject: `Un programme filles pour ${club}`,
     body: `${hello(contact)}
 
-Combien de filles avez-vous chez ${club} en ce moment ?
+${before ? `Vous nous avez déjà envoyé ${before} fille${before > 1 ? "s" : ""}, et vous n'avez rien reçu en retour. Merci, et je veux que ce soit gagnant pour vous aussi : à partir de la prochaine, vous touchez votre part.\n\n` : ""}Combien de filles avez-vous chez ${club} en ce moment ?
 
-Si vous en avez, mais pas assez pour leur faire un groupe, je vous propose d'offrir votre programme filles dès maintenant : sans embaucher, sans louer de terrain, sans rien payer. New Valkyria est une école de soccer 100 % filles. Vous envoyez un message déjà écrit à vos familles, avec nos deux logos, et nous faisons tout le reste.
+Si vous en avez, mais pas assez pour leur faire un groupe, ${transfer ? "je vous propose de leur offrir une vraie place dès maintenant" : "je vous propose d'offrir votre programme filles dès maintenant"} : sans embaucher, sans louer de terrain, sans rien payer. New Valkyria est une école de soccer 100 % filles. Vous envoyez un message déjà écrit à vos familles, avec nos deux logos, et nous faisons tout le reste.
 
-- Vos filles restent vos joueuses.
+- ${transfer ? "Une fille qui s'inscrit devient une joueuse de New Valkyria, et sa famille sait que c'est vous qui l'avez recommandée." : "Vos filles restent vos joueuses."}
 - Pour chaque fille inscrite, ${club} garde ${shareSentence(t)}.
 - Si aucune fille ne vient essayer dans les ${GUARANTEE_DAYS} jours après votre message, nous vous donnons quand même une Journée filles gratuite.${held ? `\n- ${held}` : ""}
 
@@ -362,12 +383,6 @@ export function followUpText(club: string, contact: string | null, url: string):
   return `${hello(contact)} c'est Jean-Paul de New Valkyria. Combien de filles avez-vous chez ${club} en ce moment : deux, cinq, dix ? Je peux vous dire tout de suite s'il y a de la place pour elles. Votre programme filles est prêt ici : ${url}`;
 }
 
-/** Ce que l'académie envoie à ses familles. La dernière phrase dit qu'elle est partenaire : le parent doit le savoir. */
-export function familyMessage(club: string, url: string): string {
-  return `Bonjour ! ${club} offre maintenant un programme filles, avec New Valkyria, une école de soccer 100 % filles. Votre fille peut s'entraîner avec des joueuses de son âge, en plus de ses pratiques avec nous. Elle reste une joueuse de ${club}. L'essai est gratuit et sans engagement (Sainte-Thérèse, Prévost, Terrebonne). Pour réserver son essai : ${url}
-(${club} est partenaire de New Valkyria et reçoit une part de l'inscription.)`;
-}
-
 /** L'appel de JP, dans l'ordre. Une question d'abord, l'offre ensuite, une date à la fin. */
 export const CALL_SCRIPT: { step: string; say: string }[] = [
   { step: "1. Ouvrir, puis se taire", say: "« Salut, c'est Jean-Paul de New Valkyria. Question rapide : combien de filles as-tu dans tes groupes en ce moment ? »" },
@@ -379,7 +394,8 @@ export const CALL_SCRIPT: { step: string; say: string }[] = [
 
 /** Les réponses aux « non » les plus probables, de la plus douce à la plus simple. */
 export const ANSWERS: { no: string; say: string }[] = [
-  { no: "« On va perdre nos filles. »", say: "Elles partent surtout quand elles sont la seule fille du groupe. Avec nous, elles gardent leur place chez vous et elles ont en plus un groupe de filles. C'est écrit : elle reste votre joueuse." },
+  { no: "« On va perdre nos filles. » (elles restent chez eux)", say: "Elles partent surtout quand elles sont la seule fille du groupe. Avec nous, elles gardent leur place chez vous et elles ont en plus un groupe de filles. C'est écrit : elle reste votre joueuse." },
+  { no: "« On va perdre nos filles. » (elles viennent chez nous)", say: "Oui, une fille qui s'inscrit vient jouer chez nous. Mais seule dans son groupe, elle risque de partir de toute façon, et vous n'auriez rien. Là, sa famille vous remercie et vous recevez votre part pendant un an. On ne touche ni à vos garçons, ni à vos éducateurs." },
   { no: "« Vous allez prendre nos garçons. »", say: "Non, c'est écrit dans l'entente : on ne sollicite ni vos garçons, ni vos éducateurs. Et les garçons pour qui on n'a pas de groupe, on leur donne votre nom." },
   { no: "« On n'a pas le temps. »", say: "C'est un seul message à envoyer, il est déjà écrit. On s'occupe de l'essai, de l'inscription et des questions des parents." },
   { no: "« Je veux être sûr d'être payé. »", say: "Vous avez votre page : le nombre de filles et votre part, à jour. C'est versé 30 jours après chaque paiement." },
@@ -393,6 +409,19 @@ export const DOWNSELLS = [
   "La Journée filles : leurs filles et les nôtres, une heure, gratuite, sans entente.",
   "Un match amical. On les rappelle en mai pour l'hiver."
 ];
+
+/** Le suivi d'une académie partenaire, aux 2 semaines (JP, 24 déc. 2026) : 14 jours après la dernière question ou son oui. */
+export const ASK_DAYS = 14;
+export const nextAskOn = (p: Partner): string | null => (p.status === "accepte" ? addDays(p.askedOn ?? p.answeredOn ?? "2026-12-24", ASK_DAYS) : null);
+/** Des filles annoncées ne sont pas venues : on demande pourquoi, on ne reste pas à l'aveugle. */
+export function askText(contact: string | null, page: string, expected: number, came: number): string {
+  const missing = Math.max(0, expected - came);
+  const hi = `Bonjour${contact?.trim() ? ` ${contact.trim().split(/\s+/)[0]}` : ""} ! C'est Jean-Paul, de New Valkyria.`;
+  const why = missing
+    ? `Vous m'aviez parlé de ${expected} fille${expected > 1 ? "s" : ""}, et ${came ? `${came} ${came > 1 ? "sont venues" : "est venue"} à l'essai` : "aucune n'est encore venue"}. Savez-vous ce qui retient ${missing > 1 ? `les ${missing} autres` : came ? "l'autre" : "sa famille"} : la distance, l'horaire, le prix, ou leurs parents n'ont pas encore vu le message ? Dites-le-moi franchement, je peux souvent arranger ça.`
+    : "Avez-vous de nouvelles filles depuis la dernière fois, et de quel âge ?";
+  return `${hi} ${why} Vos messages et vos chiffres sont toujours ici : ${page}`;
+}
 
 /** Qui relancer : offre envoyée, pas de réponse depuis 4 jours. */
 export function needsFollowUp(p: Partner, today: string): boolean {

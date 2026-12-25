@@ -9,6 +9,7 @@ import { planApplies, planLines } from "@/lib/coach-bonus-plan";
 import { getBonusBoard, getBonusPlan } from "@/lib/coach-bonus-repo";
 import { getLateReports } from "@/lib/evening-check-repo";
 import { getCoachPay } from "@/lib/coach-pay-repo";
+import { mergedInto } from "@/lib/pay-periods";
 import { getCoach } from "@/lib/coaches-repo";
 import { DEBRIEF_POINT_MIN_WORDS, NOTE_MIN_WORDS } from "@/lib/coach-report";
 
@@ -36,6 +37,8 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
   const myBonus = bonus?.coaches.find((b) => b.coachId === coachId) ?? null;
   const planOn = Boolean(bonus && myBonus && planApplies(plan, bonus.seasonLabel));
   const late = planOn && plan?.reports ? await getLateReports(bonus!.from, bonus!.endsOn).catch(() => null) : null;
+  const grouped = mergedInto(period.payDate);
+  const gift = lines.find((l) => l.label.startsWith("Bonus") && l.cents > 0) ?? null;
   const days = [...new Set(lines.map((l) => l.date))];
   return (
     <>
@@ -46,15 +49,26 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
             Ma paie · du {day(period.from, { day: "numeric", month: "long" })} au {day(period.to, { day: "numeric", month: "long" })}
           </p>
           <h1 className="coach-title coach-title--xl">
-            {money(s.netCents)} <span style={{ fontSize: "0.5em", fontWeight: 500, color: "var(--adm-text-3)" }}>dans ta poche le {day(period.payDate, { weekday: "long", day: "numeric", month: "long" })}</span>
+            {money(s.dueCents)} <span style={{ fontSize: "0.5em", fontWeight: 500, color: "var(--adm-text-3)" }}>dans ta poche le {day(period.payDate, { weekday: "long", day: "numeric", month: "long" })}</span>
           </h1>
           <p className="coach-sub">
-            {hrs(s.hoursEarned)} comptées ({money(s.earnedCents)})
+            {s.dueCents !== s.netCents ? `${money(s.paidCents)} déjà versés sur ${money(s.netCents)}. ` : ""}{hrs(s.hoursEarned)} comptées ({money(s.earnedCents)})
             {s.deductions.length ? ` · retenues : ${s.deductions.map((d) => `${d.label} ${money(d.cents)}`).join(", ")}` : " · aucune retenue"}
             {s.heldCents ? ` · ${money(s.heldCents)} en attente (présence ou rapport à faire)` : ""}
             {s.plannedCents ? ` · ${money(s.plannedCents)} prévus d'ici la fin de la période` : ""}.
             {s.heldCents || s.plannedCents ? ` Si tout est fait : ${money(s.netIfAllCents)}.` : ""}
           </p>
+
+          {gift || grouped ? (
+            <div className="coach-card" style={{ marginTop: 16, padding: "14px 16px", display: "grid", gap: 4 }}>
+              {gift ? (
+                <p style={{ margin: 0, fontWeight: 600, color: "var(--adm-good)" }}>
+                  {gift.label} : {money(gift.cents)}, déjà compris dans ta paie
+                </p>
+              ) : null}
+              {grouped && s.dueCents === s.netCents ? <p className="coach-sub" style={{ margin: 0 }}>La paie du {day(grouped, { day: "numeric", month: "long" })} est regroupée avec celle du {day(period.payDate, { day: "numeric", month: "long" })}.</p> : null}
+            </div>
+          ) : null}
 
           {!offset ? <PayBankTiles bank={bank} /> : null}
           {myBonus ? (
@@ -79,7 +93,7 @@ export default async function CoachPayPage({ searchParams }: { searchParams: Pro
                     </span>
                     <span style={{ textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
                       {l.hours ? `${hrs(l.hours)} · ` : ""}{money(l.cents)}
-                      <span style={{ display: "block", fontSize: "0.75rem", color: STATE[l.state].c }}>{STATE[l.state].t}</span>
+                      <span style={{ display: "block", fontSize: "0.75rem", color: STATE[l.state].c }}>{l.paid && l.state === "compte" ? "Versé" : STATE[l.state].t}</span>
                     </span>
                   </Link>
                 ))}

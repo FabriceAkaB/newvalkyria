@@ -43,7 +43,7 @@ const sections = [
   },
   {
     title: "Cookies",
-    content: `Ce site utilise des cookies techniques nécessaires au bon fonctionnement des pages, ainsi que des cookies analytiques anonymes (Plausible Analytics) pour mesurer l'audience de manière respectueuse de la vie privée, sans collecte de données personnelles identifiables.`
+    content: `Ce site utilise des cookies techniques nécessaires au bon fonctionnement des pages, et un compteur de visites à nous, sans cookie : la page vue, le site d'où vous arrivez et le temps passé. Il ne garde ni votre nom, ni votre adresse IP, et rien n'est transmis à une régie publicitaire. Ces chiffres sont effacés après 400 jours.`
   },
   {
     title: "Modifications",

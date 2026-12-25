@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { faqJsonLd } from "@/lib/organization-jsonld";
 import { SEO_CITIES, cityBySlug, cityFaq } from "@/lib/seo-cities";
+import { nearTownBySlug } from "@/lib/seo-regions";
 
 describe("pages soccer pour filles par ville", () => {
   it("chaque ville a un slug unique, un lieu réel et des villes voisines", () => {
@@ -30,7 +31,7 @@ describe("pages soccer pour filles par ville", () => {
     }
     expect(cityBySlug("terrebonne")!.seoTitle).toMatch(/inscription/);
     expect(cityBySlug("blainville")!.seoTitle).toMatch(/hiver/);
-    expect(cityBySlug("prevost")!.seoTitle).toContain("Saint-Jérôme");
+    expect(nearTownBySlug("saint-jerome")!.title).toContain("Saint-Jérôme");
   });
 });
 

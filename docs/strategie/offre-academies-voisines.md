@@ -34,7 +34,7 @@ Dans notre carnet : Stanley 3v3, FC Laval, Dollard, E.S.M., Athletic club, JF Pr
 | Académie | Ce qu'on sait | À vérifier |
 |---|---|---|
 | Studio Soccer (Mathieu Ambroise, Pierrefonds) | Garçons 2015 ; **match contre nous le 3 janvier** | Combien de filles ; la distance peut bloquer |
-| Eagles (Sofien Khayat) | Garçons 2015 et 2017 ; déjà choisie dans le cahier de l'été | Sa ville, combien de filles |
+| Une académie voisine (dans l’admin) | Garçons 2015 et 2017 ; déjà choisie dans le cahier de l'été | Sa ville, combien de filles |
 | Footstar (Ali) | Groupe mixte 2016-2017 : il a donc peut-être des filles | Combien |
 | Gladiateurs | Garçons 2015 ; a joué contre nous le 5 décembre | Sa ville, la personne à joindre |
 | Primo (Eric, directeur) | Catégories inconnues | Sa ville, combien de filles |

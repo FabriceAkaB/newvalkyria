@@ -12,7 +12,7 @@ const CHRISTINE = "Christinedurand.2@hotmail.com";
 const todayLocal = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
-const REG_COLUMNS = "id, season_id, status, is_trial, player_first_name, player_last_name, player_dob, parent_name, parent_email, trial_date, trial_activity_id, trial_token, trial_notice_at, trial_notice, trial_confirmed_at, trial_quiz";
+const REG_COLUMNS = "id, season_id, status, is_trial, player_first_name, player_last_name, player_dob, parent_name, parent_email, trial_date, trial_activity_id, trial_token, trial_notice_at, trial_notice, trial_confirmed_at, trial_quiz, partner_code";
 
 const toActivity = (a: any): TrialActivity => ({
   id: a.id,
@@ -73,14 +73,14 @@ export async function previewTrial(registrationId: string, activityId: string): 
   const [reg, activity] = await Promise.all([getReg(registrationId), loadActivity(activityId)]);
   const previous = (reg.trial_notice_at ? reg.trial_notice : null) as TrialNotice | null;
   const kind = noticeKind(previous, activity);
-  const mail = trialEmail({ kind: kind === "aucun" ? "confirmation" : kind, playerFirstName: reg.player_first_name ?? "", parentName: reg.parent_name ?? "", activity, previous, confirmUrl: await confirmUrl(reg.trial_token ?? "…") });
+  const mail = trialEmail({ kind: kind === "aucun" ? "confirmation" : kind, playerFirstName: reg.player_first_name ?? "", parentName: reg.parent_name ?? "", activity, previous, confirmUrl: await confirmUrl(reg.trial_token ?? "…"), gift: Boolean(reg.partner_code) });
   return { kind, to: String(reg.parent_email ?? "").trim() || null, subject: mail.subject, text: mail.text, activity };
 }
 
 /** Enregistre la date (activité précise) et envoie le courriel de confirmation ou de changement à la famille, avec
  *  Christine en copie. Un changement remet la confirmation de la famille à zéro. `send: false` = date notée sans courriel
  *  (ex. famille déjà prévenue autrement). */
-export async function scheduleTrial(input: { registrationId: string; activityId: string; actor: string; send?: boolean }): Promise<{ kind: TrialPreview["kind"]; sent: boolean }> {
+export async function scheduleTrial(input: { registrationId: string; activityId: string; actor: string; send?: boolean; inviteUrl?: string | null }): Promise<{ kind: TrialPreview["kind"]; sent: boolean }> {
   const [reg, activity] = await Promise.all([getReg(input.registrationId), loadActivity(input.activityId)]);
   if (["cancelled", "unavailable"].includes(reg.status)) throw new Error("Cet essai est annulé.");
   const previous = (reg.trial_notice_at ? reg.trial_notice : null) as TrialNotice | null;
@@ -99,7 +99,7 @@ export async function scheduleTrial(input: { registrationId: string; activityId:
   if (error) throw new Error(error.message);
 
   if (send) {
-    const mail = trialEmail({ kind: kind as "confirmation" | "changement", playerFirstName: reg.player_first_name ?? "", parentName: reg.parent_name ?? "", activity, previous, confirmUrl: await confirmUrl(token) });
+    const mail = trialEmail({ kind: kind as "confirmation" | "changement", playerFirstName: reg.player_first_name ?? "", parentName: reg.parent_name ?? "", activity, previous, confirmUrl: await confirmUrl(token), gift: Boolean(reg.partner_code), inviteUrl: input.inviteUrl });
     const { getResendClient } = await import("@/lib/resend");
     const res: any = await getResendClient().emails.send({ to, cc: CHRISTINE, subject: mail.subject, html: mail.html, text: mail.text } as never);
     if (res?.error) throw new Error(`Date notée, mais le courriel n'est pas parti : ${res.error.message}`);
@@ -115,7 +115,8 @@ export async function scheduleTrial(input: { registrationId: string; activityId:
       kind: "relance",
       notes: kind === "changement" ? `Date d'essai changée : ${activity.date} ${activity.start}, ${activity.title} (au lieu du ${previous?.date} ${previous?.start}). Par ${input.actor}.` : `Essai confirmé : ${activity.date} ${activity.start}, ${activity.title}. Par ${input.actor}.`,
       trialRef: `registrations:${reg.id}`,
-      trialStep: kind === "confirmation" ? "contact" : null
+      // Une nouvelle journée = essai reporté (compté dans les résultats des essais).
+      trialStep: kind === "confirmation" ? "contact" : previous && previous.date !== activity.date && activity.date > new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" }) ? "reportee" : null
     });
   }
   const { logAudit } = await import("@/lib/audit-repo");
@@ -149,6 +150,8 @@ export interface TrialInfo {
   activity: TrialActivity | null;
   noticeAt: string | null;
   confirmedAt: string | null;
+  /** L'académie partenaire qui l'a envoyée. */
+  partner: string | null;
   state: ReturnType<typeof trialState>;
 }
 
@@ -156,7 +159,7 @@ export interface TrialInfo {
 export async function getTrialInfos(registrationIds: string[]): Promise<Map<string, TrialInfo>> {
   const out = new Map<string, TrialInfo>();
   if (!registrationIds.length) return out;
-  const { data } = await db().from("registrations").select("id, player_dob, trial_date, trial_activity_id, trial_notice_at, trial_confirmed_at").in("id", registrationIds);
+  const { data } = await db().from("registrations").select("id, player_dob, trial_date, trial_activity_id, trial_notice_at, trial_confirmed_at, partner_code, acquisition_detail").in("id", registrationIds);
   const rows = (data ?? []) as any[];
   const actIds = [...new Set(rows.map((r) => r.trial_activity_id).filter(Boolean))];
   const { data: acts } = actIds.length ? await db().from("coach_activities").select("id, activity_date, start_time, end_time, title, category, activity_type, location").in("id", actIds) : { data: [] };
@@ -169,6 +172,7 @@ export async function getTrialInfos(registrationIds: string[]): Promise<Map<stri
       activity: byId.get(r.trial_activity_id) ?? null,
       noticeAt: r.trial_notice_at ?? null,
       confirmedAt: r.trial_confirmed_at ?? null,
+      partner: r.partner_code ? (r.acquisition_detail || r.partner_code) : null,
       state: trialState({ trialDate, noticeAt: r.trial_notice_at ?? null, confirmedAt: r.trial_confirmed_at ?? null })
     });
   }
@@ -207,7 +211,7 @@ export async function runTrialEveReminders(now = new Date()): Promise<{ sent: nu
       skipped += 1;
       continue;
     }
-    const mail = trialEveEmail({ playerFirstName: reg.player_first_name ?? "", parentName: reg.parent_name ?? "", activity, confirmUrl: await confirmUrl(reg.trial_token), confirmed: Boolean(reg.trial_confirmed_at) });
+    const mail = trialEveEmail({ playerFirstName: reg.player_first_name ?? "", parentName: reg.parent_name ?? "", activity, confirmUrl: await confirmUrl(reg.trial_token), confirmed: Boolean(reg.trial_confirmed_at), gift: Boolean(reg.partner_code) });
     const to = String(reg.parent_email).trim();
     const res: any = await getResendClient().emails.send({ to, cc: CHRISTINE, subject: mail.subject, html: mail.html, text: mail.text } as never).catch((e: unknown) => ({ error: { message: e instanceof Error ? e.message : "erreur" } }));
     if (res?.error) {

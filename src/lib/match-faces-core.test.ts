@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clubPart, findLogo, isUnknownOpponent, teamKey } from "@/lib/match-faces-core";
+import { clubByInitials, clubPart, findLogo, isUnknownOpponent, teamKey } from "@/lib/match-faces-core";
 
 const clubs = [
   { key: "atlheticmontreal", logo: "a" },
@@ -48,7 +48,7 @@ describe("le formulaire d'un club retrouve le club déjà connu (JP, 8 déc. 202
       { key: orgKey("E.S.M. Canada"), name: "E.S.M. Canada" },
       { key: orgKey("JF Prépa"), name: "JF Prépa" },
       { key: orgKey("Atlhetic club Montréal"), name: "Atlhetic club Montréal" },
-      { key: orgKey("Eagles soccer académie"), name: "Eagles soccer académie" }
+      { key: orgKey("Condors soccer académie"), name: "Condors soccer académie" }
     ];
     const r = (n: string) => resolveClubKey(orgKey(n), n, clubs);
     expect(r("ESM")).toBe("esmcanada");
@@ -56,8 +56,12 @@ describe("le formulaire d'un club retrouve le club déjà connu (JP, 8 déc. 202
     expect(r("Academie sportive E.S.M")).toBe("esmcanada");
     expect(r("ESM Canada")).toBe("esmcanada");
     expect(r("Athletic club Montreal")).toBe("atlheticmontreal");
-    expect(r("Eagles")).toBe("eagles");
+    expect(r("Condors")).toBe("condors");
     expect(r("Académie Canada")).toBeNull();
     expect(r("Studio Soccer")).toBeNull();
+  });
+  it("un sigle court retrouve un seul club, un mot commun jamais", () => {
+    const clubs = ["esmcanada", "saintlouisarsenal", "elitea", "eliteb"].map((key) => ({ key, logo: "x" }));
+    expect(["esm", "saintjerome", "elit", "es"].map((k) => clubByInitials(k, clubs))).toEqual(["esmcanada", "", "", ""]);
   });
 });

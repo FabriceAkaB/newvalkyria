@@ -8,6 +8,7 @@
 
 import { normalizeDeals, type Deals } from "@/lib/launch-budget";
 import { commissionCents, DEFAULT_CHANNELS, normalizeChannels, type ChannelPlan } from "@/lib/launch-channels";
+import { usualDates } from "@/lib/salary-18";
 import { DEFAULT_CASH, normalizeCash, planFees, presaleShare, type CashSettings } from "@/lib/launch-cash";
 import { DEFAULT_GROUPS, defaultMilestones, normalizeGroups, normalizeMilestones, type GroupPlan, type Milestone } from "@/lib/launch-groups";
 import { DEFAULT_CONCEPTS, normalizeConcepts, type Concept } from "@/lib/launch-concepts";
@@ -260,9 +261,8 @@ export function defaultLaunch(season: string): LaunchData {
   const l = (id: string, label: string, extra: Partial<MoneyLine> = {}): MoneyLine => ({ id, label, cents: null, estimate: false, url: "", note: "", ...extra });
   return {
     mediaDay: { mode: "groupe", chosen: null, eliteShare: 0.5, pick: "La diversité d'abord (âges, groupes, origines, postes), et nos joueuses vedettes.", on: null, place: "", photographerCents: null, placeCents: null, perGirlCents: null, sellCents: null, take: 0.5, gets: "5 photos retouchées, 1 courte vidéo verticale, 1 photo d'équipe" },
-    opensOn: summer ? `${year}-02-01` : null,
-    startsOn: summer ? `${year}-05-01` : null,
-    endsOn: summer ? `${year}-08-31` : null,
+    // Les saisons reviennent aux mêmes dates : l'été se vend en février, l'hiver en août (JP, 24 déc. 2026).
+    ...(summer || /hiver/i.test(season) ? usualDates(`${summer ? "Été" : "Hiver"} ${year}`) : { opensOn: null, startsOn: null, endsOn: null }),
     coaches: 5,
     newShare: 0.3,
     demand: {},
@@ -714,19 +714,6 @@ export function seatBar(capacity: number, sure: number, probable: number): SeatB
   return { sure: s, probable: p, free: Math.max(0, capacity - s - p), over: Math.max(0, sure + probable - capacity) };
 }
 
-const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\bst\b/g, "saint").trim();
-const CITIES = ["rosemere", "saint jerome", "prevost", "terrebonne", "blainville", "sainte therese", "boisbriand", "mirabel"];
-const DAY = ["", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
-/** Devine la plage du sondage d'une fiche : même ville, et si possible même jour. JP peut toujours changer. */
-export function guessDemand(project: { name: string; location: string; days: number[]; format: string }, options: { value: string; label: string }[]): string | null {
-  if (project.format === "camp") return !/camp/i.test(project.name) ? null : options.find((o) => /camp de jour/i.test(o.label) && !o.value.includes("|"))?.value ?? null;
-  const text = plain(`${project.name} ${project.location}`);
-  const city = CITIES.find((c) => text.includes(c));
-  if (!city) return null;
-  const inCity = options.filter((o) => o.value.includes("|") && plain(o.label).includes(city));
-  return (inCity.find((o) => project.days.some((d) => plain(o.label).includes(DAY[d]))) ?? (inCity.length === 1 ? inCity[0] : null))?.value ?? null;
-}
-
 /* ── Prêt à lancer ? ──────────────────────────────────────── */
 
 export interface Gate {
@@ -830,6 +817,8 @@ export function launchLevers(t: SeasonTotals, d: LaunchData, m: LaunchMoney, nex
   return out.sort((a, b) => b.gainCents - a.gainCents);
 }
 
+/** Sans accents, minuscules, « st » lu « saint ». */
+export const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\bst\b/g, "saint").trim();
 /** « ete-2027 », « hiver-2027-2028 ». */
 export const seasonSlug = (label: string) => plain(label).replace(/\s+/g, "-");
 

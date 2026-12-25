@@ -89,7 +89,7 @@ export default async function ProspectsPage() {
                   <span style={{ fontSize: "0.75rem", padding: "2px 10px", borderRadius: 999, background: "var(--adm-surface-3)", color: "var(--adm-text-2)" }}>{stageLabel(r.stage)}</span>
                 </div>
                 {quizzes.get(r.id) ? <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--adm-text-2)" }}>{quizLine(quizzes.get(r.id)!)}</p> : null}
-                {info ? <TrialStateLine activity={info.activity} state={info.state.state} label={info.state.label} /> : null}
+                {info ? <TrialStateLine activity={info.activity} state={info.state.state} label={info.state.label} partner={info.partner} /> : null}
                 {r.next ? <p style={{ margin: 0, fontSize: "0.8rem", color: r.next.late ? "var(--adm-bad)" : "var(--adm-text-2)" }}>Prochaine étape : {r.next.label} ({dayFr(r.next.due)})</p> : null}
                 <div><TrialDateButton registrationId={r.id} playerName={r.playerName} hasDate={Boolean(info?.activity || r.trialDate)} /></div>
               </div>

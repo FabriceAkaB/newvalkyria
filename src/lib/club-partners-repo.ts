@@ -6,10 +6,14 @@ import { cache } from "react";
 import {
   codeBase,
   dollars,
+  effectiveTerms,
+  familyLink,
+  offerLink,
   GUARANTEE_DAYS,
   guaranteeDue,
   heldSentence,
   messageLate,
+  nextAskOn,
   needsFollowUp,
   newPartner,
   normalizePartner,
@@ -24,6 +28,9 @@ import {
   type PartnerTerms,
   type Reward
 } from "@/lib/club-partners";
+import { birthYearOf, partnerFunnel, type PartnerFunnel } from "@/lib/partner-trial";
+import { channelStats, partnerKit, potentialGirls, type ChannelRow, type PartnerKit, type PotentialGirls } from "@/lib/partner-kit";
+import { env } from "@/lib/env";
 import { logAudit } from "@/lib/audit-repo";
 import { addClub, getClubs } from "@/lib/match-opponents-repo";
 import { normName } from "@/lib/stripe-orphan-match";
@@ -61,6 +68,14 @@ export interface PartnerClub {
   token: string;
   partner: Partner;
   results: PartnerResults;
+  /** Depuis le début de la saison : visites, coordonnées laissées, essais, inscrites, et les formulaires pas finis. */
+  funnel: PartnerFunnel;
+  /** Ce que chaque moyen rapporte : courriel, texto, photo, site. */
+  channels: ChannelRow[];
+  /** Interne seulement : les filles dont l'académie nous a parlé, lues dans les notes du carnet. */
+  potential: { on: string; girls: PotentialGirls[] } | null;
+  /** Les messages prêts à envoyer ; null tant que l'entente n'est pas acceptée. */
+  kit: PartnerKit | null;
 }
 
 /* ── Le lien de la famille ─────────────────────────────────────────── */
@@ -70,6 +85,7 @@ export interface PartnerPublic {
   name: string;
   logo: string | null;
   code: string;
+  city: string | null;
   partner: Partner;
 }
 
@@ -82,7 +98,7 @@ async function publicBy(column: "partner_code" | "partner_token", value: string)
     const { data: t } = await db().from("match_team_profiles").select("logo_url").eq("org_key", data.org_key).not("logo_url", "is", null).limit(1);
     logo = (t ?? [])[0]?.logo_url ?? null;
   }
-  return { key: data.org_key, name: data.org_name, logo, code: data.partner_code, partner, token: data.partner_token, contactName: data.contact_name ?? "" };
+  return { key: data.org_key, name: data.org_name, logo, code: data.partner_code, city: data.city ?? null, partner, token: data.partner_token, contactName: data.contact_name ?? "" };
 }
 
 /** Page de la famille (/avec/CODE) : seulement une académie qui a accepté. */
@@ -116,6 +132,23 @@ export async function attachPartner(registrationId: string | null | undefined, r
 /* ── L'argent vraiment reçu, fille par fille ───────────────────────── */
 
 const girlKey = (r: any) => `${normName(r.player_first_name)}|${normName(r.player_last_name)}`;
+
+/** Filles recommandées avant une entente : inscription → code de l'académie. Un souvenir, jamais un chiffre. */
+async function creditedGirls(): Promise<Map<string, string>> {
+  const list = await rows(db().from("match_clubs").select("partner, partner_code").not("partner", "is", null));
+  return new Map(list.flatMap((r) => (normalizePartner(r.partner)?.before ?? []).map((id): [string, string] => [id, r.partner_code])));
+}
+/** Les filles qu'on peut noter comme recommandées par une académie. */
+export async function girlsToCredit(): Promise<{ id: string; name: string }[]> {
+  const list = await rows(db().from("registrations").select("id, player_first_name, player_last_name, created_at").neq("season_id", "demo").order("created_at", { ascending: false }).limit(1000));
+  return list.map((r) => ({ id: r.id, name: `${r.player_first_name ?? ""} ${r.player_last_name ?? ""}`.trim() })).filter((r) => r.name);
+}
+export async function setCredit(key: string, registrationId: string, on: boolean, actor: string): Promise<void> {
+  const { partner } = await load(key);
+  if (on && (await creditedGirls()).has(registrationId)) throw new Error("Cette fille est déjà notée pour une académie.");
+  await save(key, { ...partner, before: on ? [...partner.before, registrationId] : partner.before.filter((x) => x !== registrationId) });
+  await logAudit({ actorRole: actor === "JP" ? "admin" : "gerante", actorLabel: actor, action: "partner_credit", entityType: "match_clubs", entityId: key, after: { registrationId, on } } as any).catch(() => null);
+}
 
 /** Toutes les fiches des filles arrivées par un lien, avec ce que leur famille a payé. */
 async function loadRows(): Promise<PartnerRow[]> {
@@ -183,14 +216,24 @@ async function loadRows(): Promise<PartnerRow[]> {
 
 /** Chaque académie à qui on a préparé l'offre, la plus rentable d'abord. */
 export async function getPartners(): Promise<PartnerClub[]> {
-  const [book, clubs, data] = await Promise.all([rows(db().from("match_clubs").select("*").not("partner", "is", null)), getClubs(), loadRows()]);
+  const { getPartnerLeads, getSeasonStart } = await import("@/lib/partner-trial-repo");
+  const [book, clubs, data, leads, since] = await Promise.all([rows(db().from("match_clubs").select("*").not("partner", "is", null)), getClubs(), loadRows(), getPartnerLeads(), getSeasonStart()]);
   const today = todayIso();
-  return book
-    .map((r) => {
+  // Une fille arrivée par un lien et payée depuis : sa fiche d'essai et son inscription se reconnaissent par son nom.
+  const paid = new Set(data.filter((r) => r.receipts.length).map((r) => r.girl));
+  const signedRefs = new Set(data.filter((r) => r.partnerCode && paid.has(r.girl)).map((r) => r.id));
+  const out = await Promise.all(book
+    .map(async (r) => {
       const partner = normalizePartner(r.partner)!;
       const c = clubs.find((x) => x.key === r.org_key);
-      return { key: r.org_key, name: r.org_name, logo: c?.logo ?? r.logo_url ?? null, contactName: c?.contact.name ?? "", contactEmail: c?.contact.email ?? "", contactPhone: c?.contact.phone ?? "", city: c?.city ?? null, girls: c?.girls ?? null, info: c?.info ?? null, code: r.partner_code, token: r.partner_token, partner, results: partnerResults(r.partner_code, partner, data, today) } as PartnerClub;
-    })
+      const results = partnerResults(r.partner_code, partner, data, today);
+      return { key: r.org_key, name: r.org_name, logo: c?.logo ?? r.logo_url ?? null, contactName: c?.contact.name ?? "", contactEmail: c?.contact.email ?? "", contactPhone: c?.contact.phone ?? "", city: c?.city ?? null, girls: c?.girls ?? null, info: c?.info ?? null, code: r.partner_code, token: r.partner_token, partner, results, funnel: partnerFunnel(r.partner_visits, leads.get(r.partner_code) ?? [], results.girls, since),
+        channels: channelStats(r.partner_channels, leads.get(r.partner_code) ?? [], signedRefs, since),
+        potential: potentialGirls(((c?.notes ?? r.notes ?? []) as any[]).map((n) => ({ text: String(n.text ?? ""), on: String(n.on ?? n.at ?? "").slice(0, 10) })), (leads.get(r.partner_code) ?? []).filter((l) => l.done).map((l) => birthYearOf(l.draft)).filter((y): y is number => y !== null)),
+        kit: partner.status === "accepte" ? await getPartnerKit({ name: r.org_name, code: r.partner_code, token: r.partner_token, contactName: c?.contact.name ?? "", partner }) : null
+      } as PartnerClub;
+    }));
+  return out
     .sort((a, b) => b.results.netCents - a.results.netCents || b.results.sent - a.results.sent || a.name.localeCompare(b.name, "fr"));
 }
 
@@ -246,6 +289,20 @@ export async function createPartner(input: PartnerInput): Promise<{ key: string;
   throw new Error("Impossible de créer le lien, réessayez.");
 }
 
+/** « Pourrait nous envoyer des filles » (JP, 24 déc. 2026) : le club entre dans les partenaires à proposer. Rien n'est envoyé.
+ *  On l'enlève seulement tant que l'offre n'est pas partie. */
+export async function addReferrer(orgName: string, actor: string): Promise<void> {
+  await createPartner({ orgName, contactName: "", contactEmail: "", contactPhone: "", actor });
+}
+export async function removeReferrer(key: string): Promise<void> {
+  const { data: r } = await db().from("match_clubs").select("org_key, partner").eq("org_key", key).maybeSingle();
+  const partner = normalizePartner(r?.partner);
+  if (!partner) return;
+  if (partner.status !== "a-proposer") throw new Error("L'offre est déjà partie : change son statut dans Académies partenaires.");
+  const { error } = await db().from("match_clubs").update({ partner: null, partner_code: null, partner_token: null, updated_at: new Date().toISOString() }).eq("org_key", key);
+  if (error) throw new Error(error.message);
+}
+
 export async function setPartnerStatus(key: string, status: PartnerStatus, actor: string): Promise<void> {
   const { partner } = await load(key);
   await save(key, withStatus(partner, status, todayIso()));
@@ -260,6 +317,64 @@ export async function setPartnerTerms(key: string, input: { terms: PartnerTerms;
   const next = normalizePartner({ ...partner, terms: normalizeTerms(input.terms), reward: input.reward, extras: input.extras })!;
   await save(key, next);
   await logAudit({ actorRole: "admin", actorLabel: actor, action: "partner_terms", entityType: "match_clubs", entityId: key, before: { terms: partner.terms }, after: { terms: next.terms } } as any).catch(() => null);
+}
+
+/** Le courriel à l'académie à chaque essai : allumé ou éteint. */
+export async function setPartnerNotify(key: string, notify: boolean, actor: string): Promise<void> {
+  const { partner } = await load(key);
+  await save(key, { ...partner, notify });
+  await logAudit({ actorRole: actor === "JP" ? "admin" : "gerante", actorLabel: actor, action: "partner_notify", entityType: "match_clubs", entityId: key, after: { notify } } as any).catch(() => null);
+}
+
+/** Une fille inscrite reste-t-elle une joueuse de l'académie ? Change les mots de sa page et de son message. */
+export async function setPartnerTransfer(key: string, transfer: boolean, actor: string): Promise<void> {
+  const { partner } = await load(key);
+  await save(key, { ...partner, transfer });
+  await logAudit({ actorRole: actor === "JP" ? "admin" : "gerante", actorLabel: actor, action: "partner_transfer", entityType: "match_clubs", entityId: key, after: { transfer } } as any).catch(() => null);
+}
+
+const kitNumbers = cache(async () => {
+  const [{ getGirlCount }, { getSatisfaction }] = await Promise.all([import("@/lib/partner-trial-repo"), import("@/lib/launch-glance-repo")]);
+  return Promise.all([getGirlCount().catch(() => null), getSatisfaction().catch(() => null)]);
+});
+/** Les messages de l'académie : l'entente, le courriel pour ses parents, les textos et la photo. Chiffres du moment. */
+export async function getPartnerKit(p: { name: string; code: string; token: string; contactName: string; partner: Partner }): Promise<PartnerKit> {
+  const [girls, satisfaction] = await kitNumbers();
+  const last = satisfaction?.seasons.at(-1);
+  return partnerKit({
+    club: p.name, contact: p.contactName, link: familyLink(env.publicSiteUrl, p.code), page: offerLink(env.publicSiteUrl, p.token), site: env.publicSiteUrl.replace(/\/$/, ""), code: p.code,
+    terms: effectiveTerms(p.partner), reward: p.partner.reward, transfer: p.partner.transfer, girls, score: last && last.responses >= 20 ? { average: last.average, families: last.responses } : null
+  });
+}
+async function getKitByKey(key: string): Promise<{ kit: PartnerKit; email: string; partner: Partner }> {
+  const { row, partner } = await load(key);
+  if (partner.status !== "accepte") throw new Error("L'académie doit d'abord accepter l'entente.");
+  return { kit: await getPartnerKit({ name: row.org_name, code: row.partner_code, token: row.partner_token, contactName: row.contact_name ?? "", partner }), email: String(row.contact_email ?? "").trim(), partner };
+}
+/** Les deux courriels à l'académie, au clic de JP seulement : l'entente, puis celui qu'elle transfère à ses parents. */
+export async function sendPartnerKit(key: string, actor: string): Promise<void> {
+  const { kit, email, partner } = await getKitByKey(key);
+  if (!email) throw new Error("Ajoute d'abord son courriel dans le carnet des clubs.");
+  if (partner.kitSentAt && Date.now() - Date.parse(partner.kitSentAt) < 10 * 60_000) throw new Error("Les courriels viennent de partir.");
+  await save(key, { ...partner, kitSentAt: new Date().toISOString() });
+  const { getResendClient } = await import("@/lib/resend");
+  const cc = "Christinedurand.2@hotmail.com";
+  const one: any = await getResendClient().emails.send({ to: email, cc, ...kit.welcome } as never);
+  if (one?.error) {
+    await save(key, partner);
+    throw new Error(`Rien n'est parti : ${one.error.message}`);
+  }
+  const two: any = await getResendClient().emails.send({ to: email, cc, ...kit.family, signature: false } as never);
+  await logAudit({ actorRole: "admin", actorLabel: actor, action: "partner_kit", entityType: "match_clubs", entityId: key, after: { email, both: !two?.error } } as any).catch(() => null);
+  if (two?.error) throw new Error(`Le premier courriel est parti, pas celui pour ses parents : ${two.error.message}`);
+}
+
+/** « C'est demandé » : la question est posée, la prochaine dans 2 semaines. */
+export async function markAsked(key: string, actor: string): Promise<void> {
+  const { partner } = await load(key);
+  await save(key, { ...partner, askedOn: todayIso() });
+  await logAudit({ actorRole: actor === "JP" ? "admin" : "gerante", actorLabel: actor, action: "partner_asked", entityType: "match_clubs", entityId: key } as any).catch(() => null);
+  await syncPartnerTasks().catch(() => null);
 }
 
 /** Note une part déjà versée par JP. Le site ne déplace jamais d'argent. */
@@ -324,6 +439,16 @@ export async function syncPartnerTasks(): Promise<{ due: number; followUp: numbe
       details: `Sa part pour ${p.results.registered} fille${p.results.registered > 1 ? "s" : ""} référée${p.results.registered > 1 ? "s" : ""}. Vérifie la liste, demande une facture au nom de l'académie, puis note le versement dans /admin/matchs/partenaires.`,
       due: today,
       done: owed <= 0
+    });
+    const ask = nextAskOn(p.partner);
+    const expected = p.potential?.girls.reduce((n, g) => n + g.count, 0) ?? 0;
+    const missing = p.potential?.girls.reduce((n, g) => n + Math.max(0, g.count - g.came), 0) ?? 0;
+    await syncRefTask(`partenariat-suivi:${p.key}`, {
+      title: missing ? `${p.name} : ${missing} fille${missing > 1 ? "s" : ""} pas encore venue${missing > 1 ? "s" : ""}, demander pourquoi` : `${p.name} : a-t-il de nouvelles filles ?`,
+      details: `Suivi aux 2 semaines. ${expected ? `Il nous a parlé de ${expected} fille${expected > 1 ? "s" : ""}. ` : ""}Le texto est prêt dans /admin/matchs/partenaires. Note sa réponse au même endroit : la raison reste dans le carnet.`,
+      due: ask ?? today,
+      updateDue: true,
+      done: !ask || ask > today
     });
     const chase = needsFollowUp(p.partner, today);
     if (chase) followUp++;

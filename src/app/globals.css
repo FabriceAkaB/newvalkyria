@@ -12011,7 +12011,7 @@ img { max-width: 100%; height: auto; }
 .admin-shell .adm-theme[data-compact] button { min-width: 34px; }
 
 /* Aujourd'hui : indicateurs et activité récente (maquette de JP) */
-.admin-shell .adm-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 20px; }
+.admin-shell .adm-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0 0 20px; }
 @media (max-width: 1000px) { .admin-shell .adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .admin-shell .adm-kpi { display: grid; gap: 4px; padding: 16px 18px; border-radius: var(--adm-radius); background: var(--adm-surface); border: 1px solid var(--adm-line); box-shadow: var(--adm-shadow); text-decoration: none; color: inherit; transition: border-color 0.15s; }
 .admin-shell .adm-kpi:hover { border-color: var(--adm-border); }

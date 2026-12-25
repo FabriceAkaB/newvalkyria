@@ -6,7 +6,9 @@ import type { LaunchInputs } from "@/lib/launch-calculator";
 import { getScenario, getSeasonSettings, listScenarios, patchScenario, saveSeasonSettings, torontoToday, type LaunchScenario } from "@/lib/launch-scenarios-repo";
 import { getDemandOverview } from "@/lib/return-intents-repo";
 import { DEFAULT_SEASON_SETTINGS, SEASON_FILLS, seasonLabels, seasonOf, seasonTotals, type SeasonFill, type SeasonTotals } from "@/lib/season-budget";
-import { DEFAULT_LAUNCH_SEASON, guessDemand, keepValidations, launchGates, launchLevers, launchMoney, normalizeLaunch, projectGaps, seasonSlug, sessionDates, switchBlocker, SECTIONS, type Gate, type GateProject, type LaunchData, type LaunchMoney, type Lever, type SectionKey } from "@/lib/season-launch";
+import { ADVANCED, demandOptions as optionsOf, guessDemand, NO_SEATS, seatsFor, surveyedFor, type Seats } from "@/lib/program-demand";
+import { getSeatSource } from "@/lib/program-demand-repo";
+import { DEFAULT_LAUNCH_SEASON, keepValidations, launchGates, launchLevers, launchMoney, normalizeLaunch, projectGaps, seasonSlug, sessionDates, switchBlocker, SECTIONS, type Gate, type GateProject, type LaunchData, type LaunchMoney, type Lever, type SectionKey } from "@/lib/season-launch";
 import { startOfPeriod, type SeasonPeriod } from "@/lib/launch-cash";
 import { nextMoney, salaryView } from "@/lib/launch-pilot";
 import { withAttentions, withoutAttentions } from "@/lib/attentions";
@@ -38,6 +40,9 @@ export interface LaunchProjectView extends GateProject {
   included: boolean;
   /** Projet en développement : ses chiffres sont dans `totalsDev`, pas dans le résultat sûr. */
   developing: boolean;
+  /** Assez de chiffres pour une marge ; `provisional` = il manque encore un coût. */
+  ready: boolean;
+  provisional: boolean;
   count: number;
   profitCents: number;
   paymentsPerFamily: number;
@@ -58,6 +63,8 @@ export interface LaunchProjectView extends GateProject {
   demandGuessed: boolean;
   sure: number;
   probable: number;
+  /** Les filles derrière ces chiffres (prénom et initiale). */
+  seats: Seats;
 }
 
 /** Une saison en quelques chiffres, pour la montrer à côté de l'autre. */
@@ -247,24 +254,21 @@ export async function getLaunchView(wanted?: string | null, withClients = true, 
     return { key: f.key, label: f.label, leftCents: m.leftCents, revenueCents: m.revenueCents, signups: at.signups, devLeftCents: hasDev ? launchMoney(totalsAt(f.key, true), data, weeks, catchUp).leftCents : null };
   });
 
-  const demandOptions = (demand?.projects ?? []).flatMap((p) => [
-    { value: p.key, label: `${p.label} : toutes les réponses` },
-    ...p.slots.map((s) => ({ value: `${p.key}|${s.label}`, label: `${p.label} : ${s.label}` }))
-  ]);
-  const count = (value: string | null) => {
-    const [key, slot] = String(value ?? "").split("|");
-    const p = demand?.projects.find((x) => x.key === key);
-    if (!p) return { sure: 0, probable: 0 };
-    if (!slot) return { sure: p.girls.sure, probable: p.girls.probable };
-    const s = p.slots.find((x) => x.label === slot);
-    return { sure: s?.sure.length ?? 0, probable: s?.probable.length ?? 0 };
-  };
+  const src = demand ? await getSeatSource(demand).catch((e) => (console.error("demande des programmes", e), null)) : null;
+  const demandOptions = src ? optionsOf(src) : [];
+  const links = new Map(list.map((s) => {
+    const chosen = data.demand[s.id];
+    const guess = chosen === undefined ? guessDemand({ name: s.name, location: s.inputs.location, days: s.inputs.days, format: s.inputs.format }, demandOptions) : null;
+    return [s.id, chosen === undefined ? guess : chosen || null] as const;
+  }));
+  // Un programme Académie dans la saison : les filles de l'avancé y comptent, et plus dans les groupes de l'été.
+  const split = totals.lines.some((l) => l.live && links.get(l.id) === ADVANCED);
 
   const projects: LaunchProjectView[] = list.map((s) => {
     const l = totals.lines.find((x) => x.id === s.id)!;
     const chosen = data.demand[s.id];
-    const guess = chosen === undefined ? guessDemand({ name: s.name, location: s.inputs.location, days: s.inputs.days, format: s.inputs.format }, demandOptions) : null;
-    const demandKey = chosen === undefined ? guess : chosen || null;
+    const demandKey = links.get(s.id) ?? null;
+    const seats = src ? seatsFor(src, demandKey, split) : NO_SEATS;
     const base: GateProject = {
       id: s.id,
       name: s.name,
@@ -284,6 +288,8 @@ export async function getLaunchView(wanted?: string | null, withClients = true, 
       location: s.inputs.location,
       when: whenOf(s.inputs),
       developing: s.inputs.developing,
+      ready: s.results.ready,
+      provisional: s.results.provisional,
       coaches: [...new Set(s.inputs.coachLines.map((c) => c.name.trim()).filter(Boolean))],
       count: l.count,
       profitCents: l.profitCents,
@@ -301,7 +307,9 @@ export async function getLaunchView(wanted?: string | null, withClients = true, 
       gaps: projectGaps(base),
       demandKey,
       demandGuessed: chosen === undefined && demandKey !== null,
-      ...count(demandKey)
+      sure: seats.sure.length,
+      probable: seats.probable.length,
+      seats
     };
   });
 
@@ -309,9 +317,7 @@ export async function getLaunchView(wanted?: string | null, withClients = true, 
   const next = byFill[order + 1] ?? null;
   const paid = projects.filter((p) => p.included && p.format === "program" && p.priceCents > 0);
   const average = paid.length ? paid.reduce((t, p) => t + p.priceCents, 0) / paid.length : 0;
-  // Chaque projet des sondages relié à un programme compte une fois, au complet : une plage pas encore reliée ne se perd pas.
-  const asked = new Set(projects.filter((p) => p.included && p.demandKey).map((p) => p.demandKey!.split("|")[0]));
-  const surveyed = (demand?.projects ?? []).filter((p) => asked.has(p.key)).reduce((s, p) => ({ sure: s.sure + p.girls.sure, probable: s.probable + p.girls.probable }), { sure: 0, probable: 0 });
+  const surveyed = src ? surveyedFor(src, projects.filter((p) => p.included).map((p) => p.demandKey)) : { sure: 0, probable: 0 };
   const clients = await clientsRead;
   const voices = clients ? voiceProgress(clients.voices.state, clients.voices.comments) : null;
   const { periods, next: after } = await seasonPeriods(season, data);
@@ -500,4 +506,18 @@ export async function switchSeason(season: string, confirm: string, by: string):
   }
   await db().from("season_launches").update({ switched_at: new Date().toISOString() }).eq("club_id", CLUB_ID).eq("season_label", season);
   await logAudit({ actorRole: "admin", actorLabel: by, action: "season_switched", entityType: "seasons", entityId: v.seasonId!, entityLabel: season, before: { active: v.active!.id }, after: { active: v.seasonId } }).catch(() => null);
+}
+
+/** Le lien au sondage choisi par JP pour chaque fiche, toutes saisons confondues (sinon il est deviné). */
+export async function getDemandChoices(): Promise<Record<string, string>> {
+  const { data, error } = await db().from("season_launches").select("data").eq("club_id", CLUB_ID);
+  if (error) throw new Error(error.message);
+  return Object.assign({}, ...((data ?? []) as any[]).map((r) => r.data?.demand ?? {}));
+}
+
+/** Les dates d'une saison changées depuis le plan de salaire : écrites dans son lancement, le seul endroit où elles vivent. */
+export async function saveLaunchDates(season: string, dates: { opensOn: string; startsOn: string; endsOn: string }): Promise<void> {
+  if (!(dates.opensOn <= dates.startsOn && dates.startsOn < dates.endsOn)) throw new Error("Les ventes ouvrent avant les pratiques, et les pratiques commencent avant de finir.");
+  const row = await readRow(season);
+  await saveLaunch(season, { ...normalizeLaunch(row?.data, season), ...dates }, row?.updated_at ?? null, "JP");
 }
