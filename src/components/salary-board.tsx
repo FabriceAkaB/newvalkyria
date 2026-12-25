@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { safeFetch } from "@/lib/admin-post";
 import { dollars } from "@/lib/launch-calculator";
-import { salaryPlan, withWritten, type SalaryBlock, type SalaryPlan, type SalarySeason, type SeasonNumbers } from "@/lib/salary-18";
+import { addMonths } from "@/lib/launch-cash";
+import { monthsOf, payRuns, salaryPlan, withWritten, type SalaryBlock, type SalaryPlan, type SalarySeason, type SeasonNumbers } from "@/lib/salary-18";
 import type { SalaryInput } from "@/lib/salary-18-repo";
 
 const monthName = (m: string, year = true) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("fr-CA", { month: "long", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" });
@@ -125,7 +126,7 @@ export function SalaryBoard({ input }: { input: SalaryInput }) {
             <>
               <CircleAlert size={18} aria-hidden />
               <p>
-                Il manque <b>{dollars(r.missingCents)}</b> sur 18 mois pour te payer tout ce que tu demandes. Plus bas, tu vois ce que tu peux vraiment prendre chaque mois.
+                Il manque <b>{dollars(r.missingCents)}</b> sur {months.length} mois pour te payer tout ce que tu demandes. Plus bas, tu vois ce que tu peux vraiment prendre chaque mois.
               </p>
             </>
           ) : (
@@ -147,12 +148,36 @@ export function SalaryBoard({ input }: { input: SalaryInput }) {
         ) : null}
       </div>
 
+      <Period key={`${months[0].month}:${months.length}`} months={months.map((m) => m.month)} onApply={(from, to, cents) => setMonths(monthsOf(from, to), cents)} />
+
+      <section className="mda-card sb-runs">
+        <h2>De quand à quand tu te paies</h2>
+        <ul className="sb-lines">
+          {payRuns(months).map((x) => (
+            <li key={x.from}>
+              <span>{x.from === x.to ? monthName(x.from) : `${monthName(x.from)} à ${monthName(x.to)}`}</span>
+              <b>{x.cents ? `${dollars(x.cents)} par mois` : "rien"}</b>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <p className="sb-rule">
-        <b>Comment ça marche :</b> une saison te paie seulement 3 mois après l&apos;ouverture de ses ventes. De {monthName(first.season.opensOn.slice(0, 7), false)} à {monthName(addOne(first.window.from), true)}, tu vends {first.season.label}, mais tu vis encore sur la saison en cours.
+        <b>Comment ça marche :</b> une saison te paie seulement 3 mois après l&apos;ouverture de ses ventes. {first.season.opensOn.slice(0, 7) < first.window.from ? <>{first.season.opensOn.slice(0, 7) === addMonths(first.window.from, -1) ? "En" : `De ${monthName(first.season.opensOn.slice(0, 7), false)} à`} {monthName(addMonths(first.window.from, -1))}, </> : null}tu vends {first.season.label}, mais tu vis encore sur la saison en cours. Tu peux changer ces dates dans chaque saison.
       </p>
 
-      {r.blocks.map((b) => (
-        <Season key={b.season.label} b={b} plan={plan} onMonth={(m, c) => setMonths([m], c)} onAll={(c) => setMonths(b.months.map((x) => x.month), c)} onNumbers={(n) => {
+      {r.blocks.map((b, i) => (
+        <Season key={b.season.label} b={b} plan={plan} dates={
+          <Dates key={`${b.season.opensOn}${b.season.startsOn}${b.season.endsOn}`} b={b} min={i ? addMonths(r.blocks[i - 1].window.from, 1) : input.today.slice(0, 7)} last={i === r.blocks.length - 1} plan={plan} onPlan={up} onSave={async (d) => {
+            try {
+              await post({ action: "dates", season: b.season.label, ...d });
+              router.refresh();
+              return null;
+            } catch (e) {
+              return e instanceof Error ? e.message : "Erreur";
+            }
+          }} />
+        } onMonth={(m, c) => setMonths([m], c)} onAll={(c) => setMonths(b.months.map((x) => x.month), c)} onNumbers={(n) => {
           const seasons = { ...plan.seasons };
           if (n) seasons[b.season.label] = n;
           else delete seasons[b.season.label];
@@ -173,10 +198,89 @@ export function SalaryBoard({ input }: { input: SalaryInput }) {
   );
 }
 
-/** Le mois d'avant le premier mois payé. */
-const addOne = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7);
+function MonthSelect({ label, value, months, onChange }: { label: string; value: string; months: string[]; onChange: (m: string) => void }) {
+  return (
+    <label className="sb-field">
+      <span>{label}</span>
+      <select className="admin-input" value={value} onChange={(e) => onChange(e.target.value)}>
+        {months.map((m) => (
+          <option key={m} value={m}>
+            {monthName(m)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
-function Season({ b, plan, onMonth, onAll, onNumbers }: { b: SalaryBlock; plan: SalaryPlan; onMonth: (m: string, c: number | null) => void; onAll: (c: number | null) => void; onNumbers: (n: SeasonNumbers | null) => void }) {
+/** « De tel mois à tel mois, je me paie tant » : écrit le montant dans chaque mois d'un coup. */
+function Period({ months, onApply }: { months: string[]; onApply: (from: string, to: string, cents: number | null) => void }) {
+  const [from, setFrom] = useState(months[0]);
+  const [to, setTo] = useState(months[Math.min(5, months.length - 1)]);
+  const [cents, setCents] = useState<number | null>(null);
+  return (
+    <div className="mda-card sb-period">
+      <h2>Changer plusieurs mois d&apos;un coup</h2>
+      <MonthSelect label="De" value={from} months={months} onChange={(m) => (setFrom(m), m > to && setTo(m))} />
+      <MonthSelect label="À" value={to} months={months.filter((m) => m >= from)} onChange={setTo} />
+      <Amount label="Je me paie par mois" value={cents} placeholder="0 = rien" onChange={setCents} />
+      <button type="button" className="admin-btn-primary" disabled={cents === null} onClick={() => onApply(from, to, cents)}>
+        Appliquer
+      </button>
+      <button type="button" className="admin-btn-ghost" onClick={() => onApply(from, to, null)}>
+        Remettre en auto
+      </button>
+    </div>
+  );
+}
+
+/** Les dates d'une saison : ventes et pratiques vivent dans son lancement, le premier mois payé dans le plan de salaire. */
+function Dates({ b, min, last, plan, onPlan, onSave }: { b: SalaryBlock; min: string; last: boolean; plan: SalaryPlan; onPlan: (p: Partial<SalaryPlan>) => void; onSave: (d: { opensOn: string; startsOn: string; endsOn: string }) => Promise<string | null> }) {
+  const s = b.season;
+  const [d, setD] = useState({ opensOn: s.opensOn, startsOn: s.startsOn, endsOn: s.endsOn });
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const changed = d.opensOn !== s.opensOn || d.startsOn !== s.startsOn || d.endsOn !== s.endsOn;
+  const field = (label: string, k: keyof typeof d) => (
+    <label className="sb-field">
+      <span>{label}</span>
+      <input className="admin-input" type="date" value={d[k]} onChange={(e) => (setNote(null), setD((x) => ({ ...x, [k]: e.target.value })))} />
+    </label>
+  );
+  return (
+    <details>
+      <summary>Changer les dates</summary>
+      <div className="sb-nums">
+        <MonthSelect label="Elle te paie à partir de" value={b.window.from} months={[...new Set([...monthsOf(min, addMonths(min, 14)), b.window.from])].sort()} onChange={(m) => onPlan({ payFrom: { ...plan.payFrom, [s.label]: m } })} />
+        {last ? <MonthSelect label="Jusqu'à" value={b.window.to} months={monthsOf(b.window.from, addMonths(b.window.from, 11))} onChange={(payTo) => onPlan({ payTo })} /> : null}
+        {field("Ouverture des ventes", "opensOn")}
+        {field("Première pratique", "startsOn")}
+        {field("Dernière pratique", "endsOn")}
+      </div>
+      <div className="sb-quick">
+        <button type="button" className="admin-btn-primary" disabled={!changed || busy || !d.opensOn || !d.startsOn || !d.endsOn} onClick={async () => {
+          setBusy(true);
+          setNote((await onSave(d)) ?? "Dates enregistrées dans ton lancement.");
+          setBusy(false);
+        }}>
+          Enregistrer les dates
+        </button>
+        {plan.payFrom[s.label] || (last && plan.payTo) ? (
+          <button type="button" className="admin-btn-ghost" onClick={() => {
+            const payFrom = { ...plan.payFrom };
+            delete payFrom[s.label];
+            onPlan({ payFrom, ...(last ? { payTo: null } : {}) });
+          }}>
+            Revenir à la règle des 3 mois
+          </button>
+        ) : null}
+      </div>
+      {note ? <p className="sb-note" role="status">{note}</p> : null}
+    </details>
+  );
+}
+
+function Season({ b, plan, dates, onMonth, onAll, onNumbers }: { b: SalaryBlock; plan: SalaryPlan; dates: React.ReactNode; onMonth: (m: string, c: number | null) => void; onAll: (c: number | null) => void; onNumbers: (n: SeasonNumbers | null) => void }) {
   const s = b.season;
   const n: SeasonNumbers = { inCents: s.inCents, fieldCents: s.fieldCents, coachCents: s.coachCents, otherCents: s.otherCents };
   const lines: [string, number][] = [
@@ -225,6 +329,7 @@ function Season({ b, plan, onMonth, onAll, onNumbers }: { b: SalaryBlock; plan: 
           <p className="sb-note">
             Ventes dès le {day(s.opensOn)}. Pratiques du {day(s.startsOn)} au {day(s.endsOn)}.
           </p>
+          {dates}
           {s.source === "lancement" ? null : (
             <details>
               <summary>Changer ces chiffres</summary>
@@ -302,6 +407,11 @@ const CSS = `
 .admin-shell .sb-input { position: relative; display: block; }
 .admin-shell .sb-input .admin-input { width: 100%; min-height: 44px; padding-right: 28px; }
 .admin-shell .sb-input small { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.admin-shell .sb-period { display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)) auto auto; align-items: end; }
+.admin-shell .sb-period h2 { grid-column: 1 / -1; }
+.admin-shell .sb .sb-period h2, .admin-shell .sb .sb-runs h2 { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--adm-text); }
+.admin-shell .sb-field select.admin-input, .admin-shell .sb-field input[type="date"] { width: 100%; min-height: 44px; }
+.admin-shell .sb-lines li > span::first-letter { text-transform: uppercase; }
 .admin-shell .sb-verdict { grid-column: 1 / -1; display: flex; gap: 10px; padding-top: 14px; border-top: 1px solid var(--adm-line); }
 .admin-shell .sb-verdict svg { flex: none; margin-top: 3px; }
 .admin-shell .sb-verdict[data-ok="true"] svg { color: var(--adm-good); }
@@ -331,7 +441,10 @@ const CSS = `
 .admin-shell .sb summary { min-height: 44px; display: inline-flex; align-items: center; color: var(--adm-accent); font-weight: 500; cursor: pointer; }
 .admin-shell .sb-nums { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
 .admin-shell .sb-foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 0.88rem; }
-@media (max-width: 1080px) { .admin-shell .sb-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1080px) {
+  .admin-shell .sb-two { grid-template-columns: minmax(0, 1fr); }
+  .admin-shell .sb-period { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 640px) {
   .admin-shell .sb-want { grid-template-columns: minmax(0, 1fr); }
   .admin-shell .sb-season > header p { text-align: left; }

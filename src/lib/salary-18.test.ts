@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_PLAN, normalizePlan, payWindows, roughFlows, salaryPlan, sameKindBefore, seasonChain, usualDates, withWritten, type SalarySeason, type SeasonNumbers } from "@/lib/salary-18";
+import { EMPTY_PLAN, normalizePlan, payRuns, payWindows, roughFlows, salaryPlan, sameKindBefore, seasonChain, usualDates, withWritten, type SalarySeason, type SeasonNumbers } from "@/lib/salary-18";
 
 const season = (label: string, n: SeasonNumbers, payLoad = 0): SalarySeason => ({ label, ...usualDates(label), ...n, source: "lancement", from: "", flows: roughFlows(n, usualDates(label)), payLoad });
 const n = (inCents: number, fieldCents = 0, coachCents = 0, otherCents = 0) => ({ inCents, fieldCents, coachCents, otherCents });
@@ -11,6 +11,13 @@ describe("salaire sur 18 mois", () => {
     expect([sameKindBefore("Été 2028"), sameKindBefore("Hiver 2027-2028")]).toEqual(["Été 2027", "Hiver 2026-2027"]);
     expect(payWindows(["2027-02-01", "2027-08-01", "2028-02-01"])).toEqual([{ from: "2027-05", to: "2027-10" }, { from: "2027-11", to: "2028-04" }, { from: "2028-05", to: "2028-10" }]);
     expect(usualDates("Hiver 2027-2028")).toEqual({ opensOn: "2027-08-01", startsOn: "2027-09-01", endsOn: "2028-04-18" });
+  });
+  it("JP choisit de quand à quand : premier mois de chaque saison, dernier mois, jamais deux saisons mêlées", () => {
+    const opens = ["2027-02-01", "2027-08-01", "2028-02-01"];
+    expect(payWindows(opens, ["2027-03", null, "2028-06"], "2028-08")).toEqual([{ from: "2027-03", to: "2027-10" }, { from: "2027-11", to: "2028-05" }, { from: "2028-06", to: "2028-08" }]);
+    expect(payWindows(opens, [null, "2027-01", null], "2027-01").map((w) => w.from <= w.to)).toEqual([true, true, true]);
+    const r = salaryPlan(trio(), { ...EMPTY_PLAN, monthlyCents: 300_000, payFrom: { "Été 2027": "2027-07" }, months: { "2027-12": 0 }, payTo: "2028-08" }, [], 0, 0);
+    expect(payRuns(r.blocks.flatMap((b) => b.months))).toEqual([{ from: "2027-07", to: "2027-11", cents: 300_000 }, { from: "2027-12", to: "2027-12", cents: 0 }, { from: "2028-01", to: "2028-08", cents: 300_000 }]);
   });
   it("les flux d'une saison retombent sur ses totaux", () => {
     const f = roughFlows(n(1_000_001, 333_333, 100_001, 7), usualDates("Hiver 2027-2028"));

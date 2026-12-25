@@ -514,3 +514,10 @@ export async function getDemandChoices(): Promise<Record<string, string>> {
   if (error) throw new Error(error.message);
   return Object.assign({}, ...((data ?? []) as any[]).map((r) => r.data?.demand ?? {}));
 }
+
+/** Les dates d'une saison changées depuis le plan de salaire : écrites dans son lancement, le seul endroit où elles vivent. */
+export async function saveLaunchDates(season: string, dates: { opensOn: string; startsOn: string; endsOn: string }): Promise<void> {
+  if (!(dates.opensOn <= dates.startsOn && dates.startsOn < dates.endsOn)) throw new Error("Les ventes ouvrent avant les pratiques, et les pratiques commencent avant de finir.");
+  const row = await readRow(season);
+  await saveLaunch(season, { ...normalizeLaunch(row?.data, season), ...dates }, row?.updated_at ?? null, "JP");
+}

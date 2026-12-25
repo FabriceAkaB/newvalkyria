@@ -29,9 +29,29 @@ export function usualDates(label: string): { opensOn: string; startsOn: string; 
 }
 
 /** Les mois que chaque saison paie : 3 mois après son ouverture, jusqu'à ce que la suivante prenne la relève. */
-export function payWindows(opens: string[]): { from: string; to: string }[] {
-  const starts = opens.map((o) => addMonths(o.slice(0, 7), SELL_MONTHS));
-  return starts.map((from, i) => ({ from, to: addMonths(starts[i + 1] ?? addMonths(from, PAY_MONTHS), -1) }));
+/** `froms` : le premier mois payé, choisi par JP (null = la règle des 3 mois) ; `last` : le dernier mois du plan. Une saison
+ *  paie toujours au moins un mois, et jamais avant la précédente. */
+export function payWindows(opens: string[], froms: (string | null)[] = [], last: string | null = null): { from: string; to: string }[] {
+  const starts: string[] = [];
+  opens.forEach((o, i) => {
+    const from = froms[i] ?? addMonths(o.slice(0, 7), SELL_MONTHS);
+    const min = i ? addMonths(starts[i - 1], 1) : from;
+    starts.push(from < min ? min : from);
+  });
+  const final = starts[starts.length - 1];
+  const end = last && last >= final ? last : addMonths(final, PAY_MONTHS - 1);
+  return starts.map((from, i) => ({ from, to: i === starts.length - 1 ? end : addMonths(starts[i + 1], -1) }));
+}
+
+/** « De juillet à octobre : 5 166 $ » : les mois de suite au même montant, à quelques dollars près. */
+export function payRuns(months: { month: string; payCents: number }[]): { from: string; to: string; cents: number }[] {
+  const out: { from: string; to: string; cents: number }[] = [];
+  for (const m of months) {
+    const run = out[out.length - 1];
+    if (run && Math.abs(run.cents - m.payCents) <= 500 && (run.cents === 0) === (m.payCents === 0)) run.to = m.month;
+    else out.push({ from: m.month, to: m.month, cents: m.payCents });
+  }
+  return out;
 }
 export const monthsOf = (a: string, b: string) => Array.from({ length: Math.max(0, monthsBetween(a, b) + 1) }, (_, i) => addMonths(a, i));
 
@@ -96,8 +116,13 @@ export interface SalaryPlan {
   reserveCents: number | null;
   /** Chiffres écrits à la main pour une saison pas encore montée. */
   seasons: Record<string, SeasonNumbers>;
+  /** Premier mois payé par une saison, quand JP ne suit pas la règle des 3 mois. */
+  payFrom: Record<string, string>;
+  /** Dernier mois du plan ; null = 6 mois après que la dernière saison commence à payer. */
+  payTo: string | null;
 }
-export const EMPTY_PLAN: SalaryPlan = { monthlyCents: null, months: {}, bankCents: null, reserveCents: null, seasons: {} };
+export const EMPTY_PLAN: SalaryPlan = { monthlyCents: null, months: {}, bankCents: null, reserveCents: null, seasons: {}, payFrom: {}, payTo: null };
+const isMonth = (v: unknown): v is string => typeof v === "string" && /^20\d{2}-(0[1-9]|1[0-2])$/.test(v);
 
 export function normalizePlan(raw: unknown): SalaryPlan {
   let r: any = raw;
@@ -116,7 +141,9 @@ export function normalizePlan(raw: unknown): SalaryPlan {
     months: Object.fromEntries(entries(r.months).flatMap(([k, v]) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(k) && cents(v) !== null ? [[k, cents(v)!]] : [])).slice(0, 60)),
     bankCents: cents(r.bankCents, -1_000_000_000),
     reserveCents: cents(r.reserveCents),
-    seasons: Object.fromEntries(entries(r.seasons).slice(0, 12).map(([k, v]) => [k.slice(0, 40), { inCents: cents(v?.inCents) ?? 0, fieldCents: cents(v?.fieldCents) ?? 0, coachCents: cents(v?.coachCents) ?? 0, otherCents: cents(v?.otherCents) ?? 0 }]))
+    seasons: Object.fromEntries(entries(r.seasons).slice(0, 12).map(([k, v]) => [k.slice(0, 40), { inCents: cents(v?.inCents) ?? 0, fieldCents: cents(v?.fieldCents) ?? 0, coachCents: cents(v?.coachCents) ?? 0, otherCents: cents(v?.otherCents) ?? 0 }])),
+    payFrom: Object.fromEntries(entries(r.payFrom).filter(([, v]) => isMonth(v)).slice(0, 12).map(([k, v]) => [k.slice(0, 40), v as string])),
+    payTo: isMonth(r.payTo) ? r.payTo : null
   };
 }
 
@@ -162,7 +189,7 @@ const dollar = (c: number) => Math.floor(c / 100) * 100;
 
 /** `dues` : ce que la saison en cours laisse à payer (ou à recevoir, négatif), au mois où c'est dû. */
 export function salaryPlan(seasons: SalarySeason[], plan: SalaryPlan, dues: { month: string; cents: number }[], bankCents: number, reserveCents: number): SalaryResult {
-  const windows = payWindows(seasons.map((s) => s.opensOn));
+  const windows = payWindows(seasons.map((s) => s.opensOn), seasons.map((s) => plan.payFrom[s.label] ?? null), plan.payTo);
   const end = windows[windows.length - 1].to;
   const all = [...seasons.flatMap((s) => s.flows.map((f) => ({ month: f.month, cents: f.inCents - f.outCents }))), ...dues.map((x) => ({ month: x.month, cents: -x.cents }))];
   // L'argent en banque à la fin d'un mois, sans aucun salaire.
