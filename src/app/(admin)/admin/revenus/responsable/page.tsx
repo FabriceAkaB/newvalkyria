@@ -97,7 +97,7 @@ export default async function FinanceOfficerPage() {
 
         <div className="admin-stats">
           <div className="admin-stat-card">
-            <p className="admin-stat-label">Encaisse</p>
+            <p className="admin-stat-label">Solde calculé, pas ta banque</p>
             <p
               className="admin-stat-value"
               style={{ color: HEALTH[d.health].c }}
@@ -138,6 +138,15 @@ export default async function FinanceOfficerPage() {
             </p>
           </div>
         </div>
+
+        <Link href="/admin/revenus/dossier" className="mda-card" style={{ marginTop: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, color: "var(--adm-text)", textDecoration: "none" }}>
+          <span>
+            <strong>Dossier financier</strong>
+            <br />
+            <span className="mda-muted">Ce qui est solide, ce qui manque, et l&apos;argent vraiment là.</span>
+          </span>
+          <span style={{ color: "var(--adm-accent)", whiteSpace: "nowrap" }}>Ouvrir</span>
+        </Link>
 
         {alerts.length ? (
           <section className="mda-card" style={{ marginTop: 16 }}>

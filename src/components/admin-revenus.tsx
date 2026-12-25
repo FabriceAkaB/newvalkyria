@@ -140,7 +140,7 @@ function FinancialDashboardPanel({ dashboard, seasonGoalCents }: { dashboard: Fi
 
       {/* Les 4 questions */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
-        <KpiTile label="Argent disponible" value={formatCAD(dashboard.cashAvailableCents / 100)} sub="Encaissé moins les dépenses déjà payées" />
+        <KpiTile label="Solde calculé, pas ta banque" value={formatCAD(dashboard.cashAvailableCents / 100)} sub="Ventes moins les dépenses notées : ce qui n'est pas noté n'y est pas" />
         <KpiTile label="Reste à encaisser" value={formatCAD(dashboard.parentPaymentsDueCents / 100)} sub="Versements de parents à venir" />
         <KpiTile label="Reste à payer" value={formatCAD(toPayCents / 100)} valueColor={toPayCents > 0 ? "var(--adm-warn)" : undefined} sub={`Paie ${formatCAD(dashboard.payrollDueCents / 100)} · factures ${formatCAD(dashboard.billsDueCents / 100)}`} />
         <KpiTile

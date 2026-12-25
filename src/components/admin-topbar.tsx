@@ -21,7 +21,7 @@ const BY_TYPE: Record<AdminNavIcon, LucideIcon> = {
 };
 const BY_HUB: Record<string, LucideIcon> = {
   aujourdhui: Sun, mandalart: Target, saison: Users, essais: ClipboardCheck, "parcours-client": Route, uniformes: Shirt, garcons: UsersRound,
-  lieux: MapPin, camps: Tent, parascolaire: School, tournois: Medal, monclubsportif: RefreshCw, communications: Mail, voix: MessageSquareHeart, marketing: Megaphone, revenus: Wallet, "ma-paie": PiggyBank, lancement: Rocket,
+  lieux: MapPin, camps: Tent, parascolaire: School, tournois: Medal, monclubsportif: RefreshCw, communications: Mail, voix: MessageSquareHeart, marketing: Megaphone, revenus: Wallet, "ma-paie": PiggyBank, "dossier-financier": ShieldCheck, lancement: Rocket,
   equipe: BriefcaseBusiness, partenaires: Handshake, matchs: Ticket, coaching: CalendarCheck, pratiques: CalendarDays, "nos-matchs": Trophy,
   methode: BookOpen, exercices: Dumbbell, progression: TrendingUp, "valkyria-lab": FlaskConical, "suivi-educateurs": GraduationCap,
   contenu: Clapperboard, "contenu-captation": Camera, "contenu-entrevues": Mic, "contenu-portee": ChartLine, "ma-journee": Sun,

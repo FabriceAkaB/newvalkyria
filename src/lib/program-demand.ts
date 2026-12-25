@@ -122,3 +122,14 @@ export function bySurety<T extends { live: boolean; included: boolean; capacity:
   const share = (n: number, p: T) => (p.capacity ? Math.min(1, n / p.capacity) : 0);
   return [...list].sort((a, b) => Number(b.included) - Number(a.included) || Number(b.live) - Number(a.live) || share(b.sure, b) - share(a.sure, a) || share(b.probable, b) - share(a.probable, a) || a.name.localeCompare(b.name, "fr"));
 }
+
+/** Filles sûres et « peut-être » de chaque programme : lien choisi par JP, sinon deviné par le nom. */
+export function backedBySurveys(list: { id: string; name: string; location: string; days: number[]; format: string }[], src: SeatSource, choices: Record<string, string>): Record<string, { sure: number; probable: number }> {
+  const options = demandOptions(src);
+  const links = list.map((p) => (choices[p.id] === undefined ? guessDemand(p, options) : choices[p.id] || null));
+  const split = links.includes(ADVANCED);
+  return Object.fromEntries(list.map((p, i) => {
+    const s = seatsFor(src, links[i], split);
+    return [p.id, { sure: s.sure.length, probable: s.probable.length }];
+  }));
+}

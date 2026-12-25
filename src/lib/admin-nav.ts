@@ -364,6 +364,14 @@ export const ADMIN_NAV: AdminNavSection[] = [
     dotColor: "#ff9999",
     hubs: [
       {
+        // La boussole (JP, 25 déc. 2026 : « je veux que ce document financier soit béton »).
+        key: "dossier-financier",
+        label: "Dossier financier",
+        icon: "shield",
+        description: "Ta boussole : ce qui est solide dans tes finances, ce qui manque, l'argent vraiment là, et ce qui arrive si ça va mal.",
+        tabs: [{ href: "/admin/revenus/dossier", label: "Dossier financier", adminOnly: true }]
+      },
+      {
         // Sa propre entrée (JP, 25 déc. 2026 : « le dossier de ma paye est super important »).
         key: "ma-paie",
         label: "Ma paie",

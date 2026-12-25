@@ -4,6 +4,7 @@ import { Check, CircleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { BankNote } from "@/components/bank-note";
 import { safeFetch } from "@/lib/admin-post";
 import { dollars } from "@/lib/launch-calculator";
 import { addMonths } from "@/lib/launch-cash";
@@ -139,7 +140,7 @@ export function SalaryBoard({ input }: { input: SalaryInput }) {
 
       <div className="mda-card sb-want">
         <Amount label="Combien tu veux par mois ?" value={plan.monthlyCents} placeholder="Le plus possible" onChange={(monthlyCents) => up({ monthlyCents })} />
-        <Amount label="En banque aujourd'hui" value={plan.bankCents} placeholder={show(input.bank.cents) || "0"} onChange={(c) => up({ bankCents: c })} />
+        <BankNote bank={input.bank.on ? { cents: input.bank.cents, on: input.bank.on } : null} />
         <Amount label="À toujours garder dans la compagnie" value={plan.reserveCents} placeholder={show(input.reserveCents ?? 0)} onChange={(c) => up({ reserveCents: c })} />
         <div className="sb-verdict" data-ok={view.missingCents === 0}>
           {view.missingCents ? (
@@ -162,7 +163,7 @@ export function SalaryBoard({ input }: { input: SalaryInput }) {
           <div className="sb-verdict" data-ok={false}>
             <CircleAlert size={18} aria-hidden />
             <p>
-              Même sans te payer, il manque <b>{dollars(r.hole.cents)}</b> en banque en {monthName(r.hole.month)} : les dépenses sortent avant que l&apos;argent rentre. {plan.bankCents === null && !input.bank.cents ? "Écris d'abord ton vrai solde en banque ci-dessus, le calcul part de 0 $." : "Fais payer une partie des camps d'avance, ou garde de l'argent de la saison en cours."}
+              Même sans te payer, il manque <b>{dollars(r.hole.cents)}</b> en banque en {monthName(r.hole.month)} : les dépenses sortent avant que l&apos;argent rentre. {!input.bank.cents ? "Écris d'abord ton vrai solde en banque ci-dessus, le calcul part de 0 $." : "Fais payer une partie des camps d'avance, ou garde de l'argent de la saison en cours."}
             </p>
           </div>
         ) : null}
@@ -245,7 +246,7 @@ export function SalaryBoard({ input }: { input: SalaryInput }) {
         ) : null}
         <span role="status">{msg ?? (state === "saving" ? "Enregistrement…" : state === "saved" ? "Plan enregistré." : state === "error" ? "Pas enregistré : change un montant pour réessayer." : "")}</span>
       </div>
-      <p className="sb-note">Montants avant tes impôts personnels. Le même calcul se lit dans <a href="/admin/revenus/responsable#ma-paie">Responsable financier</a>. Les ventes de {first.season.label} viennent de tes programmes, au remplissage choisi dans l&apos;aperçu. Salaire et dividendes : la forme exacte et les impôts se décident avec ton comptable. Sans compagnie incorporée, il n&apos;y a pas de dividende.</p>
+      <p className="sb-note">Montants avant tes impôts personnels. Le même calcul se lit dans <a href="/admin/revenus/responsable#ma-paie">Responsable financier</a> et <a href="/admin/revenus/dossier">Dossier financier</a>. Les ventes de {first.season.label} viennent de tes programmes, au remplissage choisi dans l&apos;aperçu. Salaire et dividendes : la forme exacte et les impôts se décident avec ton comptable. Sans compagnie incorporée, il n&apos;y a pas de dividende.</p>
     </div>
   );
 }
@@ -574,7 +575,7 @@ const CSS = `
 .admin-shell .sb b { font-weight: 600; color: var(--adm-text); }
 .admin-shell .sb [data-bad] { color: var(--adm-bad); }
 .admin-shell .sb-note { font-size: 0.82rem; color: var(--adm-text-3); }
-.admin-shell .sb-want { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+.admin-shell .sb-want { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
 .admin-shell .sb-field { display: grid; gap: 6px; font-size: 0.88rem; font-weight: 500; color: var(--adm-text-2); min-width: 0; }
 .admin-shell .sb-input { position: relative; display: block; }
 .admin-shell .sb-input .admin-input { width: 100%; min-height: 44px; padding-right: 28px; }
