@@ -36,6 +36,7 @@ export const BRAND_SECTIONS: BrandSection[] = [
   { id: "client", group: "public", label: "Le parent à qui je parle", help: "Son enfant, ce qu'il cherche.", kind: "texte" },
   { id: "transformation", group: "public", label: "Ce qui change en trois mois", help: "Ce que le parent voit chez son enfant.", kind: "texte" },
   { id: "douleurs", group: "public", label: "Ce qui lui fait mal", help: "Une douleur par ligne : chaque ligne peut devenir une vidéo.", kind: "liste" },
+  { id: "visuel", group: "contenu", label: "Mon style visuel", help: "Couleurs, lettrage, photos. Une règle par ligne.", kind: "liste" },
   { id: "univers", group: "contenu", label: "Mes types de vidéos", help: "Une par ligne.", kind: "liste" },
   { id: "epinglees", group: "contenu", label: "Mes 3 vidéos épinglées", help: "Une par ligne : pourquoi moi, comment je travaille, la preuve.", kind: "liste" },
   { id: "phrases", group: "contenu", label: "Mes phrases fortes", help: "Mot pour mot, une par ligne : accroches et textes à l'écran.", kind: "liste" },

@@ -8,14 +8,14 @@ import { FOLLOWER_NETWORKS, networkLabel } from "@/lib/marketing-posts-core";
 import { academyLink, profileUrl } from "@/lib/personal-brand";
 import { getBrand } from "@/lib/personal-brand-repo";
 
-const TITLE = "JP Aka | Coach de soccer";
+const TITLE = "JP Coach | Coach de soccer, Québec";
 const DESCRIPTION = "Prends plus de plaisir et deviens meilleur dans ton sport. Dis-moi ce que tu cherches, je te montre par où commencer. Gratuit, 30 secondes.";
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   robots: "noindex",
-  openGraph: { title: TITLE, description: DESCRIPTION, type: "profile", images: [{ url: "/brand/jp-coach/salle.jpg", width: 1180, height: 560 }] },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/brand/jp-coach/salle.jpg"] }
+  openGraph: { title: TITLE, description: DESCRIPTION, type: "profile", images: [{ url: "/brand/jp-coach/salle-entrainement.jpg", width: 640, height: 480 }] },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/brand/jp-coach/salle-entrainement.jpg"] }
 };
 export const dynamic = "force-dynamic";
 

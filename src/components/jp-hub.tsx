@@ -178,7 +178,7 @@ export function JpHub({ network, socials, academy }: { network: FollowerNetwork 
   const first = c.name.trim().split(/\s+/)[0];
   const list = questionsFor(a);
   const at = question ? list.indexOf(question) : list.length;
-  const h1 = (text: string) => <h1 ref={head} tabIndex={-1}>{text}</h1>;
+  const h1 = (text: React.ReactNode) => <h1 ref={head} tabIndex={-1}>{text}</h1>;
   const err = error ? <p className="jh-error" role="alert">{error}</p> : null;
   const fields = (who: "toi" | "parent") => (
     <>
@@ -214,8 +214,8 @@ export function JpHub({ network, socials, academy }: { network: FollowerNetwork 
             <header className="jh-id">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/jp-coach/photo.jpg" alt="JP Aka" width={104} height={104} />
-              <p>JP Aka · Coach de soccer</p>
-              {h1("Prends plus de plaisir. Deviens meilleur.")}
+              <p>JP Coach · Coach de soccer</p>
+              {h1(<><span>Prends plus de plaisir.</span> <span>Deviens meilleur.</span></>)}
             </header>
             <form className="jh-card jh-form" onSubmit={begin} noValidate>
               <p className="jh-intro">Un plan de 7 jours gratuit ou une place avec moi : dis-moi ce que tu cherches.</p>
