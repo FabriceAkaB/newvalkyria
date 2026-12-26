@@ -2,7 +2,7 @@
 
 import "@/components/gym.css";
 
-import { CalendarDays, Check, ChevronDown, Dumbbell, LineChart, Pause, Play, User } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Dumbbell, LineChart, Pause, Play, Target, User } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { GymBody } from "@/components/gym-body";
@@ -18,8 +18,8 @@ import { addDays, DAY_ZERO, EASY_UNTIL, END, emptyEx, emptySet, exerciseOf, EXER
 const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const LETTER = ["L", "M", "M", "J", "V", "S", "D"];
 const STATE: Record<SaveState, string> = { garde: "Tout est enregistré", envoi: "Enregistrement…", "hors-reseau": "Pas de réseau : gardé sur ton téléphone, ça partira tout seul", code: "Retape ton code pour envoyer. Tout est gardé ici.", refuse: "Une donnée n'a pas passé. Elle reste gardée ici." };
-type Tab = "seance" | "programme" | "progres" | "corps";
-const TABS: { key: Tab; label: string; icon: typeof User }[] = [{ key: "seance", label: "Séance", icon: Dumbbell }, { key: "programme", label: "Programme", icon: CalendarDays }, { key: "progres", label: "Progrès", icon: LineChart }, { key: "corps", label: "Moi", icon: User }];
+type Tab = "seance" | "objectif" | "programme" | "progres" | "corps";
+const TABS: { key: Tab; label: string; icon: typeof User }[] = [{ key: "seance", label: "Séance", icon: Dumbbell }, { key: "objectif", label: "Objectif", icon: Target }, { key: "programme", label: "Programme", icon: CalendarDays }, { key: "progres", label: "Progrès", icon: LineChart }, { key: "corps", label: "Moi", icon: User }];
 
 /** Muscles travaillés d'après les séries vraiment cochées : le plus travaillé brille au complet. */
 function heatOf(days: DayLog[]): Partial<Record<Muscle, number>> {
@@ -128,10 +128,14 @@ export function GymApp({ days: server, settings: serverSettings, offline }: { da
     <div className="gy">
       <p className="gy-save" data-state={state} role="status">{STATE[state]}{state === "garde" && ready ? ", prêt sans réseau" : ""}{state === "code" ? <> <a href="/admin">Ouvrir</a></> : null}</p>
       <main>
-        {tab !== "corps" ? <GymGoal today={today} days={days} settings={settings} small={tab === "seance" && started} /> : null}
         {tab === "seance" ? (
           <Session key={day} day={day} today={today} log={log} days={days} settings={settings} clock={clock} onBack={() => openDay(today)}
-            onPick={(w) => { if (saved && !doneSets(saved).length) save({ ...newDay(day, w) }); else setChoice({ day, workout: w }); }} onSave={keep} onChange={change} onRest={startRest} onEffort={startEffort} onSettings={saveSettings} onClock={(c) => { wakeSound(); effort.current = null; setClock(c); }} onDone={() => { effort.current = null; setClock(null); }} />
+            onPick={(w) => { if (saved && !doneSets(saved).length) save({ ...newDay(day, w) }); else setChoice({ day, workout: w }); }} onSave={keep} onChange={change} onRest={startRest} onEffort={startEffort} onClock={(c) => { wakeSound(); effort.current = null; setClock(c); }} onDone={() => { effort.current = null; setClock(null); }} />
+        ) : tab === "objectif" ? (
+          <>
+            <GymGoal today={today} days={days} settings={settings} />
+            <GymProofs day={today} days={days} settings={settings} onSave={saveSettings} />
+          </>
         ) : tab === "programme" ? (
           <Program today={today} days={days} settings={settings} onOpen={openDay} />
         ) : tab === "progres" ? (
@@ -150,7 +154,7 @@ export function GymApp({ days: server, settings: serverSettings, offline }: { da
 
 const WARM: { label: string; seconds: number; scene: Scene }[] = [{ label: "Marche ou vélo", seconds: 300, scene: "marche" }, { label: "Mobilité", seconds: 180, scene: "mobilite" }];
 
-function Session({ day, today, log, days, settings, clock, onBack, onPick, onSave, onChange, onRest, onEffort, onClock, onDone, onSettings }: { day: string; today: string; log: DayLog | null; days: DayLog[]; settings: GymSettings; clock: Clock | null; onBack: () => void; onPick: (w: WorkoutId) => void; onSave: (d: DayLog) => void; onChange: (id: ExerciseId, e: ExLog, rest: boolean) => void; onRest: (id: ExerciseId) => void; onEffort: (id: ExerciseId, set: number) => void; onClock: (c: Clock) => void; onDone: () => void; onSettings: (s: GymSettings) => void }) {
+function Session({ day, today, log, days, settings, clock, onBack, onPick, onSave, onChange, onRest, onEffort, onClock, onDone }: { day: string; today: string; log: DayLog | null; days: DayLog[]; settings: GymSettings; clock: Clock | null; onBack: () => void; onPick: (w: WorkoutId) => void; onSave: (d: DayLog) => void; onChange: (id: ExerciseId, e: ExLog, rest: boolean) => void; onRest: (id: ExerciseId) => void; onEffort: (id: ExerciseId, set: number) => void; onClock: (c: Clock) => void; onDone: () => void }) {
   const p = log ? progressOf(log) : null;
   const [open, setOpen] = useState<ExerciseId | null>(p?.next ?? null);
   const [closing, setClosing] = useState(false);
@@ -159,7 +163,6 @@ function Session({ day, today, log, days, settings, clock, onBack, onPick, onSav
     if (id) requestAnimationFrame(() => document.getElementById(`ex-${id}`)?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
   };
   const back = day !== today ? <button type="button" className="gy-ghost" onClick={onBack}>Retour à aujourd&apos;hui</button> : null;
-  const proofs = day <= today ? <GymProofs day={day} days={days} settings={settings} onSave={onSettings} /> : null;
   if (!log || !p) {
     const next = nextPlanned(day, settings.perWeek, days);
     const missed = missedThisWeek(day, settings.perWeek, days);
@@ -167,7 +170,6 @@ function Session({ day, today, log, days, settings, clock, onBack, onPick, onSav
       <>
         <header className="gy-head"><small>{longDay(day)}</small><h1>Repos</h1><p>Tes muscles se construisent aujourd&apos;hui. Mange bien et vise 7 à 9 heures de sommeil.</p></header>
         {back}
-        {proofs}
         {next ? <div className="gy-tip"><strong>Prochaine séance</strong><p>{WORKOUTS[next.workout].name}, {longDay(next.day)}</p><div className="gy-strip">{WORKOUTS[next.workout].items.slice(0, 4).map((it) => <GymMove key={it.ex} id={it.ex} size={68} />)}</div></div> : null}
         {missed.length ? <div className="gy-warm"><div><strong>À reprendre cette semaine</strong><p>Une seule aujourd&apos;hui, jamais deux.</p></div><button type="button" className="gy-main" onClick={() => onPick(missed[0])}>{WORKOUTS[missed[0]].name}</button></div> : null}
         <Chooser title="M’entraîner quand même" perWeek={settings.perWeek} onPick={onPick} />
@@ -176,7 +178,7 @@ function Session({ day, today, log, days, settings, clock, onBack, onPick, onSav
   }
   const w = WORKOUTS[log.workout];
   const any = doneSets(log).length > 0;
-  if (log.finishedAt && !closing) return <><Summary log={log} onEdit={() => setClosing(true)} />{proofs}{back}</>;
+  if (log.finishedAt && !closing) return <><Summary log={log} onEdit={() => setClosing(true)} />{back}</>;
   return (
     <>
       <header className="gy-head">
@@ -228,7 +230,6 @@ function Session({ day, today, log, days, settings, clock, onBack, onPick, onSav
           <button type="button" className="gy-main gy-wide" onClick={() => { setClosing(false); onDone(); onSave({ ...log, finishedAt: log.finishedAt ?? new Date().toISOString() }); window.scrollTo({ top: 0 }); }}>J&apos;ai fini</button>
         </section>
       ) : <Chooser title="Changer de séance" perWeek={settings.perWeek} current={log.workout} onPick={onPick} />}
-      {proofs}
     </>
   );
 }

@@ -42,13 +42,13 @@ export function GymPhoto({ children, className, label }: { children: React.React
   );
 }
 
-/** Son objectif, en haut de chaque écran. Pendant la séance, il prend moins de place pour laisser les séries sous le pouce. */
-export function GymGoal({ today, days, settings, small = false }: { today: string; days: DayLog[]; settings: GymSettings; small?: boolean }) {
+/** Son objectif, dans son propre onglet (JP, 26 déc. 2026 : dans Séance, seulement la séance). */
+export function GymGoal({ today, days, settings }: { today: string; days: DayLog[]; settings: GymSettings }) {
   const done = days.filter((d) => d.finishedAt).length;
   const total = totalPlanned(settings.perWeek);
   const left = Math.max(0, Math.round((Date.parse(END) - Date.parse(today)) / 86_400_000));
   return (
-    <figure className="gy-goal" data-small={small ? "" : undefined}>
+    <figure className="gy-goal">
       <GymPhoto className="gy-goal-photo" label="Voir ton objectif en plein écran">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/api/gym/image/objectif-grand" alt={GOAL_ALT} width={1080} height={1385} />
