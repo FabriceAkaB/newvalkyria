@@ -264,6 +264,11 @@ export interface GymSettings {
   weights: { on: string; lb: number }[];
   /** Ses preuves du jour : portions de protéines (25 g) et nuit de 7 heures. */
   daily: Proof[];
+  /** Taille et âge, pour estimer ce qu'il doit manger. Jamais dans le code. */
+  profile: { cm: number; age: number } | null;
+  /** Calories ajoutées ou enlevées par ses bilans, et le jour du dernier changement. */
+  extra: number;
+  changedOn: string | null;
 }
 export interface Proof {
   on: string;
@@ -278,7 +283,9 @@ export function cleanSettings(raw: any): GymSettings {
   }
   const daily = new Map<string, Proof>();
   for (const p of Array.isArray(raw?.daily) ? raw.daily : []) if (/^20\d{2}-\d{2}-\d{2}$/.test(p?.on)) daily.set(p.on, { on: p.on, protein: num(p.protein, 12) ?? 0, sleep: p.sleep === true });
-  return { perWeek: raw?.perWeek === 3 || raw?.perWeek === 4 ? raw.perWeek : 5, weights: [...by].map(([on, lb]) => ({ on, lb })).sort((a, b) => a.on.localeCompare(b.on)).slice(-600), daily: [...daily.values()].sort((a, b) => a.on.localeCompare(b.on)).slice(-600) };
+  const [cm, age] = [num(raw?.profile?.cm, 230), num(raw?.profile?.age, 100)];
+  const extra = typeof raw?.extra === "number" && Math.abs(raw.extra) <= 1500 ? Math.round(raw.extra / 100) * 100 : 0;
+  return { perWeek: raw?.perWeek === 3 || raw?.perWeek === 4 ? raw.perWeek : 5, weights: [...by].map(([on, lb]) => ({ on, lb })).sort((a, b) => a.on.localeCompare(b.on)).slice(-600), daily: [...daily.values()].sort((a, b) => a.on.localeCompare(b.on)).slice(-600), profile: cm && age && cm >= 120 && age >= 14 ? { cm, age } : null, extra, changedOn: /^20\d{2}-\d{2}-\d{2}$/.test(raw?.changedOn) ? raw.changedOn : null };
 }
 export const proofOn = (s: GymSettings, day: string): Proof => s.daily.find((p) => p.on === day) ?? { on: day, protein: 0, sleep: false };
 /** Environ 1,6 g de protéines par kilo (position de l'ISSN, 2017 : 1,4 à 2 g pour bâtir du muscle), en portions de 25 g. */
@@ -312,12 +319,55 @@ export const skippedLast = (day: string, perWeek: PerWeek, days: DayLog[]): bool
 };
 /** Combien de séances d'ici juin 2028, au rythme choisi. */
 export const totalPlanned = (perWeek: PerWeek): number => Math.round(((at(END) - at(START)) / 86_400_000 / 7) * perWeek);
-/** Livres par semaine, sur au moins deux semaines de pesées ; null = pas assez de pesées. */
+/** Livres par semaine : la pente de ses pesées des 6 dernières semaines (l'eau fait bouger le poids de 1 à 3 lb d'un jour à l'autre,
+ *  une seule pesée ne veut rien dire). null tant qu'il n'y a pas 3 pesées sur au moins 13 jours. */
 export function weightPace(weights: GymSettings["weights"]): number | null {
   const last = weights.at(-1);
   if (!last) return null;
-  const from = weights.filter((w) => at(last.on) - at(w.on) >= 14 * 86_400_000 && at(last.on) - at(w.on) <= 45 * 86_400_000)[0];
-  return from ? Math.round(((last.lb - from.lb) / ((at(last.on) - at(from.on)) / 604_800_000)) * 100) / 100 : null;
+  const list = weights.filter((w) => at(last.on) - at(w.on) <= 42 * 86_400_000).map((w) => ({ x: at(w.on) / 604_800_000, y: w.lb }));
+  if (list.length < 3 || (list.at(-1)!.x - list[0].x) * 7 < 13) return null;
+  const [mx, my] = [list.reduce((n, p) => n + p.x, 0) / list.length, list.reduce((n, p) => n + p.y, 0) / list.length];
+  const den = list.reduce((n, p) => n + (p.x - mx) ** 2, 0);
+  return den ? Math.round((list.reduce((n, p) => n + (p.x - mx) * (p.y - my), 0) / den) * 100) / 100 : null;
+}
+
+/** Prendre 0,25 à 0,5 % de son poids par semaine : assez pour bâtir du muscle, sans trop de gras (recommandation courante en musculation,
+ *  Iraki et coll., 2019). */
+export const gainRange = (lb: number): [number, number] => [Math.round(lb * 0.0025 * 100) / 100, Math.round(lb * 0.005 * 100) / 100];
+/** Point de départ : dépense de repos (Mifflin-St Jeor) × journée active × 1,7, plus 300 pour bâtir. Une estimation : c'est la balance qui corrige. */
+export function calorieTarget(s: GymSettings): number | null {
+  const lb = s.weights.at(-1)?.lb;
+  if (!lb || !s.profile) return null;
+  const rest = 10 * (lb / 2.2046) + 6.25 * s.profile.cm - 5 * s.profile.age + 5;
+  return Math.round((rest * 1.7 + 300 + s.extra) / 100) * 100;
+}
+export interface Review {
+  /** Pas encore pesé cette semaine (elle commence le lundi). */
+  weighDue: boolean;
+  /** Pesées encore à faire avant de pouvoir juger. */
+  missing: number;
+  pace: number | null;
+  range: [number, number] | null;
+  kcal: number | null;
+  verdict: "attends" | "trop-peu" | "bon" | "trop-vite";
+  text: string;
+  /** Calories à ajouter ou enlever par jour ; 0 = ne change rien. */
+  change: number;
+}
+/** Son bilan : une seule décision à la fois, d'après la pente de son poids. Jamais plus d'un changement par deux semaines. */
+export function review(day: string, s: GymSettings): Review {
+  const last = s.weights.at(-1);
+  const weighDue = !last || last.on < mondayOf(day);
+  const pace = weightPace(s.weights);
+  const range = last ? gainRange(last.lb) : null;
+  const kcal = calorieTarget(s);
+  const missing = Math.max(0, 3 - s.weights.length);
+  const base = { weighDue, missing, pace, range, kcal };
+  if (pace === null || !range) return { ...base, verdict: "attends", change: 0, text: missing ? `Encore ${missing} pesée${missing > 1 ? "s" : ""}, une par semaine, et je peux ajuster ta nourriture.` : "Encore une semaine de pesées, et je peux ajuster ta nourriture." };
+  const wait = s.changedOn !== null && at(day) - at(s.changedOn) < 14 * 86_400_000;
+  if (pace < range[0]) return { ...base, verdict: "trop-peu", change: wait ? 0 : 200, text: wait ? "Tu viens d'ajuster ta nourriture. Laisse deux semaines à ton corps avant de changer encore." : "Tu ne prends pas assez. Ajoute environ 200 calories par jour : un verre de lait et une banane au beurre d'arachide." };
+  if (pace > range[1] * 1.5) return { ...base, verdict: "trop-vite", change: wait ? 0 : -200, text: wait ? "Tu viens d'ajuster ta nourriture. Laisse deux semaines à ton corps." : "Ça monte un peu vite. Enlève environ 200 calories par jour, surtout les boissons sucrées et les collations du soir." };
+  return { ...base, verdict: "bon", change: 0, text: "Bon rythme. Ne change rien." };
 }
 
 /** Une ligne par série, pour garder ses données ailleurs. */

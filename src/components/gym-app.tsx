@@ -9,9 +9,9 @@ import { GymBody } from "@/components/gym-body";
 import { ExerciseSheet, goalOf, imageOf, nb, shortDay } from "@/components/gym-exercise";
 import { GymScene, type Scene } from "@/components/gym-scenes";
 import { GymTimer, wakeSound, type Clock } from "@/components/gym-timer";
-import { GymGoal, GymMove, GymPhoto, GymProofs } from "@/components/gym-visuals";
+import { GymGoal, GymMove, GymPhoto, GymProofs, GymReview } from "@/components/gym-visuals";
 import { closeDevice, torontoDay, useGym, type SaveState } from "@/components/use-gym";
-import { addDays, DAY_ZERO, EASY_UNTIL, END, emptyEx, emptySet, exerciseOf, EXERCISES, historyOf, LOAD_LABEL, marksOf, minutesFor, missedThisWeek, mondayOf, newDay, nextPlanned, PHASES, phaseOf, plannedOn, progressOf, setsOn, skippedLast, toCsv, topLoad, totalPlanned, volumeOf, weekday, weekOf, weekWorkouts, weightPace, WORKOUTS, type DayLog, type ExerciseId, type ExLog, type GymSettings, type Muscle, type WorkoutId } from "@/lib/gym";
+import { addDays, DAY_ZERO, EASY_UNTIL, END, emptyEx, emptySet, exerciseOf, EXERCISES, historyOf, LOAD_LABEL, marksOf, minutesFor, missedThisWeek, mondayOf, newDay, nextPlanned, PHASES, phaseOf, plannedOn, progressOf, setsOn, skippedLast, toCsv, topLoad, totalPlanned, volumeOf, weekday, weekOf, weekWorkouts, WORKOUTS, type DayLog, type ExerciseId, type ExLog, type GymSettings, type Muscle, type WorkoutId } from "@/lib/gym";
 
 /** La gym de JP (JP, 26 déc. 2026) : la fiche du jour d'abord, faite pour une main au gym. Visible par lui seulement. */
 
@@ -134,6 +134,7 @@ export function GymApp({ days: server, settings: serverSettings, offline }: { da
         ) : tab === "objectif" ? (
           <>
             <GymGoal today={today} days={days} settings={settings} />
+            <GymReview today={today} settings={settings} onSave={saveSettings} />
             <GymProofs day={today} days={days} settings={settings} onSave={saveSettings} />
           </>
         ) : tab === "programme" ? (
@@ -378,11 +379,8 @@ function Progress({ today, days, settings, onOpen }: { today: string; days: DayL
 }
 
 function Me({ today, days, settings, onSave, offline }: { today: string; days: DayLog[]; settings: GymSettings; onSave: (s: GymSettings) => void; offline: boolean }) {
-  const [lb, setLb] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const left = Math.max(0, Math.round((Date.parse(END) - Date.parse(today)) / 86_400_000));
-  const value = Number(lb.replace(",", "."));
-  const pace = weightPace(settings.weights);
   return (
     <>
       <header className="gy-head"><small>{left} jours jusqu&apos;au bilan</small><h1>JP, 18 mois</h1></header>
@@ -394,12 +392,8 @@ function Me({ today, days, settings, onSave, offline }: { today: string; days: D
         <figcaption>À droite, c&apos;est une illustration pour t&apos;inspirer, pas une promesse.</figcaption>
       </figure>
       <h2>Ton poids</h2>
-      <form className="gy-weigh" onSubmit={(e) => { e.preventDefault(); if (!(value >= 60 && value <= 500)) return setMsg("Écris un poids en livres."); onSave({ ...settings, weights: [...settings.weights.filter((w) => w.on !== today), { on: today, lb: Math.round(value * 10) / 10 }].sort((a, b) => a.on.localeCompare(b.on)) }); setLb(""); setMsg("Noté."); }}>
-        <label className="gy-note">Aujourd&apos;hui, en livres<input inputMode="decimal" value={lb} onChange={(e) => setLb(e.target.value)} /></label><button className="gy-main">Noter</button>
-      </form>
       <Line points={settings.weights.map((w) => ({ on: w.on, v: w.lb }))} unit="lb" />
-      {pace !== null ? <p className="gy-tip" data-kind={pace < 0.2 ? "baisse" : "monte"}><strong>{pace > 0 ? "+" : ""}{pace.toLocaleString("fr-CA")} lb par semaine</strong>{pace < 0.2 ? "Ton poids bouge peu : ajoute une collation ou une plus grosse portion chaque jour." : pace > 1 ? "Ça monte vite : garde des repas variés, pas besoin d'en rajouter." : "Bon rythme : continue pareil."}</p> : null}
-      <p className="gy-soft">Une fois par semaine suffit, le matin. Ta force et ta régularité comptent plus que ce chiffre.</p>
+      <p className="gy-soft">Pour te peser et lire ton bilan : onglet Objectif. Ta force et ta régularité comptent plus que ce chiffre.</p>
       <fieldset className="gy-check"><legend>Séances par semaine</legend>{([3, 4, 5] as const).map((n) => <button key={n} type="button" aria-pressed={settings.perWeek === n} onClick={() => onSave({ ...settings, perWeek: n })}>{n} fois</button>)}</fieldset>
       <p className="gy-soft">{settings.perWeek === 5 ? "Du lundi au vendredi, comme les blocs de gym de ton agenda. La fin de semaine, tu récupères ou tu reprends une séance manquée." : settings.perWeek === 3 ? "Lundi, jeudi et samedi. Les quatre séances se suivent d'une fois à l'autre." : "Lundi, mardi, jeudi et samedi. Si tu débutes ou si tu récupères mal, prends 3 fois."}</p>
       <h2>Pour grandir</h2>

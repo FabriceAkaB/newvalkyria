@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays, advise, cleanDay, cleanSettings, emptyEx, EXERCISES, historyOf, marksOf, mergeDays, minutesFor, missedThisWeek, skippedLast, totalPlanned, weekWorkouts, weightPace, newDay, nextPlanned, phaseOf, plannedOn, progressOf, proteinGoal, weekProof, setsOn, stalled, toCsv, weekOf, WORKOUTS, type DayLog, type ExerciseId, type Past, type SetLog } from "@/lib/gym";
+import { addDays, advise, calorieTarget, cleanDay, cleanSettings, emptyEx, EXERCISES, historyOf, marksOf, mergeDays, minutesFor, missedThisWeek, skippedLast, totalPlanned, weekWorkouts, weightPace, newDay, nextPlanned, phaseOf, plannedOn, progressOf, proteinGoal, review, weekProof, setsOn, stalled, toCsv, weekOf, WORKOUTS, type DayLog, type ExerciseId, type Past, type SetLog } from "@/lib/gym";
 
 const set = (lb: number | null, reps: number, rir: number | null = 2): SetLog => ({ lb, reps, rir, done: true });
 const past = (sets: SetLog[], over: Partial<Past["log"]> = {}): Past => ({ day: "2027-01-04", sets, log: { sets, tech: "bonne", pain: false, note: "", ...over } });
@@ -42,7 +42,23 @@ describe("la gym de JP", () => {
   });
   it("suit la prise de poids sur deux semaines au moins", () => {
     expect(weightPace([{ on: "2026-12-26", lb: 140 }, { on: "2027-01-02", lb: 141 }])).toBeNull();
-    expect(weightPace([{ on: "2026-12-26", lb: 140 }, { on: "2027-01-09", lb: 141 }])).toBe(0.5);
+    expect(weightPace([{ on: "2026-12-26", lb: 140 }, { on: "2027-01-09", lb: 141 }])).toBeNull();
+    expect(weightPace([{ on: "2026-12-28", lb: 140 }, { on: "2027-01-04", lb: 140.5 }, { on: "2027-01-11", lb: 141 }])).toBe(0.5);
+  });
+  it("le bilan décide une seule chose à la fois, et laisse deux semaines entre deux changements", () => {
+    const w = (...lb: number[]) => lb.map((v, n) => ({ on: addDays("2026-12-28", n * 7), lb: v }));
+    const s = (lb: number[], over = {}) => cleanSettings({ weights: w(...lb), profile: { cm: 175, age: 30 }, ...over });
+    expect(review("2026-12-28", s([]))).toMatchObject({ weighDue: true, missing: 3, verdict: "attends", kcal: null });
+    expect([review("2027-01-10", s([140, 140])).weighDue, review("2027-01-11", s([140, 140])).weighDue]).toEqual([false, true]);
+    expect(review("2027-01-05", s([140, 140]))).toMatchObject({ weighDue: false, missing: 1, verdict: "attends" });
+    expect(review("2027-01-11", s([140, 140, 140]))).toMatchObject({ verdict: "trop-peu", change: 200, range: [0.35, 0.7] });
+    expect(review("2027-01-11", s([140, 140, 140], { extra: 200, changedOn: "2027-01-04" }))).toMatchObject({ verdict: "trop-peu", change: 0 });
+    expect(review("2027-01-11", s([140, 140.5, 141]))).toMatchObject({ verdict: "bon", change: 0 });
+    expect(review("2027-01-11", s([140, 142, 144]))).toMatchObject({ verdict: "trop-vite", change: -200 });
+    const base = calorieTarget(s([140]))!;
+    expect(base).toBeGreaterThan(2500);
+    expect(calorieTarget(s([140], { extra: 200 }))! - base).toBe(200);
+    expect(calorieTarget(cleanSettings({ weights: w(140) }))).toBeNull();
   });
   it("deux séries par exercice la première semaine, puis le vrai volume", () => {
     expect([setsOn(item, "2027-01-03"), setsOn(item, "2027-01-04")]).toEqual([2, 3]);
@@ -97,7 +113,7 @@ describe("la gym de JP", () => {
     d.ex["developpe-incline"] = { ...emptyEx(0), sets: [set(20, 10), set(20, 10)] };
     expect(progressOf(d)).toEqual({ done: 1, total: 8, next: "tirage-vertical" });
     expect(weekOf("2026-12-30", 4, [day("2026-12-28", "haut-a")]).done).toBe(1);
-    expect(cleanSettings({ perWeek: 7, weights: [{ on: "2026-12-26", lb: 140.04 }, { on: "x", lb: 9 }, { on: "2026-12-26", lb: 141 }] })).toEqual({ perWeek: 5, weights: [{ on: "2026-12-26", lb: 141 }], daily: [] });
+    expect(cleanSettings({ perWeek: 7, weights: [{ on: "2026-12-26", lb: 140.04 }, { on: "x", lb: 9 }, { on: "2026-12-26", lb: 141 }] })).toEqual({ perWeek: 5, weights: [{ on: "2026-12-26", lb: 141 }], daily: [], profile: null, extra: 0, changedOn: null });
   });
   it("chaque exercice du programme existe, et l'export reste sûr dans un tableur", () => {
     const used = new Set(Object.values(WORKOUTS).flatMap((w) => w.items.map((x) => x.ex)));

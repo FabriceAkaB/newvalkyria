@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, Maximize2, X } from "lucide-react";
+import { Check, Maximize2, Scale, X } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { GymScene } from "@/components/gym-scenes";
-import { proteinGoal, proofOn, weekProof, type DayLog, type GymSettings } from "@/lib/gym";
+import { proteinGoal, proofOn, review, weekProof, type DayLog, type GymSettings } from "@/lib/gym";
 import { END, totalPlanned } from "@/lib/gym";
 
 /** L'exercice qui bouge : départ, fin, départ. Arrêté si le téléphone demande moins de mouvement. */
@@ -57,6 +57,50 @@ export function GymGoal({ today, days, settings }: { today: string; days: DayLog
       <figcaption><span><b>{left}</b> jours</span><span><b>{done}</b> séance{done > 1 ? "s" : ""} sur {total}</span></figcaption>
       <i aria-hidden><i style={{ width: `${Math.max(1, Math.min(100, (done / total) * 100))}%` }} /></i>
     </figure>
+  );
+}
+
+const lbs = (n: number) => n.toLocaleString("fr-CA", { maximumFractionDigits: 2 });
+/** Sa pesée de la semaine et la seule chose à changer (JP, 26 déc. 2026 : « un suivi personnalisé et valide »). */
+export function GymReview({ today, settings, onSave }: { today: string; settings: GymSettings; onSave: (s: GymSettings) => void }) {
+  const [text, setText] = useState("");
+  const [bad, setBad] = useState(false);
+  const [open, setOpen] = useState(false);
+  const r = review(today, settings);
+  const last = settings.weights.at(-1);
+  const value = Number(text.replace(",", "."));
+  const weigh = () => {
+    // Un chiffre à plus de 15 lb du dernier est presque sûrement une faute de frappe.
+    if (!(value >= 60 && value <= 500) || (last && Math.abs(value - last.lb) > 15)) return setBad(true);
+    onSave({ ...settings, weights: [...settings.weights.filter((w) => w.on !== today), { on: today, lb: Math.round(value * 10) / 10 }].sort((a, b) => a.on.localeCompare(b.on)) });
+    setText("");
+    setBad(false);
+    setOpen(false);
+  };
+  return (
+    <section className="gy-review" data-verdict={r.verdict} aria-label="Ton suivi de poids">
+      <h2>{r.weighDue ? "Pèse-toi ce matin" : `${last ? lbs(last.lb) : "—"} lb`}</h2>
+      {r.weighDue || open ? (
+        <>
+          <p>Le lundi, au réveil, après les toilettes et avant de déjeuner. Toujours la même balance.</p>
+          <form className="gy-weigh" onSubmit={(e) => { e.preventDefault(); weigh(); }}>
+            <label className="gy-note">Ton poids, en livres<input inputMode="decimal" value={text} placeholder={last ? lbs(last.lb) : ""} onChange={(e) => { setText(e.target.value); setBad(false); }} /></label>
+            <button className="gy-main"><Scale size={18} aria-hidden /> Noter</button>
+          </form>
+          {bad ? <p role="alert" className="gy-alert">Vérifie le chiffre : il est loin de ton dernier poids.</p> : null}
+        </>
+      ) : <button type="button" className="gy-ghost" onClick={() => setOpen(true)}><Scale size={18} aria-hidden /> Me peser aujourd&apos;hui</button>}
+      <div className="gy-tip" data-kind={r.verdict === "bon" ? "monte" : r.verdict === "attends" ? "garde" : "baisse"}>
+        {r.pace !== null ? <strong>{r.pace > 0 ? "+" : ""}{lbs(r.pace)} lb par semaine</strong> : null}
+        <p>{r.text}</p>
+        {r.change ? <button type="button" className="gy-main" onClick={() => onSave({ ...settings, extra: settings.extra + r.change, changedOn: today })}>{r.change > 0 ? "Je mange 200 de plus" : "Je mange 200 de moins"}</button> : null}
+      </div>
+      <dl className="gy-aim">
+        {r.kcal ? <div><dt>À manger par jour</dt><dd>environ {r.kcal.toLocaleString("fr-CA")} calories</dd></div> : null}
+        {r.range ? <div><dt>Ton bon rythme</dt><dd>{lbs(r.range[0])} à {lbs(r.range[1])} lb par semaine</dd></div> : null}
+      </dl>
+      <p className="gy-soft">Des estimations de départ. C&apos;est ta balance, semaine après semaine, qui les corrige.</p>
+    </section>
   );
 }
 

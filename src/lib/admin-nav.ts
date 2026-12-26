@@ -447,6 +447,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
             ]
           },
           { href: "/admin/lancement/horaire", label: "Horaire préliminaire" },
+          { href: "/admin/lancement/marche", label: "Marché potentiel" },
           { href: "/admin/lancement/guide", label: "Notre façon de faire" },
           { href: "/admin/lancement/interet", label: "Intérêt des familles" },
           { href: "/admin/lancement/voyage", label: "Voyage 2028", adminOnly: true }

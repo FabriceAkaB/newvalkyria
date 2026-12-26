@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { GymMove } from "@/components/gym-visuals";
-import { nextPlanned, plannedOn, proofOn, proteinGoal, totalPlanned, weekProof, WORKOUTS } from "@/lib/gym";
+import { nextPlanned, plannedOn, proofOn, proteinGoal, review, totalPlanned, weekProof, WORKOUTS } from "@/lib/gym";
 import { getGymDays, getGymSettings } from "@/lib/gym-repo";
 
 /** Sa gym et son objectif, chaque matin dans Ma journée (JP, 26 déc. 2026 : « il faut que je le voie partout »). JP seulement. */
@@ -32,6 +32,7 @@ async function Card() {
       <img src="/api/gym/image/objectif-grand" alt="Illustration de ton objectif de juin 2028" width={1080} height={1385} />
       <span>
         <strong>{done ? "Séance faite" : now ? WORKOUTS[now].name : "Repos aujourd'hui"}</strong>
+        {review(today, settings).weighDue ? <small><b>⚖️ Pèse-toi ce matin</b></small> : null}
         <small>{done ? WORKOUTS[done.workout].name : now ? WORKOUTS[now].focus : next ? `Prochaine : ${WORKOUTS[next.workout].name}` : ""}</small>
         <small>{days.filter((d) => d.finishedAt).length} séances sur {totalPlanned(settings.perWeek)}, semaine à {weekProof(today, settings, days).score} %, protéines {proof.protein} sur {proteinGoal(settings.weights.at(-1)?.lb ?? null)}</small>
       </span>

@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 
 import { getCurrentAdminRole } from "@/lib/admin-auth";
 import { CLUB_ID } from "@/lib/club";
-import { cleanDay, cleanSettings, type DayLog, type GymSettings } from "@/lib/gym";
+import { cleanDay, cleanSettings, review, type DayLog, type GymSettings } from "@/lib/gym";
 import { verifyPassword } from "@/lib/password";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -66,7 +66,9 @@ export const getGymSettings = async (): Promise<GymSettings> => cleanSettings(aw
 export const saveGymSettings = async (raw: unknown): Promise<GymSettings> => {
   const old = await getGymSettings();
   // Une page ouverte avant cette nouveauté n'envoie pas les preuves : elles ne s'effacent pas.
-  const next = cleanSettings({ ...(raw as object), daily: (raw as { daily?: unknown })?.daily ?? old.daily });
+  const r = (raw ?? {}) as Partial<GymSettings>;
+  const next = cleanSettings({ ...r, daily: r.daily ?? old.daily, profile: r.profile ?? old.profile, extra: r.extra ?? old.extra, changedOn: r.changedOn === undefined ? old.changedOn : r.changedOn });
+  if (next.weights.length > old.weights.length || next.weights.at(-1)?.on !== old.weights.at(-1)?.on) await syncWeighTask(next).catch((e) => console.error("tâche pesée", e));
   await store("gym_reglages", next);
   // Une nuit de 7 heures compte aussi dans l'habitude « Sommeil », sans remplacer un chiffre qu'il y a déjà noté.
   for (const p of next.daily.filter((x) => x.sleep && !old.daily.some((o) => o.on === x.on && o.sleep)).slice(-7)) {
@@ -102,6 +104,16 @@ export async function saveGymDay(raw: unknown): Promise<DayLog> {
     }
   }
   return next;
+}
+
+/** « Te peser » dans Ma journée chaque lundi, cochée toute seule à la pesée (cron `pratiques`, 2 fois par jour). */
+export async function syncWeighTask(settings?: GymSettings): Promise<void> {
+  const { syncRefTask } = await import("@/lib/team-tasks-repo");
+  const s = settings ?? (await getGymSettings());
+  if (!s.weights.length) return;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const r = review(today, s);
+  await syncRefTask("gym:pesee", { title: "⚖️ Te peser et lire ton bilan (2 minutes, avant de déjeuner)", details: `Ouvre Ma gym, onglet Objectif.\nhttps://www.newvalkyria.com/gym/seance`, due: today, done: !r.weighDue, doneNote: "Pesée notée" });
 }
 
 /** Images dans le stockage privé : jamais d'adresse publique. */

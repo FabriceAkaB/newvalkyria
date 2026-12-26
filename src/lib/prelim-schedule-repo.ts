@@ -81,7 +81,7 @@ export async function getPrelimBoard(season: string): Promise<PrelimBoard> {
   // Les courriels servent à relier les votes ; ils ne partent jamais au navigateur.
   const withVotes: ClubGirl[] = girls.map(({ emails, ...g }) => {
     const p = chosen[g.playerId];
-    return { ...g, votes: emails.map((e) => votes.get(e)).find(Boolean), club: g.club ?? clubName(p?.club), ...(p?.tier && p.tier in TIER_LABEL ? { tier: p.tier } : {}) };
+    return { ...g, votes: emails.map((e) => votes.get(e)).find(Boolean), club: clubName(p?.club) ?? g.club, ...(p?.tier && p.tier in TIER_LABEL ? { tier: p.tier } : {}) };
   });
   const clubs = [...new Set([...CLUBS, ...withVotes.flatMap((g) => (g.club ? [g.club] : []))])];
   return {

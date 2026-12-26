@@ -45,6 +45,7 @@ export async function GET(request: Request) {
   // Académies partenaires (JP, 18 déc. 2026) : part à verser et offre sans réponse depuis 4 jours = une tâche pour JP.
   const partners = await import("@/lib/club-partners-repo").then((m) => m.syncPartnerTasks()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
   // Commanditaires (JP, 23 déc. 2026) : la prochaine attention est toujours dans les tâches de JP.
+  await import("@/lib/gym-repo").then((m) => m.syncWeighTask()).catch((e) => console.error("pesée", e));
   await import("@/lib/sponsor-care-repo").then((m) => m.syncSponsorCareTask()).catch((e) => console.error("commanditaires", e));
   // Vœux des Fêtes et de la nouvelle année : la tâche de JP (relire et valider) arrive d'avance.
   const wishes = await import("@/lib/courtesy-repo").then((m) => m.syncWishTasks().then(() => "ok")).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
