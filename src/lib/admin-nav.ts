@@ -929,6 +929,13 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [{ href: "/admin/moi/habitudes", label: "Mes habitudes", adminOnly: true }]
       },
       {
+        key: "ma-gym",
+        label: "Ma gym",
+        icon: "gauge",
+        description: "Ta séance du jour en images, tes charges, ton chrono et ton progrès sur 18 mois. Visible par toi seulement.",
+        tabs: [{ href: "/admin/moi/gym", label: "Ma gym", adminOnly: true }]
+      },
+      {
         key: "ma-nutrition",
         label: "Ma nutrition",
         icon: "bag",

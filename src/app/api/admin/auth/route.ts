@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
+import { GYM_COOKIE, GYM_TTL_SECONDS, isGymCode, openGym } from "@/lib/gym-repo";
 import { clientIp, sessionCookie } from "@/lib/login-guard";
 
 import {
@@ -22,6 +23,14 @@ export async function POST(request: Request) {
 
   const { password } = ((await request.json().catch(() => null)) ?? {}) as { password?: string };
   const role = typeof password === "string" && password ? await checkAdminPassword(password) : null;
+
+  // Le code de la gym de JP : il ouvre sa gym, jamais l'admin (JP, 26 déc. 2026).
+  if (!role && typeof password === "string" && (await isGymCode(password))) {
+    await recordLoginAttempt(ip, true);
+    const res = NextResponse.json({ ok: true, role: "gym" });
+    res.cookies.set(GYM_COOKIE, await openGym(), sessionCookie(GYM_TTL_SECONDS));
+    return res;
+  }
 
   await recordLoginAttempt(ip, role !== null);
 

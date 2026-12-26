@@ -21,7 +21,7 @@ export function AdminLoginForm() {
     if (res.ok) {
       const data = await res.json().catch(() => null);
       // Chargement complet : la mise en page de l'admin vérifie la session et n'affiche le menu qu'à ce moment.
-      window.location.assign(data?.role === "borne" ? "/admin/borne" : "/admin/aujourdhui");
+      window.location.assign(data?.role === "gym" ? "/gym" : data?.role === "borne" ? "/admin/borne" : "/admin/aujourdhui");
     } else {
       const data = await res.json().catch(() => null);
       setError(data?.error ?? "Mot de passe incorrect");
