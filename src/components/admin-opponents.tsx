@@ -431,6 +431,7 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
   const [infoOf, setInfoOf] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [failedOn, setFailedOn] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<ClubStatus | "tous" | "attente">("tous");
@@ -478,6 +479,7 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur");
+      setFailedOn(key);
     } finally {
       setBusy(null);
     }
@@ -637,7 +639,13 @@ export function AdminOpponents({ clubs, archives, origin }: { clubs: Club[]; arc
                   >
                     {CLUB_STATUSES.map((s) => <option key={s} value={s}>{CLUB_STATUS_LABEL[s]}</option>)}
                   </select>
+                  {!o.matchesPaid && !o.filledForm ? (
+                    <button type="button" className="admin-btn-ghost" disabled={busy === o.key} onClick={() => window.confirm(`Supprimer ${o.name} du carnet et de la carte ?${o.notes.length ? ` Ses échanges notés (${o.notes.length}) partent aussi.` : ""}`) && act(o.key, { action: "club_remove", key: o.key }, () => setDone(`${o.name} est supprimé.`))} style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--adm-bad)" }}>
+                      <Trash2 size={15} aria-hidden /> Supprimer
+                    </button>
+                  ) : null}
                 </div>
+                {error && failedOn === o.key ? <p role="alert" style={{ margin: 0, color: "var(--adm-bad)", fontSize: "0.875rem" }}>{error}</p> : null}
 
                 {waitingOf.has(o.key) && noting !== o.key ? (
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: "0.8125rem" }}>

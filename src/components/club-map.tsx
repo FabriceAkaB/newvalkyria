@@ -7,7 +7,7 @@ import type { LayerGroup, Map as LeafletMap } from "leaflet";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, Eye, EyeOff, MapPin, Maximize, Plus, Search, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Eye, EyeOff, MapPin, Maximize, Plus, Search, Trash2, X } from "lucide-react";
 
 import { safeFetch } from "@/lib/admin-post";
 import { forgetKept, useKept } from "@/lib/kept-draft";
@@ -313,6 +313,7 @@ function ClubCard({ c, busy, run, onClose, onPlace, onAdded }: { c: MapClub; bus
             <button type="button" className="admin-btn-ghost" onClick={() => setEditing(editing === "info" ? null : "info")}>{c.girls || c.info ? "Modifier les infos" : "Noter une info"}</button>
             <button type="button" className="admin-btn-ghost" onClick={() => setEditing(editing === "team" ? null : "team")}>Ajouter une catégorie</button>
             {!c.hasPartner && c.group !== "ferme" ? <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => add("partenaire")}>Partenaire potentiel</button> : null}
+            <button type="button" className="admin-btn-ghost" disabled={busy} style={{ color: "var(--adm-bad)", display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => window.confirm(`Supprimer ${c.name} de la carte et du carnet ? Ses échanges notés partent aussi.`) && void run(async () => { await post(OPPONENTS, { action: "club_remove", key: c.key }); onClose(); return `${c.name} est supprimé.`; })}><Trash2 size={15} aria-hidden /> Supprimer</button>
             <label className="admin-btn-ghost" style={{ cursor: "pointer" }}>
               {c.logo ? "Changer le logo" : "Ajouter le logo"}
               <input

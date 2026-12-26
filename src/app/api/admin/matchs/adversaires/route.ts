@@ -4,7 +4,7 @@ import { z, ZodError } from "zod";
 import { getCurrentAdminRole } from "@/lib/admin-auth";
 import { addReferrer, removeReferrer } from "@/lib/club-partners-repo";
 import { jsonError } from "@/lib/http";
-import { addClub, addClubNote, addManualTeam, removeClubNote, removeManualTeam, setClubInfo, setClubKind, setClubPlace, setClubStatus, setOpponentArchived, updateClubContact, updateTeam } from "@/lib/match-opponents-repo";
+import { addClub, addClubNote, addManualTeam, removeClub, removeClubNote, removeManualTeam, setClubInfo, setClubKind, setClubPlace, setClubStatus, setOpponentArchived, updateClubContact, updateTeam } from "@/lib/match-opponents-repo";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +30,7 @@ const schema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("update"), id: z.string().uuid(), count: z.number().int().min(1).max(20).optional(), players: z.number().int().min(1).max(60).nullable().optional(), level: z.string().trim().max(40).optional(), notes: z.string().trim().max(500).nullable().optional() }),
   z.object({ action: z.literal("remove"), id: z.string().uuid() }),
+  z.object({ action: z.literal("club_remove"), key: z.string().min(1).max(120) }),
   z.object({ action: z.literal("archive"), key: z.string().min(1).max(120), archived: z.boolean() }),
   // Carnet des clubs (Christine, 16 déc. 2026)
   z.object({
@@ -73,6 +74,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, ...r });
     }
     if (b.action === "club_referrer") await (b.on ? addReferrer(b.orgName, actor) : removeReferrer(b.key));
+    else if (b.action === "club_remove") await removeClub(b.key, { role, label: actor });
     else if (b.action === "club_contact") await updateClubContact(b.key, b, actor);
     else if (b.action === "club_place") await setClubPlace(b.key, b, actor);
     else if (b.action === "club_info") await setClubInfo(b.key, b, actor);

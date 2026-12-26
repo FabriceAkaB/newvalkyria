@@ -9,12 +9,14 @@ import {
   groupOpponents,
   mergeClubBook,
   normalizeNote,
+  removalBlock,
   type Club,
   type ClubBookRow,
   type ClubStatus,
   type McsGame,
   type Opponent
 } from "@/lib/match-opponents";
+import { logAudit } from "@/lib/audit-repo";
 import { resolveOrgKey } from "@/lib/match-slots-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -119,6 +121,50 @@ export async function removeManualTeam(id: string): Promise<void> {
 export async function setOpponentArchived(key: string, archived: boolean): Promise<void> {
   const { error } = await db().from("match_team_profiles").update({ archived_at: archived ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq("org_key", key);
   if (error) throw new Error(error.message);
+}
+
+/** Supprime un club ajouté par nous : sa ligne du carnet, ses équipes entrées à la main, sa place sur la carte (JP, 26 déc. 2026).
+ *  Une copie complète reste d'abord dans le journal d'audit pour pouvoir le remettre. Refaire l'envoi ne change rien. */
+export async function removeClub(key: string, actor: { role: string; label: string }): Promise<void> {
+  const read = async (q: PromiseLike<{ data: any[] | null; error: { message: string } | null }>) => {
+    const { data, error } = await q;
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  };
+  const [book, teams, bookings, slots, invites] = await Promise.all([
+    read(db().from("match_clubs").select("*").eq("org_key", key)),
+    read(db().from("match_team_profiles").select("*").eq("org_key", key)),
+    read(db().from("match_slot_bookings").select("id").eq("org_key", key).limit(1)),
+    read(db().from("match_slots").select("id").eq("planned_org_key", key).limit(1)),
+    read(db().from("match_slot_invites").select("id, status").eq("org_key", key))
+  ]);
+  if (!book.length && !teams.length) return;
+  const ids = teams.map((t) => t.id);
+  const code = book[0]?.partner_code as string | null | undefined;
+  const [byTeam, girls, leads] = await Promise.all([
+    ids.length ? read(db().from("match_slot_bookings").select("id").in("team_profile_id", ids).limit(1)) : [],
+    code ? read(db().from("registrations").select("id").eq("partner_code", code).limit(1)) : [],
+    code ? read(db().from("trial_prospects").select("id").eq("partner_code", code).limit(1)) : []
+  ]);
+  const why = removalBlock({
+    bookings: bookings.length + byTeam.length,
+    reserved: slots.length > 0,
+    openInvites: invites.filter((i) => ["envoyee", "en-attente"].includes(i.status)).length,
+    filledForm: teams.some((t) => t.source !== "manuel"),
+    partnerAccepted: book[0]?.partner?.status === "accepte",
+    partnerGirls: girls.length + leads.length
+  });
+  if (why) throw new Error(why);
+  await logAudit({ actorRole: actor.role, actorLabel: actor.label, action: "match_club_remove", entityType: "match_club", entityId: key, entityLabel: book[0]?.org_name ?? teams[0]?.org_name ?? key, before: { club: book[0] ?? null, teams }, after: null });
+  const run = async (q: PromiseLike<{ error: { message: string } | null }>) => {
+    const { error } = await q;
+    if (error) throw new Error(error.message);
+  };
+  // Une vieille invitation ne relance jamais un club supprimé.
+  await run(db().from("match_slot_invites").update({ status: "annulee" }).eq("org_key", key).eq("status", "expiree"));
+  if (ids.length) await run(db().from("match_team_profiles").delete().in("id", ids).eq("source", "manuel"));
+  await run(db().from("match_clubs").delete().eq("org_key", key));
+  await run(db().from("team_tasks").update({ status: "fait", done_at: new Date().toISOString(), done_note: "Club supprimé du carnet" }).in("ref", ["reponse", "part", "suivi", "relance", "message", "garantie"].map((k) => `partenariat-${k}:${key}`)).in("status", ["a_faire", "en_cours"]));
 }
 
 /** Les matchs de nos équipes dans MonClubSportif qui ne sont sur aucune plage du site (à l'extérieur, ou ajoutés

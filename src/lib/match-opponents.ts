@@ -249,6 +249,25 @@ export interface Club extends Opponent {
   federationOnly: boolean;
 }
 
+export interface RemovalFacts {
+  bookings: number;
+  reserved: boolean;
+  openInvites: number;
+  filledForm: boolean;
+  partnerAccepted: boolean;
+  partnerGirls: number;
+}
+/** Pourquoi un club ne peut pas être supprimé (JP, 26 déc. 2026) ; null = il peut l'être. Ce qui touche un paiement, un match
+ *  ou une entente reste toujours : on archive, ou on met « Ne plus inviter ». */
+export function removalBlock(f: RemovalFacts): string | null {
+  if (f.bookings) return "Ce club a déjà réservé un match avec nous : son historique reste. Mets « Ne plus inviter », ou archive-le.";
+  if (f.partnerAccepted || f.partnerGirls) return "Ce club est un partenaire, ou il nous a envoyé une fille : termine d'abord le partenariat dans Académies partenaires.";
+  if (f.reserved) return "Une plage de match est réservée pour ce club : libère-la d'abord dans Plages et réservations.";
+  if (f.openInvites) return "Une invitation de match est en cours avec ce club : arrête-la d'abord dans À faire aujourd'hui.";
+  if (f.filledForm) return "Ce club a rempli sa propre fiche : archive-le plutôt, il sortira de la liste.";
+  return null;
+}
+
 const blank = (v: string | null | undefined) => !String(v ?? "").trim();
 
 /** « Ne plus inviter » l'emporte ; un club qui a joué contre nous (ou noté ainsi) « a déjà joué » ; sinon en discussion. */
