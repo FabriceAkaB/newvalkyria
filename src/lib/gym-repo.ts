@@ -64,8 +64,20 @@ export async function getGymDays(): Promise<DayLog[]> {
 }
 export const getGymSettings = async (): Promise<GymSettings> => cleanSettings(await setting("gym_reglages"));
 export const saveGymSettings = async (raw: unknown): Promise<GymSettings> => {
-  const next = cleanSettings(raw);
+  const old = await getGymSettings();
+  // Une page ouverte avant cette nouveauté n'envoie pas les preuves : elles ne s'effacent pas.
+  const next = cleanSettings({ ...(raw as object), daily: (raw as { daily?: unknown })?.daily ?? old.daily });
   await store("gym_reglages", next);
+  // Une nuit de 7 heures compte aussi dans l'habitude « Sommeil », sans remplacer un chiffre qu'il y a déjà noté.
+  for (const p of next.daily.filter((x) => x.sleep && !old.daily.some((o) => o.on === x.on && o.sleep)).slice(-7)) {
+    try {
+      const { getHabitLogs, getHabits, logHabit } = await import("@/lib/jp-repo");
+      const sleep = (await getHabits()).find((h) => /sommeil/i.test(h.name) && h.kind === "nombre");
+      if (sleep && !(await getHabitLogs(p.on, p.on)).some((l) => l.habit_id === sleep.id)) await logHabit(sleep.id, p.on, 7);
+    } catch (e) {
+      console.error("habitude sommeil", e);
+    }
+  }
   return next;
 };
 

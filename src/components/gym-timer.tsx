@@ -3,6 +3,8 @@
 import { Minus, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { GymMove } from "@/components/gym-visuals";
+
 /** Le chrono : le repos entre deux séries (à rebours), ou un exercice au temps (qui monte jusqu'à l'objectif). L'heure de départ est
  *  gardée, pas un compteur : téléphone verrouillé ou page cachée, le temps reste juste. */
 
@@ -12,6 +14,8 @@ export interface Clock {
   label: string;
   startedAt: number;
   seconds: number;
+  /** L'exercice à montrer pendant le chrono. */
+  ex?: string;
 }
 let audio: AudioContext | null = null;
 /** À appeler pendant une touche : le téléphone n'accepte le son qu'à ce moment. */
@@ -66,6 +70,7 @@ export function GymTimer({ clock, onChange, onStop }: { clock: Clock; onChange: 
   return (
     <div className="gy-timer" data-over={over ? "" : undefined} role="timer" aria-label={clock.label}>
       <i style={{ transform: `scaleX(${Math.min(1, elapsed / clock.seconds)})` }} />
+      {clock.ex ? <GymMove id={clock.ex} size={46} /> : null}
       <div>
         <small>{clock.label}{effort ? `, objectif ${clock.seconds} s` : ""}</small>
         <strong>{shown}</strong>

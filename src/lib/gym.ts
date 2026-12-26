@@ -259,6 +259,13 @@ export interface GymSettings {
   perWeek: PerWeek;
   /** Ses pesées, seulement s'il les note. */
   weights: { on: string; lb: number }[];
+  /** Ses preuves du jour : portions de protéines (25 g) et nuit de 7 heures. */
+  daily: Proof[];
+}
+export interface Proof {
+  on: string;
+  protein: number;
+  sleep: boolean;
 }
 export function cleanSettings(raw: any): GymSettings {
   const by = new Map<string, number>();
@@ -266,7 +273,23 @@ export function cleanSettings(raw: any): GymSettings {
     const lb = num(w?.lb, 500, 0.1);
     if (/^20\d{2}-\d{2}-\d{2}$/.test(w?.on) && lb && lb >= 60) by.set(w.on, Math.round(lb * 10) / 10);
   }
-  return { perWeek: raw?.perWeek === 3 || raw?.perWeek === 4 ? raw.perWeek : 5, weights: [...by].map(([on, lb]) => ({ on, lb })).sort((a, b) => a.on.localeCompare(b.on)).slice(-600) };
+  const daily = new Map<string, Proof>();
+  for (const p of Array.isArray(raw?.daily) ? raw.daily : []) if (/^20\d{2}-\d{2}-\d{2}$/.test(p?.on)) daily.set(p.on, { on: p.on, protein: num(p.protein, 12) ?? 0, sleep: p.sleep === true });
+  return { perWeek: raw?.perWeek === 3 || raw?.perWeek === 4 ? raw.perWeek : 5, weights: [...by].map(([on, lb]) => ({ on, lb })).sort((a, b) => a.on.localeCompare(b.on)).slice(-600), daily: [...daily.values()].sort((a, b) => a.on.localeCompare(b.on)).slice(-600) };
+}
+export const proofOn = (s: GymSettings, day: string): Proof => s.daily.find((p) => p.on === day) ?? { on: day, protein: 0, sleep: false };
+/** Environ 1,6 g de protéines par kilo (position de l'ISSN, 2017 : 1,4 à 2 g pour bâtir du muscle), en portions de 25 g. */
+export const proteinGoal = (bodyLb: number | null): number => Math.max(3, Math.min(8, Math.round((((bodyLb ?? 150) / 2.2046) * 1.6) / 25)));
+/** La semaine jusqu'à aujourd'hui : séances, protéines et nuits, chacune pour un tiers. Les jours avant son départ ne comptent pas. */
+export function weekProof(day: string, s: GymSettings, days: DayLog[]) {
+  const list = Array.from({ length: weekday(day) + 1 }, (_, n) => addDays(mondayOf(day), n)).filter((d) => d >= DAY_ZERO);
+  const goal = proteinGoal(s.weights.at(-1)?.lb ?? null);
+  const planned = list.filter((d) => plannedOn(d, s.perWeek, days)).length;
+  const sessions: [number, number] = [days.filter((d) => d.finishedAt && list.includes(d.day)).length, planned];
+  const protein: [number, number] = [list.reduce((n, d) => n + Math.min(goal, proofOn(s, d).protein), 0), goal * list.length];
+  const nights: [number, number] = [list.filter((d) => proofOn(s, d).sleep).length, list.length];
+  const parts = [sessions, protein, nights].filter(([, of]) => of > 0).map(([a, of]) => Math.min(1, a / of));
+  return { sessions, protein, nights, score: parts.length ? Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 100) : 0 };
 }
 
 /** Séances prévues cette semaine et pas faites, avant ce jour : à reprendre une à la fois, jamais deux le même jour. */

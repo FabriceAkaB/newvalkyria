@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays, advise, cleanDay, cleanSettings, emptyEx, EXERCISES, historyOf, marksOf, mergeDays, missedThisWeek, skippedLast, totalPlanned, weekWorkouts, weightPace, newDay, nextPlanned, phaseOf, plannedOn, progressOf, setsOn, stalled, toCsv, weekOf, WORKOUTS, type DayLog, type ExerciseId, type Past, type SetLog } from "@/lib/gym";
+import { addDays, advise, cleanDay, cleanSettings, emptyEx, EXERCISES, historyOf, marksOf, mergeDays, missedThisWeek, skippedLast, totalPlanned, weekWorkouts, weightPace, newDay, nextPlanned, phaseOf, plannedOn, progressOf, proteinGoal, weekProof, setsOn, stalled, toCsv, weekOf, WORKOUTS, type DayLog, type ExerciseId, type Past, type SetLog } from "@/lib/gym";
 
 const set = (lb: number | null, reps: number, rir: number | null = 2): SetLog => ({ lb, reps, rir, done: true });
 const past = (sets: SetLog[], over: Partial<Past["log"]> = {}): Past => ({ day: "2027-01-04", sets, log: { sets, tech: "bonne", pain: false, note: "", ...over } });
@@ -29,6 +29,14 @@ describe("la gym de JP", () => {
     expect(missedThisWeek("2027-01-02", 5, days)).toEqual(["bas-a", "bas-b", "haut-c"]);
     expect([skippedLast("2026-12-28", 5, []), skippedLast("2026-12-30", 5, [days[0]]), skippedLast("2026-12-31", 5, days)]).toEqual([false, true, false]);
     expect(skippedLast("2027-01-04", 5, [day("2027-01-02", "haut-c")])).toBe(false);
+  });
+  it("les preuves du jour donnent une note de semaine, sans compter avant le départ", () => {
+    expect([proteinGoal(140), proteinGoal(null), proteinGoal(400)]).toEqual([4, 4, 8]);
+    const s = cleanSettings({ weights: [{ on: "2026-12-26", lb: 140 }], daily: [{ on: "2026-12-26", protein: 4, sleep: true }, { on: "2026-12-26", protein: 99 }, { on: "x" }] });
+    expect(s.daily).toEqual([{ on: "2026-12-26", protein: 0, sleep: false }]);
+    const good = cleanSettings({ weights: s.weights, daily: [{ on: "2026-12-26", protein: 6, sleep: true }] });
+    expect(weekProof("2026-12-26", good, [day("2026-12-26", "jour0")])).toEqual({ sessions: [1, 1], protein: [4, 4], nights: [1, 1], score: 100 });
+    expect(weekProof("2026-12-27", good, []).score).toBe(33);
   });
   it("suit la prise de poids sur deux semaines au moins", () => {
     expect(weightPace([{ on: "2026-12-26", lb: 140 }, { on: "2027-01-02", lb: 141 }])).toBeNull();
@@ -87,7 +95,7 @@ describe("la gym de JP", () => {
     d.ex["developpe-incline"] = { ...emptyEx(0), sets: [set(20, 10), set(20, 10)] };
     expect(progressOf(d)).toEqual({ done: 1, total: 8, next: "tirage-vertical" });
     expect(weekOf("2026-12-30", 4, [day("2026-12-28", "haut-a")]).done).toBe(1);
-    expect(cleanSettings({ perWeek: 7, weights: [{ on: "2026-12-26", lb: 140.04 }, { on: "x", lb: 9 }, { on: "2026-12-26", lb: 141 }] })).toEqual({ perWeek: 5, weights: [{ on: "2026-12-26", lb: 141 }] });
+    expect(cleanSettings({ perWeek: 7, weights: [{ on: "2026-12-26", lb: 140.04 }, { on: "x", lb: 9 }, { on: "2026-12-26", lb: 141 }] })).toEqual({ perWeek: 5, weights: [{ on: "2026-12-26", lb: 141 }], daily: [] });
   });
   it("chaque exercice du programme existe, et l'export reste sûr dans un tableur", () => {
     const used = new Set(Object.values(WORKOUTS).flatMap((w) => w.items.map((x) => x.ex)));

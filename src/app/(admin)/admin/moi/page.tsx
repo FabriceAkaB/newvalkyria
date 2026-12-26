@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { GymDayCard } from "@/components/gym-day-card";
 import { AddTask, DayList, DelegatedRow, type DayEntryItem } from "@/components/jp-space";
 import { requireAdmin } from "@/lib/admin-auth";
 import { dayMet } from "@/lib/jp-core";
@@ -34,6 +35,8 @@ export default async function MaJourneePage() {
           <h1 className="mda-h1">{now.length ? `${now.length} chose${now.length > 1 ? "s" : ""} à faire aujourd'hui` : "Rien d'urgent aujourd'hui"}</h1>
           <p className="mda-lead">Tes tâches du Mandalart dont tu es responsable et ta propre liste. « Confier » envoie une tâche à Christine, à Annie, à un éducateur ou à n&apos;importe qui, avec un lien pour te dire où elle en est.</p>
         </header>
+
+        <GymDayCard />
 
         <section className="mda-cols-3">
           <div className="mda-card">
