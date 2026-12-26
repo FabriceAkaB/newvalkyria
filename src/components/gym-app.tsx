@@ -11,7 +11,7 @@ import { GymScene, type Scene } from "@/components/gym-scenes";
 import { GymTimer, wakeSound, type Clock } from "@/components/gym-timer";
 import { GymGoal, GymMove, GymPhoto, GymProofs, GymReview } from "@/components/gym-visuals";
 import { closeDevice, torontoDay, useGym, type SaveState } from "@/components/use-gym";
-import { addDays, DAY_ZERO, EASY_UNTIL, END, emptyEx, emptySet, exerciseOf, EXERCISES, historyOf, LOAD_LABEL, marksOf, minutesFor, missedThisWeek, mondayOf, newDay, nextPlanned, PHASES, phaseOf, plannedOn, progressOf, setsOn, skippedLast, toCsv, topLoad, totalPlanned, volumeOf, weekday, weekOf, weekWorkouts, WORKOUTS, type DayLog, type ExerciseId, type ExLog, type GymSettings, type Muscle, type WorkoutId } from "@/lib/gym";
+import { addDays, DAY_ZERO, EASY_UNTIL, END, emptyEx, emptySet, exerciseOf, EXERCISES, historyOf, LOAD_LABEL, marksOf, minutesFor, missedThisWeek, mondayOf, newDay, nextPlanned, restOn, PHASES, phaseOf, plannedOn, progressOf, setsOn, skippedLast, toCsv, topLoad, totalPlanned, volumeOf, weekday, weekOf, weekWorkouts, WORKOUTS, type DayLog, type Felt, type WarmId, type ExerciseId, type ExLog, type GymSettings, type Muscle, type WorkoutId } from "@/lib/gym";
 
 /** La gym de JP (JP, 26 déc. 2026) : la fiche du jour d'abord, faite pour une main au gym. Visible par lui seulement. */
 
@@ -99,7 +99,7 @@ export function GymApp({ days: server, settings: serverSettings, offline }: { da
     wakeSound();
     const it = WORKOUTS[log!.workout].items.find((x) => x.ex === id)!;
     effort.current = null;
-    setClock({ id: `${id}-${Date.now()}`, kind: "repos", label: "Repos", startedAt: Date.now(), seconds: it.rest, ex: id });
+    setClock({ id: `${id}-${Date.now()}`, kind: "repos", label: "Repos", startedAt: Date.now(), seconds: restOn(it, log!.day), ex: id });
   };
   const startEffort = (id: ExerciseId, set: number) => {
     wakeSound();
@@ -130,7 +130,7 @@ export function GymApp({ days: server, settings: serverSettings, offline }: { da
       <main>
         {tab === "seance" ? (
           <Session key={day} day={day} today={today} log={log} days={days} settings={settings} clock={clock} onBack={() => openDay(today)}
-            onPick={(w) => { if (saved && !doneSets(saved).length) save({ ...newDay(day, w) }); else setChoice({ day, workout: w }); }} onSave={keep} onChange={change} onRest={startRest} onEffort={startEffort} onClock={(c) => { wakeSound(); effort.current = null; setClock(c); }} onDone={() => { effort.current = null; setClock(null); }} />
+            onPick={(w) => { if (saved && !doneSets(saved).length) save({ ...newDay(day, w), warm: saved.warm }); else setChoice({ day, workout: w }); }} onSave={keep} onChange={change} onRest={startRest} onEffort={startEffort} onClock={(c) => { wakeSound(); effort.current = null; setClock(c); }} onDone={() => { effort.current = null; setClock(null); }} />
         ) : tab === "objectif" ? (
           <>
             <GymGoal today={today} days={days} settings={settings} />
@@ -153,7 +153,31 @@ export function GymApp({ days: server, settings: serverSettings, offline }: { da
   );
 }
 
-const WARM: { label: string; seconds: number; scene: Scene }[] = [{ label: "Marche ou vélo", seconds: 300, scene: "marche" }, { label: "Mobilité", seconds: 180, scene: "mobilite" }];
+const WARM: { id: WarmId; label: string; seconds: number; scene: Scene }[] = [{ id: "marche", label: "Marche ou vélo", seconds: 300, scene: "marche" }, { id: "mobilite", label: "Mobilité", seconds: 180, scene: "mobilite" }];
+/** L'échauffement se coche comme un exercice (JP, 26 déc. 2026), pendant la séance ou après. */
+function WarmUp({ log, onSave, onClock }: { log: DayLog; onSave: (d: DayLog) => void; onClock?: (c: Clock) => void }) {
+  const flip = (id: WarmId) => onSave({ ...log, warm: log.warm.includes(id) ? log.warm.filter((x) => x !== id) : [...log.warm, id] });
+  return (
+    <section className="gy-warm" aria-label="Échauffement">
+      <div><strong>Échauffement{log.warm.length === WARM.length ? ", fait" : ", 8 minutes"}</strong>{onClock ? <p>Puis une série très légère avant les premiers exercices.</p> : null}</div>
+      <div className="gy-warms">
+        {WARM.map((x) => {
+          const on = log.warm.includes(x.id);
+          return (
+            <div key={x.id}>
+              {onClock ? <button type="button" onClick={() => onClock({ id: `${x.label}-${Date.now()}`, kind: "repos", label: x.label, startedAt: Date.now(), seconds: x.seconds })}><GymScene scene={x.scene} /><span><Play size={16} aria-hidden /> {x.label}, {x.seconds / 60} min</span></button> : null}
+              <button type="button" className="gy-tick" aria-pressed={on} onClick={() => flip(x.id)}><Check size={20} aria-hidden /> {onClock ? (on ? "Fait" : "Marquer fait") : x.label}</button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+const FELT: { id: Felt; label: string }[] = [{ id: "leger", label: "Trop légers" }, { id: "bon", label: "Bons" }, { id: "lourd", label: "Trop lourds" }];
+function FeltPick({ log, onSave }: { log: DayLog; onSave: (d: DayLog) => void }) {
+  return <fieldset className="gy-check"><legend>Les poids aujourd&apos;hui</legend>{FELT.map((f) => <button key={f.id} type="button" aria-pressed={log.felt === f.id} onClick={() => onSave({ ...log, felt: log.felt === f.id ? null : f.id })}>{f.label}</button>)}</fieldset>;
+}
 
 function Session({ day, today, log, days, settings, clock, onBack, onPick, onSave, onChange, onRest, onEffort, onClock, onDone }: { day: string; today: string; log: DayLog | null; days: DayLog[]; settings: GymSettings; clock: Clock | null; onBack: () => void; onPick: (w: WorkoutId) => void; onSave: (d: DayLog) => void; onChange: (id: ExerciseId, e: ExLog, rest: boolean) => void; onRest: (id: ExerciseId) => void; onEffort: (id: ExerciseId, set: number) => void; onClock: (c: Clock) => void; onDone: () => void }) {
   const p = log ? progressOf(log) : null;
@@ -179,7 +203,7 @@ function Session({ day, today, log, days, settings, clock, onBack, onPick, onSav
   }
   const w = WORKOUTS[log.workout];
   const any = doneSets(log).length > 0;
-  if (log.finishedAt && !closing) return <><Summary log={log} onEdit={() => setClosing(true)} />{back}</>;
+  if (log.finishedAt && !closing) return <><Summary log={log} onSave={onSave} onEdit={() => setClosing(true)} />{back}</>;
   return (
     <>
       <header className="gy-head">
@@ -192,10 +216,7 @@ function Session({ day, today, log, days, settings, clock, onBack, onPick, onSav
       {back}
       {!any && skippedLast(day, settings.perWeek, days) ? <p className="gy-alert">La dernière séance a sauté. Ta règle : jamais deux de suite.</p> : null}
       {day > DAY_ZERO ? <p className="gy-soft">Journée trop pleine ? Fais les 3 premiers exercices : environ 25 minutes, et ta séance compte.</p> : null}
-      <section className="gy-warm" aria-label="Échauffement">
-        <div><strong>Échauffement, 8 minutes</strong><p>Puis une série très légère avant les premiers exercices.</p></div>
-        <div className="gy-warms">{WARM.map((x) => <button key={x.label} type="button" onClick={() => onClock({ id: `${x.label}-${Date.now()}`, kind: "repos", label: x.label, startedAt: Date.now(), seconds: x.seconds })}><GymScene scene={x.scene} /><span><Play size={16} aria-hidden /> {x.label}, {x.seconds / 60} min</span></button>)}</div>
-      </section>
+      <WarmUp log={log} onSave={onSave} onClock={onClock} />
       <ol className="gy-list">
         {w.items.map((it, n) => {
           const x = exerciseOf(it.ex);
@@ -228,6 +249,7 @@ function Session({ day, today, log, days, settings, clock, onBack, onPick, onSav
           <h2>Terminer la séance</h2>
           {p.done < p.total ? <p className="gy-soft">Il reste {p.total - p.done} exercice{p.total - p.done > 1 ? "s" : ""}. Tu peux finir quand même : ce qui n&apos;est pas coché reste vide.</p> : null}
           <fieldset className="gy-check"><legend>Ton énergie</legend>{["Vidé", "Bas", "Correct", "Bien", "En feu"].map((t, k) => <button key={t} type="button" aria-pressed={log.energy === k + 1} onClick={() => onSave({ ...log, energy: k + 1 })}>{t}</button>)}</fieldset>
+          <FeltPick log={log} onSave={onSave} />
           <button type="button" className="gy-main gy-wide" onClick={() => { setClosing(false); onDone(); onSave({ ...log, finishedAt: log.finishedAt ?? new Date().toISOString() }); window.scrollTo({ top: 0 }); }}>J&apos;ai fini</button>
         </section>
       ) : <Chooser title="Changer de séance" perWeek={settings.perWeek} current={log.workout} onPick={onPick} />}
@@ -244,7 +266,7 @@ function Chooser({ title, perWeek, current, onPick }: { title: string; perWeek: 
   );
 }
 
-function Summary({ log, onEdit }: { log: DayLog; onEdit: () => void }) {
+function Summary({ log, onSave, onEdit }: { log: DayLog; onSave: (d: DayLog) => void; onEdit: () => void }) {
   const sets = doneSets(log);
   const minutes = log.startedAt && log.finishedAt ? Math.round((Date.parse(log.finishedAt) - Date.parse(log.startedAt)) / 60_000) : null;
   const volume = (Object.keys(log.ex) as ExerciseId[]).reduce((n, id) => n + volumeOf(log.ex[id]!.sets.filter((s) => s.done), exerciseOf(id).load), 0);
@@ -257,6 +279,9 @@ function Summary({ log, onEdit }: { log: DayLog; onEdit: () => void }) {
         <div><dd>{sets.length}</dd><dt>séries</dt></div>
         <div><dd>{volume ? nb(Math.round(volume)) : "—"}</dd><dt>lb soulevées</dt></div>
       </dl>
+      <WarmUp log={log} onSave={onSave} />
+      <FeltPick log={log} onSave={onSave} />
+      <p className="gy-soft">{log.felt === "leger" ? "Noté : la prochaine fois, un cran de plus partout où ton geste était propre et sans douleur." : log.felt === "lourd" ? "Noté : on ne monte rien la prochaine fois." : "Ta réponse décide des poids de la prochaine fois."}</p>
       <ul className="gy-recap">
         {WORKOUTS[log.workout].items.map((it) => {
           const e = log.ex[it.ex];

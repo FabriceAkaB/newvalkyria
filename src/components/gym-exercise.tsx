@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { GymBody } from "@/components/gym-body";
 import type { Clock } from "@/components/gym-timer";
-import { advise, emptyEx, emptySet, exerciseOf, historyOf, LOAD_LABEL, marksOf, MUSCLE_LABEL, setsOn, stalled, topLoad, type DayLog, type ExLog, type Item, type SetLog } from "@/lib/gym";
+import { advise, emptyEx, emptySet, exerciseOf, historyOf, lastWasLight, restOn, LOAD_LABEL, marksOf, MUSCLE_LABEL, setsOn, stalled, topLoad, type DayLog, type ExLog, type Item, type SetLog } from "@/lib/gym";
 
 export const nb = (n: number) => n.toLocaleString("fr-CA", { maximumFractionDigits: 1 });
 export const shortDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -33,12 +33,13 @@ export function ExerciseSheet({ item, day, days, bodyLb, onChange, onRest, onEff
   const x = exerciseOf(item.ex);
   const past = historyOf(days, item.ex, day.day);
   const last = past[0];
-  const tip = advise(item, past, bodyLb);
+  const tip = advise(item, past, bodyLb, lastWasLight(days, day.day));
   const marks = marksOf(item.ex, bodyLb);
   const count = setsOn(item, day.day);
   const log = day.ex[item.ex] ?? emptyEx(count);
   const sets = [...log.sets, ...Array.from({ length: Math.max(0, count - log.sets.length) }, emptySet)];
   const [ask, setAsk] = useState<number | null>(null);
+  const rest = restOn(item, day.day);
   const body = x.load === "corps";
   const heat = Object.fromEntries([...x.help.map((m) => [m, 0.25]), ...x.main.map((m) => [m, 1])]);
 
@@ -105,7 +106,7 @@ export function ExerciseSheet({ item, day, days, bodyLb, onChange, onRest, onEff
         ))}
       </ol>
       <div className="gy-row">
-        <button type="button" className="gy-ghost" onClick={onRest}><Timer size={18} aria-hidden /> Repos {Math.floor(item.rest / 60)}:{String(item.rest % 60).padStart(2, "0")}</button>
+        <button type="button" className="gy-ghost" onClick={onRest}><Timer size={18} aria-hidden /> Repos {Math.floor(rest / 60)}:{String(rest % 60).padStart(2, "0")}</button>
         {sets.length < 8 ? <button type="button" className="gy-ghost" onClick={() => onChange({ ...log, sets: [...sets, emptySet()] }, false)}><Plus size={18} aria-hidden /> Série</button> : null}
         {sets.length > count && !sets.at(-1)!.done ? <button type="button" className="gy-ghost" onClick={() => onChange({ ...log, sets: sets.slice(0, -1) }, false)}><Minus size={18} aria-hidden /> Série</button> : null}
       </div>

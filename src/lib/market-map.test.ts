@@ -11,12 +11,14 @@ describe("carte du marché potentiel", () => {
     expect(c("Blainville").girls).toBe(2210);
     expect(c("Rosemère").km).toBeLessThan(5);
   });
-  it("garde le rayon choisi, l'île de Montréal seulement si on la demande", () => {
+  it("garde le rayon ou la région choisie, l'île de Montréal à part", () => {
     const { cities } = cityMarket([{ city: "Blainville", enrolled: true }]);
-    const small = around(cities, 15, false);
-    const big = around(cities, 60, true);
+    const small = around(cities, 15, null);
+    const big = around(cities, 60, null);
     expect(small.list.some((c) => c.name === "Montréal")).toBe(false);
-    expect(big.list[0].name).toBe("Montréal");
+    expect(big.list[0].name).toBe("Laval");
+    expect(around(cities, 15, "mtl").list[0].name).toBe("Montréal");
+    expect(around(cities, 15, "lan").list.some((c) => c.name === "Joliette")).toBe(true);
     expect(small.list.every((c) => c.km <= 15)).toBe(true);
     expect(small.empty.some((c) => c.name === "Blainville")).toBe(false);
     expect(big.girls).toBeGreaterThan(small.girls);

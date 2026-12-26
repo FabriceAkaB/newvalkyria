@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays, advise, calorieTarget, cleanDay, cleanSettings, emptyEx, EXERCISES, historyOf, marksOf, mergeDays, minutesFor, missedThisWeek, skippedLast, totalPlanned, weekWorkouts, weightPace, newDay, nextPlanned, phaseOf, plannedOn, progressOf, proteinGoal, review, weekProof, setsOn, stalled, toCsv, weekOf, WORKOUTS, type DayLog, type ExerciseId, type Past, type SetLog } from "@/lib/gym";
+import { lastWasLight, addDays, advise, notch, restOn, calorieTarget, cleanDay, cleanSettings, emptyEx, EXERCISES, historyOf, marksOf, mergeDays, minutesFor, missedThisWeek, skippedLast, totalPlanned, weekWorkouts, weightPace, newDay, nextPlanned, phaseOf, plannedOn, progressOf, proteinGoal, review, weekProof, setsOn, stalled, toCsv, weekOf, WORKOUTS, type DayLog, type ExerciseId, type Past, type SetLog } from "@/lib/gym";
 
 const set = (lb: number | null, reps: number, rir: number | null = 2): SetLog => ({ lb, reps, rir, done: true });
 const past = (sets: SetLog[], over: Partial<Past["log"]> = {}): Past => ({ day: "2027-01-04", sets, log: { sets, tech: "bonne", pain: false, note: "", ...over } });
@@ -67,8 +67,29 @@ describe("la gym de JP", () => {
   it("monte la charge seulement quand tout est maîtrisé", () => {
     expect(advise(item, []).kind).toBe("depart");
     expect(advise(item, [past([set(20, 10), set(20, 9), set(20, 8)])])).toMatchObject({ kind: "garde", lb: 20 });
-    expect(advise(item, [past([set(20, 12), set(20, 12), set(20, 12)])])).toMatchObject({ kind: "monte", lb: 25 });
+    expect(advise(item, [past([set(20, 12), set(20, 12), set(20, 12)])])).toMatchObject({ kind: "monte", lb: 22.5 });
     expect(advise(item, [past([set(20, 7), set(20, 6)])])).toMatchObject({ kind: "baisse", lb: 17.5 });
+  });
+  it("une séance trouvée trop légère fait monter d'un cran, jamais avec une douleur ni une série presque à fond", () => {
+    const p = (sets: SetLog[], felt: "leger" | "lourd", over = {}) => ({ ...past(sets, over), felt });
+    const two = [set(20, 12, null), set(20, 10, null)];
+    expect(advise(item, [p(two, "leger")])).toMatchObject({ kind: "monte", lb: 22.5 });
+    expect(advise(item, [p(two, "leger", { pain: true })]).kind).toBe("arret");
+    expect(advise(item, [p(two, "leger", { tech: "revoir" })]).kind).toBe("garde");
+    expect(advise(item, [p([set(20, 12), set(20, 12, 0)], "leger")]).kind).toBe("garde");
+    expect(advise(item, [p([set(15, 12), set(20, 12)], "leger")])).toMatchObject({ kind: "garde", lb: 20 });
+    expect(advise(item, [p([set(20, 12), set(20, 12)], "lourd")]).kind).toBe("garde");
+    expect([notch(10, "haltere"), notch(30, "haltere"), notch(85, "machine"), notch(120, "machine")]).toEqual([2.5, 5, 5, 10]);
+    expect(advise(item, [], 140, true)).toMatchObject({ kind: "depart", lb: 22.5 });
+    const d = { ...newDay("2026-12-26", "jour0"), finishedAt: "2026-12-26T18:00:00Z", felt: "leger" as const };
+    expect([lastWasLight([d], "2026-12-28"), lastWasLight([d], "2026-12-26")]).toEqual([true, false]);
+  });
+  it("garde l'échauffement et l'impression, et une vieille copie sans eux reste lisible", () => {
+    expect(cleanDay({ day: "2027-01-04", workout: "haut-a", warm: ["marche", "x"], felt: "leger" })).toMatchObject({ warm: ["marche"], felt: "leger" });
+    expect(cleanDay({ day: "2027-01-04", workout: "haut-a", felt: "x" })).toMatchObject({ warm: [], felt: null });
+  });
+  it("repos plus court en janvier, puis le vrai temps", () => {
+    expect([restOn(item, "2027-01-15"), restOn(item, "2027-02-01"), restOn({ ...item, rest: 75 }, "2027-01-15")]).toEqual([90, 120, 60]);
   });
   it("propose un départ prudent d'après le poids du corps, et des repères qui montent", () => {
     expect(marksOf("developpe-incline", 140)).toEqual({ start: 20, mid: 35, end: 50 });

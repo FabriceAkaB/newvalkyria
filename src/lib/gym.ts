@@ -101,6 +101,9 @@ export function plannedOn(day: string, perWeek: PerWeek, done: DayLog[] = []): W
   const last = past.at(-1);
   return last ? ROTATION[(ROTATION.indexOf(last.workout) + 1) % 4] : "haut-a";
 }
+/** Repos entre deux séries. En janvier les poids sont encore légers : 90 secondes pour les gros exercices, 60 pour les petits. Dès février,
+ *  les vrais temps du programme : plus la charge est lourde, plus il faut récupérer pour garder ses répétitions. */
+export const restOn = (item: Item, day: string) => (day <= PHASES[0].to ? (item.rest >= 90 ? 90 : 60) : item.rest);
 export const setsOn = (item: Item, day: string) => (day <= EASY_UNTIL ? Math.min(2, item.sets) : item.sets);
 
 export interface SetLog {
@@ -117,6 +120,9 @@ export interface ExLog {
   pain: boolean;
   note: string;
 }
+export const WARM_IDS = ["marche", "mobilite"] as const;
+export type WarmId = (typeof WARM_IDS)[number];
+export type Felt = "leger" | "bon" | "lourd";
 export interface DayLog {
   day: string;
   workout: WorkoutId;
@@ -125,12 +131,16 @@ export interface DayLog {
   /** Énergie de 1 à 5, à la fin. */
   energy: number | null;
   ex: Partial<Record<ExerciseId, ExLog>>;
+  /** Parties de l'échauffement faites. */
+  warm: WarmId[];
+  /** Son impression sur les poids de toute la séance. */
+  felt: Felt | null;
   /** Heure de la dernière modification : la plus récente gagne. */
   rev: number;
 }
 export const emptySet = (): SetLog => ({ lb: null, reps: null, rir: null, done: false });
 export const emptyEx = (n: number): ExLog => ({ sets: Array.from({ length: n }, emptySet), tech: null, pain: false, note: "" });
-export const newDay = (day: string, workout: WorkoutId): DayLog => ({ day, workout, startedAt: null, finishedAt: null, energy: null, ex: {}, rev: 0 });
+export const newDay = (day: string, workout: WorkoutId): DayLog => ({ day, workout, startedAt: null, finishedAt: null, energy: null, ex: {}, warm: [], felt: null, rev: 0 });
 
 const num = (v: unknown, max: number, step = 1): number | null => {
   const n = typeof v === "number" ? v : NaN;
@@ -152,7 +162,7 @@ export function cleanDay(raw: any): DayLog | null {
     };
   }
   const energy = num(raw.energy, 5);
-  return { day: raw.day, workout: raw.workout, startedAt: iso(raw.startedAt), finishedAt: iso(raw.finishedAt), energy: energy || null, ex, rev: num(raw.rev, 9e15) ?? 0 };
+  return { day: raw.day, workout: raw.workout, startedAt: iso(raw.startedAt), finishedAt: iso(raw.finishedAt), energy: energy || null, ex, warm: WARM_IDS.filter((x) => Array.isArray(raw.warm) && raw.warm.includes(x)), felt: raw.felt === "leger" || raw.felt === "bon" || raw.felt === "lourd" ? raw.felt : null, rev: num(raw.rev, 9e15) ?? 0 };
 }
 /** Deux copies du même jour : la plus récente. */
 export function mergeDays(a: DayLog[], b: DayLog[]): DayLog[] {
@@ -166,10 +176,11 @@ export interface Past {
   day: string;
   log: ExLog;
   sets: SetLog[];
+  felt?: Felt | null;
 }
 /** Chaque fois qu'il a fait cet exercice, la plus récente d'abord, toutes séances confondues. */
 export const historyOf = (days: DayLog[], ex: ExerciseId, before = "9999"): Past[] =>
-  days.filter((d) => d.day < before).flatMap((d) => (worked(d.ex[ex]).length ? [{ day: d.day, log: d.ex[ex]!, sets: worked(d.ex[ex]) }] : [])).sort((a, b) => b.day.localeCompare(a.day));
+  days.filter((d) => d.day < before).flatMap((d) => (worked(d.ex[ex]).length ? [{ day: d.day, log: d.ex[ex]!, sets: worked(d.ex[ex]), felt: d.felt }] : [])).sort((a, b) => b.day.localeCompare(a.day));
 export const topLoad = (sets: SetLog[]) => sets.reduce<number | null>((m, s) => (s.lb !== null && s.lb > (m ?? -1) ? s.lb : m), null);
 export const volumeOf = (sets: SetLog[], load: Load) => sets.reduce((n, s) => n + (s.lb ?? 0) * (s.reps ?? 0) * (load === "haltere" ? 2 : 1), 0);
 
@@ -200,13 +211,18 @@ export interface Advice {
   lb: number | null;
   text: string;
 }
+/** Le plus petit cran : 2,5 lb pour un haltère léger, 5 lb sinon, 10 lb sur une machine déjà lourde. */
+export const notch = (lb: number, load: Load) => (load === "haltere" ? (lb < 25 ? 2.5 : 5) : lb >= 100 ? 10 : 5);
+/** Sa dernière séance finie lui a paru trop légère : les exercices qu'il n'a jamais faits partent un cran plus haut. */
+export const lastWasLight = (days: DayLog[], before: string) => days.filter((d) => d.finishedAt && d.day < before).sort((a, b) => b.day.localeCompare(a.day))[0]?.felt === "leger";
 /** Quoi mettre sur la barre : on monte seulement quand la charge d'avant est maîtrisée. Jamais de hausse avec une douleur, une technique à
  *  revoir ou une donnée manquante. Une proposition, jamais imposée. */
-export function advise(item: Item, past: Past[], bodyLb: number | null = null): Advice {
+export function advise(item: Item, past: Past[], bodyLb: number | null = null, light = false): Advice {
   const load = exerciseOf(item.ex).load;
   const last = past[0];
-  const guess = marksOf(item.ex, bodyLb)?.start ?? null;
-  if (!last && guess !== null) return { kind: "depart", lb: guess, text: "Estimé d'après ton poids. Fais d'abord une série très légère. S'il te reste plus de 3 répétitions à la fin, monte ; si tu peines, baisse." };
+  const start = marksOf(item.ex, bodyLb)?.start ?? null;
+  const guess = start === null ? null : light ? start + notch(start, load) : start;
+  if (!last && guess !== null) return { kind: "depart", lb: guess, text: `${light ? "Un cran de plus, comme ta dernière séance était légère." : "Estimé d'après ton poids."} Fais d'abord une série très légère. S'il te reste plus de 3 répétitions à la fin, monte ; si tu peines, baisse.` };
   if (!last) return { kind: "depart", lb: null, text: load === "corps" ? "Première fois : arrête avant que ta position se défasse." : "Première fois : choisis une charge qui te laisse encore 3 répétitions." };
   const lb = topLoad(last.sets);
   const heavy = last.sets.filter((s) => s.lb === lb);
@@ -217,9 +233,11 @@ export function advise(item: Item, past: Past[], bodyLb: number | null = null): 
   if (low && load !== "corps" && lb) return { kind: "baisse", lb: Math.max(0, Math.min(lb - 2.5, Math.round((lb * 0.9) / 2.5) * 2.5)), text: `Un peu plus léger, pour faire au moins ${item.min} ${word} partout.` };
   const top = last.sets.length >= 2 && last.sets.every((s) => s.lb === lb && s.reps! >= item.max);
   const known = last.sets.every((s) => s.rir !== null);
-  if (top && known && last.sets.every((s) => s.rir! >= 2)) {
+  // Séance trouvée trop légère : même charge partout, assez de répétitions, et aucune série notée presque à fond.
+  const easy = last.felt === "leger" && last.sets.length >= 2 && last.sets.every((s) => s.lb === lb && s.reps! >= item.min && (s.rir === null || s.rir >= 2));
+  if (last.felt !== "lourd" && (easy || (top && known && last.sets.every((s) => s.rir! >= 2)))) {
     if (load === "corps") return { kind: "monte", lb: null, text: item.unit === "sec" ? "Maîtrisé : ajoute 5 à 10 secondes." : "Maîtrisé : ralentis le geste, ou ajoute 1 ou 2 répétitions." };
-    return { kind: "monte", lb: lb === null ? null : lb + 5, text: "Charge maîtrisée : monte du plus petit cran possible, souvent 5 lb." };
+    return { kind: "monte", lb: lb === null ? null : lb + notch(lb, load), text: easy ? "La dernière fois, c'était trop léger pour toi : monte d'un cran. S'il t'en reste encore plus de 3, monte encore à la série suivante." : "Charge maîtrisée : monte d'un seul cran." };
   }
   if (top && !known) return { kind: "garde", lb, text: "Tu as tout réussi. Note aussi combien il t'en restait, pour savoir si tu peux monter." };
   return { kind: "garde", lb, text: load === "corps" ? `Vise ${item.max} ${word}.` : `Même charge, et une répétition de plus si tu peux, jusqu'à ${item.max}.` };
@@ -238,7 +256,7 @@ export function progressOf(d: DayLog): { done: number; total: number; next: Exer
   return { done: items.filter(full).length, total: items.length, next: items.find((it) => !full(it))?.ex ?? null };
 }
 /** Durée d'une séance en minutes : échauffement, environ 40 secondes par série, repos. Elle doit tenir dans son bloc d'une heure. */
-export const minutesFor = (w: WorkoutId, day: string): number => Math.round(8 + WORKOUTS[w].items.reduce((n, it) => n + setsOn(it, day) * (40 + it.rest), 0) / 60);
+export const minutesFor = (w: WorkoutId, day: string): number => Math.round(8 + WORKOUTS[w].items.reduce((n, it) => n + setsOn(it, day) * (40 + restOn(it, day)), 0) / 60);
 /** Une séance manquée ne se double jamais : on la fait au prochain jour libre. */
 export function weekOf(day: string, perWeek: PerWeek, days: DayLog[]) {
   const monday = mondayOf(day);
