@@ -75,7 +75,7 @@ export async function syncFieldTask(y: YearSeason): Promise<void> {
   const p = progress(y.needs, y.records);
   const open = y.needs.filter((n) => !n.renew && y.records[n.key]?.status !== "laisse" && !(y.records[n.key] && isHeld(y.records[n.key])));
   const due = new Date(Date.parse(`${y.opensOn}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
-  await syncRefTask(`terrains:${y.season.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-")}`, {
+  await syncRefTask(`terrains:${y.season.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-")}`, {
     title: `Terrains, ${y.title} : ${p.total - p.held} à aller chercher`,
     details: `${open.map((n) => `${n.place}${n.programs.length ? ` (${n.programs.map((x) => x.name).join(", ")})` : ""}`).join("\n")}\nhttps://www.newvalkyria.com/admin/lancement/terrains`,
     due, updateDue: true, done: p.total > 0 && p.held === p.total, doneNote: "Tous les terrains sont réservés ou signés"
