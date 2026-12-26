@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { comingOf, familyHotel, hotelBoard, hotelListText, readHotel, readStay, type HotelRow } from "./tournament-hotel";
+import { comingOf, familyHotel, hotelBoard, hotelListText, readHotel, readStay, staySummary, summaryText, type HotelRow } from "./tournament-hotel";
 
 const row = (o: Partial<HotelRow>): HotelRow => ({ id: "1", girl: "Lea T.", parentName: "Anne T.", parentEmail: "a@x.ca", answer: "disponible", lodging: "hotel", offerStatus: "payee", stay: null, ...o });
 
@@ -44,6 +44,19 @@ describe("hôtel d'un tournoi", () => {
   });
   it("refuse un lien dangereux et borne les chambres", () => {
     expect(readHotel({ links: [{ url: "javascript:alert(1)" }, { label: "1 nuit", url: "hotel.com/a" }, { url: "" }] }).links).toEqual([{ label: "1 nuit", url: "https://hotel.com/a" }]);
-    expect(readStay({ rooms: 99, nights: 0 })).toEqual({ rooms: 5, nights: 1, booked: false });
+    expect(readStay({ rooms: 99, nights: 0 })).toEqual({ rooms: 5, nights: 1, booked: false, people: null });
+  });
+  it("résumé : une seule chambre pour JP, et on ne devine jamais le nombre de personnes", () => {
+    const staff = readHotel(null).staff;
+    expect(staff).toEqual({ label: "JP Coach", rooms: 1, nights: 1, booked: false });
+    const b = hotelBoard([row({ stay: { rooms: 2, nights: 2, people: 5 } }), row({ id: "2", girl: "Mia B.", parentName: "Luc B.", parentEmail: "b@x.ca" }), row({ id: "3", girl: "Eva C.", parentEmail: "c@x.ca", lodging: "sans_hotel", stay: { people: 2 } }), row({ id: "4", girl: "Noa D.", parentEmail: "d@x.ca", offerStatus: null }), row({ id: "5", girl: "Ana E.", answer: "interessee", lodging: null, offerStatus: null })], null);
+    expect(staySummary(b, staff)).toEqual({ girls: 3, maybeGirls: 1, withRoom: 2, withoutRoom: 1, familyRooms: 3, staffRooms: 1, rooms: 4, people: 7, peopleToAsk: 1 });
+    const t = summaryText("Easter Cup", "26 mars", b, staff);
+    expect(t).toContain("Chambres à prévoir : 4, dont 1 pour JP Coach (aucun autre entraîneur)");
+    expect(t).toContain("- Mia B. (Luc B.) : 1 chambre, 1 nuit, nombre de personnes à demander");
+    expect(t).toMatch(/Viennent sans chambre \(1\)\n- Eva C\./);
+    expect(t).toMatch(/place pas encore payée \(1\)\n- Noa D\./);
+    expect(hotelListText(b, staff).split("\n").at(-1)).toBe("JP Coach (académie) : 1 chambre, 1 nuit");
+    expect([readStay({ people: 0 }).people, readStay({ people: 40 }).people, readHotel({ staff: { rooms: 0 } }).staff.rooms]).toEqual([null, 12, 0]);
   });
 });

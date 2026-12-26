@@ -2,12 +2,14 @@ import Link from "next/link";
 
 import { FollowTournamentButton } from "@/components/admin-tournament-followup";
 import { NewTournament } from "@/components/admin-tournament";
+import { TournamentStay } from "@/components/tournament-stay";
 import { AdminTopbar } from "@/components/admin-topbar";
 import { requireAdmin } from "@/lib/admin-auth";
 import { followupProgress, readFollowup, type SurveyAnswer } from "@/lib/tournament-followup";
 import { getTournamentSurvey } from "@/lib/tournament-followup-repo";
 import { money } from "@/lib/tournaments-core";
-import { listTournaments } from "@/lib/tournaments-repo";
+import { hotelRowsOf } from "@/lib/tournament-hotel-rows";
+import { getAdminTournament, listTournaments } from "@/lib/tournaments-repo";
 
 export const metadata = { title: "Tournois et compétitions — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -16,9 +18,11 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   await requireAdmin({ roles: ["admin", "gerante"] });
   const [list, survey] = await Promise.all([listTournaments(), getTournamentSurvey().catch(() => null)]);
+  const stays = (await Promise.all(list.filter((t) => t.settings.lodging && !t.settings.cancelled).map((t) => getAdminTournament(t.slug).catch((e) => (console.error("chambres du tournoi", e), null))))).flatMap((data) => (data ? [{ data, rows: hotelRowsOf(data) }] : [])).sort((a, b) => b.data.tournament.tally.paid - a.data.tournament.tally.paid);
   const names = (l: SurveyAnswer[]) => l.map((a) => a.player).join(", ");
   const followed = (name: string, team: string) => list.find((t) => t.settings.survey?.option === name && t.settings.teamLabel === team);
-  const ready = list.filter((t) => t.progress.reached && !t.settings.go).length;
+  const alive = list.filter((t) => !t.settings.cancelled);
+  const ready = alive.filter((t) => t.progress.reached && !t.settings.go).length;
   return (
     <>
       <AdminTopbar />
@@ -26,9 +30,22 @@ export default async function Page() {
         <div className="admin-section mda">
           <header>
             <p className="mda-eyebrow">Tournois et compétitions</p>
-            <h1 className="mda-h1">{list.length ? (ready ? `${ready} tournoi${ready > 1 ? "s" : ""} prêt${ready > 1 ? "s" : ""} pour le go` : `${list.length} tournoi${list.length > 1 ? "s" : ""} en préparation`) : "Aucun tournoi pour l'instant"}</h1>
+            <h1 className="mda-h1">{alive.length ? (ready ? `${ready} tournoi${ready > 1 ? "s" : ""} prêt${ready > 1 ? "s" : ""} pour le go` : `${alive.length} tournoi${alive.length > 1 ? "s" : ""} en préparation`) : "Aucun tournoi pour l'instant"}</h1>
             <p className="mda-lead">L&apos;académie n&apos;avance rien : les familles disent si leur fille est intéressée ou disponible ; au minimum de joueuses, tu donnes le go et chaque famille disponible reçoit son lien de paiement (inscription du tournoi + coach, partagés entre les joueuses), avec une date limite et un rappel.</p>
           </header>
+          {/* Qui vient et qui prend une chambre (JP, 27 déc. 2026) : tout de suite en haut, pour s'organiser. */}
+          {stays.map(({ data, rows }) => (
+            <section key={data.tournament.slug} className="mda-card" id={data.tournament.slug} style={{ display: "grid", gap: 14, gridTemplateColumns: "minmax(0, 1fr)", scrollMarginTop: 80 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+                <div>
+                  <h2 className="mda-h2" style={{ margin: 0 }}>{data.tournament.name}</h2>
+                  <p className="mda-sub" style={{ margin: "4px 0 0" }}>{data.tournament.datesLabel}. {data.tournament.settings.hotel.name || "Hôtel à choisir"}{data.tournament.settings.hotel.nightCents ? `, ${money(data.tournament.settings.hotel.nightCents)} la nuit` : ""}</p>
+                </div>
+                <Link href={`/admin/tournois/${data.tournament.slug}#hotel`} className="admin-btn-ghost" style={{ minHeight: 44, display: "inline-flex", alignItems: "center" }}>Changer les chambres</Link>
+              </div>
+              <TournamentStay title={data.tournament.name} when={data.tournament.datesLabel} hotel={data.tournament.settings.hotel} rows={rows} />
+            </section>
+          ))}
           <NewTournament />
           {list.length ? (
             <section className="mda-card-flush">

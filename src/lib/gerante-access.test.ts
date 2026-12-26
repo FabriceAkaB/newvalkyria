@@ -42,6 +42,9 @@ describe("les boutons de la gérante", () => {
     }
     expect([...new Set(bad)]).toEqual([]);
   });
+  it("les tournois lui sont ouverts au complet, prix compris (JP, 27 déc. 2026)", () => {
+    for (const p of ["tournois", "tournois/[slug]", "nos-tournois", "nos-tournois/[id]"]) expect([p, read(`src/app/(admin)/admin/${p}/page.tsx`).match(/requireAdmin\(([^)]*)\)/)![1].includes("gerante")]).toEqual([p, true]);
+  });
   it("le lancement lui est ouvert, sauf ce qui montre l'argent (JP, 26 déc. 2026)", () => {
     const gate = (p: string) => read(`src/app/(admin)/admin/${p}/page.tsx`).match(/requireAdmin\(([^)]*)\)/)![1].includes("gerante");
     expect(["lancement/saison", "lancement/saison/rapport", "lancement/horaire", "lancement/reservations", "lancement/marche", "lancement/marche/a-chercher", "lancement/marche/toutes", "lancement/guide", "lancement/interet", "lancement/calendrier", "methode-lieux", "methode-lieux/[id]", "methode-lieux/methode"].filter((p) => !gate(p))).toEqual([]);

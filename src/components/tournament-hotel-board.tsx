@@ -4,8 +4,9 @@ import { BedDouble, Copy, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
+import { TournamentStay } from "@/components/tournament-stay";
 import { safeFetch } from "@/lib/admin-post";
-import { COMING_LABEL, MAX_LINKS, comingOf, hotelBoard, hotelListText, type HotelFamily, type HotelRow, type Stay, type TournamentHotel } from "@/lib/tournament-hotel";
+import { COMING_LABEL, MAX_LINKS, comingOf, hotelBoard, hotelListText, MAX_PEOPLE, readStay, type HotelFamily, type HotelRow, type Stay, type TournamentHotel } from "@/lib/tournament-hotel";
 import { money } from "@/lib/tournaments-core";
 
 /** L'hôtel d'un tournoi (JP, 22 déc. 2026) : Christine y note l'hôtel, son prix et les liens de réservation, voit combien
@@ -21,7 +22,7 @@ async function post(body: Record<string, unknown>) {
   if (!res?.ok) throw new Error(data?.error ?? "Erreur : rien n'est enregistré.");
 }
 
-export function TournamentHotelBoard({ slug, hotel, rows }: { slug: string; hotel: TournamentHotel; rows: HotelRow[] }) {
+export function TournamentHotelBoard({ slug, hotel, rows, title, when }: { slug: string; hotel: TournamentHotel; rows: HotelRow[]; title: string; when: string }) {
   const router = useRouter();
   const [f, setF] = useState({ ...hotel, price: hotel.nightCents ? String(hotel.nightCents / 100).replace(".", ",") : "", links: hotel.links.length ? hotel.links : [{ label: "", url: "" }] });
   const [open, setOpen] = useState(!hotel.name);
@@ -54,6 +55,17 @@ export function TournamentHotelBoard({ slug, hotel, rows }: { slug: string; hote
   };
 
   const setStay = (fam: HotelFamily, patch: Partial<Stay>) => run({ action: "chambre", ids: fam.ids, stay: { ...fam.stay, ...patch } }, "Enregistré.");
+  const setStaff = (patch: Partial<TournamentHotel["staff"]>) => {
+    const staff = { ...hotel.staff, ...patch };
+    setF({ ...f, staff });
+    return run({ action: "hotel", hotel: { ...hotel, staff } }, "Enregistré.");
+  };
+  const people = (name: string, value: number | null, set: (n: number | null) => void) => (
+    <select className="admin-input" aria-label={`Personnes pour ${name}`} value={value ?? ""} disabled={busy} onChange={(e) => set(e.target.value ? Number(e.target.value) : null)} style={{ width: "auto", ...(value ? {} : { borderColor: "var(--adm-warn)" }) }}>
+      <option value="">Personnes ?</option>
+      {Array.from({ length: MAX_PEOPLE }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} personne{s(n)}</option>)}
+    </select>
+  );
   const setLodging = (ids: string[], lodging: "hotel" | "sans_hotel") => run({ action: "chambre", ids, lodging }, "Enregistré.");
   const setLink = (i: number, patch: Partial<{ label: string; url: string }>) => setF({ ...f, links: f.links.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
   const shown = hotel.visible && !!hotel.name;
@@ -103,24 +115,28 @@ export function TournamentHotelBoard({ slug, hotel, rows }: { slug: string; hote
 
       {msg ? <p role="status" style={{ margin: 0, color: msg.ok ? "var(--adm-good)" : "var(--adm-bad)" }}>{msg.text}</p> : null}
 
-      <div className="mda-cols-4">
-        {[
-          { n: board.confirmedRooms, l: "Chambres sûres (places payées)" },
-          { n: board.rooms - board.confirmedRooms, l: "Chambres de plus si les autres viennent" },
-          { n: `${board.booked} / ${board.families.length}`, l: "Familles qui ont réservé" },
-          { n: board.notComing.length, l: "Ne viennent pas" }
-        ].map((x) => (
-          <div key={x.l}>
-            <div className="mda-num">{x.n}</div>
-            <div className="mda-label">{x.l}</div>
-          </div>
-        ))}
+      <TournamentStay title={title} when={when} hotel={hotel} rows={rows} />
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 14px", alignItems: "center" }}>
+        <strong style={{ flex: "1 1 200px" }}>Chambre de l&apos;académie : {hotel.staff.label}<span className="mda-sub" style={{ display: "block", fontWeight: 400 }}>Aucun autre entraîneur à loger.</span></strong>
+        <select className="admin-input" aria-label="Chambres de l'académie" value={hotel.staff.rooms} disabled={busy} onChange={(e) => setStaff({ rooms: Number(e.target.value) })} style={{ width: "auto" }}>
+          <option value={0}>Aucune ici</option>
+          {[1, 2, 3].map((n) => <option key={n} value={n}>{n} chambre{s(n)}</option>)}
+        </select>
+        {hotel.staff.rooms ? (
+          <>
+            <select className="admin-input" aria-label="Nuits de l'académie" value={hotel.staff.nights} disabled={busy} onChange={(e) => setStaff({ nights: Number(e.target.value) })} style={{ width: "auto" }}>
+              {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n} nuit{s(n)}</option>)}
+            </select>
+            <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: "0.88rem", minHeight: 44 }}><input type="checkbox" checked={hotel.staff.booked} disabled={busy} onChange={(e) => setStaff({ booked: e.target.checked })} /> Réservée</label>
+          </>
+        ) : null}
       </div>
 
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
           <h3 style={{ margin: 0, fontSize: "0.95rem" }}>Viennent avec hôtel · {board.families.length} famille{s(board.families.length)}</h3>
-          <button type="button" className="admin-btn-ghost" disabled={!board.confirmedRooms} onClick={() => navigator.clipboard?.writeText(hotelListText(board)).then(() => setMsg({ ok: true, text: "Liste copiée : noms des parents, chambres et nuits (places payées)." }), () => setMsg({ ok: false, text: "La copie n'a pas marché." }))} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          <button type="button" className="admin-btn-ghost" disabled={!board.confirmedRooms && !hotel.staff.rooms} onClick={() => navigator.clipboard?.writeText(hotelListText(board, hotel.staff)).then(() => setMsg({ ok: true, text: "Liste copiée : noms des parents, chambres et nuits (places payées)." }), () => setMsg({ ok: false, text: "La copie n'a pas marché." }))} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
             <Copy size={14} aria-hidden /> Copier la liste pour l&apos;hôtel
           </button>
         </div>
@@ -132,6 +148,7 @@ export function TournamentHotelBoard({ slug, hotel, rows }: { slug: string; hote
                 <span style={{ display: "block", fontSize: "0.8rem", color: "var(--adm-text-3)" }}>{fam.parentName || fam.parentEmail}</span>
                 {fam.confirmed ? null : <span style={{ display: "block", fontSize: "0.8rem", color: "var(--adm-warn)" }}>{COMING_LABEL[fam.coming]}</span>}
               </div>
+              {people(fam.girls[0], fam.stay.people, (n) => setStay(fam, { people: n }))}
               <select className="admin-input" aria-label={`Chambres pour ${fam.girls[0]}`} value={fam.stay.rooms} disabled={busy} onChange={(e) => setStay(fam, { rooms: Number(e.target.value) })} style={{ width: "auto" }}>
                 {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} chambre{s(n)}</option>)}
               </select>
@@ -144,11 +161,11 @@ export function TournamentHotelBoard({ slug, hotel, rows }: { slug: string; hote
             </li>
           ))}
         </ul>
-        <p className="mda-sub" style={{ margin: "8px 0 0" }}>Au départ : une chambre et une nuit par famille, à changer selon ce qu&apos;elle te dit. Chaque famille paie l&apos;hôtel elle-même.</p>
+        <p className="mda-sub" style={{ margin: "8px 0 0" }}>Au départ : une chambre et une nuit par famille, à changer selon ce qu&apos;elle te dit. « Personnes » : tout le monde qui vient, la joueuse comprise. Chaque famille paie l&apos;hôtel elle-même.</p>
       </div>
 
       <div style={grid}>
-        <People title="Viennent sans hôtel" rows={board.noHotel} action={(r) => <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => setLodging([r.id!], "hotel")}>Avec hôtel</button>} />
+        <People title="Viennent sans hôtel" rows={board.noHotel} action={(r) => <>{people(r.girl, readStay(r.stay).people, (n) => run({ action: "chambre", ids: [r.id!], stay: { ...readStay(r.stay), people: n } }, "Enregistré."))} <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => setLodging([r.id!], "hotel")}>Avec hôtel</button></>} />
         <People title="Pas encore sûr" rows={board.unsure} detail />
         <People title="Ne viennent pas" rows={board.notComing} />
       </div>

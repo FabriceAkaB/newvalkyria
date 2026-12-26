@@ -27,13 +27,18 @@ export interface TournamentHotel {
   note: string;
   /** Montré aux familles qui viennent avec hôtel (il faut aussi le nom de l'hôtel). */
   visible: boolean;
+  /** Chambres de l'académie : une seule, pour JP, aucun autre entraîneur (JP, 27 déc. 2026). 0 = comptée dans un autre tournoi. */
+  staff: { label: string; rooms: number; nights: number; booked: boolean };
 }
 
 export interface Stay {
   rooms: number;
   nights: number;
   booked: boolean;
+  /** Personnes de la famille qui viennent, la joueuse comprise ; null = pas encore demandé, jamais deviné. */
+  people: number | null;
 }
+export const MAX_PEOPLE = 12;
 
 const str = (v: unknown, max = 300) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const between = (v: unknown, min: number, max: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : d);
@@ -67,14 +72,20 @@ export function readHotel(raw: unknown): TournamentHotel {
     code: str(h.code, 60),
     bookBy: /^\d{4}-\d{2}-\d{2}$/.test(by) ? by : null,
     note: str(h.note, 600),
-    visible: h.visible !== false
+    visible: h.visible !== false,
+    staff: readStaff(h.staff)
   };
+}
+
+function readStaff(raw: unknown): TournamentHotel["staff"] {
+  const s = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return { label: str(s.label, 60) || "JP Coach", rooms: between(s.rooms, 0, 5, 1), nights: between(s.nights, 1, 7, 1), booked: s.booked === true };
 }
 
 /** Sans précision : une chambre, une nuit. */
 export function readStay(raw: unknown): Stay {
   const s = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  return { rooms: between(s.rooms, 1, 5, 1), nights: between(s.nights, 1, 7, 1), booked: s.booked === true };
+  return { rooms: between(s.rooms, 1, 5, 1), nights: between(s.nights, 1, 7, 1), booked: s.booked === true, people: typeof s.people === "number" && s.people >= 1 ? between(s.people, 1, MAX_PEOPLE, 1) : null };
 }
 
 export interface HotelRow {
@@ -183,13 +194,60 @@ export function hotelBoard(rows: HotelRow[], nightCents: number | null): HotelBo
   };
 }
 
+const n = (x: number, w: string) => `${x} ${w}${x > 1 ? "s" : ""}`;
+
 /** Liste à copier pour l'hôtel : noms des parents, chambres et nuits. Jamais le nom d'une enfant ni un courriel. */
-export function hotelListText(board: HotelBoard): string {
-  const n = (x: number, w: string) => `${x} ${w}${x > 1 ? "s" : ""}`;
-  return board.families
-    .filter((f) => f.confirmed)
-    .map((f) => `${f.parentName || "Nom à confirmer"} : ${n(f.stay.rooms, "chambre")}, ${n(f.stay.nights, "nuit")}`)
-    .join("\n");
+export function hotelListText(board: HotelBoard, staff: TournamentHotel["staff"] | null = null): string {
+  return [
+    ...board.families.filter((f) => f.confirmed).map((f) => `${f.parentName || "Nom à confirmer"} : ${n(f.stay.rooms, "chambre")}, ${n(f.stay.nights, "nuit")}`),
+    ...(staff?.rooms ? [`${staff.label} (académie) : ${n(staff.rooms, "chambre")}, ${n(staff.nights, "nuit")}`] : [])
+  ].join("\n");
+}
+
+export interface StaySummary {
+  /** Filles dont la place est payée, puis celles qui sont disponibles sans avoir payé. */
+  girls: number;
+  maybeGirls: number;
+  /** Familles sûres qui prennent une chambre, et filles sûres qui viennent sans. */
+  withRoom: number;
+  withoutRoom: number;
+  /** Chambres des familles sûres, puis avec celle de l'académie. */
+  familyRooms: number;
+  staffRooms: number;
+  rooms: number;
+  /** Personnes des familles sûres qui ont répondu, et familles à qui il faut encore le demander. */
+  people: number;
+  peopleToAsk: number;
+}
+/** Tout ce qu'il faut pour s'organiser, d'un coup d'œil (JP, 27 déc. 2026 : « combien de personnes, qui prend une chambre, qui n'en prend pas »). */
+export function staySummary(board: HotelBoard, staff: TournamentHotel["staff"]): StaySummary {
+  const sure = board.families.filter((f) => f.confirmed);
+  const alone = board.noHotel.filter((r) => comingOf(r) === "confirmee");
+  const people = [...sure.map((f) => f.stay.people), ...alone.map((r) => readStay(r.stay).people)];
+  return {
+    girls: sure.reduce((t, f) => t + f.girls.length, 0) + alone.length,
+    maybeGirls: board.families.filter((f) => !f.confirmed).reduce((t, f) => t + f.girls.length, 0) + board.noHotel.length - alone.length,
+    withRoom: sure.length, withoutRoom: alone.length,
+    familyRooms: board.confirmedRooms, staffRooms: staff.rooms, rooms: board.confirmedRooms + staff.rooms,
+    people: people.reduce((t: number, x) => t + (x ?? 0), 0), peopleToAsk: people.filter((x) => x === null).length
+  };
+}
+
+/** Le résumé à coller dans un message à Christine : pour l'équipe seulement, il nomme les filles. */
+export function summaryText(title: string, when: string, board: HotelBoard, staff: TournamentHotel["staff"]): string {
+  const s = staySummary(board, staff);
+  const line = (f: HotelFamily) => `- ${f.girls.join(" et ")} (${f.parentName || "parent à noter"}) : ${n(f.stay.rooms, "chambre")}, ${n(f.stay.nights, "nuit")}, ${f.stay.people ? n(f.stay.people, "personne") : "nombre de personnes à demander"}${f.stay.booked ? ", réservée" : ""}`;
+  const block = (label: string, lines: string[]) => (lines.length ? ["", `${label} (${lines.length})`, ...lines] : []);
+  return [
+    `${title}${when ? `, ${when}` : ""}`,
+    `Joueuses, place payée : ${s.girls}`,
+    `Chambres à prévoir : ${s.rooms}${s.staffRooms ? `, dont ${s.staffRooms} pour ${staff.label} (aucun autre entraîneur)` : ""}`,
+    `Personnes : ${s.people ? `${s.people} connues` : "pas encore demandé"}${s.peopleToAsk ? `, ${n(s.peopleToAsk, "famille")} à demander` : ""}`,
+    ...block("Prennent une chambre", board.families.filter((f) => f.confirmed).map(line)),
+    ...block("Viennent sans chambre", board.noHotel.filter((r) => comingOf(r) === "confirmee").map((r) => `- ${r.girl}`)),
+    ...block("Disponibles, place pas encore payée", [...board.families.filter((f) => !f.confirmed).map(line), ...board.noHotel.filter((r) => comingOf(r) !== "confirmee").map((r) => `- ${r.girl} : sans chambre`)]),
+    ...block("Pas encore sûr", board.unsure.map((r) => `- ${r.girl} : ${COMING_LABEL[comingOf(r)].toLowerCase()}`))
+  ].join("\n");
 }
 
 export interface FamilyHotel {
