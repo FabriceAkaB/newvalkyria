@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Check, MessageCircle, UserRound, UsersRound } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ChannelIcon } from "@/components/channel-icon";
 import { AGES, goalOf, GOALS, needsParent, SEGMENTS, segmentOf, WANTS, ZONES, type Gender, type HubStep, type Interest, type Want, type Zone } from "@/lib/jp-hub";
@@ -101,7 +101,7 @@ export function JpHub({ network, socials, academy }: { network: FollowerNetwork 
   };
   const start = (forWhom: Who, i: Interest) => {
     step("commence");
-    if (!clientId.current) clientId.current = newId();
+    if (!clientId.current || noted.current.has("fini")) clientId.current = newId();
     setInterest(i);
     answer({ forWhom }, "gender");
   };
@@ -112,10 +112,35 @@ export function JpHub({ network, socials, academy }: { network: FollowerNetwork 
   const goal = goalOf(a.goal);
   const segment = a.gender && a.age && a.zone ? segmentOf({ gender: a.gender, age: a.age, zone: a.zone }) : "autres";
 
+  // Rien ne se perd : ce qui est écrit part tout seul, une seconde après la dernière touche, et quand la page se ferme.
+  const pending = useRef<object | null>(null);
+  const flush = useCallback(() => {
+    if (!pending.current) return;
+    void send(pending.current);
+    pending.current = null;
+  }, []);
+  const typing = view === "contact" || view === "collab";
+  useEffect(() => {
+    if (!typing || busy || (!f.email.includes("@") && f.phone.replace(/\D/g, "").length < 10)) return;
+    pending.current = { action: "brouillon", clientId: clientId.current, network, interest: view === "collab" ? "collab" : interest, ...a, ...f };
+    const t = setTimeout(flush, 1000);
+    return () => clearTimeout(t);
+  }, [typing, busy, view, f, a, interest, network, flush]);
+  useEffect(() => {
+    const hide = () => document.visibilityState === "hidden" && flush();
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [flush]);
+
   const submit = async (e: React.FormEvent, kind: Interest | "collab") => {
     e.preventDefault();
     if (busy) return;
     if (!clientId.current) clientId.current = newId();
+    pending.current = null;
     setBusy(true);
     setError(null);
     const r = await send({ action: "contact", clientId: clientId.current, network, interest: kind, ...a, ...f, consent });
@@ -173,7 +198,7 @@ export function JpHub({ network, socials, academy }: { network: FollowerNetwork 
                 <span><strong>Un groupe de soccer pour ma fille</strong>New Valkyria, l&apos;académie où je coache, 8 à 14 ans</span>
                 <ArrowRight size={18} aria-hidden />
               </a>
-              <button type="button" onClick={() => go("collab")}>
+              <button type="button" onClick={() => { clientId.current = newId(); go("collab"); }}>
                 <span><strong>Club, école ou marque</strong>Travailler ensemble</span>
                 <MessageCircle size={18} aria-hidden />
               </button>
@@ -225,24 +250,24 @@ export function JpHub({ network, socials, academy }: { network: FollowerNetwork 
             {view === "zone" ? (
               <>
                 {title(child ? "Vous habitez où ?" : "Tu habites où ?")}
-                <Choices<Zone> options={ZONES.map((z) => ({ id: z.id, label: z.label }))} value={a.zone} onPick={(zone) => answer({ zone }, "contact")} />
+                <Choices<Zone> options={ZONES.map((z) => ({ id: z.id, label: z.label }))} value={a.zone} onPick={(zone) => { step("infos"); answer({ zone }, "contact"); }} />
               </>
             ) : null}
             {view === "contact" ? (
               <form className="jh-form" onSubmit={(e) => submit(e, interest)}>
                 {title(child ? "Son plan est prêt. Dernière étape." : "Ton plan est prêt. Dernière étape.")}
                 {parent && !child ? <p className="jh-note">Tu as moins de 14 ans : demande à un parent de remplir cette partie avec toi.</p> : null}
+                <label>{parent && !child ? "Courriel de ton parent" : "Ton courriel"}<input type="email" inputMode="email" value={f.email} onChange={set("email")} required maxLength={160} autoComplete="email" /></label>
+                <label>Cellulaire (si tu préfères un texto)<input type="tel" inputMode="tel" value={f.phone} onChange={set("phone")} maxLength={30} autoComplete="tel" /></label>
                 {parent ? (
                   <label>{child ? "Prénom de ton enfant" : "Ton prénom"}<input value={f.firstName} onChange={set("firstName")} required minLength={2} maxLength={40} autoComplete="off" /></label>
                 ) : null}
                 <label>{parent ? (child ? "Ton nom" : "Nom de ton parent") : "Ton prénom et ton nom"}<input value={f.contactName} onChange={set("contactName")} required minLength={2} maxLength={80} autoComplete="name" /></label>
-                <label>{parent && !child ? "Courriel de ton parent" : "Ton courriel"}<input type="email" inputMode="email" value={f.email} onChange={set("email")} required maxLength={160} autoComplete="email" /></label>
-                <label>Cellulaire (si tu préfères un texto)<input type="tel" inputMode="tel" value={f.phone} onChange={set("phone")} maxLength={30} autoComplete="tel" /></label>
                 {trap}
                 <Consent on={consent} set={setConsent} child={parent} />
                 {error ? <p className="jh-error" role="alert">{error}</p> : null}
                 <button type="submit" className="jh-go" disabled={busy}>{busy ? "Un instant…" : "Voir mon plan"}</button>
-                <small>Tes infos restent entre nous. Je ne les vends jamais.</small>
+                <small>Tes réponses se gardent au fur et à mesure, entre nous. Je ne les vends jamais.</small>
               </form>
             ) : null}
           </section>
@@ -309,6 +334,7 @@ export function JpHub({ network, socials, academy }: { network: FollowerNetwork 
               <Consent on={consent} set={setConsent} />
               {error ? <p className="jh-error" role="alert">{error}</p> : null}
               <button type="submit" className="jh-go" disabled={busy}>{busy ? "Un instant…" : "Envoyer"}</button>
+              <small>Ce que tu écris se garde au fur et à mesure.</small>
             </form>
           </section>
         ) : null}

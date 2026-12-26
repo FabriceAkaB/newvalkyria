@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { jsonError } from "@/lib/http";
-import { HUB_STEPS, networkParam, readContact, readWants } from "@/lib/jp-hub";
-import { recordStep, saveContact, saveWants } from "@/lib/jp-hub-repo";
+import { HUB_STEPS, networkParam, readContact, readDraft, readWants } from "@/lib/jp-hub";
+import { recordStep, saveContact, saveDraft, saveWants } from "@/lib/jp-hub-repo";
 import { isBot } from "@/lib/site-visits";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +25,11 @@ export async function POST(request: Request) {
     }
     // Champ piège : un robot le remplit, une personne ne le voit pas.
     if (typeof body.site === "string" && body.site.trim()) return NextResponse.json({ ok: true });
+    if (body.action === "brouillon") {
+      const d = readDraft(body);
+      if (d) await saveDraft(d);
+      return NextResponse.json({ ok: true });
+    }
     const c = readContact(body);
     if (!c.ok) return jsonError(c.error, 400);
     await saveContact(c.value);

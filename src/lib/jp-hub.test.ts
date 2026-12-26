@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AGES, demandOf, emailsOf, funnelOf, GOALS, needsParent, networkParam, readContact, readWants, SEGMENT_ORDER, SEGMENTS, segmentOf, ZONES } from "@/lib/jp-hub";
+import { AGES, demandOf, emailsOf, funnelOf, GOALS, needsParent, networkParam, readContact, readDraft, readWants, SEGMENT_ORDER, SEGMENTS, segmentOf, ZONES } from "@/lib/jp-hub";
 
 const ok = { clientId: "11111111-2222-4333-8444-555555555555", consent: true, interest: "plan", forWhom: "enfant", firstName: "Test", gender: "fille", age: 10, zone: "rive-nord", goal: "ballon", contactName: "Parent Test", email: "Parent@Exemple.com", network: "tiktok" };
 const read = (x: object) => readContact({ ...ok, ...x } as Record<string, unknown>);
@@ -18,7 +18,7 @@ describe("page de liens de JP Coach", () => {
     expect(seg({ age: 18, gender: "gars", zone: "ailleurs", forWhom: "moi" })).toBe("adultes");
   });
   it("le chemin d'une visite et la demande par âge et région", () => {
-    expect(funnelOf([{ visit: "a", path: "/jp" }, { visit: "a", path: "/jp/commence" }, { visit: "b", path: "/jp" }, { visit: "c", path: "/jp/fini" }])).toEqual({ seen: 3, started: 2, finished: 1 });
+    expect(funnelOf([{ visit: "a", path: "/jp" }, { visit: "a", path: "/jp/commence" }, { visit: "b", path: "/jp" }, { visit: "c", path: "/jp/fini" }])).toEqual({ seen: 3, started: 2, reached: 1, finished: 1 });
     const row = { segment: "garcons" as const, age: 12, zone: "rive-nord", gender: "gars", wants: readWants(["un-a-un", "faux"]) };
     expect(demandOf([row, row, { ...row, segment: "filles-academie" }])).toEqual([{ age: "11 à 14 ans", zone: "Laurentides, Lanaudière ou Rive-Nord", gender: "Gars", count: 2, wants: { "un-a-un": 2, groupe: 0, distance: 0 } }]);
   });
@@ -43,6 +43,15 @@ describe("page de liens de JP Coach", () => {
     const r = read({ segment: "garcons" });
     expect(r.ok && [r.value.segment, r.value.email]).toEqual(["filles-academie", "parent@exemple.com"]);
   });
+  it("quelqu'un qui n'a pas fini est gardé dès qu'on peut le joindre", () => {
+    const d = (x: object) => readDraft({ ...ok, consent: false, contactName: "", firstName: "", ...x } as Record<string, unknown>);
+    expect(d({})).toMatchObject({ email: "parent@exemple.com", contactName: null, segment: "filles-academie" });
+    expect(d({ email: "parent@exem", phone: "450 555-0100" })).toMatchObject({ email: null, phone: "450 555-0100" });
+    expect(d({ email: "parent@", phone: "450 55" })).toBeNull();
+    expect(d({ forWhom: "moi", age: 13 })).toBeNull();
+    expect(d({ forWhom: "moi", age: 14 })).not.toBeNull();
+    expect(d({ interest: "collab", message: "Bon" })?.segment).toBe("collab");
+  });
   it("un club ou une marque écrit un message", () => {
     expect(seg({ interest: "collab", message: "Bonjour JP" })).toBe("collab");
     expect(read({ interest: "collab", message: "" }).ok).toBe(false);
@@ -58,6 +67,6 @@ describe("page de liens de JP Coach", () => {
   it("réseau de provenance et courriels sans doublon", () => {
     expect(networkParam("TikTok")).toBe("tiktok");
     expect(networkParam("<script>")).toBeNull();
-    expect(emailsOf([{ email: "a@b.ca" }, { email: "A@b.ca" }, { email: "c@d.ca" }])).toBe("a@b.ca, c@d.ca");
+    expect(emailsOf([{ email: "a@b.ca", draft: false }, { email: "A@b.ca", draft: false }, { email: "c@d.ca", draft: false }, { email: "pas@fini.ca", draft: true }, { email: null, draft: true }])).toBe("a@b.ca, c@d.ca");
   });
 });

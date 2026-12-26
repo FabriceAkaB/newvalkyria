@@ -885,7 +885,8 @@ export async function runContentMachineHourly(now = new Date()): Promise<string>
   pub.published += others.published;
   pub.errors.push(...others.errors);
   const inbox = await syncInbox().catch((e) => ({ added: 0, warnings: [e instanceof Error ? e.message : "erreur"] }));
-  return `reels publiés ${pub.published}, en attente ${pub.waiting}, commentaires nouveaux ${inbox.added}${[...pub.errors, ...inbox.warnings].length ? ` (${[...pub.errors, ...inbox.warnings].join(" · ")})` : ""}`;
+  const hub = await (await import("@/lib/jp-hub-repo")).followUpHub(now).catch((e) => `page JP Coach : ${e instanceof Error ? e.message : "erreur"}`);
+  return `${hub}, reels publiés ${pub.published}, en attente ${pub.waiting}, commentaires nouveaux ${inbox.added}${[...pub.errors, ...inbox.warnings].length ? ` (${[...pub.errors, ...inbox.warnings].join(" · ")})` : ""}`;
 }
 
 

@@ -24,6 +24,7 @@ export const CRON_JOBS = {
 export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
   "mcs-robot": [
     "Envoie les courriels et les publications MonClubSportif programmés",
+    "Page de liens de JP Coach : une seule tâche à JP dit combien de personnes attendent un mot ; une fille dont le parent n'a pas fini depuis 30 minutes entre dans les prospects de l'académie (aucun courriel ne part)",
     "Invitations de match aux clubs : relance à 24 h, 2 jours et 4 jours, au 5e jour la plage passe au club suivant, et le cycle recommence tant que personne n'a payé",
     "Plages de match réservées pour un club : la veille de la date limite (5 jours avant le match si aucune date), une tâche et un courriel à Christine si le club n'a pas payé ; la plage reste réservée",
     "Fête d'un membre de l'équipe dans 2 jours : courriel à JP et à Christine (jamais à la personne fêtée)",

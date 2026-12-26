@@ -1,0 +1,29 @@
+/* Évolution et clients : compléments à social-board.css. Couleurs : jetons --adm-* seulement (jour et nuit). */
+.ev-picks { display: flex; flex-wrap: wrap; gap: 8px; }
+.ev-picks nav { display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--adm-surface-3); }
+.ev-picks a { min-height: 36px; display: grid; place-items: center; padding: 0 12px; border-radius: 7px; font-size: 13.5px; font-weight: 500; color: var(--adm-text-2); text-decoration: none; }
+.ev-picks a[aria-current="true"] { background: var(--adm-surface); color: var(--adm-text); font-weight: 600; }
+.ev-curves { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.ev-curves .sb-card { display: grid; gap: 10px; align-content: start; }
+.ev-net { display: flex; align-items: center; gap: 10px; }
+.ev-net h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--adm-text); }
+.ev-net strong { margin-left: auto; font-size: 26px; font-weight: 600; color: var(--adm-text); font-variant-numeric: tabular-nums; }
+.ev-table { overflow-x: auto; margin-bottom: 8px; }
+.ev-table table { width: 100%; border-collapse: collapse; font-size: 14px; color: var(--adm-text); font-variant-numeric: tabular-nums; }
+.ev-table :is(th, td) { padding: 10px 12px; text-align: right; border-top: 1px solid var(--adm-line); white-space: nowrap; }
+.ev-table thead th { border-top: 0; font-size: 12.5px; font-weight: 500; color: var(--adm-text-3); }
+.ev-table :is(th:first-child) { text-align: left; padding-left: 0; font-weight: 500; }
+.ev-table .ev-best { text-align: left; white-space: normal; min-width: 200px; color: var(--adm-text-2); }
+.ev-table thead th:nth-child(7) { text-align: left; }
+.ev-table a, .ev-clients a { color: var(--adm-accent); }
+.ev-filters { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 10px; }
+.ev-filters label { display: grid; gap: 4px; font-size: 12.5px; color: var(--adm-text-3); }
+.ev-filters .sb-input { width: 100%; min-height: 40px; }
+.ev-clients { list-style: none; margin: 0 0 10px; padding: 0; }
+.ev-clients li { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 14px; padding: 12px 0; border-top: 1px solid var(--adm-line); font-size: 13.5px; color: var(--adm-text-2); }
+.ev-clients li > div { display: grid; gap: 2px; align-content: start; min-width: 0; overflow-wrap: anywhere; }
+.ev-clients li > div:last-child { justify-items: end; }
+.ev-clients :is(strong, b) { font-size: 14.5px; font-weight: 600; color: var(--adm-text); }
+.ev-stage { padding: 3px 10px; border-radius: 999px; background: var(--adm-surface-3); font-size: 12px; font-weight: 600; color: var(--adm-text-2); }
+.ev-stage[data-stage="inscrite"] { color: var(--adm-good); }
+@media (max-width: 640px) { .ev-clients li { grid-template-columns: 1fr; gap: 6px; } .ev-clients li > div:last-child { justify-items: start; } }

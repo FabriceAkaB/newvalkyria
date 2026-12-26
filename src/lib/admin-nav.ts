@@ -789,6 +789,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "Bonjour et les grands chiffres de nos 4 réseaux, lus chaque matin : abonnés, vues, % qui restent, enregistrements, meilleurs reels, abonnés par jour, prochain test de crochet, ce qui cartonne chez les autres, futurs posts et crochets gagnants.",
         tabs: [
           { href: "/admin/contenu/tableau", label: "Tableau de bord" },
+          { href: "/admin/contenu/tableau/evolution", label: "Évolution et clients" },
           { href: "/admin/contenu/tableau/publications", label: "Mes publications" },
           {
             href: "/admin/reseaux",

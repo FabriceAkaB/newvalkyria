@@ -2,12 +2,18 @@
 
 import { useState } from "react";
 
-/** Une courbe pleine, une courbe pointillée pour comparer, une ligne qui suit le doigt et ses chiffres. Un seul axe. */
-export function LineChart({ labels, main, compare, format, height = 180, mainLabel, compareLabel }: { labels: string[]; main: number[]; compare?: number[]; format: (n: number) => string; height?: number; mainLabel: string; compareLabel?: string }) {
+/** Sans `format` : un nombre entier. Une page serveur ne peut pas passer de fonction à un composant client. */
+const count = (n: number) => Math.round(n).toLocaleString("fr-CA");
+
+/** Une courbe pleine, une courbe pointillée pour comparer, une ligne qui suit le doigt et ses chiffres. Un seul axe.
+ *  `fit` : l'échelle suit la courbe au lieu de partir de zéro (16 000 abonnés + 30 resteraient une ligne plate) ; les
+ *  deux bouts de l'échelle sont alors écrits. `marks` : un trait en bas les jours où il s'est passé quelque chose. */
+export function LineChart({ labels, main, compare, format = count, height = 180, mainLabel, compareLabel, fit = false, marks, markLabel }: { labels: string[]; main: number[]; compare?: number[]; format?: (n: number) => string; height?: number; mainLabel: string; compareLabel?: string; fit?: boolean; marks?: number[]; markLabel?: string }) {
   const [at, setAt] = useState<number | null>(null);
   const n = Math.max(1, labels.length - 1);
-  const all = [...main, ...(compare ?? []), 0];
-  const [lo, hi] = [Math.min(...all), Math.max(...all, 1)];
+  const all = [...main, ...(compare ?? []), ...(fit ? [] : [0])];
+  const pad = fit ? Math.max(1, (Math.max(...all) - Math.min(...all)) * 0.12) : 0;
+  const [lo, hi] = [Math.min(...all) - pad, Math.max(...all, ...(fit ? [] : [1])) + pad];
   const span = hi - lo || 1;
   const x = (i: number) => (i / n) * 100;
   const y = (v: number) => 100 - ((v - lo) / span) * 100;
@@ -34,10 +40,17 @@ export function LineChart({ labels, main, compare, format, height = 180, mainLab
         onBlur={() => setAt(null)}
       >
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-          <line x1="0" x2="100" y1={y(0)} y2={y(0)} className="lch-zero" />
+          <line x1="0" x2="100" y1={fit ? 100 : y(0)} y2={fit ? 100 : y(0)} className="lch-zero" />
           {compare ? <path d={path(compare)} className="lch-b" /> : null}
           <path d={path(main)} className="lch-a" />
         </svg>
+        {marks?.map((m, i) => (m ? <span key={labels[i]} className="lch-mark" style={{ left: `${x(i)}%` }} /> : null))}
+        {fit && Math.max(...all) > Math.min(...all) ? (
+          <span className="lch-range" aria-hidden>
+            <i>{format(Math.max(...all))}</i>
+            <i>{format(Math.min(...all))}</i>
+          </span>
+        ) : null}
         {at !== null ? (
           <>
             <span className="lch-rule" style={{ left: `${x(at)}%` }} />
@@ -47,6 +60,11 @@ export function LineChart({ labels, main, compare, format, height = 180, mainLab
               <span>
                 {mainLabel} : <b>{format(main[at])}</b>
               </span>
+              {marks?.[at] ? (
+                <span>
+                  {markLabel} : <b>{marks[at]}</b>
+                </span>
+              ) : null}
               {compare ? (
                 <span>
                   {compareLabel} : <b>{format(compare[at])}</b>
@@ -73,6 +91,9 @@ const CSS = `
 .lch-zero { stroke: var(--adm-line); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .lch-rule { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--adm-border); }
 .lch-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 999px; background: var(--adm-accent); box-shadow: 0 0 0 2px var(--adm-surface); }
+.lch-mark { position: absolute; bottom: 0; width: 2px; height: 10px; margin-left: -1px; border-radius: 2px; background: var(--adm-text-2); }
+.lch-range { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; font-size: 0.75rem; color: var(--adm-text-3); }
+.lch-range i { font-style: normal; font-variant-numeric: tabular-nums; }
 .lch-tip { position: absolute; top: 0; z-index: 2; display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--adm-line); background: var(--adm-surface); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12); font-size: 0.8rem; white-space: nowrap; color: var(--adm-text-2); pointer-events: none; }
 .lch-tip strong, .lch-tip b { color: var(--adm-text); font-weight: 600; }
 .lch figcaption { display: flex; justify-content: space-between; margin-top: 8px; font-size: 0.78rem; color: var(--adm-text-3); }

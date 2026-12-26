@@ -140,6 +140,7 @@ export interface HubContact {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/;
 const line = (x: unknown, max: number) => (typeof x === "string" ? x.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 /** Vérifie une réponse. Le canal est toujours calculé ici, jamais reçu de la page. */
@@ -151,7 +152,7 @@ export function readContact(raw: Record<string, unknown>): { ok: true; value: Hu
   const contactName = line(raw.contactName, 80);
   const email = line(raw.email, 160).toLowerCase();
   if (contactName.length < 2) return no("Écris ton nom.");
-  if (!/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/.test(email)) return no("Vérifie ton courriel.");
+  if (!EMAIL.test(email)) return no("Vérifie ton courriel.");
   const phone = line(raw.phone, 30) || null;
   const network = networkParam(raw.network);
   if (raw.interest === "collab") {
@@ -170,6 +171,29 @@ export function readContact(raw: Record<string, unknown>): { ok: true; value: Hu
   return { ok: true, value: { clientId, interest: raw.interest === "un-a-un" ? "un-a-un" : "plan", forWhom, firstName, gender, age, zone, goal: goal.id, contactName, email, phone, message: null, network, segment: segmentOf({ gender, age, zone }) } };
 }
 
+/** Une réponse pas finie : on la garde dès qu'on peut joindre la personne (courriel complet ou cellulaire de 10 chiffres).
+ *  Jamais pour un jeune de moins de 14 ans qui remplit seul : il faut d'abord son parent. */
+export interface HubDraft extends Omit<HubContact, "contactName" | "email"> {
+  contactName: string | null;
+  email: string | null;
+}
+export function readDraft(raw: Record<string, unknown>): HubDraft | null {
+  const clientId = String(raw.clientId ?? "");
+  const mail = line(raw.email, 160).toLowerCase();
+  const email = EMAIL.test(mail) ? mail : null;
+  const tel = line(raw.phone, 30);
+  const phone = tel.replace(/\D/g, "").length >= 10 ? tel : null;
+  if (!UUID.test(clientId) || (!email && !phone)) return null;
+  const base = { clientId, contactName: line(raw.contactName, 80) || null, email, phone, network: networkParam(raw.network) };
+  if (raw.interest === "collab") return { ...base, interest: "collab", forWhom: null, firstName: null, gender: null, age: null, zone: null, goal: null, message: typeof raw.message === "string" ? raw.message.trim().slice(0, 2000) || null : null, segment: "collab" };
+  const forWhom = raw.forWhom === "moi" || raw.forWhom === "enfant" ? raw.forWhom : null;
+  const gender = raw.gender === "fille" || raw.gender === "gars" || raw.gender === "autre" ? raw.gender : null;
+  const age = AGES.find((a) => a === raw.age) ?? null;
+  const zone = ZONES.find((z) => z.id === raw.zone)?.id ?? null;
+  if (!forWhom || !gender || !age || !zone || (forWhom === "moi" && age < PARENT_UNDER)) return null;
+  return { ...base, interest: raw.interest === "un-a-un" ? "un-a-un" : "plan", forWhom, firstName: line(raw.firstName, 40) || null, gender, age, zone, goal: goalOf(String(raw.goal ?? ""))?.id ?? null, message: null, segment: segmentOf({ gender, age, zone }) };
+}
+
 export interface SavedContact {
   id: string;
   segment: Segment;
@@ -180,35 +204,49 @@ export interface SavedContact {
   age: number | null;
   zone: string | null;
   goal: string | null;
-  contactName: string;
-  email: string;
+  contactName: string | null;
+  email: string | null;
   phone: string | null;
   message: string | null;
+  /** Pas fini : joignable, mais la case d'accord n'est pas cochée. */
+  draft: boolean;
   wants: Want[];
   network: string | null;
   status: "nouveau" | "contacte";
   inAcademy: boolean;
   createdAt: string;
+  updatedAt: string;
 }
 
-/** Les courriels d'un canal, chacun une fois, à coller en copie cachée. */
-export const emailsOf = (rows: Pick<SavedContact, "email">[]) => [...new Set(rows.map((r) => r.email.toLowerCase()))].join(", ");
+/** Les courriels d'un canal, chacun une fois, à coller en copie cachée. Seulement ceux qui ont coché la case. */
+export const emailsOf = (rows: Pick<SavedContact, "email" | "draft">[]) => [...new Set(rows.flatMap((r) => (r.email && !r.draft ? [r.email.toLowerCase()] : [])))].join(", ");
 
-/** Le chemin d'une visite : ouvert, commencé, fini. On voit où les gens décrochent. */
-export const HUB_STEPS = ["vu", "commence", "fini"] as const;
+/** Le mot à envoyer à quelqu'un qui n'a pas fini, à la main, un à la fois. */
+export function comeBackText(r: Pick<SavedContact, "contactName" | "network" | "segment">): string {
+  const first = r.contactName?.split(" ")[0];
+  const hello = `Salut${first ? ` ${first}` : ""}, c'est JP, le coach de soccer.`;
+  if (r.segment === "collab") return `${hello} Tu as commencé à m'écrire sur ma page. Qu'est-ce que tu avais en tête ?`;
+  return `${hello} Tu as commencé ton plan de 7 jours sur ma page, il t'attend ici : https://www.newvalkyria.com/jp${r.network ? `?de=${r.network}` : ""}. Si tu préfères, dis-moi juste ce que tu veux améliorer et je te réponds.`;
+}
+
+/** Le chemin d'une visite : ouvert, commencé, rendu aux coordonnées, fini. On voit où les gens décrochent. */
+export const HUB_STEPS = ["vu", "commence", "infos", "fini"] as const;
 export type HubStep = (typeof HUB_STEPS)[number];
 export const stepPath = (s: HubStep) => (s === "vu" ? "/jp" : `/jp/${s}`);
 
 export interface HubFunnel {
   seen: number;
   started: number;
+  /** Rendus à l'écran des coordonnées. */
+  reached: number;
   finished: number;
 }
 export function funnelOf(rows: { visit: string; path: string }[]): HubFunnel {
   const by = (s: HubStep) => new Set(rows.filter((r) => r.path === stepPath(s)).map((r) => r.visit));
   const finished = by("fini");
-  const started = new Set([...by("commence"), ...finished]);
-  return { seen: new Set([...by("vu"), ...started]).size, started: started.size, finished: finished.size };
+  const reached = new Set([...by("infos"), ...finished]);
+  const started = new Set([...by("commence"), ...reached]);
+  return { seen: new Set([...by("vu"), ...started]).size, started: started.size, reached: reached.size, finished: finished.size };
 }
 
 /** Assez de monde pour un groupe ? On compte par tranche d'âge et par région, jamais un total qui mélange tout. */

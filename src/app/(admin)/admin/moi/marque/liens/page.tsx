@@ -21,6 +21,8 @@ export default async function MarqueLiensPage() {
   await requireAdmin({ roles: ["admin"] });
   const [rows, f] = await Promise.all([listContacts(), getFunnel(30)]);
   const demand = demandOf(rows);
+  const month = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const open = rows.filter((r) => r.draft && r.createdAt >= month).length;
   return (
     <div className="admin-content">
       <div className="sb" style={{ maxWidth: 980 }}>
@@ -35,7 +37,8 @@ export default async function MarqueLiensPage() {
         <div className="sb-kpis">
           <div className="sb-kpi"><p className="sb-kpi-label">Ont ouvert la page</p><p className="sb-kpi-value">{f.seen}</p><p className="sb-kpi-sub">30 derniers jours</p></div>
           <div className="sb-kpi"><p className="sb-kpi-label">Ont commencé</p><p className="sb-kpi-value">{f.started}</p><p className="sb-kpi-sub">{pct(f.started, f.seen)} de ceux qui ouvrent</p></div>
-          <div className="sb-kpi"><p className="sb-kpi-label">Ont laissé leurs infos</p><p className="sb-kpi-value">{f.finished}</p><p className="sb-kpi-sub">{pct(f.finished, f.started)} de ceux qui commencent</p></div>
+          <div className="sb-kpi"><p className="sb-kpi-label">Ont fini</p><p className="sb-kpi-value">{f.finished}</p><p className="sb-kpi-sub">{pct(f.finished, f.started)} de ceux qui commencent</p></div>
+          <div className="sb-kpi"><p className="sb-kpi-label">Gardés sans avoir fini</p><p className="sb-kpi-value">{open}</p><p className="sb-kpi-sub">Sur {Math.max(0, f.reached - f.finished)} partis à l&apos;écran des coordonnées</p></div>
         </div>
         <JpContacts rows={rows} />
         <section className="sb-card">
