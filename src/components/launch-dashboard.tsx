@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, ChevronRight, FileText, Plus } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, BookOpen, FileText, Plus } from "lucide-react";
 import Link from "next/link";
 
 import { ChannelIcon } from "@/components/channel-icon";
@@ -94,6 +94,9 @@ export function LaunchDashboard(p: DashboardProps) {
         </div>
         <Link className="admin-btn-ghost ld-report" href={`/admin/lancement/saison/rapport?saison=${encodeURIComponent(p.season)}&remplissage=${p.fill}`}>
           <FileText size={16} aria-hidden /> Rapport à imprimer
+        </Link>
+        <Link className="admin-btn-ghost ld-report" href="/admin/lancement/guide">
+          <BookOpen size={16} aria-hidden /> Notre façon de faire
         </Link>
       </div>
 
