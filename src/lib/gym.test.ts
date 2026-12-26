@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addDays, advise, cleanDay, cleanSettings, emptyEx, EXERCISES, historyOf, marksOf, mergeDays, missedThisWeek, skippedLast, totalPlanned, weekWorkouts, weightPace, newDay, nextPlanned, phaseOf, plannedOn, progressOf, proteinGoal, weekProof, setsOn, stalled, toCsv, weekOf, WORKOUTS, type DayLog, type ExerciseId, type Past, type SetLog } from "@/lib/gym";
+import { addDays, advise, cleanDay, cleanSettings, emptyEx, EXERCISES, historyOf, marksOf, mergeDays, minutesFor, missedThisWeek, skippedLast, totalPlanned, weekWorkouts, weightPace, newDay, nextPlanned, phaseOf, plannedOn, progressOf, proteinGoal, weekProof, setsOn, stalled, toCsv, weekOf, WORKOUTS, type DayLog, type ExerciseId, type Past, type SetLog } from "@/lib/gym";
 
 const set = (lb: number | null, reps: number, rir: number | null = 2): SetLog => ({ lb, reps, rir, done: true });
 const past = (sets: SetLog[], over: Partial<Past["log"]> = {}): Past => ({ day: "2027-01-04", sets, log: { sets, tech: "bonne", pain: false, note: "", ...over } });
@@ -23,6 +23,8 @@ describe("la gym de JP", () => {
     // Chaque priorité est travaillée au moins deux fois par semaine.
     for (const m of ["pecs", "epaules", "dos", "biceps", "triceps", "quadriceps", "ischios"]) expect(week.filter((w) => main(w).has(m)).length, m).toBeGreaterThanOrEqual(2);
     expect(totalPlanned(5)).toBe(390);
+    // Chaque séance complète tient dans son bloc d'une heure.
+    for (const w of week) expect(minutesFor(w, "2027-03-01"), w).toBeLessThanOrEqual(60);
   });
   it("une séance manquée se reprend une à la fois, et on le dit dès la première", () => {
     const days = [day("2026-12-28", "haut-a"), day("2026-12-30", "epaules-bras")];
@@ -42,8 +44,8 @@ describe("la gym de JP", () => {
     expect(weightPace([{ on: "2026-12-26", lb: 140 }, { on: "2027-01-02", lb: 141 }])).toBeNull();
     expect(weightPace([{ on: "2026-12-26", lb: 140 }, { on: "2027-01-09", lb: 141 }])).toBe(0.5);
   });
-  it("deux séries par exercice les deux premières semaines, puis le vrai volume", () => {
-    expect([setsOn(item, "2027-01-10"), setsOn(item, "2027-01-11")]).toEqual([2, 3]);
+  it("deux séries par exercice la première semaine, puis le vrai volume", () => {
+    expect([setsOn(item, "2027-01-03"), setsOn(item, "2027-01-04")]).toEqual([2, 3]);
     expect([phaseOf("2026-12-26").name, phaseOf("2027-02-01").name, phaseOf("2028-06-26").name]).toEqual(["Fondations", "Construction musculaire", "Consolidation"]);
   });
   it("monte la charge seulement quand tout est maîtrisé", () => {

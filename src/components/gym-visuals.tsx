@@ -1,6 +1,7 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Maximize2, X } from "lucide-react";
+import { useRef, useState } from "react";
 
 import { GymScene } from "@/components/gym-scenes";
 import { proteinGoal, proofOn, weekProof, type DayLog, type GymSettings } from "@/lib/gym";
@@ -18,15 +19,41 @@ export function GymMove({ id, size = 72 }: { id: string; size?: number }) {
   );
 }
 
-/** Son objectif, en haut de chaque écran. */
-export function GymGoal({ today, days, settings }: { today: string; days: DayLog[]; settings: GymSettings }) {
+const GOAL_ALT = "Illustration de ton objectif de juin 2028 : épaules larges, pectoraux et dos développés, taille fine";
+
+/** La photo plein écran, seule ou à côté du départ. */
+export function GymPhoto({ children, className, label }: { children: React.ReactNode; className: string; label: string }) {
+  const box = useRef<HTMLDialogElement>(null);
+  const [both, setBoth] = useState(false);
+  return (
+    <>
+      <button type="button" className={className} aria-label={label} onClick={() => box.current?.showModal()}>{children}</button>
+      <dialog ref={box} className="gy-full" aria-label="Ton objectif de juin 2028" onClick={(e) => e.target === box.current && box.current?.close()}>
+        <div className="gy-full-bar">
+          <button type="button" aria-pressed={!both} onClick={() => setBoth(false)}>Objectif</button>
+          <button type="button" aria-pressed={both} onClick={() => setBoth(true)}>Départ et objectif</button>
+          <button type="button" aria-label="Fermer" onClick={() => box.current?.close()}><X size={24} aria-hidden /></button>
+        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`/api/gym/image/${both ? "avant-apres" : "objectif-grand"}`} alt={both ? "À gauche, le départ en décembre 2026. À droite, l'illustration de l'objectif de juin 2028." : GOAL_ALT} />
+        <p>Garde ton doigt sur la photo pour l&apos;enregistrer, puis mets-la en fond d&apos;écran.</p>
+      </dialog>
+    </>
+  );
+}
+
+/** Son objectif, en haut de chaque écran. Pendant la séance, il prend moins de place pour laisser les séries sous le pouce. */
+export function GymGoal({ today, days, settings, small = false }: { today: string; days: DayLog[]; settings: GymSettings; small?: boolean }) {
   const done = days.filter((d) => d.finishedAt).length;
   const total = totalPlanned(settings.perWeek);
   const left = Math.max(0, Math.round((Date.parse(END) - Date.parse(today)) / 86_400_000));
   return (
-    <figure className="gy-goal">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/api/gym/image/objectif" alt="Illustration de ton objectif de juin 2028" width={900} height={661} />
+    <figure className="gy-goal" data-small={small ? "" : undefined}>
+      <GymPhoto className="gy-goal-photo" label="Voir ton objectif en plein écran">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/api/gym/image/objectif-grand" alt={GOAL_ALT} width={1080} height={1385} />
+        <Maximize2 size={20} aria-hidden />
+      </GymPhoto>
       <figcaption><span><b>{left}</b> jours</span><span><b>{done}</b> séance{done > 1 ? "s" : ""} sur {total}</span></figcaption>
       <i aria-hidden><i style={{ width: `${Math.max(1, Math.min(100, (done / total) * 100))}%` }} /></i>
     </figure>

@@ -70,8 +70,9 @@ export const isWorkout = (v: unknown): v is WorkoutId => typeof v === "string" &
 export const DAY_ZERO = "2026-12-26";
 export const START = "2026-12-28";
 export const END = "2028-06-26";
-/** Deux séries seulement par exercice les deux premières semaines. */
-export const EASY_UNTIL = "2027-01-10";
+/** Deux séries seulement par exercice la première semaine. JP est sportif, a déjà fait du gym et n'a aucune blessure (26 déc. 2026) :
+ *  une semaine de reprise suffit, au lieu de deux. */
+export const EASY_UNTIL = "2027-01-03";
 export const PHASES = [
   { from: DAY_ZERO, to: "2027-01-31", name: "Fondations", text: "Apprendre les gestes, trouver tes charges, installer la routine." },
   { from: "2027-02-01", to: "2027-06-30", name: "Construction musculaire", text: "Monter les charges et les répétitions, bâtir la force et la masse." },
@@ -236,6 +237,8 @@ export function progressOf(d: DayLog): { done: number; total: number; next: Exer
   const full = (it: Item) => d.ex[it.ex]?.pain || worked(d.ex[it.ex]).length >= setsOn(it, d.day);
   return { done: items.filter(full).length, total: items.length, next: items.find((it) => !full(it))?.ex ?? null };
 }
+/** Durée d'une séance en minutes : échauffement, environ 40 secondes par série, repos. Elle doit tenir dans son bloc d'une heure. */
+export const minutesFor = (w: WorkoutId, day: string): number => Math.round(8 + WORKOUTS[w].items.reduce((n, it) => n + setsOn(it, day) * (40 + it.rest), 0) / 60);
 /** Une séance manquée ne se double jamais : on la fait au prochain jour libre. */
 export function weekOf(day: string, perWeek: PerWeek, days: DayLog[]) {
   const monday = mondayOf(day);

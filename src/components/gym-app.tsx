@@ -9,9 +9,9 @@ import { GymBody } from "@/components/gym-body";
 import { ExerciseSheet, goalOf, imageOf, nb, shortDay } from "@/components/gym-exercise";
 import { GymScene, type Scene } from "@/components/gym-scenes";
 import { GymTimer, wakeSound, type Clock } from "@/components/gym-timer";
-import { GymGoal, GymMove, GymProofs } from "@/components/gym-visuals";
+import { GymGoal, GymMove, GymPhoto, GymProofs } from "@/components/gym-visuals";
 import { closeDevice, torontoDay, useGym, type SaveState } from "@/components/use-gym";
-import { addDays, DAY_ZERO, END, emptyEx, emptySet, exerciseOf, EXERCISES, historyOf, LOAD_LABEL, marksOf, missedThisWeek, mondayOf, newDay, nextPlanned, PHASES, phaseOf, plannedOn, progressOf, setsOn, skippedLast, toCsv, topLoad, totalPlanned, volumeOf, weekday, weekOf, weekWorkouts, weightPace, WORKOUTS, type DayLog, type ExerciseId, type ExLog, type GymSettings, type Muscle, type WorkoutId } from "@/lib/gym";
+import { addDays, DAY_ZERO, EASY_UNTIL, END, emptyEx, emptySet, exerciseOf, EXERCISES, historyOf, LOAD_LABEL, marksOf, minutesFor, missedThisWeek, mondayOf, newDay, nextPlanned, PHASES, phaseOf, plannedOn, progressOf, setsOn, skippedLast, toCsv, topLoad, totalPlanned, volumeOf, weekday, weekOf, weekWorkouts, weightPace, WORKOUTS, type DayLog, type ExerciseId, type ExLog, type GymSettings, type Muscle, type WorkoutId } from "@/lib/gym";
 
 /** La gym de JP (JP, 26 déc. 2026) : la fiche du jour d'abord, faite pour une main au gym. Visible par lui seulement. */
 
@@ -61,7 +61,7 @@ export function GymApp({ days: server, settings: serverSettings, offline }: { da
         w.addEventListener("statechange", () => w.state === "activated" && ok(w));
       }));
       const loaded = performance.getEntriesByType("resource").map((r) => r.name);
-      worker.postMessage({ type: "garder", urls: ["/gym/seance", ...loaded, imageOf("objectif"), ...Object.keys(EXERCISES).flatMap((k) => [imageOf(k), imageOf(`${k}-1`), imageOf(`${k}-2`)]), imageOf("avant-apres")] });
+      worker.postMessage({ type: "garder", urls: ["/gym/seance", ...loaded, imageOf("objectif-grand"), ...Object.keys(EXERCISES).flatMap((k) => [imageOf(k), imageOf(`${k}-1`), imageOf(`${k}-2`)]), imageOf("avant-apres")] });
     }).catch(() => null);
     return () => navigator.serviceWorker.removeEventListener("message", said);
   }, [offline]);
@@ -128,7 +128,7 @@ export function GymApp({ days: server, settings: serverSettings, offline }: { da
     <div className="gy">
       <p className="gy-save" data-state={state} role="status">{STATE[state]}{state === "garde" && ready ? ", prêt sans réseau" : ""}{state === "code" ? <> <a href="/admin">Ouvrir</a></> : null}</p>
       <main>
-        {tab !== "corps" ? <GymGoal today={today} days={days} settings={settings} /> : null}
+        {tab !== "corps" ? <GymGoal today={today} days={days} settings={settings} small={tab === "seance" && started} /> : null}
         {tab === "seance" ? (
           <Session key={day} day={day} today={today} log={log} days={days} settings={settings} clock={clock} onBack={() => openDay(today)}
             onPick={(w) => { if (saved && !doneSets(saved).length) save({ ...newDay(day, w) }); else setChoice({ day, workout: w }); }} onSave={keep} onChange={change} onRest={startRest} onEffort={startEffort} onSettings={saveSettings} onClock={(c) => { wakeSound(); effort.current = null; setClock(c); }} onDone={() => { effort.current = null; setClock(null); }} />
@@ -182,7 +182,7 @@ function Session({ day, today, log, days, settings, clock, onBack, onPick, onSav
       <header className="gy-head">
         <small>{longDay(day)}</small>
         <h1>{w.name}</h1>
-        <p>{w.focus}. {w.items.length} exercices, environ {log.workout === "jour0" ? "60 minutes" : "45 à 65 minutes"}.</p>
+        <p>{w.focus}. {w.items.length} exercices, environ {minutesFor(log.workout, day)} minutes.</p>
         <div className="gy-bar" role="progressbar" aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.done} aria-label="Exercices faits"><i style={{ width: `${(p.done / p.total) * 100}%` }} /></div>
         <p className="gy-soft">{p.done} sur {p.total} exercices faits</p>
       </header>
@@ -307,14 +307,14 @@ function Program({ today, days, settings, onOpen }: { today: string; days: DayLo
           </ul>
         </details>
       ))}
-      <p className="gy-soft">Jusqu&apos;au 10 janvier : deux séries par exercice, en gardant 3 répétitions en réserve.</p>
+      <p className="gy-soft">Jusqu&apos;au {shortDay(EASY_UNTIL)} : deux séries par exercice, en gardant 3 répétitions en réserve.</p>
       <section className="gy-phases"><h2>Tes 18 mois</h2><ol>{PHASES.map((x) => <li key={x.name} data-on={phaseOf(today) === x ? "" : undefined}><strong>{x.name}</strong><small>{shortDay(x.from)} {x.from.slice(0, 4)} au {shortDay(x.to)} {x.to.slice(0, 4)}</small><p>{x.text}</p></li>)}</ol></section>
     </>
   );
 }
 
 function Line({ points, unit }: { points: { on: string; v: number }[]; unit: string }) {
-  if (points.length < 2) return <p className="gy-soft">{points.length ? `Départ : ${nb(points[0].v)} ${unit}, le ${shortDay(points[0].on)}. La courbe commence à la deuxième fois.` : "Rien de noté encore."}</p>;
+  if (points.length < 2) return <p className="gy-soft">{points.length ? `Départ : ${nb(points[0].v)} ${unit}, le ${shortDay(points[0].on)} La courbe commence à la deuxième fois.` : "Rien de noté encore."}</p>;
   const [lo, hi] = [Math.min(...points.map((p) => p.v)), Math.max(...points.map((p) => p.v))];
   const [t0, t1] = [Date.parse(points[0].on), Date.parse(points.at(-1)!.on)];
   const at = (p: { on: string; v: number }) => [8 + ((Date.parse(p.on) - t0) / Math.max(1, t1 - t0)) * 304, 112 - ((p.v - lo) / Math.max(1, hi - lo)) * 92];
@@ -386,8 +386,10 @@ function Me({ today, days, settings, onSave, offline }: { today: string; days: D
     <>
       <header className="gy-head"><small>{left} jours jusqu&apos;au bilan</small><h1>JP, 18 mois</h1></header>
       <figure className="gy-before">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={imageOf("avant-apres")} alt="À gauche, le départ en décembre 2026. À droite, une illustration de l'objectif pour juin 2028." width={1672} height={941} />
+        <GymPhoto className="gy-goal-photo" label="Voir la photo en plein écran">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={imageOf("avant-apres")} alt="À gauche, le départ en décembre 2026. À droite, une illustration de l'objectif pour juin 2028." width={1672} height={941} />
+        </GymPhoto>
         <figcaption>À droite, c&apos;est une illustration pour t&apos;inspirer, pas une promesse.</figcaption>
       </figure>
       <h2>Ton poids</h2>

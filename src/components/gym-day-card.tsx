@@ -29,7 +29,7 @@ async function Card() {
   return (
     <Link href="/gym/seance" className="gy-card mda-card">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/api/gym/image/objectif" alt="Illustration de ton objectif de juin 2028" width={900} height={661} />
+      <img src="/api/gym/image/objectif-grand" alt="Illustration de ton objectif de juin 2028" width={1080} height={1385} />
       <span>
         <strong>{done ? "Séance faite" : now ? WORKOUTS[now].name : "Repos aujourd'hui"}</strong>
         <small>{done ? WORKOUTS[done.workout].name : now ? WORKOUTS[now].focus : next ? `Prochaine : ${WORKOUTS[next.workout].name}` : ""}</small>
