@@ -62,3 +62,56 @@ export function incidentTaskTitle(i: { kind: string; playerName: string; parentN
   const what = kindLabel(i.kind).toLowerCase();
   return i.parentNotified ? `Prendre des nouvelles de ${i.playerName} (${what} à la pratique)` : `Appeler la famille de ${i.playerName} (${what} à la pratique, parent pas encore avisé)`;
 }
+
+/* ── Nouvelles jusqu'au retour au jeu (JP, 26 déc. 2026) ── */
+
+export const CHECKIN_STATES = [
+  { value: "repos", label: "Au repos" },
+  { value: "leger", label: "Exercices légers" },
+  { value: "sans-contact", label: "Pratique sans contact" },
+  { value: "pratique", label: "Pratique complète" }
+] as const;
+export const CHECKIN_SOURCES = [
+  { value: "parent", label: "Son parent" },
+  { value: "physio", label: "La physio" },
+  { value: "coach", label: "Un coach" }
+] as const;
+
+export interface Checkin {
+  /** Jour de la nouvelle (AAAA-MM-JJ). */
+  on: string;
+  source: (typeof CHECKIN_SOURCES)[number]["value"];
+  state: (typeof CHECKIN_STATES)[number]["value"];
+  /** Douleur de 0 à 10 ; null = pas demandée. */
+  pain: number | null;
+  /** Rapport de la physio reçu, avec l'accord écrit du parent. */
+  report: boolean;
+  note: string;
+}
+
+export function checkCheckin(raw: unknown, today: string): Checkin | null {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const source = CHECKIN_SOURCES.find((s) => s.value === r.source)?.value;
+  const state = CHECKIN_STATES.find((s) => s.value === r.state)?.value;
+  if (!source || !state) return null;
+  const pain = typeof r.pain === "number" && Number.isInteger(r.pain) && r.pain >= 0 && r.pain <= 10 ? r.pain : null;
+  return { on: typeof r.on === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.on) ? r.on : today, source, state, pain, report: source === "physio" && r.report === true, note: clean(r.note, 600) ?? "" };
+}
+
+const plus = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** Quand reprendre des nouvelles : le lendemain, 3 jours après, puis chaque semaine. Plus vite (3 jours) si la douleur
+ *  est à 5 ou plus, et aux 2 jours après un choc à la tête. De retour au jeu = plus rien. */
+export function nextCheckOn(i: { kind: string; status: string; day: string; checkins: Checkin[] }): string | null {
+  if (i.status === "fermee") return null;
+  const last = i.checkins.at(-1);
+  if (!last) return plus(i.day, 1);
+  if (i.kind === "choc-tete") return plus(last.on, 2);
+  return plus(last.on, i.checkins.length < 2 || (last.pain ?? 0) >= 5 ? 3 : 7);
+}
+
+/** Message prêt à copier pour le parent. */
+export function checkMessage(i: { playerName: string; bodyPart: string | null; kind: string }): string {
+  const first = i.playerName.trim().split(/\s+/)[0];
+  return `Bonjour ! On voulait prendre des nouvelles de ${first}${i.kind === "choc-tete" ? " depuis son choc à la tête" : i.bodyPart ? ` (${i.bodyPart.toLowerCase()})` : ""}. Comment va-t-elle aujourd'hui, et a-t-elle encore mal ? Si elle a vu un professionnel de la santé, dites-nous ce qu'elle peut faire, et on adapte la pratique pour elle. L'équipe New Valkyria`;
+}

@@ -27,7 +27,7 @@ export default async function IncidentsPage() {
               {toCall ? `${toCall} famille${toCall > 1 ? "s" : ""} à appeler` : open.length ? `${open.length} joueuse${open.length > 1 ? "s" : ""} en suivi` : "Aucune blessure en cours"}
             </h1>
             <p className="mda-lead">
-              Les éducateurs signalent une blessure, un choc à la tête ou un malaise pendant la pratique, avec les premiers soins. Un choc à la tête arrête la joueuse pour la journée, sans retour au jeu sans avis médical. Chaque fiche ouverte est une tâche « appeler la famille » dans Aujourd&apos;hui.
+              Les éducateurs signalent une blessure, un choc à la tête ou un malaise pendant la pratique, avec les premiers soins. Un choc à la tête arrête la joueuse pour la journée, sans retour au jeu sans avis médical. Chaque fiche ouverte est une tâche dans Aujourd&apos;hui, qui revient au bon jour : le lendemain, 3 jours après, puis chaque semaine jusqu&apos;au retour au jeu.
             </p>
           </header>
 

@@ -9,6 +9,9 @@ export async function PATCH(request: Request) {
   if (!(await isAdminRequest({ roles: ["admin", "gerante"] }))) return jsonError("Non autorisé", 401);
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body.id !== "string") return jsonError("Fiche introuvable", 400);
-  const incident = await updateIncident(body.id, body);
-  return NextResponse.json({ incident });
+  try {
+    return NextResponse.json({ incident: await updateIncident(body.id, body) });
+  } catch (e) {
+    return jsonError(e instanceof Error ? e.message : "Pas enregistré.", 400);
+  }
 }

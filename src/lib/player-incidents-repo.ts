@@ -1,4 +1,4 @@
-import { checkIncident, incidentTaskTitle, kindLabel, type IncidentInput, type IncidentStatus } from "@/lib/player-incidents";
+import { checkCheckin, checkIncident, incidentTaskTitle, kindLabel, nextCheckOn, type Checkin, type IncidentInput, type IncidentStatus } from "@/lib/player-incidents";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { syncRefTask } from "@/lib/team-tasks-repo";
 
@@ -27,7 +27,14 @@ export interface PlayerIncident {
   followUp: string | null;
   returnOn: string | null;
   createdAt: string;
+  /** Nouvelles datées, de la plus ancienne à la plus récente. */
+  checkins: Checkin[];
+  /** Jour où reprendre des nouvelles ; null = de retour au jeu. */
+  nextCheckOn: string | null;
 }
+
+const dayOf = (d: string | Date) => new Date(d).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+const checkinsOf = (raw: unknown): Checkin[] => (Array.isArray(raw) ? raw : []).flatMap((c) => checkCheckin(c, "") ?? []);
 
 const map = (r: any): PlayerIncident => ({
   id: r.id,
@@ -46,7 +53,9 @@ const map = (r: any): PlayerIncident => ({
   status: r.status,
   followUp: r.follow_up,
   returnOn: r.return_on,
-  createdAt: r.created_at
+  createdAt: r.created_at,
+  checkins: checkinsOf(r.checkins),
+  nextCheckOn: nextCheckOn({ kind: r.kind, status: r.status, day: dayOf(r.created_at), checkins: checkinsOf(r.checkins) })
 });
 
 const SELECT = "*, activity:coach_activities(activity_date, title, category)";
@@ -59,6 +68,7 @@ function taskDetails(i: PlayerIncident, parent?: { name: string | null; phone: s
     i.stoppedPlaying ? "Elle a arrêté de jouer." : "Elle a continué à jouer.",
     i.parentNotified ? "Parent avisé sur place." : "Parent PAS encore avisé : l'appeler aujourd'hui.",
     parent?.phone ? `Parent : ${parent.name ?? ""} ${parent.phone}`.trim() : null,
+    i.checkins.length ? `Dernière nouvelle (${i.checkins.at(-1)!.on}) : ${i.checkins.at(-1)!.pain !== null ? `douleur ${i.checkins.at(-1)!.pain} sur 10. ` : ""}${i.checkins.at(-1)!.note}`.trim() : null,
     "Fiche complète : Coaching › Joueuses › Blessures (/admin/coaching/blessures)."
   ]
     .filter(Boolean)
@@ -136,17 +146,28 @@ export async function reportIncident(input: { activityId: string; coachId: strin
 }
 
 /** Suivi par JP ou la gérante : statut, notes de suivi, date de retour au jeu. « De retour au jeu » coche la tâche. */
-export async function updateIncident(id: string, patch: { status?: unknown; followUp?: unknown; returnOn?: unknown; parentNotified?: unknown }): Promise<PlayerIncident> {
+export async function updateIncident(id: string, patch: { checkin?: unknown; status?: unknown; followUp?: unknown; returnOn?: unknown; parentNotified?: unknown }): Promise<PlayerIncident> {
   const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (patch.status === "ouverte" || patch.status === "suivi" || patch.status === "fermee") row.status = patch.status;
   if (typeof patch.followUp === "string") row.follow_up = patch.followUp.trim().slice(0, 2000) || null;
   if (typeof patch.returnOn === "string") row.return_on = /^\d{4}-\d{2}-\d{2}$/.test(patch.returnOn) ? patch.returnOn : null;
   if (typeof patch.parentNotified === "boolean") row.parent_notified = patch.parentNotified;
+  if (patch.checkin) {
+    const today = dayOf(new Date());
+    const c = checkCheckin(patch.checkin, today);
+    if (!c) throw new Error("Choisis qui a donné la nouvelle et où elle en est.");
+    const { data: old, error: e } = await db().from("player_incidents").select("checkins, status").eq("id", id).single();
+    if (e) throw new Error(e.message);
+    row.checkins = [...checkinsOf(old.checkins), { ...c, on: c.on > today ? today : c.on }].sort((a, b) => a.on.localeCompare(b.on));
+    // Une nouvelle du parent veut dire qu'il est au courant.
+    if (c.source === "parent") row.parent_notified = true;
+    if (!row.status && old.status === "ouverte") row.status = "suivi";
+  }
   const { data, error } = await db().from("player_incidents").update(row).eq("id", id).select(SELECT).single();
   if (error) throw new Error(error.message);
   const incident = map(data);
   if (incident.status === "fermee") await syncRefTask(`blessure:${id}`, { title: incidentTaskTitle(incident), done: true, doneNote: incident.followUp ?? "De retour au jeu" }).catch(() => null);
-  else await syncRefTask(`blessure:${id}`, { title: incidentTaskTitle(incident), details: taskDetails(incident) }).catch(() => null);
+  else await syncRefTask(`blessure:${id}`, { title: incidentTaskTitle(incident), details: taskDetails(incident), due: incident.nextCheckOn, updateDue: Boolean(patch.checkin) }).catch(() => null);
   return incident;
 }
 
