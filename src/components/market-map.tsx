@@ -7,7 +7,6 @@ import type { LayerGroup, Map as LeafletMap } from "leaflet";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { HOME_PLACES } from "@/lib/club-map-core";
-import { ClubCareList } from "@/components/club-care-list";
 import { careByCity, LEVELS, levelOf, toDevelop, type ClubCare, type Level } from "@/lib/club-care";
 import { around, KM_CHOICES, REGIONS, TARGET_YEAR, type CityMarket } from "@/lib/market-map";
 import type { RegionId } from "@/lib/market-cities";
@@ -19,7 +18,7 @@ const NONE = "#c2410c";
 
 /** Une bulle par ville : plus elle est grosse, plus il y a de filles ; sa couleur dit si on y a une inscrite, ou si les filles y sont
  *  bien encadrées d'après les notes de JP. */
-export function MarketMap({ cities, unplaced, care: first }: { cities: CityMarket[]; unplaced: number; care: ClubCare[] }) {
+export function MarketMap({ cities, unplaced, care }: { cities: CityMarket[]; unplaced: number; care: ClubCare[] }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const layer = useRef<LayerGroup | null>(null);
@@ -28,13 +27,12 @@ export function MarketMap({ cities, unplaced, care: first }: { cities: CityMarke
   const [km, setKm] = useState<number>(30);
   const [region, setRegion] = useState<RegionId | null>(null);
   const [mode, setMode] = useState<"note" | "nous">("note");
-  const [care, setCare] = useState(first);
   const notes = useMemo(() => careByCity(cities, care), [cities, care]);
   const [picked, setPicked] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const view = useMemo(() => around(cities, km, region), [cities, km, region]);
   const best = useMemo(() => toDevelop(view.list, notes), [view, notes]);
-  const toNote = view.list.filter((c) => notes.get(c.name)?.note == null && c.girls >= 500 && c.name !== "Montréal");
+  const toNote = view.list.filter((c) => notes.get(c.name)?.note == null && c.girls >= 500);
   const colorOf = (c: CityMarket) => (mode === "note" ? LEVELS[levelOf(notes.get(c.name)?.note ?? null)].color : c.enrolled ? OURS : NONE);
   const where = region ? REGIONS.find((r) => r.id === region)!.where : `à ${km} km ou moins de nos terrains`;
   const city = view.list.find((c) => c.name === picked) ?? null;
@@ -95,7 +93,7 @@ export function MarketMap({ cities, unplaced, care: first }: { cities: CityMarke
   return (
     <section className="mm" aria-label="Carte du marché potentiel">
       <header>
-        <p className="mda-eyebrow">Lancement, marché potentiel</p>
+        <p className="mda-eyebrow">La population, qu&apos;elles jouent au soccer ou pas</p>
         <h1 className="mda-h1">Environ {nb(view.girls)} filles de 8 à 14 ans vivent {where}</h1>
         <p className="mda-lead">{view.enrolled} {view.enrolled > 1 ? "sont inscrites" : "est inscrite"} chez nous cette saison. Dans {view.empty.length} de ces {view.list.length} villes, on n&apos;a encore personne.</p>
       </header>
@@ -142,7 +140,7 @@ export function MarketMap({ cities, unplaced, care: first }: { cities: CityMarke
         </div>
       </div>
       <section className="mda-card">
-        <h2 className="mda-h2">Où aller en premier</h2>
+        <h2 className="mda-h2">Beaucoup de filles, encadrement faible</h2>
         <p className="mda-sub">Seulement les villes notées 6 ou moins. Celles où il y a beaucoup de filles et un encadrement faible passent devant. Une ville avec deux clubs garde la note du meilleur.</p>
         {best.length ? <ol className="mm-best">{best.slice(0, 8).map((x, n) => (
           <li key={x.city.name + x.city.lat}>
@@ -153,8 +151,7 @@ export function MarketMap({ cities, unplaced, care: first }: { cities: CityMarke
         ))}</ol> : <p>Aucune ville notée 6 ou moins ici.</p>}
         {toNote.length ? <p style={{ marginTop: 12 }}>Encore à noter, 500 filles ou plus : {toNote.slice(0, 12).map((c) => c.name).join(", ")}{toNote.length > 12 ? ` et ${toNote.length - 12} autres` : ""}.</p> : null}
       </section>
-      <ClubCareList care={care} cities={cities} onCare={setCare} />
-      <p className="mda-muted">Estimation pour {TARGET_YEAR}, d&apos;après le recensement de 2021 de Statistique Canada (données ouvertes). Toutes les filles de cet âge, qu&apos;elles jouent au soccer ou pas. Les déménagements depuis 2021 ne sont pas comptés.{unplaced ? ` ${unplaced} de nos filles n'ont pas de ville reconnue et ne sont pas sur la carte.` : ""}</p>
+      <p className="mda-muted">Estimation pour {TARGET_YEAR}, d&apos;après le recensement de 2021 de Statistique Canada (données ouvertes). Toutes les filles de cet âge, qu&apos;elles jouent au soccer ou pas. Les déménagements depuis 2021 ne sont pas comptés. L&apos;île de Montréal est découpée par code postal, au quartier le plus proche.{unplaced ? ` ${unplaced} de nos filles n'ont pas de ville reconnue et ne sont pas sur la carte.` : ""}</p>
     </section>
   );
 }

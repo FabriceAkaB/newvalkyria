@@ -36,6 +36,9 @@ export function cityMarket(girls: { city: string | null; enrolled: boolean }[]):
   });
   // Les villes vont de la plus peuplée à la moins peuplée : un nom en double garde la plus grande.
   const by = new Map([...cities].reverse().map((c) => [key(c.name), c]));
+  // « Montréal » sans quartier : au centre de l'île, pour compter la fille dans la bonne région.
+  const center = by.get("villemarie");
+  if (center) by.set("montreal", center);
   let unplaced = 0;
   for (const g of girls) {
     const c = g.city ? by.get(key(g.city)) : undefined;

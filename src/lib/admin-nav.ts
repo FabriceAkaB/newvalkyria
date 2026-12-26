@@ -449,15 +449,20 @@ export const ADMIN_NAV: AdminNavSection[] = [
           { href: "/admin/lancement/horaire", label: "Horaire préliminaire" },
           { href: "/admin/lancement/terrains", label: "Contrats de terrain", adminOnly: true },
           { href: "/admin/lancement/guide", label: "Notre façon de faire" },
-          {
-            href: "/admin/lancement/interet",
-            label: "Les familles",
-            views: [
-              { href: "/admin/lancement/interet", label: "Intérêt des familles" },
-              { href: "/admin/lancement/marche", label: "Marché potentiel" }
-            ]
-          },
+          { href: "/admin/lancement/interet", label: "Intérêt des familles" },
           { href: "/admin/lancement/voyage", label: "Voyage 2028", adminOnly: true }
+        ]
+      },
+      {
+        // Sa propre entrée (JP, 26 déc. 2026).
+        key: "marche",
+        label: "Marché potentiel",
+        icon: "chart",
+        description: "Combien de filles jouent déjà au soccer autour de nous, où elles sont mal encadrées, et où une succursale pourrait se remplir.",
+        tabs: [
+          { href: "/admin/lancement/marche", label: "Les joueuses" },
+          { href: "/admin/lancement/marche/a-chercher", label: "Marchés à aller chercher" },
+          { href: "/admin/lancement/marche/toutes", label: "Toutes les filles" }
         ]
       },
       {
