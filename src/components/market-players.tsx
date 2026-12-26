@@ -7,7 +7,7 @@ import { BubbleMap, type Bubble } from "@/components/bubble-map";
 import { ClubCareList } from "@/components/club-care-list";
 import { LEVELS, levelOf, type ClubCare, type Level } from "@/lib/club-care";
 import type { CityMarket } from "@/lib/market-map";
-import { AGE_SHARE, AGE_SOURCE, ourPace, playerMarkets, playerRows, shareRange, SIGN_LABEL, SOURCES, toCheck, triangulate, UNKNOWN_REGIONS, WEIGHTS, youngOf, type Call, type MarketLevel, type Range, type Sign, type SourceId } from "@/lib/market-players";
+import { AGE_SHARE, AGE_SOURCE, draftMarkets, ourPace, playRate, playerMarkets, playerRows, shareRange, SIGN_LABEL, SOURCES, toCheck, triangulate, UNKNOWN_REGIONS, WEIGHTS, youngOf, type Call, type MarketLevel, type Range, type Sign, type SourceId } from "@/lib/market-players";
 
 const nb = (n: number) => n.toLocaleString("fr-CA");
 const pct = (n: number) => Math.round(n * 100);
@@ -66,7 +66,7 @@ export function PlayersBoard({ cities, care: first }: { cities: CityMarket[]; ca
             </li>
           ))}
         </ol>
-        <p className="mda-muted" style={{ marginTop: 12 }}>Pas publié, donc pas compté : {UNKNOWN_REGIONS.join(", ")}.</p>
+        <p className="mda-muted" style={{ marginTop: 12 }}>Pas publié, donc pas compté ici : {UNKNOWN_REGIONS.join(", ")}. <Link href="/admin/lancement/marche/a-chercher#ebauche">Voir l&apos;ébauche</Link></p>
       </div>
       <ClubCareList care={care} cities={cities} onCare={setCare} />
       <Sources />
@@ -96,6 +96,8 @@ export function PlayerMarkets({ cities, care }: { cities: CityMarket[]; care: Cl
   const pace = ourPace(cities);
   const list = useMemo(() => triangulate(cities, care), [cities, care]);
   const check = useMemo(() => toCheck(cities, care), [cities, care]);
+  const drafts = useMemo(() => draftMarkets(cities), [cities]);
+  const rate = playRate(cities);
   const areas = useMemo(() => playerMarkets(cities, care).filter((m) => m.region !== "Laurentides"), [cities, care]);
   const bubbles = useMemo<Bubble[]>(() => list.map((p, n) => ({ id: p.name, lat: p.at.lat, lng: p.at.lng, size: (p.score * p.score) / 5, color: CALL[p.call].color, label: `${n + 1}. ${p.name} : ${p.score} sur 100` })), [list]);
   const rows = all ? list : list.slice(0, 8);
@@ -143,7 +145,19 @@ export function PlayerMarkets({ cities, care }: { cities: CityMarket[]; care: Cl
           ))}
         </ul>
         <p style={{ marginTop: 12 }}>C&apos;est un signe, pas une promesse : ici, les familles nous connaissent déjà. Aucun lieu n&apos;ouvre sans assez de réservations. <Link href="/admin/methode-lieux">Commencer un livre de lancement</Link>.</p>
-        <p className="mda-muted" style={{ marginTop: 8 }}>Rien de publié, donc absent d&apos;ici : {UNKNOWN_REGIONS.join(", ")}.</p>
+      </div>
+      <div className="mda-card" id="ebauche">
+        <h2 className="mda-h2">Ébauche : les régions sans chiffres publiés</h2>
+        <p className="mda-sub">Une estimation, à ne pas prendre comme un compte. À Laval et dans Lanaudière Sud, il y a {pct(rate[0])} à {pct(rate[1])} joueuses de tous les âges pour 100 filles de 8 à 14 ans. On applique cette part aux filles qui vivent ici.</p>
+        <ul className="mm-check">
+          {drafts.map((d) => (
+            <li key={d.region}>
+              <strong>{d.region}</strong> <span className="mda-pill" data-tone={LEVEL[d.level].tone}>{LEVEL[d.level].label}</span>
+              <span>Environ {nb(d.players[0])} à {nb(d.players[1])} joueuses, dont {span(youngOf(d.players))} de U8 à U14. Au rythme d&apos;ici : {d.expected[0]} à {d.expected[1]} inscrites.</span>
+            </li>
+          ))}
+        </ul>
+        <p style={{ marginTop: 12 }}>La vraie preuve avant de dépenser : une petite pub et une liste d&apos;attente. On ouvre à 16 filles, pas avant.</p>
       </div>
       <Sources />
     </section>

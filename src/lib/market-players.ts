@@ -180,3 +180,40 @@ export function toCheck(cities: CityMarket[], care: ClubCare[]): { club: string;
     return { club: c.club, note: c.note!, girls: cities.filter((x) => names.has(plainName(x.name))).reduce((n, x) => n + x.girls, 0) };
   }).sort((a, b) => b.girls * (10 - b.note) - a.girls * (10 - a.note));
 }
+
+/** Régions sans aucun chiffre publié : une ébauche (JP, 26 déc. 2026 : « à deux ou trois joueuses près, juste une ébauche »). Les villes sont
+ *  notre découpage, pas le territoire officiel des associations. */
+export const DRAFT_ZONES: { region: string; cities: string[] }[] = [
+  { region: "Rive-Sud, de Varennes à Saint-Constant", cities: ["Longueuil", "Brossard", "Boucherville", "Saint-Bruno-de-Montarville", "Saint-Lambert", "La Prairie", "Candiac", "Saint-Constant", "Sainte-Catherine", "Delson", "Sainte-Julie", "Varennes"] },
+  { region: "Ouest-de-l'Île, de LaSalle à Sainte-Anne-de-Bellevue", cities: ["Pierrefonds-Roxboro", "Kirkland-Beaconsfield", "Dollard-Des Ormeaux", "Pointe-Claire", "Dorval", "L'Île-Bizard", "Sainte-Anne-de-Bellevue", "Lachine", "LaSalle"] },
+  { region: "Vaudreuil et l'île Perrot", cities: ["Vaudreuil-Dorion", "Saint-Lazare", "Pincourt", "Notre-Dame-de-l'Île-Perrot", "L'Île-Perrot", "Les Cèdres", "Saint-Zotique"] },
+  { region: "Lanaudière Nord, Joliette et L'Assomption", cities: ["Joliette", "Saint-Charles-Borromée", "Notre-Dame-des-Prairies", "L'Assomption", "L'Épiphanie", "Saint-Sulpice", "Saint-Ambroise-de-Kildare", "Saint-Paul", "Saint-Thomas", "Crabtree"] }
+];
+/** Joueuses de tous les âges pour 100 filles de 8 à 14 ans, là où les deux nombres sont officiels : Laval et Lanaudière Sud. */
+export function playRate(cities: CityMarket[]): Range {
+  const rate = (region: string) => {
+    const girls = cities.filter(REGION_OF[region]).reduce((n, c) => n + c.girls, 0);
+    const players = PLAYER_CLUBS.filter((c) => c.region === region).reduce((n, c) => n + (c.girls ?? 0), 0);
+    return girls ? players / girls : 0;
+  };
+  const l = [rate("Laval"), rate("Lanaudière Sud")];
+  return [Math.min(...l), Math.max(...l)];
+}
+export interface DraftMarket {
+  region: string;
+  girls: number;
+  players: Range;
+  expected: Range;
+  level: MarketLevel;
+}
+export function draftMarkets(cities: CityMarket[]): DraftMarket[] {
+  const [lo, hi] = playRate(cities);
+  const { pace } = ourPace(cities);
+  return DRAFT_ZONES.map((z) => {
+    const girls = cities.filter((c) => z.cities.includes(c.name)).reduce((n, c) => n + c.girls, 0);
+    const players: Range = [Math.round((girls * lo) / 50) * 50, Math.round((girls * hi) / 50) * 50];
+    const expected: Range = [Math.round(players[0] * pace[0]), Math.round(players[1] * pace[1])];
+    const level: MarketLevel = expected[0] >= FULL ? "ouvrir" : expected[0] >= HALF ? "tester" : "attendre";
+    return { region: z.region, girls, players, expected, level };
+  }).sort((a, b) => b.players[0] - a.players[0]);
+}

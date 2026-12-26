@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { readCare } from "@/lib/club-care";
 import { cityMarket } from "@/lib/market-map";
-import { AGE_SHARE, girlsOf, ourPace, PLAYER_CLUBS, playerMarkets, playerRows, shareRange, SOURCES, toCheck, triangulate, WEIGHTS, youngOf } from "@/lib/market-players";
+import { AGE_SHARE, DRAFT_ZONES, draftMarkets, girlsOf, playRate, ourPace, PLAYER_CLUBS, playerMarkets, playerRows, shareRange, SOURCES, toCheck, triangulate, WEIGHTS, youngOf } from "@/lib/market-players";
 
 const { cities } = cityMarket([...Array.from({ length: 40 }, () => ({ city: "Prévost", enrolled: true })), { city: "Laval", enrolled: true }, { city: "Repentigny", enrolled: true }]);
 
@@ -63,5 +63,12 @@ describe("les filles qui jouent déjà", () => {
     const care = readCare([{ club: "Club sans chiffre", note: 3, cities: ["Joliette"] }, { club: "Mirabel", note: 2, cities: ["Mirabel"] }]);
     expect(toCheck(cities, care).map((x) => x.club)).toEqual(["Club sans chiffre"]);
     expect(triangulate(cities, care).some((x) => x.name === "Club sans chiffre")).toBe(false);
+  });
+  it("l'ébauche : chaque ville existe et ne compte qu'une fois, et la part vient de deux régions publiées", () => {
+    const all = DRAFT_ZONES.flatMap((z) => z.cities);
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.filter((n) => !cities.some((c) => c.name === n))).toEqual([]);
+    expect(playRate(cities).map((x) => Math.round(x * 100))).toEqual([11, 15]);
+    for (const d of draftMarkets(cities)) expect(d.players[0] < d.players[1] && d.players[1] < d.girls, d.region).toBe(true);
   });
 });
