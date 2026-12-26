@@ -35,9 +35,9 @@ export const PLAYER_CLUBS: PlayerClub[] = [
   lau("Mont-Tremblant", 419, "Mont-Tremblant", "CF Mont-Tremblant"), lau("Morin-Heights", 311, "Morin-Heights", "FC Morin-Heights"),
   { name: "Laval", region: "Laval", girls: 1763, members: 6339, at: "Laval", care: ["AS Laval", "FC Laval"], source: "laval" },
   { name: "Union Lanaudière Sud", region: "Lanaudière Sud", girls: 1544, members: 5403, at: "Repentigny", care: ["ULS"], source: "uls" },
-  { name: "Longueuil", region: "Longueuil", girls: 535, members: 2409, at: "Longueuil", care: [], source: "longueuil" },
-  mtl("CSRDP", 614, "Rivière-des-Prairies", ["CSRDP"]), mtl("CSMC", 439, null), mtl("Notre-Dame-de-Grâce", 403, "Notre-Dame-de-Grâce"), mtl("Hochelaga-Maisonneuve", 278, "Mercier-Hochelaga-Maisonneuve"), mtl("Braves d'Ahuntsic", 233, "Ahuntsic-Cartierville"),
-  mtl("Panellinios", 159, "Villeray-Saint-Michel-Parc-Extension"), mtl("Pointe-aux-Trembles", 99, "Pointe-aux-Trembles"), mtl("Sud-Ouest de Montréal", 51, "Le Sud-Ouest"), mtl("FSS", 45, null)
+  { name: "Longueuil", region: "Longueuil", girls: 535, members: 2409, at: "Longueuil", care: ["CS Longueuil"], source: "longueuil" },
+  mtl("CSRDP", 614, "Rivière-des-Prairies", ["CSRDP"]), mtl("CS Montréal Centre", 439, "Rosemont-La Petite-Patrie", ["CS Montréal Centre"]), mtl("Notre-Dame-de-Grâce", 403, "Notre-Dame-de-Grâce", ["AS Notre-Dame-de-Grâce"]), mtl("Hochelaga-Maisonneuve", 278, "Mercier-Hochelaga-Maisonneuve", ["CS Mercier-Hochelaga-Maisonneuve"]), mtl("Braves d'Ahuntsic", 233, "Ahuntsic-Cartierville", ["Braves d'Ahuntsic"]),
+  mtl("Panellinios", 159, "Villeray-Saint-Michel-Parc-Extension", ["Panellinios St-Michel FC"]), mtl("Pointe-aux-Trembles", 99, "Pointe-aux-Trembles", ["AS Pointe-aux-Trembles"]), mtl("Sud-Ouest de Montréal", 51, "Le Sud-Ouest", ["CS du Sud-Ouest de Montréal"]), mtl("Fédération sportive Salaberry", 45, null, ["Fédération sportive Salaberry"])
 ];
 /** Le total écrit dans le rapport ; ses neuf clubs donnent 2 321, et le rapport n'explique pas l'écart de 70. */
 const PRINTED: Record<string, { girls: number; share: number }> = { Montréal: { girls: 2391, share: 0.24 } };
