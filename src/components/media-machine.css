@@ -1,0 +1,31 @@
+/* La machine (/admin/contenu/machine) : page du matin, 4 modules, planifié, quoi poster. Réutilise social-board.css. */
+.mm-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.mm-tabs a[aria-current] { background: var(--adm-accent); border-color: var(--adm-accent); color: var(--adm-on-accent); }
+.mm-three { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
+.mm-four { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.mm-four .sb-card { display: grid; gap: 8px; align-content: start; text-decoration: none; color: var(--adm-text); }
+.mm-four h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.mm-p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--adm-text-2); }
+.mm-p strong { color: var(--adm-text); }
+.mm-tag { justify-self: start; display: inline-flex; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.mm-tag[data-tone="good"] { background: var(--adm-good-soft); color: var(--adm-good); }
+.mm-tag[data-tone="warn"], .mm-tag[data-tone="late"] { background: var(--adm-warn-soft); color: var(--adm-warn); }
+.mm-tag[data-tone="bad"] { background: var(--adm-bad-soft); color: var(--adm-bad); }
+.mm-tag[data-tone="info"] { background: var(--adm-info-soft); color: var(--adm-info); }
+.mm-tag[data-tone="accent"] { background: var(--adm-accent-soft); color: var(--adm-accent); }
+.mm-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.mm-list > li { padding: 10px 0; border-top: 1px solid var(--adm-line); }
+.mm-list > li:first-child { border-top: 0; padding-top: 0; }
+.mm-big { font-size: 34px; font-weight: 600; line-height: 1.1; color: var(--adm-text); font-variant-numeric: tabular-nums; margin: 0; }
+.mm-day { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; }
+.mm-day > strong { font-size: 14px; font-weight: 600; color: var(--adm-text); }
+.mm-day ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mm-day li { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; font-size: 14px; color: var(--adm-text); }
+.mm-day small { display: block; font-size: 13px; color: var(--adm-text-2); }
+.mm-area { width: 100%; min-height: 120px; padding: 10px 12px; border: 1px solid var(--adm-border); border-radius: 8px; background: var(--adm-surface); color: var(--adm-text); font: inherit; font-size: 14px; line-height: 1.5; }
+.mm-field { display: grid; gap: 6px; font-size: 14px; font-weight: 600; color: var(--adm-text); }
+.mm-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+.mm-edit { margin-top: 16px; border-top: 1px solid var(--adm-line); padding-top: 14px; }
+.mm-edit summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--adm-accent); min-height: 32px; }
+.mm-edit form { display: grid; gap: 14px; margin-top: 12px; }
+@media (max-width: 600px) { .mm-day { grid-template-columns: 1fr; gap: 6px; } }

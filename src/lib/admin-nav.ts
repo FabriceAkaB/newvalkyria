@@ -51,7 +51,7 @@ export const SPACE_HINT: Record<AdminSpace, string> = {
   jp: "Ma journée, mon plan, mes habitudes"
 };
 
-export const SPACE_HOME: Record<AdminSpace, string> = { academie: "/admin/aujourdhui", coaching: "/admin/coaching", contenu: "/admin/contenu/tableau", jp: "/admin/moi" };
+export const SPACE_HOME: Record<AdminSpace, string> = { academie: "/admin/aujourdhui", coaching: "/admin/coaching", contenu: "/admin/contenu/machine", jp: "/admin/moi" };
 
 export const TODAY_HUB: AdminHub = {
   key: "aujourdhui",
@@ -782,6 +782,13 @@ export const ADMIN_NAV: AdminNavSection[] = [
     dotColor: "#f59ac8",
     space: "contenu",
     hubs: [
+      {
+        key: "contenu-machine",
+        label: "La machine",
+        icon: "flask",
+        description: "La page du matin : ce qui buzze, ce qui attend ton OK, les familles venues des réseaux, l'état des 4 modules, et tout ce qui est planifié, jour par jour. Puis quoi poster : accroche × corps × appel.",
+        tabs: [{ href: "/admin/contenu/machine", label: "La machine" }]
+      },
       {
         key: "contenu-tableau",
         label: "Tableau de bord",
