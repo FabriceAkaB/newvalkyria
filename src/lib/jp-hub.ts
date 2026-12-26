@@ -22,14 +22,19 @@ export const ZONES = [
 export type Zone = (typeof ZONES)[number]["id"];
 export const isNear = (z: Zone | null) => !!ZONES.find((x) => x.id === z)?.near;
 
+/** Le plan de 7 jours n'est pas offert pour le moment (JP, 25 déc. 2026). `true` le remet partout sur la page. */
+export const PLAN_OPEN: boolean = false;
+
 /** Ce que la personne cherche : tout le reste en découle. */
 export const HELPS = [
+  { id: "aide", label: "De l'aide pour m'améliorer" },
   { id: "plan", label: "Un plan gratuit à faire à la maison" },
   { id: "un-a-un", label: "Du coaching un à un" },
   { id: "groupe", label: "Un groupe où s'entraîner" },
   { id: "collab", label: "Travailler avec toi : club, école ou marque" }
 ] as const;
 export type Help = (typeof HELPS)[number]["id"];
+export const OPEN_HELPS = HELPS.filter((h) => h.id !== "plan" || PLAN_OPEN);
 export type Gender = "fille" | "gars" | "autre";
 export type Who = "moi" | "enfant";
 
@@ -130,7 +135,7 @@ export function questionsFor(a: HubAnswers): Question[] {
   if (a.help === "collab") return ["help", "message"];
   const q: Question[] = ["help", "forWhom", "gender", "age"];
   if (childAlone(a)) q.push("parent");
-  if (a.help === "plan") q.push("goal");
+  if (a.help === "plan" || a.help === "aide") q.push("goal");
   if ((a.help && a.help !== "plan") || academyAge(a)) q.push("zone");
   return q;
 }
@@ -162,7 +167,8 @@ export function outcomeOf(a: HubAnswers): Outcome {
   if (segmentOf(a) === "filles-academie")
     return a.help === "un-a-un"
       ? { kind: "academie", title: "Commence par un essai gratuit", text: "Je coache des filles de 8 à 14 ans à New Valkyria. Viens me voir travailler, on regarde le un à un ensuite.", want: "un-a-un" }
-      : { kind: "academie", title: plan ? "Et pour aller plus vite" : "Ce groupe existe déjà", text: "Je coache des filles de 8 à 14 ans à New Valkyria. Le premier essai est gratuit.", want: null };
+      : { kind: "academie", title: plan ? "Et pour aller plus vite" : a.help === "aide" ? "Commence par un essai gratuit" : "Ce groupe existe déjà", text: "Je coache des filles de 8 à 14 ans à New Valkyria. Le premier essai est gratuit.", want: null };
+  if (a.help === "aide") return { kind: "merci", title: "Je regarde ça et je t'écris", text: "Je lis ta réponse, puis je te dis par où commencer.", want: null };
   if (a.zone !== null && !isNear(a.zone)) return { kind: "distance", title: "Tu es loin, mais garde ta place", text: "Je n'offre pas encore de suivi à distance. Si j'en ouvre un, les gens de ma liste sont avertis en premier.", want: "distance" };
   const want: Want = a.help === "groupe" ? "groupe" : "un-a-un";
   if (plan) return { kind: "liste", title: "Et pour aller plus vite", text: "Quand j'ouvre des places de coaching, les gens de ma liste passent en premier.", want };
@@ -272,7 +278,8 @@ export function comeBackText(r: Pick<SavedContact, "contactName" | "network" | "
   const hello = `Salut${first ? ` ${first}` : ""}, c'est JP, le coach de soccer. Tu es passé par ma page.`;
   const link = `https://www.newvalkyria.com/jp${r.network ? `?de=${r.network}` : ""}`;
   if (r.help === "collab") return `${hello} Qu'est-ce que tu avais en tête pour travailler ensemble ?`;
-  if (r.help === "plan") return `${hello} Ton plan gratuit t'attend ici : ${link}. Si tu préfères, dis-moi ce que tu veux améliorer et je te réponds.`;
+  if (r.help === "aide") return `${hello} Tu veux t'améliorer, alors dis-moi : qu'est-ce qui te bloque le plus en ce moment ?`;
+  if (r.help === "plan" && PLAN_OPEN) return `${hello} Ton plan gratuit t'attend ici : ${link}. Si tu préfères, dis-moi ce que tu veux améliorer et je te réponds.`;
   if (r.help === "un-a-un" || r.help === "groupe") return `${hello} Tu cherchais ${r.help === "groupe" ? "un groupe" : "du coaching un à un"}. C'est pour toi ou pour ton enfant, et quel âge ?`;
   return `${hello} Qu'est-ce que tu cherches en ce moment ? Je te dis par où commencer.`;
 }

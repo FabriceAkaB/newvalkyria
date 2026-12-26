@@ -49,7 +49,7 @@ export default async function MarqueLiensPage() {
                   <strong>{d.count}</strong>
                   <span>
                     {d.gender}, {d.age} · {d.zone}
-                    <small>{WANTS.filter((w) => d.wants[w.id]).map((w) => `${w.label} : ${d.wants[w.id]}`).join(" · ") || "Venus pour le plan gratuit"}</small>
+                    <small>{WANTS.filter((w) => d.wants[w.id]).map((w) => `${w.label} : ${d.wants[w.id]}`).join(" · ") || "Demandent de l'aide"}</small>
                   </span>
                   {d.count >= GROUP_SIZE ? <em>Assez pour un groupe</em> : null}
                 </li>

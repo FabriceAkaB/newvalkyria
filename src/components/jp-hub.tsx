@@ -4,7 +4,7 @@ import { ArrowLeft, Check } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ChannelIcon } from "@/components/channel-icon";
-import { AGES, childAlone, contactError, goalOf, GOALS, HELPS, nextQuestion, NO_ANSWERS, okEmail, okPhone, outcomeOf, questionsFor, ZONES, type HubAnswers, type HubStep, type Question } from "@/lib/jp-hub";
+import { AGES, childAlone, contactError, goalOf, GOALS, nextQuestion, NO_ANSWERS, okEmail, okPhone, OPEN_HELPS, outcomeOf, PLAN_OPEN, questionsFor, ZONES, type HubAnswers, type HubStep, type Question } from "@/lib/jp-hub";
 import type { FollowerNetwork } from "@/lib/marketing-posts-core";
 import { newId } from "@/lib/new-id";
 
@@ -214,7 +214,7 @@ export function JpHub({ network, socials, academy }: { network: FollowerNetwork 
               <p>Pour tous les jeunes, gars et filles.</p>
             </header>
             <form className="jh-card jh-form" onSubmit={begin} noValidate>
-              <p className="jh-intro">Un plan de 7 jours gratuit ou une place avec moi : dis-moi ce que tu cherches.</p>
+              <p className="jh-intro">{PLAN_OPEN ? "Un plan de 7 jours gratuit ou une place avec moi : dis-moi ce que tu cherches." : "Dis-moi ce que tu cherches, je regarde comment t'aider."}</p>
               {fields("toi")}
               <input className="jh-trap" type="text" name="site" tabIndex={-1} autoComplete="off" aria-hidden value={c.site} onChange={(e) => setC((x) => ({ ...x, site: e.target.value }))} />
               {err}
@@ -239,7 +239,7 @@ export function JpHub({ network, socials, academy }: { network: FollowerNetwork 
               <button type="button" onClick={back} aria-label="Retour"><ArrowLeft size={20} aria-hidden /></button>
               <i style={{ "--p": `${((at + 1) / (Math.max(list.length, 4) + 1)) * 100}%` } as React.CSSProperties} aria-hidden />
             </div>
-            {question === "help" ? <>{h1(first ? `${first}, qu'est-ce que tu cherches ?` : "Qu'est-ce que tu cherches ?")}<Choices options={HELPS} onPick={(help) => answer({ help })} /></> : null}
+            {question === "help" ? <>{h1(first ? `${first}, qu'est-ce que tu cherches ?` : "Qu'est-ce que tu cherches ?")}<Choices options={OPEN_HELPS} onPick={(help) => answer({ help })} /></> : null}
             {question === "forWhom" ? <>{h1("C'est pour qui ?")}<Choices options={[{ id: "moi", label: "Pour moi" }, { id: "enfant", label: "Pour mon enfant" }] as const} onPick={(forWhom) => answer({ forWhom })} /></> : null}
             {question === "gender" ? <>{h1(child ? "Une fille ou un gars ?" : "Tu es une fille ou un gars ?")}<Choices options={[{ id: "fille", label: "Une fille" }, { id: "gars", label: "Un gars" }, { id: "autre", label: "Je préfère ne pas le dire" }] as const} onPick={(gender) => answer({ gender })} /></> : null}
             {question === "age" ? <>{h1(child ? "Quel âge a ton enfant ?" : "Quel âge as-tu ?")}<Choices<number> compact options={AGES.map((n) => ({ id: n, label: n === 18 ? "18 et +" : n === 5 ? "5 et −" : String(n) }))} onPick={(age) => answer({ age })} /></> : null}
@@ -298,7 +298,7 @@ export function JpHub({ network, socials, academy }: { network: FollowerNetwork 
               {err}
               {end.want && !notified && end.kind !== "academie" ? <small>Je t&apos;écris seulement quand une place ouvre. Tu peux te retirer quand tu veux.</small> : null}
             </section>
-            {a.help !== "plan" && a.help !== "collab" && end.kind !== "academie" ? (
+            {PLAN_OPEN && a.help !== "plan" && a.help !== "collab" && end.kind !== "academie" ? (
               bonus === "non" ? (
                 <button type="button" className="jh-soft" onClick={() => setBonus("choix")}>En attendant, je veux un plan gratuit</button>
               ) : bonus === "choix" ? (

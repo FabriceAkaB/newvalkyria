@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AGES, comeBackText, contactError, demandOf, emailsOf, funnelOf, GOALS, HELPS, networkParam, nextQuestion, NO_ANSWERS, outcomeOf, questionsFor, readHub, readWants, SEGMENT_ORDER, segmentOf, ZONES, type Gender, type HubAnswers, type Who } from "@/lib/jp-hub";
+import { AGES, comeBackText, contactError, demandOf, emailsOf, funnelOf, GOALS, HELPS, networkParam, nextQuestion, NO_ANSWERS, outcomeOf, OPEN_HELPS, PLAN_OPEN, questionsFor, readHub, readWants, SEGMENT_ORDER, segmentOf, ZONES, type Gender, type HubAnswers, type Who } from "@/lib/jp-hub";
 
 const A = (x: Partial<HubAnswers> = {}): HubAnswers => ({ ...NO_ANSWERS, ...x });
 const base = { clientId: "11111111-2222-4333-8444-555555555555", name: "Parent Test", email: "Parent@Exemple.com", phone: "450 555-0100", network: "tiktok" };
@@ -12,7 +12,7 @@ function* paths(): Generator<HubAnswers> {
   for (const h of HELPS) {
     if (h.id === "collab") { yield A({ help: "collab", message: "Bonjour" }); continue; }
     for (const forWhom of ["moi", "enfant"] as Who[]) for (const gender of ["fille", "gars", "autre"] as Gender[]) for (const age of AGES) for (const z of ZONES) {
-      const a = A({ help: h.id, forWhom, gender, age, parentOk: true, goal: h.id === "plan" ? "ballon" : null });
+      const a = A({ help: h.id, forWhom, gender, age, parentOk: true, goal: h.id === "plan" || h.id === "aide" ? "ballon" : null });
       yield questionsFor(a).includes("zone") ? { ...a, zone: z.id } : a;
     }
   }
@@ -54,6 +54,14 @@ describe("page de JP Coach", () => {
     expect(outcomeOf(A({ ...girl, help: "un-a-un" }))).toMatchObject({ kind: "academie", want: "un-a-un" });
     expect(outcomeOf(A({ ...girl, gender: "gars" }))).toMatchObject({ kind: "liste", want: "groupe" });
     expect(outcomeOf(A({ ...girl, gender: "gars", zone: "ailleurs" }))).toMatchObject({ kind: "distance", want: "distance" });
+  });
+  it("sans plan pour le moment : personne ne se le fait offrir, et l'aide mène à une réponse de JP", () => {
+    expect(OPEN_HELPS.some((h) => h.id === "plan")).toBe(PLAN_OPEN);
+    expect(OPEN_HELPS[0].id).toBe("aide");
+    expect(questionsFor(A({ help: "aide", forWhom: "moi", gender: "gars", age: 16 }))).toEqual(["help", "forWhom", "gender", "age", "goal", "zone"]);
+    expect(outcomeOf(A({ ...girl, help: "aide", goal: "ballon", gender: "gars" }))).toMatchObject({ kind: "merci", want: null });
+    expect(outcomeOf(A({ ...girl, help: "aide", goal: "ballon" }))).toMatchObject({ kind: "academie" });
+    if (!PLAN_OPEN) for (const h of OPEN_HELPS) expect(`${h.label} ${comeBackText({ contactName: "Alex", network: null, help: h.id })}`).not.toMatch(/plan/i);
   });
   it("les canaux de JP", () => {
     const s = (x: Partial<HubAnswers>) => segmentOf(A({ ...girl, ...x }));

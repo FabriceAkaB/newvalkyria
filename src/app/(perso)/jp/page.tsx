@@ -9,7 +9,7 @@ import { academyLink, profileUrl } from "@/lib/personal-brand";
 import { getBrand } from "@/lib/personal-brand-repo";
 
 const TITLE = "JP Coach | Coach de soccer, Québec";
-const DESCRIPTION = "Prends plus de plaisir et deviens meilleur dans ton sport. Dis-moi ce que tu cherches, je te montre par où commencer. Gratuit, 30 secondes.";
+const DESCRIPTION = "Prends plus de plaisir et deviens meilleur dans ton sport. Dis-moi ce que tu cherches, je regarde comment t'aider. Gratuit, 30 secondes.";
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
