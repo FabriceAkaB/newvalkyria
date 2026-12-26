@@ -216,6 +216,7 @@ Le webhook gère aussi `checkout.session.expired` (libère les réservations) et
   et des annonces aux familles. Skill `courriel-familles`.
 - Jamais de surréservation : une offre ou un lien de paiement vers un groupe complet est bloqué (`fullGroupsForOffer`, `time_slot_templates.max_places`).
 - Un nouveau programme ou une nouvelle saison se crée d'abord **en base et par l'admin**, pas en codant une nouvelle page. Skill `nouveau-programme`.
+- **Club de chaque joueuse** (JP, 26 déc. 2026) : `players.home_club` (un seul nom par club : « Boréal FC » = « FC Boréal ») et `players.home_club_team` ; à lire avant de placer une pratique, un match ou l'horaire de l'Académie.
 - **Voix des parents** (JP, 16 déc. 2026) : `docs/strategie/voix-des-parents-irritants-et-solutions.md` est une fiche permanente, rouverte à chaque saison. Ce qui revient dans les sondages y entre, avec plusieurs axes de solution pensés à la Hormozi (changer la chose, la perception, l'attente, en faire un avantage, donner le contrôle au parent). La relire **avant toute simulation ou plan de saison** et avant de bâtir les groupes. Décidé pour 2027-2028 : l'avancé est une seule équipe qui s'entraîne ensemble, divisée pour les matchs en deux groupes d'environ 10 filles (Mauve et Noir) convoqués à tour de rôle ; au plus environ 12 filles par plage, sinon une 2e plage avancée ; des matchs de futsal organisés par nous pour l'intermédiaire.
 - Argent réel (remboursement, lien live, prélèvement) : dire à JP exactement ce qui sera fait (qui, combien) avant de le faire. Skill `paiement`.
 
