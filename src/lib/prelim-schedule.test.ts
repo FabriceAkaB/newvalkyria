@@ -118,6 +118,12 @@ describe("horaire préliminaire", () => {
     expect(keysOf({ group: "R-grandes" }, has("R-grandes-1", "R-grandes-2"))).toEqual(["R-grandes-1"]);
     expect([keysOf({ group: "R-grandes-1", also: ["R-grandes-2"] }, has("R-grandes")), keysOf({ group: "" }, has("R-grandes"))]).toEqual([["R-grandes", "R-grandes-2"], []]);
   });
+  it("Rosemère n'ouvre jamais le mercredi, dans aucune proposition", () => {
+    const groups = buildGroups([girl("a"), girl("b", { year: 2014 }), girl("c", { groups: ["Lundi 2016-2017 AV"] }), girl("d", { city: "Prévost" })], ETE);
+    // Tous les autres soirs sont pris par le club : le mercredi serait tentant.
+    const busy = readWeeks({ [teamKey("FC Révolution", 2016, ETE)]: { days: ["pratique", "pratique", null, "pratique", "pratique", "pratique", "pratique"], hours: [] } });
+    for (const p of propose(groups, busy, ETE)) expect(p.slabs.filter((x) => x.place === "Rosemère" && x.day === 2)).toEqual([]);
+  });
   it("un lieu ouvert pour un seul bloc se signale", () => {
     expect(loneSlabs([slab({ id: "1" }), slab({ id: "2", start: "19:25", end: "20:55" }), slab({ id: "3", day: 4 }), slab({ id: "4", place: "Saint-Jérôme" })]).map((x) => x.id)).toEqual(["3", "4"]);
   });

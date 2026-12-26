@@ -212,6 +212,9 @@ function evening(keys: string[], groups: Group[], day: number, place: string): S
   return keys.map((k, i) => ({ id: `${k}-${day}`, group: k, label: groups.find((g) => g.key === k)?.label ?? k, day, ...blocks[i], place }));
 }
 
+/** Jours où JP n'ouvre pas un lieu (0 = lundi) : le mercredi à Rosemère (26 déc. 2026). Jamais proposés. */
+export const CLOSED: Record<string, number[]> = { Rosemère: [2] };
+
 export function propose(groups: Group[], weeks: Record<string, TeamWeek>, ref: SeasonRef): Proposal[] {
   const PLACES = PLACES_OF[ref.kind];
   const [main, second] = PLACES.map((p) => p.name);
@@ -237,6 +240,7 @@ export function propose(groups: Group[], weeks: Record<string, TeamWeek>, ref: S
       for (const day of days[u.id] ?? WEEK) {
         if (used.includes(day)) continue;
         for (const place of u.places) {
+          if (CLOSED[place]?.includes(day)) continue;
           const add = evening(u.keys, groups, day, place);
           walk(i + 1, [...used, day], [...slabs, ...add], sum + add.reduce((n, s) => n + cost(viewSlab(s, groups, weeks, ref)), 0));
         }
