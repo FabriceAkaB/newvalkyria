@@ -168,7 +168,8 @@ export function authUrl(id: ConnectionId, c: Pick<StoredConnection, "appId">, re
   if (id === "meta") return `https://www.facebook.com/v25.0/dialog/oauth?${qs({ client_id: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: [...META_SCOPES, ...extraScopes].join(",") })}`;
   if (id === "youtube")
     return `https://accounts.google.com/o/oauth2/v2/auth?${qs({ client_id: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: [...GOOGLE_SCOPES, ...extraScopes].join(" "), access_type: "offline", prompt: "consent", include_granted_scopes: "true" })}`;
-  return `https://www.tiktok.com/v2/auth/authorize/?${qs({ client_key: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: [...TIKTOK_SCOPES, ...extraScopes].join(",") })}`;
+  // disable_auto_auth : TikTok montre toujours sa page (compte utilisé, « Changer de compte »), sinon il reprend tout seul le dernier compte autorisé.
+  return `https://www.tiktok.com/v2/auth/authorize/?${qs({ disable_auto_auth: "1", client_key: c.appId, redirect_uri: redirectUri, state, response_type: "code", scope: [...TIKTOK_SCOPES, ...extraScopes].join(",") })}`;
 }
 
 const inSeconds = (s: unknown) => (n(s) ? new Date(Date.now() + Number(s) * 1000).toISOString() : undefined);
