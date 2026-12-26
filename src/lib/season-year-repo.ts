@@ -4,7 +4,7 @@ import { CLUB_ID } from "@/lib/club";
 import { buildNeeds, cleanRecord, isHeld, progress, readRecords, type ContractRecord, type FieldProgram, type Need, type PastRental } from "@/lib/field-contracts";
 import { pairOf } from "@/lib/launch-experience";
 import { seasonRef } from "@/lib/player-clubs";
-import { bestProposal, buildGroups, fieldNeeds, isPotential, propose, viewSlab, type FieldNeed } from "@/lib/prelim-schedule";
+import { bestProposal, buildGroups, fieldNeeds, isPotential, isSemi, propose, viewSlab, type FieldNeed } from "@/lib/prelim-schedule";
 import { getPrelimBoard } from "@/lib/prelim-schedule-repo";
 import { byCredibility, levelOf } from "@/lib/project-credibility";
 import { seasonTitle } from "@/lib/season-title";
@@ -43,7 +43,7 @@ async function slotsOf(season: string): Promise<{ slots: FieldNeed[]; schedule: 
   const board = await getPrelimBoard(season);
   const ref = seasonRef(season);
   const groups = buildGroups(board.girls, ref);
-  const away = board.girls.filter(isPotential);
+  const away = board.girls.filter((g) => isPotential(g) && !isSemi(g));
   const potential = { ancienne: away.filter((g) => g.link === "ancienne").length, essai: away.filter((g) => g.link === "essai").length };
   const views = (slabs: Parameters<typeof viewSlab>[0][]) => slabs.map((x) => viewSlab(x, groups, board.weeks, ref));
   const chosen = board.schedules.versions.find((v) => v.id === board.schedules.chosen);

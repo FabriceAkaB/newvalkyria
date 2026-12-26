@@ -15,7 +15,7 @@ import { timeLabel } from "@/lib/launch-schedule";
 import { newId } from "@/lib/new-id";
 import { DAYS, EMPTY_WEEK, groupByClub, LAURENTIDES, isKnown, LINK_LABEL, NO_CLUB, seasonRef, teamKey, categoryOf, TIER_LABEL, USE_LABEL, yearSeasons, type ClubGirl, type TeamWeek, type Tier } from "@/lib/player-clubs";
 import { freeSlab, playTotals } from "@/lib/prelim-play";
-import { bestProposal, buildGroups, eveningKey, maxFor, type PlaceSetting, EVENING, placesOf, programFill, fieldNeeds, isPotential, MAX_GIRLS, PLACES_OF, programFor, propose, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
+import { bestProposal, buildGroups, eveningKey, maxFor, type PlaceSetting, EVENING, placesOf, programFill, fieldNeeds, isPotential, isSemi, keysOf, loneSlabs, maybeSemi, MAX_GIRLS, PLACES_OF, programFor, propose, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
 import type { PrelimBoard } from "@/lib/prelim-schedule-repo";
 
 const STATES: { key: GirlState; label: string; color: string }[] = [
@@ -49,9 +49,11 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
   const PLACES = PLACES_OF[ref.kind];
   const summer = ref.kind === "ete";
   const [girls, setGirls] = useState<ClubGirl[]>(board.girls);
-  const enrolled = girls.filter((g) => !g.link).length;
-  const potential = girls.filter(isPotential);
-  const counted = girls.length - potential.length;
+  const semi = girls.filter(isSemi).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  const inGroups = girls.filter((g) => !isSemi(g));
+  const enrolled = inGroups.filter((g) => !g.link).length;
+  const potential = inGroups.filter(isPotential);
+  const counted = inGroups.length - potential.length;
   const groups = useMemo(() => buildGroups(girls, ref), [girls, ref]);
   const proposals = useMemo(() => propose(groups, weeks, ref), [groups, weeks, ref]);
   const least = useMemo(() => bestProposal(proposals, groups, weeks, ref)?.id, [proposals, groups, weeks, ref]);
@@ -75,6 +77,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
   const total = totalsOf(views);
   const fields = fieldNeeds(views, ref);
   const split = splitDays(slabs);
+  const lone = loneSlabs(slabs);
   const settings: Record<string, PlaceSetting> = { ...schedules.places, ...Object.fromEntries(Object.entries(tried).map(([k, max]) => [k, { want: null, max }])) };
   const places = placesOf(views, board.programs, settings);
   const fill = programFill(views, board.programs);
@@ -84,8 +87,8 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
   const teams = useMemo(() => clubs.filter((c) => c.club !== NO_CLUB).flatMap((c) => c.teams.map((t) => ({ ...t, club: c.club }))).sort((a, b) => b.girls.length - a.girls.length), [clubs]);
   const known = teams.filter((t) => isKnown(weeks[t.key]));
   const knownGirls = known.reduce((n, t) => n + t.girls.length, 0);
-  const knownCounted = known.reduce((n, t) => n + t.girls.filter((g) => !isPotential(g)).length, 0);
-  const placed = new Set(slabs.flatMap((x) => [x.group, ...(x.also ?? [])]));
+  const knownCounted = known.reduce((n, t) => n + t.girls.filter((g) => !isPotential(g) && !isSemi(g)).length, 0);
+  const placed = new Set(slabs.flatMap((x) => keysOf(x, groups)));
   const forgotten = groups.filter((g) => g.girls.length && !placed.has(g.key));
 
   const pick = (id: string) => {
@@ -270,6 +273,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
         </div>
         <div>{month ? [1, 2, 3, 4].map((w) => weekGrid(w)) : weekGrid(null)}</div>
         {split.length ? <p style={{ color: "var(--adm-warn)" }}>{split.map((d) => DAYS[d]).join(", ")} : deux lieux en même temps, il faut deux équipes de coachs.</p> : null}
+        {lone.length ? <p style={{ color: "var(--adm-warn)" }}>{lone.map((x) => `${DAYS[x.day]} à ${x.place}`).join(", ")} : un seul bloc ce soir-là, donc un terrain et des coachs pour une plage. <a href="#jouer">Libérer la plage</a></p> : null}
         {forgotten.length ? <p style={{ color: "var(--adm-bad)" }}>Sans plage : {forgotten.map((g) => `${g.label} (${g.girls.length} filles)`).join(", ")}.</p> : null}
         {slabs.some((x) => x.day === SUN && x.start >= "17:00") ? <p style={{ color: "var(--adm-warn)" }}>Dimanche soir : possible, mais pas recommandé.</p> : null}
 
@@ -306,7 +310,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
                   <strong><i className="ps-dot" style={{ background: x.color }} />{x.label} ({sel.girls[x.key].length})</strong>
                   <ul>{[...sel.girls[x.key]].sort((a, b) => a.name.localeCompare(b.name, "fr")).map((g) => (
                     <li key={g.playerId}>
-                      {g.name} <span className="ps-soft">{g.club === NO_CLUB ? "aucun club" : `${g.club ?? "club à noter"} ${g.year ?? ""}`}{g.link ? `, ${LINK_LABEL[g.link]}` : ""}{g.link && g.p1 ? ", P1 à essayer" : ""}</span>
+                      {g.name} <span className="ps-soft">{g.club === NO_CLUB ? "aucun club" : `${g.club ?? "club à noter"} ${g.year ?? ""}`}{g.link ? `, ${LINK_LABEL[g.link]}` : ""}{g.link && g.p1 ? ", P1 à essayer" : ""}{maybeSemi(g) ? ", 2013 ou 2014 à vérifier" : ""}</span>
                       <select className="ps-move ps-noprint" aria-label={`Groupe de ${g.name}`} value={tierOf(g)} disabled={busy} onChange={(e) => move(g, e.target.value as Tier)}>{(Object.keys(TIER_LABEL) as Tier[]).map((k) => <option key={k} value={k}>{TIER_LABEL[k]}</option>)}</select>
                     </li>
                   ))}</ul>
@@ -347,6 +351,14 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
         </section>
       ) : null}
 
+      {semi.length ? (
+        <section className="mda-card" id="semi-prive" style={{ scrollMarginTop: 80 }}>
+          <h2 className="mda-h2">Semi-privé, 2011 à 2013</h2>
+          <p style={{ margin: "4px 0" }}><b className="ps-num">{semi.length}</b> fille{s(semi.length)}, pas comptée{s(semi.length)} dans les groupes.</p>
+          <p className="ps-soft">Leur programme à elles. Le jour et l&apos;heure restent à choisir : {semi.map((g) => `${g.name} (${g.year ?? "année à noter"}${g.club && g.club !== NO_CLUB ? `, ${g.club}` : ""})`).join(", ")}.</p>
+        </section>
+      ) : null}
+
       {potential.length ? (
         <section className="mda-card" id="potentiel" style={{ scrollMarginTop: 80 }}>
           <h2 className="mda-h2">Potentiel</h2>
@@ -360,7 +372,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
                   <summary><strong>{label} ({mine.length})</strong></summary>
                   <ul>{mine.map((g) => {
                     const v = views.find((x) => x.potential.includes(g));
-                    return <li key={g.playerId}>{g.name} <span className="ps-soft">{g.year ?? "année à noter"}{g.club && g.club !== NO_CLUB ? `, ${g.club}` : ""}{v ? ` (${DAYS[v.slab.day].toLowerCase()} ${timeLabel(v.slab.start)}, ${v.slab.place})` : ""}</span></li>;
+                    return <li key={g.playerId}>{g.name} <span className="ps-soft">{g.year ?? (maybeSemi(g) ? "2013 ou 2014, à vérifier" : "année à noter")}{g.club && g.club !== NO_CLUB ? `, ${g.club}` : ""}{v ? ` (${DAYS[v.slab.day].toLowerCase()} ${timeLabel(v.slab.start)}, ${v.slab.place})` : ""}</span></li>;
                   })}</ul>
                 </details>
               ) : null;

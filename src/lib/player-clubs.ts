@@ -123,7 +123,7 @@ export interface ClubGirl {
   tier?: Tier;
 }
 export type Tier = "elite-petites" | "elite-grandes" | "petites" | "grandes";
-export const TIER_LABEL: Record<Tier, string> = { "elite-petites": "Élite 2016-2017", "elite-grandes": "Élite 2014-2015", petites: "Groupe 2016 et après", grandes: "Groupe 2015 et avant" };
+export const TIER_LABEL: Record<Tier, string> = { "elite-petites": "Élite 2016-2017", "elite-grandes": "Élite 2014-2015", petites: "Groupe 2016 et après", grandes: "Groupe 2014-2015" };
 /** Les clubs de Soccer Laurentides (liste officielle, lue le 26 déc. 2026), notre terrain de jeu : pour le calendrier des clubs seulement. */
 export const LAURENTIDES = ["FC Boréal", "FC Révolution", "Saint-Jérôme", "Mirabel", "AS Blainville", "CS Titans", "FC LORO", "Satellites de Sainte-Anne-des-Plaines", "CS Sainte-Thérèse", "CS Sainte-Sophie", "CS Lachute", "FC Morin-Heights", "CF Mont-Tremblant", "CS Mont-Laurier"];
 export const LINK_LABEL = { ancienne: "déjà venue", essai: "essai", contact: "formulaire ou contact" } as const;

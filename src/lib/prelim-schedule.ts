@@ -49,6 +49,13 @@ const eliteOf = (g: ClubGirl): "grandes" | "petites" | null => {
   return /2014-2015|2015 AV/.test(av) ? "grandes" : "petites";
 };
 
+/** Les 2011 à 2013 ont leur programme semi-privé (JP, 26 déc. 2026) : jamais dans ces groupes, même avancées. */
+export const SEMI_LAST = 2013;
+const spanOf = (g: ClubGirl) => (g.groups.join(" ").match(/20\d{2}/g) ?? []).map(Number);
+export const isSemi = (g: ClubGirl) => (g.year !== null ? g.year <= SEMI_LAST : spanOf(g).length > 0 && spanOf(g).every((y) => y <= SEMI_LAST));
+/** « 2013-2014 » sans date de naissance : semi-privé ou groupe, on ne devine pas. */
+export const maybeSemi = (g: ClubGirl) => g.year === null && !isSemi(g) && spanOf(g).some((y) => y <= SEMI_LAST);
+
 /** Où joue chaque club : sert seulement quand la famille n'a pas donné sa ville. */
 const CLUB_TOWN: Record<string, string> = { "FC Boréal": "Prévost", "FC Révolution": "Saint-Eustache", "Saint-Jérôme": "Saint-Jérôme", Mirabel: "Mirabel", "AS Blainville": "Blainville", "CS Titans": "Bois-des-Filion", "FC LORO": "Lorraine", "Satellites de Sainte-Anne-des-Plaines": "Sainte-Anne-des-Plaines", "CS Sainte-Thérèse": "Sainte-Thérèse", "CS Sainte-Sophie": "Sainte-Sophie", "CS Lachute": "Lachute", "FC Morin-Heights": "Morin-Heights", "CF Mont-Tremblant": "Mont-Tremblant", "CS Mont-Laurier": "Mont-Laurier", "FC Laval": "Laval", ULS: "Repentigny" };
 export const cityPoint = (g: ClubGirl): Point | null => {
@@ -64,17 +71,24 @@ export function kmTo(g: ClubGirl, place: string): number | null {
 export const zoneOf = (g: ClubGirl, ref: SeasonRef): string => [...PLACES_OF[ref.kind]].sort((a, b) => (kmTo(g, a.name) ?? 0) - (kmTo(g, b.name) ?? 0))[0].name;
 
 const yearNear = (g: ClubGirl) => g.year ?? Math.max(...(g.groups.join(" ").match(/20\d{2}/g) ?? [older(g) ? "2014" : "2016"]).map(Number));
-/** Plus de 20 filles : autant de groupes qu'il faut, les plus jeunes ensemble. */
+/** Plus de 20 filles attendues : autant de groupes qu'il faut, les plus jeunes ensemble. Le Potentiel n'ouvre jamais un groupe de plus :
+ *  chaque fille à ramener suit le groupe de son âge, le moins rempli d'abord. */
 function split(g: Group): Group[] {
-  const n = Math.ceil(g.girls.length / MAX_GIRLS);
+  const young = (l: ClubGirl[]) => [...l].sort((a, b) => yearNear(b) - yearNear(a) || a.name.localeCompare(b.name, "fr"));
+  const sure = young(g.girls.filter((x) => !isPotential(x)));
+  const n = Math.ceil(sure.length / MAX_GIRLS);
   if (n < 2) return [g];
-  const list = [...g.girls].sort((a, b) => yearNear(b) - yearNear(a) || a.name.localeCompare(b.name, "fr"));
-  const size = Math.ceil(list.length / n);
-  return Array.from({ length: n }, (_, i) => {
-    const girls = list.slice(i * size, (i + 1) * size);
-    const [lo, hi] = [Math.min(...girls.map(yearNear)), Math.max(...girls.map(yearNear))];
-    return { ...g, key: `${g.key}-${i + 1}`, label: `${g.zone}, groupe ${i + 1} (${lo === hi ? lo : `${lo}-${hi}`})`, girls };
+  const size = Math.ceil(sure.length / n);
+  const parts = Array.from({ length: n }, (_, i) => {
+    const girls = sure.slice(i * size, (i + 1) * size);
+    return { girls, lo: Math.min(...girls.map(yearNear)), hi: Math.max(...girls.map(yearNear)) };
   });
+  for (const x of young(g.girls.filter(isPotential))) {
+    const y = yearNear(x);
+    const far = (p: (typeof parts)[number]) => Math.max(0, p.lo - y, y - p.hi);
+    [...parts].sort((a, c) => far(a) - far(c) || a.girls.length - c.girls.length)[0].girls.push(x);
+  }
+  return parts.map(({ girls, lo, hi }, i) => ({ ...g, key: `${g.key}-${i + 1}`, label: `${g.zone}, groupe ${i + 1} (${lo === hi ? lo : `${lo}-${hi}`})`, girls }));
 }
 export const tierOf = (g: ClubGirl): Tier => {
   const e = eliteOf(g);
@@ -82,7 +96,8 @@ export const tierOf = (g: ClubGirl): Tier => {
 };
 
 /** L'élite s'entraîne ensemble, en deux groupes d'âge ; les autres d'après le lieu le plus proche et l'âge, 20 au plus par groupe. */
-export function buildGroups(girls: ClubGirl[], ref: SeasonRef): Group[] {
+export function buildGroups(all: ClubGirl[], ref: SeasonRef): Group[] {
+  const girls = all.filter((g) => !isSemi(g));
   const out: Group[] = [
     { key: "elite-petites", label: "Élite 2016-2017", elite: true, zone: null, girls: girls.filter((g) => eliteOf(g) === "petites") },
     { key: "elite-grandes", label: "Élite 2014-2015", elite: true, zone: null, girls: girls.filter((g) => eliteOf(g) === "grandes") }
@@ -90,7 +105,7 @@ export function buildGroups(girls: ClubGirl[], ref: SeasonRef): Group[] {
   for (const p of PLACES_OF[ref.kind]) {
     const near = girls.filter((g) => !eliteOf(g) && zoneOf(g, ref) === p.name);
     out.push({ key: `${p.name}-petites`, label: `${p.name}, 2016 et après`, elite: false, zone: p.name, girls: near.filter((g) => !older(g)) });
-    out.push({ key: `${p.name}-grandes`, label: `${p.name}, 2015 et avant`, elite: false, zone: p.name, girls: near.filter(older) });
+    out.push({ key: `${p.name}-grandes`, label: `${p.name}, 2014-2015`, elite: false, zone: p.name, girls: near.filter(older) });
   }
   return out.flatMap((g) => (g.elite ? [g] : split(g)));
 }
@@ -159,8 +174,14 @@ export interface SlabView {
   km: number | null;
   tooMany: boolean;
 }
+/** Les groupes d'une plage. Un groupe qui grossit se coupe en deux (« -1 », « -2 ») et redevient un seul quand il rapetisse : un horaire
+ *  gardé suit, et un groupe qui n'a plus de plage est signalé, jamais perdu. */
+export function keysOf(slab: Pick<Slab, "group" | "also">, groups: Group[]): string[] {
+  const has = (k: string) => groups.some((g) => g.key === k);
+  return [...new Set([slab.group, ...(slab.also ?? [])].map((k) => (has(k) ? k : has(`${k}-1`) ? `${k}-1` : /-1$/.test(k) && has(k.slice(0, -2)) ? k.slice(0, -2) : k)).filter(Boolean))];
+}
 export function viewSlab(slab: Slab, groups: Group[], weeks: Record<string, TeamWeek>, ref: SeasonRef): SlabView {
-  const everyone = [slab.group, ...(slab.also ?? [])].flatMap((k) => groups.find((g) => g.key === k)?.girls ?? []);
+  const everyone = keysOf(slab, groups).flatMap((k) => groups.find((g) => g.key === k)?.girls ?? []);
   const list = everyone.filter((g) => !isPotential(g));
   const girls: SlabView["girls"] = { libre: [], serre: [], selon: [], conflit: [], inconnu: [] };
   const votes = { oui: 0, non: 0 };
@@ -231,7 +252,8 @@ export function propose(groups: Group[], weeks: Record<string, TeamWeek>, ref: S
     { id: "semaine", name: "Tout en semaine", why: "Des soirs seulement, la fin de semaine reste libre pour les matchs de club et la famille.", slabs: best({ elite: WEEK, [main]: WEEK, [second]: WEEK }) },
     { id: "elite-dimanche", name: "Élite le dimanche matin", why: "L'élite a sa matinée, loin des soirs de club ; un soir de moins en semaine.", slabs: best({ elite: [SUN], [main]: WEEK, [second]: WEEK }) },
     { id: "elite-samedi", name: "Élite le samedi soir", why: "L'élite s'entraîne après les matchs de club du samedi (idée de JP) ; les autres en semaine.", slabs: best({ elite: [SAT], [main]: WEEK, [second]: WEEK }) },
-    { id: "lieu-dimanche", name: `${main} le dimanche matin`, why: `${ref.kind === "ete" ? "Comme l'été passé" : "La matinée du dimanche"} à ${main} ; l'élite et ${second} en semaine.`, slabs: best({ elite: WEEK, [main]: [SUN], [second]: WEEK }) }
+    { id: "lieu-dimanche", name: `${main} le dimanche matin`, why: `${ref.kind === "ete" ? "Comme l'été passé" : "La matinée du dimanche"} à ${main} ; l'élite et ${second} en semaine.`, slabs: best({ elite: WEEK, [main]: [SUN], [second]: WEEK }) },
+    { id: "samedi-dimanche", name: `Élite le samedi soir, ${main} le dimanche matin`, why: `La fin de semaine pour l'élite et ${main} ; un seul soir en semaine, à ${second}.`, slabs: best({ elite: [SAT], [main]: [SUN], [second]: WEEK }) }
   ];
 }
 
@@ -363,6 +385,9 @@ export function fieldNeeds(views: SlabView[], ref: SeasonRef): FieldNeed[] {
     })
     .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
 }
+
+/** Un lieu ouvert pour un seul bloc (JP, 26 déc. 2026 : « pas idéalement ») : le terrain et les coachs se déplacent pour une plage. */
+export const loneSlabs = (slabs: Slab[]): Slab[] => slabs.filter((a) => slabs.filter((b) => b.day === a.day && b.place === a.place).length === 1);
 
 /** Deux de nos lieux ouverts en même temps : il faut deux équipes de coachs. */
 export const splitDays = (slabs: Slab[]): number[] => [...new Set(slabs.filter((a) => slabs.some((b) => b.day === a.day && b.place !== a.place && a.start < b.end && b.start < a.end)).map((s) => s.day))].sort();

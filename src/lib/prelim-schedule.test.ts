@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { bestProposal } from "@/lib/prelim-schedule";
 import { DAYS, NO_CLUB, readWeeks, seasonRef, teamKey, type ClubGirl } from "@/lib/player-clubs";
-import { buildGroups, placesOf, programFill, cleanSlabs, fieldNeeds, girlState, isPotential, programFor, propose, readSchedules, splitDays, SUN, totalsOf, viewSlab, voteFor, zoneOf, type Slab } from "@/lib/prelim-schedule";
+import { buildGroups, placesOf, programFill, cleanSlabs, fieldNeeds, girlState, isPotential, isSemi, keysOf, loneSlabs, maybeSemi, programFor, propose, readSchedules, splitDays, SUN, totalsOf, viewSlab, voteFor, zoneOf, type Slab } from "@/lib/prelim-schedule";
 
 const girl = (name: string, over: Partial<ClubGirl> = {}): ClubGirl => ({ playerId: name, name, year: 2016, city: "Boisbriand", club: "FC Révolution", groups: [], ...over });
 const slab = (over: Partial<Slab> = {}): Slab => ({ id: "s", group: "g", label: "G", day: 0, start: "18:00", end: "19:25", place: "Rosemère", ...over });
@@ -87,7 +87,7 @@ describe("horaire préliminaire", () => {
     expect([voteFor(g, slab()), voteFor(g, slab({ day: SUN, start: "09:00" })), voteFor(g, slab({ day: SUN })), voteFor(g, slab({ day: 2 })), voteFor(girl("b"), slab())]).toEqual(["oui", "non", null, null, null]);
   });
   it("compte toutes les filles : pas plus de 20 par groupe, une soirée de plus au besoin, une P1 essaie l'élite", () => {
-    const all = [...Array.from({ length: 34 }, (_, i) => girl(`g${i}`, { year: 2015 - (i % 2), link: i > 10 ? "ancienne" : undefined })), girl("p1", { year: 2015, link: "contact", p1: true }), girl("choisie", { tier: "elite-petites" }), girl("sans ville", { city: null, club: "FC Boréal" })];
+    const all = [...Array.from({ length: 34 }, (_, i) => girl(`g${i}`, { year: 2015 - (i % 2), link: i > 10 ? "ancienne" : undefined, answered: i > 10 })), girl("p1", { year: 2015, link: "contact", p1: true }), girl("choisie", { tier: "elite-petites" }), girl("sans ville", { city: null, club: "FC Boréal" })];
     const groups = buildGroups(all, ETE);
     expect(groups.every((x) => x.girls.length <= 20)).toBe(true);
     expect(groups.filter((x) => x.key.startsWith("Rosemère-grandes")).map((x) => [x.label, x.girls.length])).toEqual([["Rosemère, groupe 1 (2015)", 17], ["Rosemère, groupe 2 (2014)", 17]]);
@@ -98,16 +98,34 @@ describe("horaire préliminaire", () => {
       expect(splitDays(p.slabs)).toEqual([]);
       expect(new Set(p.slabs.map((x) => `${x.day}${x.start}`)).size).toBe(p.slabs.length);
     }
-    // Les anciennes sans réponse sont du Potentiel : montrées à part, jamais comptées ; une réponse les remet dans le compte.
-    const v = viewSlab(slab({ group: "Rosemère-grandes-1" }), groups, weeks, ETE);
-    expect([v.count, v.potential.length, v.potential.every((g) => g.link === "ancienne"), Object.values(v.girls).flat().some(isPotential)]).toEqual([6, 11, true, false]);
+    // Les anciennes sans réponse sont du Potentiel : elles n'ouvrent pas de groupe de plus, et sont montrées à part, jamais comptées.
+    const quiet = buildGroups(all.map((g) => ({ ...g, answered: undefined })), ETE);
+    expect(quiet.filter((x) => x.key.startsWith("Rosemère-grandes")).map((x) => x.key)).toEqual(["Rosemère-grandes"]);
+    const v = viewSlab(slab({ group: "Rosemère-grandes" }), quiet, weeks, ETE);
+    expect([v.count, v.potential.length, v.potential.every((g) => g.link === "ancienne"), Object.values(v.girls).flat().some(isPotential)]).toEqual([11, 23, true, false]);
+    // Deux groupes et du Potentiel : chacune suit son âge, personne ne se perd.
+    const two = buildGroups([...Array.from({ length: 24 }, (_, i) => girl(`s${i}`, { year: i < 12 ? 2015 : 2014 })), girl("q", { year: 2014, link: "ancienne" })], ETE).filter((x) => x.key.startsWith("Rosemère-grandes"));
+    expect([two.map((x) => x.girls.length), two[1].girls.at(-1)!.name]).toEqual([[12, 13], "q"]);
     expect([isPotential(girl("x", { link: "essai" })), isPotential(girl("x", { link: "essai", answered: true })), isPotential(girl("x", { link: "ancienne", votes: ["Le lundi"] })), isPotential(girl("x"))]).toEqual([true, false, false, false]);
+  });
+  it("les 2011 à 2013 vont en semi-privé, même avancées ; une année incertaine ne se devine pas", () => {
+    const l = [girl("a", { year: 2013 }), girl("b", { year: 2012, tier: "elite-grandes" }), girl("c", { year: null, groups: ["Samedi semi-privée 2013-2012"] }), girl("d", { year: null, groups: ["2013-2014"] }), girl("e", { year: 2014 }), girl("f", { year: null })];
+    expect([l.filter(isSemi).map((g) => g.name), l.filter(maybeSemi).map((g) => g.name)]).toEqual([["a", "b", "c"], ["d"]]);
+    expect(buildGroups(l, ETE).flatMap((g) => g.girls.map((x) => x.name)).sort()).toEqual(["d", "e", "f"]);
+  });
+  it("un horaire gardé suit un groupe qui se coupe en deux ou redevient un seul", () => {
+    const has = (...keys: string[]) => keys.map((key) => ({ key, label: key, elite: false, zone: null, girls: [] }));
+    expect(keysOf({ group: "R-grandes" }, has("R-grandes-1", "R-grandes-2"))).toEqual(["R-grandes-1"]);
+    expect([keysOf({ group: "R-grandes-1", also: ["R-grandes-2"] }, has("R-grandes")), keysOf({ group: "" }, has("R-grandes"))]).toEqual([["R-grandes", "R-grandes-2"], []]);
+  });
+  it("un lieu ouvert pour un seul bloc se signale", () => {
+    expect(loneSlabs([slab({ id: "1" }), slab({ id: "2", start: "19:25", end: "20:55" }), slab({ id: "3", day: 4 }), slab({ id: "4", place: "Saint-Jérôme" })]).map((x) => x.id)).toEqual(["3", "4"]);
   });
   it("propose des horaires complets, un seul lieu par jour, en évitant les conflits", () => {
     const all = [...Array.from({ length: 6 }, (_, i) => girl(`r${i}`)), ...Array.from({ length: 4 }, (_, i) => girl(`b${i}`, { club: "FC Boréal", city: "Prévost" })), girl("e", { groups: ["Lundi 2016-2017 AV"] })];
     const groups = buildGroups(all, ETE);
     const list = propose(groups, weeks, ETE);
-    expect(list.map((p) => p.id)).toEqual(["semaine", "elite-dimanche", "elite-samedi", "lieu-dimanche"]);
+    expect(list.map((p) => p.id)).toEqual(["semaine", "elite-dimanche", "elite-samedi", "lieu-dimanche", "samedi-dimanche"]);
     for (const p of list) {
       expect(p.slabs).toHaveLength(6);
       expect(splitDays(p.slabs)).toEqual([]);
