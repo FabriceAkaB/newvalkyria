@@ -23,8 +23,8 @@ Chaque ajout doit garder cette structure.
 | Communications | Messages aux familles, relances, références, Voix des familles (sondages) |
 | Espace « Marketing et création de contenu » | Réseaux sociaux, d'où viennent nos familles, tournages, captation, entrevues |
 | Finances | Revenus & paiements (admin seulement) |
-| Lancer un projet | Une fiche par projet avant tout lancement (`/admin/lancement`) : idée, inclus, coûts, qui paie, verdict, décision ; calendrier, intérêt des familles, plans de saison (admin seulement) |
-| Ouvrir des lieux | Méthode de lancement de lieu (`/admin/methode-lieux`) : un livre par lieu, et la méthode commune (admin seulement) |
+| Lancer un projet | Une fiche par projet avant tout lancement (`/admin/lancement`) : idée, inclus, coûts, qui paie, verdict, décision ; calendrier, intérêt des familles, plans de saison (ce qui montre l'argent : admin seulement) |
+| Ouvrir des lieux | Méthode de lancement de lieu (`/admin/methode-lieux`) : un livre par lieu, et la méthode commune (gérante aussi) |
 | Équipe & partenaires | Entraîneurs, contrats, commandites, vente de matchs |
 | Outils (replié) | Historique, audit, exports, saisons passées |
 
@@ -46,7 +46,7 @@ une ligne dans `getTodayActions` pour que ça apparaisse dans « Aujourd'hui ».
 - `requireAdmin({ roles: ["admin", "gerante"] })` dans la page serveur : **la gérante (Christine) a accès à tout**
   (JP, 8 déc. 2026), sauf ce que JP a gardé pour lui : la section Finances (revenus, trésorerie, rapprochement, budget,
   inventaire, registre des contrats, historique et marges), la paie et les contrats des éducateurs (`/admin/entraineurs`,
-  fiche et taux, paie, statistiques, `/admin/contrats`), son espace JP (`/admin/moi`), Lancer un projet (`/admin/lancement`),
+  fiche et taux, paie, statistiques, `/admin/contrats`), son espace JP (`/admin/moi`), ce qui montre l'argent dans Lancer un projet (`gerante-access.test.ts`),
   les codes d'accès et l'audit. Seulement pour ceux-là : `requireAdmin({ roles: ["admin"] })` + `adminOnly: true`.
   Une page ouverte qui montre une paie la cache à la gérante (ex. fiche d'une pratique : `showPay`, taux jamais envoyés).
 - Les routes API correspondantes vérifient le rôle elles aussi (`getCurrentAdminRole()` / `isAdminRequest`).

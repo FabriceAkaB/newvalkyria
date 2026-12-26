@@ -4,20 +4,20 @@ import { useRef, useState } from "react";
 
 import { ClubWeekEditor } from "@/components/club-week-editor";
 import { postJson } from "@/lib/admin-post";
-import { CLUBS, EMPTY_WEEK as EMPTY, freeByDay, groupByClub, NO_CLUB, type ClubGirl, type ClubTeam, type TeamWeek } from "@/lib/player-clubs";
+import { CLUBS, EMPTY_WEEK as EMPTY, freeByDay, groupByClub, NO_CLUB, type ClubGirl, type ClubTeam, type SeasonRef, type TeamWeek } from "@/lib/player-clubs";
 
 const s = (n: number) => (n > 1 ? "s" : "");
 
 /** D'où viennent nos filles : qui joue où, et quels soirs son club la prend. */
-export function PlayerClubs({ firstGirls, firstWeeks }: { firstGirls: ClubGirl[]; firstWeeks: Record<string, TeamWeek> }) {
+export function PlayerClubs({ firstGirls, firstWeeks, season }: { firstGirls: ClubGirl[]; firstWeeks: Record<string, TeamWeek>; season: SeasonRef }) {
   const [girls, setGirls] = useState(firstGirls);
   const [weeks, setWeeks] = useState(firstWeeks);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   // Un envoi à la fois : des touches rapides arrivent dans le bon ordre.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const { clubs, missing } = groupByClub(girls);
-  const days = freeByDay(girls, weeks);
+  const { clubs, missing } = groupByClub(girls, season);
+  const days = freeByDay(girls, weeks, season);
   const known = girls.length - days[0].unknown;
   const names = [...new Set([...CLUBS, ...girls.flatMap((g) => (g.club && g.club !== NO_CLUB ? [g.club] : []))])];
   const q = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -70,7 +70,7 @@ export function PlayerClubs({ firstGirls, firstWeeks }: { firstGirls: ClubGirl[]
     const w = weeks[t.key] ?? EMPTY;
     return (
       <div key={t.key} style={{ display: "grid", gap: 8, paddingTop: 14, gridTemplateColumns: "minmax(0, 1fr)" }}>
-        <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 600, color: "var(--adm-text)" }}>{t.year ? `Nées en ${t.year}` : "Année à compléter"} : {t.girls.length} fille{s(t.girls.length)}</h3>
+        <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 600, color: "var(--adm-text)" }}>{t.year ? `Nées en ${t.year}, ${t.category} cette saison` : "Année à compléter"} : {t.girls.length} fille{s(t.girls.length)}</h3>
         {club !== NO_CLUB ? (
           <ClubWeekEditor label={`Soirs de ${club} ${t.year ?? ""}`} week={w} onSave={(week) => saveWeek(t.key, week)} />
         ) : null}
@@ -103,7 +103,7 @@ export function PlayerClubs({ firstGirls, firstWeeks }: { firstGirls: ClubGirl[]
 
       <section className="mda-card">
         <h2 className="mda-h2" style={{ marginTop: 0 }}>Quels soirs sont libres</h2>
-        <p className="mda-muted" style={{ marginTop: 0 }}>{known ? `D'après les soirs notés pour ${known} filles sur ${girls.length}.` : "Touche les soirs de chaque équipe plus bas : une fois = pratique, deux fois = match."}</p>
+        <p className="mda-muted" style={{ marginTop: 0 }}>{known ? `D'après les soirs notés pour ${known} filles sur ${girls.length}.` : "Touche les soirs de chaque équipe plus bas : pratique, puis selon le niveau, puis match."}</p>
         {known ? (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(100px, 1fr))", gap: 8 }}>
             {days.map((d) => (

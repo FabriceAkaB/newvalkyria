@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PlayerClubs } from "@/components/player-clubs";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getClubGirls, getClubWeeks } from "@/lib/player-clubs-repo";
+import { seasonRef } from "@/lib/player-clubs";
 import { getSeason } from "@/lib/season-admin-repo";
 
 export const metadata = { title: "D'où viennent nos filles — Admin New Valkyria", robots: "noindex" };
@@ -17,7 +18,7 @@ export default async function PlayerClubsPage({ params }: { params: Promise<{ se
   return (
     <div className="admin-content">
       <div className="admin-section mda">
-        <PlayerClubs firstGirls={girls} firstWeeks={weeks} />
+        <PlayerClubs firstGirls={girls} firstWeeks={weeks} season={seasonRef(seasonId)} />
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ import { Archive, ArchiveRestore, Check, Globe, Handshake, ImagePlus, Info, Link
 import { CityInput } from "@/components/city-input";
 import { ClubInfoForm } from "@/components/club-info-form";
 import { postJson, safeFetch } from "@/lib/admin-post";
+import { useKept } from "@/lib/kept-draft";
 import { girlsLabel } from "@/lib/club-map-core";
 import { PARTNER_STATUS_LABEL, type PartnerStatus } from "@/lib/club-partners";
 import { awaitingReply, categoryChips, categoryLabel, CLUB_STATUS_LABEL, CLUB_STATUSES, GENDER_WORD, type CategoryChip, type Club, type ClubStatus, lookAlikes } from "@/lib/match-opponents";
@@ -54,7 +55,7 @@ function ReferrerBox({ on, onChange }: { on: boolean; onChange: (v: boolean) => 
 }
 
 function TeamForm({ initial, lockClub, partnered, onDone, onCancel }: { initial: Draft; lockClub?: boolean; partnered?: boolean; onDone: () => void; onCancel: () => void }) {
-  const [d, setD] = useState<Draft>(initial);
+  const [d, setD, forget] = useKept<Draft>(`equipe:${lockClub ? initial.orgName : ""}`, initial);
   const [referrer, setReferrer] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -83,6 +84,7 @@ function TeamForm({ initial, lockClub, partnered, onDone, onCancel }: { initial:
             notes: d.notes || null,
             referrer
           });
+          forget();
           onDone();
         } catch (err) {
           setMsg(err instanceof Error ? err.message : "Erreur");
@@ -157,7 +159,7 @@ function TeamForm({ initial, lockClub, partnered, onDone, onCancel }: { initial:
       {partnered ? null : <ReferrerBox on={referrer} onChange={setReferrer} />}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <button className="admin-btn-primary" disabled={busy}>Enregistrer</button>
-        <button type="button" className="admin-btn-ghost" onClick={onCancel}>Annuler</button>
+        <button type="button" className="admin-btn-ghost" onClick={() => { forget(); onCancel(); }}>Annuler</button>
         {msg ? <span style={{ color: "var(--adm-bad)", fontSize: "0.8125rem" }}>{msg}</span> : null}
       </div>
     </form>
@@ -167,7 +169,9 @@ function TeamForm({ initial, lockClub, partnered, onDone, onCancel }: { initial:
 function CountInput({ id, value }: { id: string; value: number }) {
   const router = useRouter();
   const [v, setV] = useState(String(value));
+  const [failed, setFailed] = useState(false);
   return (
+    <>
     <input
       className="admin-input"
       aria-label="Combien d'équipes"
@@ -179,11 +183,18 @@ function CountInput({ id, value }: { id: string; value: number }) {
         const n = Math.max(1, Math.round(Number(v)) || 1);
         setV(String(n));
         if (n !== value) {
-          await post({ action: "update", id, count: n }).catch(() => null);
-          router.refresh();
+          try {
+            await post({ action: "update", id, count: n });
+            setFailed(false);
+            router.refresh();
+          } catch {
+            setFailed(true);
+          }
         }
       }}
     />
+    {failed ? <span role="alert" style={{ color: "var(--adm-bad)", fontSize: "0.8125rem" }}>Pas enregistré : retouche le nombre pour réessayer.</span> : null}
+    </>
   );
 }
 
@@ -225,7 +236,8 @@ const label = { display: "grid", gap: 4, fontSize: "0.8125rem", color: "var(--ad
 /** Ajouter un club au carnet : nom, contact, statut et la première note. Un club déjà connu n'est jamais créé en double. */
 function ClubForm({ clubs, name, onDone, onOpen, onCancel }: { clubs: Club[]; name: string; onDone: (text: string, key: string) => void; onOpen: (key: string) => void; onCancel: () => void }) {
   const [noteId] = useState(() => crypto.randomUUID());
-  const [d, setD] = useState({ orgName: name, contactName: "", contactEmail: "", contactPhone: "", website: "", city: "", status: "discussion", note: "" });
+  const blank = { orgName: "", contactName: "", contactEmail: "", contactPhone: "", website: "", city: "", status: "discussion", note: "" };
+  const [d, setD, forget] = useKept("club-nouveau", { ...blank, orgName: name }, { base: blank, accept: (v) => !name || v.orgName.startsWith(name) });
   const [referrer, setReferrer] = useState(false);
   const { same, others } = lookAlikes(d.orgName, clubs);
   const [busy, setBusy] = useState(false);
@@ -239,6 +251,7 @@ function ClubForm({ clubs, name, onDone, onOpen, onCancel }: { clubs: Club[]; na
         setMsg(null);
         try {
           const r = await postClub({ action: "club_add", ...d, noteId, referrer });
+          forget();
           onDone(r.existed ? `${r.name} était déjà connu : rien en double, ses champs vides sont complétés${d.note ? " et votre note est ajoutée" : ""}.` : `${r.name} est ajouté au carnet.`, r.key);
         } catch (err) {
           setMsg(err instanceof Error ? err.message : "Erreur");
@@ -303,7 +316,7 @@ function ClubForm({ clubs, name, onDone, onOpen, onCancel }: { clubs: Club[]; na
       {same?.partnerStatus ? null : <ReferrerBox on={referrer} onChange={setReferrer} />}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <button className="admin-btn-primary" disabled={busy}>{busy ? "Enregistrement…" : same ? "Compléter sa fiche" : "Ajouter au carnet"}</button>
-        <button type="button" className="admin-btn-ghost" onClick={onCancel}>Annuler</button>
+        <button type="button" className="admin-btn-ghost" onClick={() => { forget(); onCancel(); }}>Annuler</button>
         {msg ? <span style={{ color: "var(--adm-bad)", fontSize: "0.8125rem" }} role="alert">{msg}</span> : null}
       </div>
     </form>
@@ -311,7 +324,7 @@ function ClubForm({ clubs, name, onDone, onOpen, onCancel }: { clubs: Club[]; na
 }
 
 function ContactForm({ club, onDone, onCancel }: { club: Club; onDone: () => void; onCancel: () => void }) {
-  const [d, setD] = useState({ contactName: club.contact.name, contactEmail: club.contact.email, contactPhone: club.contact.phone, website: club.contact.website });
+  const [d, setD, forget] = useKept(`contact:${club.key}`, { contactName: club.contact.name, contactEmail: club.contact.email, contactPhone: club.contact.phone, website: club.contact.website });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const set = (k: keyof typeof d) => (e: { target: { value: string } }) => setD((x) => ({ ...x, [k]: e.target.value }));
@@ -323,6 +336,7 @@ function ContactForm({ club, onDone, onCancel }: { club: Club; onDone: () => voi
         setMsg(null);
         try {
           await postClub({ action: "club_contact", key: club.key, ...d });
+          forget();
           onDone();
         } catch (err) {
           setMsg(err instanceof Error ? err.message : "Erreur");
@@ -340,7 +354,7 @@ function ContactForm({ club, onDone, onCancel }: { club: Club; onDone: () => voi
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <button className="admin-btn-primary" disabled={busy}>Enregistrer le contact</button>
-        <button type="button" className="admin-btn-ghost" onClick={onCancel}>Annuler</button>
+        <button type="button" className="admin-btn-ghost" onClick={() => { forget(); onCancel(); }}>Annuler</button>
         {msg ? <span style={{ color: "var(--adm-bad)", fontSize: "0.8125rem" }} role="alert">{msg}</span> : null}
       </div>
     </form>

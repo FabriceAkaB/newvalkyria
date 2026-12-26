@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /** Livres de lancement (JP, 24 déc. 2026) : un livre par lieu, pour garder la trace de comment on l'a ouvert. */
 export default async function VenueBooksPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const today = torontoToday();
   const [books, method, venues] = await Promise.all([listBooks(today), getMethod(), getOpenVenues(today).catch((e) => (console.error("lieux déjà utilisés", e), []))]);
   return (

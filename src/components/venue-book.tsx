@@ -31,9 +31,11 @@ interface Props {
   files: ReactNode;
   fileCount: number;
   today: string;
+  /** Les pages de finances restent à JP. */
+  isJp: boolean;
 }
 
-export function VenueBookView({ first, method, learned, sector, scenarios, venue, files, fileCount, today }: Props) {
+export function VenueBookView({ first, method, learned, sector, scenarios, venue, files, fileCount, today, isJp }: Props) {
   const { value: b, save, busy, status } = useSaver<VenueBook>(first, (j) => j.book);
   const router = useRouter();
   const set = async (fields: Partial<Record<BookField, unknown>>) => {
@@ -180,7 +182,7 @@ export function VenueBookView({ first, method, learned, sector, scenarios, venue
                 <li key={r.id}>{dollars(r.totalCents)}{r.hourlyCents ? `, soit ${dollars(r.hourlyCents)} l'heure` : ""}{r.taxIncluded ? ", taxes comprises" : ", avant taxes"}<br /><small>{[r.space, r.period, r.hours ? plural(r.hours, "heure") : ""].filter(Boolean).join(" · ")}</small></li>
               ))}
             </ul>
-            <Link href="/admin/registre-contrats">Échéances des contrats</Link>
+            {isJp ? <Link href="/admin/registre-contrats">Échéances des contrats</Link> : null}
           </div>
         ) : null}
       </Section>
@@ -224,7 +226,7 @@ export function VenueBookView({ first, method, learned, sector, scenarios, venue
             {scenarios.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>
-        {scenario ? <Link href={`/admin/lancement/projet?scenario=${scenario.id}`}>Ouvrir la fiche</Link> : null}
+        {isJp && scenario ? <Link href={`/admin/lancement/projet?scenario=${scenario.id}`}>Ouvrir la fiche</Link> : null}
         {venue?.sessions ? <small>Dans ton calendrier : {plural(venue.sessions, "séance")}{venue.firstOn && venue.lastOn ? `, du ${longDay(venue.firstOn)} au ${longDay(venue.lastOn)}` : ""}.</small> : null}
         {b.state === "ouvert" || preparing ? <CloseForm preparing={preparing} busy={busy} onClose={(why) => save({ action: "close", id: b.id, why }, "Noté")} /> : <button type="button" className="admin-btn-ghost" style={{ justifySelf: "start" }} onClick={() => save({ action: "reopen", id: b.id }, "Livre rouvert")}>Rouvrir ce livre</button>}
       </Section>

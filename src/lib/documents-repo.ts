@@ -97,10 +97,11 @@ export async function linkDocument(sourceId: string, target: { entityType: Docum
   return data.id as string;
 }
 
-/** Les fichiers d'un lancement montrent les prix et les plans de JP : la gérante ne les ouvre pas et ne les efface pas. */
+/** Les fichiers d'un lancement montrent les prix et les plans de JP : la gérante ne les ouvre pas et ne les efface pas.
+ *  Ceux d'un livre de lancement de lieu lui sont ouverts (JP, 26 déc. 2026). */
 export async function isAdminOnlyDocument(id: string): Promise<boolean> {
-  const { data } = await db().from("documents").select("entity_type").eq("id", id).maybeSingle();
-  return data?.entity_type === "season_launch";
+  const { data } = await db().from("documents").select("entity_type, storage_path").eq("id", id).maybeSingle();
+  return data?.entity_type === "season_launch" && !String(data.storage_path ?? "").startsWith("lancement-lieu/");
 }
 
 export async function deleteDocument(id: string): Promise<void> {

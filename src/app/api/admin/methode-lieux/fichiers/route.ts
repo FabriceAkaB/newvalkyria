@@ -15,9 +15,10 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("delete"), book, id: z.string().uuid() })
 ]);
 
-/** Fichiers d'un livre de lancement, admin seulement : le navigateur envoie le fichier directement au stockage privé. */
+/** Fichiers d'un livre de lancement, JP et la gérante : le navigateur envoie le fichier directement au stockage privé. */
 export async function POST(request: Request) {
-  if ((await getCurrentAdminRole()) !== "admin") return jsonError("Non autorisé", 401);
+  const role = await getCurrentAdminRole();
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   try {
     const b = schema.parse(await request.json());
     if (b.action === "start") return NextResponse.json(await startBookUpload(b.book, b.name));

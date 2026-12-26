@@ -12,13 +12,14 @@ import { postJson, safeFetch } from "@/lib/admin-post";
 import { initials } from "@/lib/club-map-core";
 import { timeLabel } from "@/lib/launch-schedule";
 import { newId } from "@/lib/new-id";
-import { DAYS, EMPTY_WEEK, groupByClub, NO_CLUB, type ClubGirl, type TeamWeek } from "@/lib/player-clubs";
-import { buildGroups, EVENING, fieldNeeds, MAX_GIRLS, PLACES, programFor, propose, splitDays, SUN, SUNDAY, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
+import { DAYS, EMPTY_WEEK, groupByClub, NO_CLUB, seasonRef, USE_LABEL, yearSeasons, type ClubGirl, type TeamWeek } from "@/lib/player-clubs";
+import { buildGroups, EVENING, fieldNeeds, MAX_GIRLS, PLACES_OF, programFor, propose, splitDays, SUN, SUNDAY, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
 import type { PrelimBoard } from "@/lib/prelim-schedule-repo";
 
 const STATES: { key: GirlState; label: string; color: string }[] = [
   { key: "libre", label: "Libres", color: "var(--adm-good)" },
   { key: "serre", label: "Même jour, autre heure", color: "var(--adm-warn)" },
+  { key: "selon", label: "Conflit selon son niveau", color: "color-mix(in srgb, var(--adm-bad) 55%, var(--adm-warn))" },
   { key: "conflit", label: "En conflit avec le club", color: "var(--adm-bad)" },
   { key: "inconnu", label: "Soirs du club à noter", color: "var(--adm-text-3)" }
 ];
@@ -36,11 +37,16 @@ function Shield({ club, url }: { club: string; url?: string }) {
 }
 
 /** L'horaire préliminaire : choisir une proposition, la modifier, voir les conflits et les terrains à trouver. */
-export function PrelimScheduleBoard({ board }: { board: PrelimBoard }) {
+export function PrelimScheduleBoard({ board, firstView = "notre", canApply = true }: { board: PrelimBoard; canApply?: boolean; firstView?: "notre" | "clubs" }) {
+  const [view, setView] = useState(firstView);
+  const [club, setClub] = useState<string | null>(null);
   const [weeks, setWeeks] = useState<Record<string, TeamWeek>>(board.weeks);
   const [schedules, setSchedules] = useState<SeasonSchedules>(board.schedules);
-  const groups = useMemo(() => buildGroups(board.girls), [board.girls]);
-  const proposals = useMemo(() => propose(groups, weeks), [groups, weeks]);
+  const ref = useMemo(() => seasonRef(board.season), [board.season]);
+  const PLACES = PLACES_OF[ref.kind];
+  const summer = ref.kind === "ete";
+  const groups = useMemo(() => buildGroups(board.girls, ref), [board.girls, ref]);
+  const proposals = useMemo(() => propose(groups, weeks, ref), [groups, weeks, ref]);
   const [current, setCurrent] = useState<string>(board.schedules.chosen ?? board.schedules.versions[0]?.id ?? "semaine");
   /** Changements pas encore gardés ; null = la proposition ou la version telle quelle. */
   const [edited, setEdited] = useState<Slab[] | null>(null);
@@ -54,11 +60,11 @@ export function PrelimScheduleBoard({ board }: { board: PrelimBoard }) {
   const version = schedules.versions.find((v) => v.id === current) ?? null;
   const base = version ?? proposals.find((p) => p.id === current) ?? proposals[0];
   const slabs = order(edited ?? base.slabs);
-  const views = slabs.map((x) => viewSlab(x, groups, weeks));
+  const views = slabs.map((x) => viewSlab(x, groups, weeks, ref));
   const total = totalsOf(views);
-  const fields = fieldNeeds(views);
+  const fields = fieldNeeds(views, ref);
   const split = splitDays(slabs);
-  const { clubs } = useMemo(() => groupByClub(board.girls), [board.girls]);
+  const { clubs } = useMemo(() => groupByClub(board.girls, ref), [board.girls, ref]);
   const teams = useMemo(() => clubs.filter((c) => c.club !== NO_CLUB).flatMap((c) => c.teams.map((t) => ({ ...t, club: c.club }))).sort((a, b) => b.girls.length - a.girls.length), [clubs]);
   const known = teams.filter((t) => weeks[t.key]?.days.some(Boolean));
   const knownGirls = known.reduce((n, t) => n + t.girls.length, 0);
@@ -122,68 +128,83 @@ export function PrelimScheduleBoard({ board }: { board: PrelimBoard }) {
       {STATES.map((x) => (v.girls[x.key].length ? <i key={x.key} style={{ width: `${(v.girls[x.key].length / v.count) * 100}%`, background: x.color }} /> : null))}
     </span>
   );
-  const clubsOf = (girls: ClubGirl[]) => {
-    const n = new Map<string, number>();
-    for (const g of girls) if (g.club && g.club !== NO_CLUB) n.set(g.club, (n.get(g.club) ?? 0) + 1);
-    return [...n].sort((a, b) => b[1] - a[1]);
-  };
-  const allOf = (v: SlabView) => STATES.flatMap((x) => v.girls[x.key]);
-
   const weekGrid = (week: number | null) => (
     <div className="ps-week" key={week ?? 0}>
       {DAYS.map((d, i) => {
         const mine = views.filter((v) => v.slab.day === i);
-        const theirs = known.filter((t) => weeks[t.key].days[i]).sort((a, b) => (weeks[a.key].hours[i]?.start ?? "99").localeCompare(weeks[b.key].hours[i]?.start ?? "99"));
         return (
-          <div key={d} className="ps-day" data-empty={!mine.length && !theirs.length ? "" : undefined}>
+          <div key={d} className="ps-day" data-empty={mine.length ? undefined : ""}>
             <h3>{week === null ? d : `${d}, sem. ${week}`}</h3>
             {mine.map((v) => (
               <button key={v.slab.id} type="button" className="ps-slab" data-elite={v.slab.group.startsWith("elite") ? "" : undefined} aria-expanded={open === v.slab.id} onClick={() => setOpen(open === v.slab.id ? null : v.slab.id)}>
                 <b>{span(v.slab.start, v.slab.end)}</b>
                 <span><strong>{v.slab.label}</strong></span>
                 <span>{v.slab.place}{v.count ? ` · ${v.count} fille${s(v.count)}` : ""}</span>
-                {week === null && v.count ? (
-                  <>
-                    {bar(v)}
-                    <span className="ps-shields">{clubsOf(allOf(v)).slice(0, 5).map(([c]) => <Shield key={c} club={c} url={board.shields[c]} />)}</span>
-                  </>
-                ) : null}
+                {week === null && v.count ? bar(v) : null}
               </button>
             ))}
-            {week === null ? theirs.map((t) => {
-              const h = weeks[t.key].hours[i];
-              return (
-                <div key={t.key} className="ps-club">
-                  <Shield club={t.club} url={board.shields[t.club]} />
-                  <span><strong>{t.club} {t.year ?? ""}</strong>{weeks[t.key].days[i] === "match" ? "Match" : "Pratique"}{h ? `, ${span(h.start, h.end)}` : ""}</span>
-                </div>
-              );
-            }) : null}
           </div>
         );
       })}
     </div>
   );
 
+  /** Le calendrier des clubs, à part du nôtre (JP, 26 déc. 2026) : il aide à bâtir l'horaire, il n'en fait pas partie. */
+  const shown = known.filter((t) => !club || t.club === club);
+  const clubGrid = (
+    <div className="ps-week">
+      {DAYS.map((d, i) => {
+        const list = shown.filter((t) => weeks[t.key].days[i]).sort((a, b) => (weeks[a.key].hours[i]?.start ?? "99").localeCompare(weeks[b.key].hours[i]?.start ?? "99") || b.girls.length - a.girls.length);
+        const taken = list.reduce((n, t) => n + t.girls.length, 0);
+        return (
+          <div key={d} className="ps-day">
+            <h3>{d}</h3>
+            <p className="ps-soft">{taken ? `${list.some((t) => weeks[t.key].days[i] === "partie") ? "Jusqu'à " : ""}${taken} fille${s(taken)} prise${s(taken)}` : "Libre"}</p>
+            {list.map((t) => {
+              const h = weeks[t.key].hours[i];
+              const use = weeks[t.key].days[i]!;
+              return (
+                <div key={t.key} className="ps-club" data-use={use}>
+                  <Shield club={t.club} url={board.shields[t.club]} />
+                  <span><strong>{t.club} {t.category}</strong>{h ? span(h.start, h.end) : "Heure à confirmer"}<br />{USE_LABEL[use]}, {t.girls.length} fille{s(t.girls.length)}</span>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+  const missing = teams.filter((t) => !weeks[t.key]?.days.some(Boolean));
+
   const sel = views.find((v) => v.slab.id === open) ?? null;
   return (
     <div className="ps">
       <header>
         <p className="mda-eyebrow">Lancement · {board.season}</p>
-        <h1 className="mda-h1">Horaire préliminaire</h1>
+        <h1 className="mda-h1">{view === "clubs" ? `Calendrier des clubs, ${summer ? "l'été" : "l'hiver"}` : "Horaire préliminaire"}</h1>
         <p className="mda-lead">
-          Une semaine type, bâtie sur nos {board.girls.length} filles d&apos;aujourd&apos;hui. {knownGirls ? `Les soirs de club sont connus pour ${knownGirls} d'entre elles.` : "Les soirs des clubs ne sont pas encore notés : pour l'instant, les propositions suivent la distance et les votes des parents."}
+          {view === "clubs"
+            ? `Quand nos filles sont prises par leur club, ${summer ? "l'été" : "l'hiver"}. Il sert à bâtir notre horaire. Connu pour ${knownGirls} de nos ${board.girls.length} filles.`
+            : `Nos plages seulement : une semaine type, bâtie sur nos ${board.girls.length} filles d'aujourd'hui. Les conflits se calculent avec le calendrier des clubs, connu pour ${knownGirls} d'entre elles.`}
         </p>
+        <nav className="ps-row ps-noprint" aria-label="Saison" style={{ marginTop: 12 }}>
+          {yearSeasons(ref).map((x) => <Link key={x} className={x === board.season ? "admin-btn-primary" : "admin-btn-ghost"} aria-current={x === board.season ? "page" : undefined} href={`/admin/lancement/horaire?saison=${encodeURIComponent(x)}${view === "clubs" ? "&vue=clubs" : ""}`}>{x}</Link>)}
+        </nav>
+        <div className="ps-row ps-noprint" role="group" aria-label="Calendrier" style={{ marginTop: 8 }}>
+          {([["notre", "Notre horaire"], ["clubs", "Calendrier des clubs"]] as const).map(([k, label]) => <button key={k} type="button" className="ps-chip" aria-pressed={view === k} onClick={() => setView(k)}>{label}</button>)}
+        </div>
       </header>
 
+      {view === "notre" ? <>
       <section aria-label="Propositions et horaires gardés" className="ps-cards ps-noprint">
         {[...proposals.map((p) => ({ ...p, kept: false })), ...schedules.versions.map((v) => ({ ...v, why: schedules.chosen === v.id ? "L'horaire choisi." : "Horaire gardé.", kept: true }))].map((p) => {
-          const t = totalsOf(p.slabs.map((x) => viewSlab(x, groups, weeks)));
+          const t = totalsOf(p.slabs.map((x) => viewSlab(x, groups, weeks, ref)));
           return (
             <button key={p.id} type="button" className="ps-card" aria-pressed={current === p.id} onClick={() => pick(p.id)}>
               <strong>{schedules.chosen === p.id ? <Check size={16} aria-label="Choisi" style={{ verticalAlign: "-3px", color: "var(--adm-good)" }} /> : null} {p.name}</strong>
               <small>{p.why}</small>
-              <small>{t.conflit ? `${t.conflit} en conflit` : "Aucun conflit connu"}{t.inconnu ? `, ${t.inconnu} à vérifier` : ""}{t.oui + t.non ? ` · parents : ${t.oui} oui, ${t.non} non` : ""}</small>
+              <small>{t.conflit ? `${t.conflit} en conflit` : "Aucun conflit connu"}{t.selon ? `, ${t.selon} selon le niveau` : ""}{t.inconnu ? `, ${t.inconnu} à vérifier` : ""}{t.oui + t.non ? ` · parents : ${t.oui} oui, ${t.non} non` : ""}</small>
             </button>
           );
         })}
@@ -254,7 +275,7 @@ export function PrelimScheduleBoard({ board }: { board: PrelimBoard }) {
           {version ? <button type="button" className="admin-btn-primary" disabled={busy || (!edited && !name.trim())} onClick={() => keep(false)}>Enregistrer les changements</button> : null}
           <button type="button" className={version ? "admin-btn-ghost" : "admin-btn-primary"} disabled={busy} onClick={() => keep(true)}>{version ? "Garder une copie" : "Garder cet horaire"}</button>
           {version && !edited ? (schedules.chosen === version.id ? <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => send({ action: "choose", id: null }, "Plus aucun horaire choisi.")}>Ne plus le choisir</button> : <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => send({ action: "choose", id: version.id }, `« ${version.name} » est ton horaire.`)}>C&apos;est celui-là</button>) : null}
-          {version && schedules.chosen === version.id && !edited ? <button type="button" className="admin-btn-ghost" disabled={busy} onClick={apply}>Mettre dans mes programmes</button> : null}
+          {canApply && version && schedules.chosen === version.id && !edited ? <button type="button" className="admin-btn-ghost" disabled={busy} onClick={apply}>Mettre dans mes programmes</button> : null}
           {version ? <button type="button" className="admin-btn-ghost" disabled={busy} onClick={async () => { if (window.confirm(`Effacer « ${version.name} » ?`) && (await send({ action: "delete", id: version.id }, "Horaire effacé."))) { setCurrent("semaine"); setEdited(null); setOpen(null); } }}>Effacer</button> : null}
           <PrintButton label="Imprimer" />
         </div>
@@ -262,7 +283,7 @@ export function PrelimScheduleBoard({ board }: { board: PrelimBoard }) {
       </section>
 
       <section className="mda-card">
-        <h2 className="mda-h2" style={{ marginBottom: 8 }}>Les terrains à trouver</h2>
+        <h2 className="mda-h2" style={{ marginBottom: 8 }}>{summer ? "Les terrains à trouver" : "Les gymnases à trouver"}</h2>
         <table className="ps-table">
           <thead><tr><th>Quand</th><th>Où</th><th>Terrain</th><th>Filles en même temps</th></tr></thead>
           <tbody>
@@ -278,9 +299,21 @@ export function PrelimScheduleBoard({ board }: { board: PrelimBoard }) {
         </table>
       </section>
 
+      </> : <>
+      <section className="mda-card" style={{ display: "grid", gap: 12, gridTemplateColumns: "minmax(0, 1fr)" }}>
+        <div className="ps-row ps-noprint" role="group" aria-label="Choisir un club">
+          <button type="button" className="ps-chip" aria-pressed={!club} onClick={() => setClub(null)}>Tous les clubs</button>
+          {[...new Set(known.map((t) => t.club))].map((c) => <button key={c} type="button" className="ps-chip" aria-pressed={club === c} onClick={() => setClub(club === c ? null : c)}><Shield club={c} url={board.shields[c]} />{c}</button>)}
+        </div>
+        {clubGrid}
+        <p className="ps-soft">« Selon le niveau » : une 2e ou 3e pratique que seule une partie de l&apos;équipe a.</p>
+        {missing.length ? <p style={{ color: "var(--adm-warn)" }}>À trouver encore : {missing.map((t) => `${t.club} ${t.year ? t.category : "(année à compléter)"} (${t.girls.length})`).join(", ")}.</p> : null}
+        <p role="status" aria-live="polite" style={{ color: status?.ok === false ? "var(--adm-bad)" : "var(--adm-good)" }}>{status?.text}</p>
+      </section>
+
       <section className="mda-card ps-noprint" id="soirs">
-        <h2 className="mda-h2">Les soirs des clubs, l&apos;été</h2>
-        <p className="ps-soft" style={{ margin: "4px 0 10px" }}>Filles seulement, les équipes qui comptent le plus d&apos;abord. Touche un jour : pratique, puis match, puis libre. Sans heure, toute la soirée est prise. <Link href="/admin/saison">Changer le club d&apos;une fille</Link> : Saison en cours, Clubs des filles.</p>
+        <h2 className="mda-h2">Changer ou ajouter les soirs d&apos;un club</h2>
+        <p className="ps-soft" style={{ margin: "4px 0 10px" }}>Les équipes où on a le plus de filles d&apos;abord. Touche un jour : pratique, puis selon le niveau, puis match, puis libre. Sans heure, toute la soirée est prise. <Link href="/admin/saison">Changer le club d&apos;une fille</Link> : Saison en cours, Clubs des filles.</p>
         <div className="ps-teams">
           {teams.map((t) => {
             const w = weeks[t.key];
@@ -289,11 +322,12 @@ export function PrelimScheduleBoard({ board }: { board: PrelimBoard }) {
               <details key={t.key}>
                 <summary>
                   <Shield club={t.club} url={board.shields[t.club]} />
-                  <span><strong>{t.club} {t.year ?? "(année à compléter)"}</strong> <span className="ps-soft">{t.girls.length} fille{s(t.girls.length)}</span></span>
+                  <span><strong>{t.club} {t.year ? t.category : "(année à compléter)"}</strong> <span className="ps-soft">{t.year ? `nées en ${t.year}, ` : ""}{t.girls.length} fille{s(t.girls.length)}</span></span>
                   <span className="ps-soft" style={{ flex: "none" }}>{done ? w!.days.flatMap((x, i) => (x ? [DAYS[i].slice(0, 3).toLowerCase()] : [])).join(", ") : "à noter"}</span>
                 </summary>
                 <div style={{ padding: "4px 0 14px", display: "grid", gap: 8 }}>
-                  <ClubWeekEditor label={`Soirs de ${t.club} ${t.year ?? ""}`} week={w ?? EMPTY_WEEK} onSave={(week) => saveWeek(t.key, week)} />
+                  <ClubWeekEditor label={`Soirs de ${t.club} ${t.category}`} week={w ?? EMPTY_WEEK} onSave={(week) => saveWeek(t.key, week)} />
+                  {w?.note ? <p className="ps-soft">Source : {w.note}</p> : null}
                   <p className="ps-soft">{t.girls.map((g) => g.name).join(", ")}</p>
                 </div>
               </details>
@@ -301,6 +335,7 @@ export function PrelimScheduleBoard({ board }: { board: PrelimBoard }) {
           })}
         </div>
       </section>
+      </>}
     </div>
   );
 }

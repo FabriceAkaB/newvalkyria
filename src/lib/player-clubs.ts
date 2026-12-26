@@ -2,7 +2,7 @@
  *  chaque équipe de club, pour bâtir notre horaire sans conflit. Règles pures, testées. */
 
 export const NO_CLUB = "Aucun";
-export const CLUBS = ["FC Boréal", "FC Révolution", "FC Laval", "Satellites de Sainte-Anne-des-Plaines", "FC LORO", "Saint-Jérôme", "AS Blainville", "Mirabel", "CS Titans", "CSRDP", "ULS"];
+export const CLUBS = ["FC Boréal", "FC Révolution", "FC Laval", "Satellites de Sainte-Anne-des-Plaines", "FC LORO", "Saint-Jérôme", "AS Blainville", "Mirabel", "CS Titans", "CS Sainte-Thérèse", "CS Sainte-Sophie", "CS Lachute", "FC Morin-Heights", "CF Mont-Tremblant", "CS Mont-Laurier", "CSRDP", "ULS"];
 
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const ALIASES: [RegExp, string][] = [
@@ -12,9 +12,16 @@ const ALIASES: [RegExp, string][] = [
   [/\bloro\b/, "FC LORO"],
   [/titans?\b/, "CS Titans"],
   [/\bcsrdp\b|riviere des prairies/, "CSRDP"],
-  [/\buls\b/, "ULS"],
+  [/\buls\b|lanaudiere sud/, "ULS"],
+  [/^(cs )?(sainte?|ste) therese$/, "CS Sainte-Thérèse"],
+  [/^(cs |cavaliers de )?(sainte?|ste) sophie$/, "CS Sainte-Sophie"],
+  [/lachute/, "CS Lachute"],
+  [/morin heights?/, "FC Morin-Heights"],
+  [/tremblant/, "CF Mont-Tremblant"],
+  [/mont laurier/, "CS Mont-Laurier"],
+  [/ambassadeurs/, "Saint-Jérôme"],
   [/blainville|\basb\b/, "AS Blainville"],
-  [/mirabel/, "Mirabel"],
+  [/mirabel|fc challenger/, "Mirabel"],
   [/\blaval\b/, "FC Laval"],
   [/^(fc |as |cs )?(saint|st) jerome$/, "Saint-Jérôme"],
   [/^(aucun|aucune|pas de club|non|0)\b/, NO_CLUB]
@@ -28,7 +35,30 @@ export function clubName(raw: unknown): string | null {
   return ALIASES.find(([re]) => re.test(p))?.[1] ?? text;
 }
 
-export type DayUse = "pratique" | "match";
+/** « partie » = seulement une partie de l'équipe (2e ou 3e pratique selon le niveau). */
+export type DayUse = "pratique" | "partie" | "match";
+const USES: DayUse[] = ["pratique", "partie", "match"];
+export const USE_LABEL: Record<DayUse, string> = { pratique: "Pratique", partie: "Selon le niveau", match: "Match" };
+
+/** Une saison vue par les clubs : l'été ou l'hiver, et l'année qui donne la catégorie (U11 = 11 ans dans cette année-là). */
+export interface SeasonRef {
+  kind: "ete" | "hiver";
+  year: number;
+}
+/** « Été 2027 » → été 2027 ; « Hiver 2027-2028 », « Automne 2027 » et « automne-hiver-2026 » → l'hiver, année où il finit. */
+export function seasonRef(label: string): SeasonRef {
+  const p = plain(label);
+  const years = (p.match(/20\d{2}/g) ?? []).map(Number);
+  const last = years.at(-1) ?? new Date().getFullYear();
+  if (/\bete\b/.test(p)) return { kind: "ete", year: last };
+  return { kind: "hiver", year: /automne/.test(p) && years.length < 2 ? last + 1 : last };
+}
+/** Les deux saisons qu'on prépare ensemble, un an d'avance (JP, 26 déc. 2026) : l'été, puis l'hiver qui le suit. */
+export function yearSeasons(ref: SeasonRef): [string, string] {
+  const summer = ref.kind === "ete" ? ref.year : ref.year - 1;
+  return [`Été ${summer}`, `Hiver ${summer}-${summer + 1}`];
+}
+export const categoryOf = (year: number | null, ref: SeasonRef): string => (year === null ? "?" : `U${ref.year - year}`);
 export const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"] as const;
 export interface TeamWeek {
   /** Une case par jour, du lundi au dimanche ; null = libre. */
@@ -39,7 +69,8 @@ export interface TeamWeek {
 }
 export const EMPTY_WEEK: TeamWeek = { days: DAYS.map(() => null), hours: DAYS.map(() => null), note: "" };
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-export const teamKey = (club: string, year: number | null) => `${club}|${year ?? "?"}`;
+/** Les soirs vont avec la catégorie, pas avec les filles : l'an prochain, les 2016 auront l'horaire des U11. */
+export const teamKey = (club: string, year: number | null, ref: SeasonRef) => `${club}|${categoryOf(year, ref)}|${ref.kind}`;
 
 const TEST = (t: unknown) => typeof t === "string" && TIME.test(t);
 
@@ -54,7 +85,7 @@ export function readWeeks(raw: unknown): Record<string, TeamWeek> {
   }
   const out: Record<string, TeamWeek> = {};
   for (const [k, w] of Object.entries((v && typeof v === "object" ? v : {}) as Record<string, any>)) {
-    const days = DAYS.map((_, i) => (w?.days?.[i] === "pratique" || w?.days?.[i] === "match" ? (w.days[i] as DayUse) : null));
+    const days = DAYS.map((_, i) => (USES.includes(w?.days?.[i]) ? (w.days[i] as DayUse) : null));
     const hours = DAYS.map((_, i) => {
       const h = w?.hours?.[i];
       return days[i] && TEST(h?.start) && TEST(h?.end) && h.end > h.start ? { start: String(h.start), end: String(h.end) } : null;
@@ -79,6 +110,8 @@ export interface ClubGirl {
 export interface ClubTeam {
   key: string;
   year: number | null;
+  /** « U11 » dans la saison regardée. */
+  category: string;
   girls: ClubGirl[];
 }
 export interface ClubGroup {
@@ -88,23 +121,23 @@ export interface ClubGroup {
 }
 
 /** Clubs du plus grand au plus petit (« Aucun » à la fin), puis une équipe par année de naissance. */
-export function groupByClub(girls: ClubGirl[]): { clubs: ClubGroup[]; missing: ClubGirl[] } {
+export function groupByClub(girls: ClubGirl[], ref: SeasonRef): { clubs: ClubGroup[]; missing: ClubGirl[] } {
   const by = new Map<string, ClubGirl[]>();
   for (const g of girls) if (g.club) by.set(g.club, [...(by.get(g.club) ?? []), g]);
   const clubs = [...by].map(([club, list]) => {
     const years = [...new Set(list.map((g) => g.year))].sort((a, b) => (a ?? 9999) - (b ?? 9999));
-    return { club, count: list.length, teams: years.map((year) => ({ key: teamKey(club, year), year, girls: list.filter((g) => g.year === year).sort((a, b) => a.name.localeCompare(b.name, "fr")) })) };
+    return { club, count: list.length, teams: years.map((year) => ({ key: teamKey(club, year, ref), year, category: categoryOf(year, ref), girls: list.filter((g) => g.year === year).sort((a, b) => a.name.localeCompare(b.name, "fr")) })) };
   });
   clubs.sort((a, b) => Number(a.club === NO_CLUB) - Number(b.club === NO_CLUB) || b.count - a.count || a.club.localeCompare(b.club, "fr"));
   return { clubs, missing: girls.filter((g) => !g.club).sort((a, b) => a.name.localeCompare(b.name, "fr")) };
 }
 
 /** Pour chaque jour : combien de filles sont libres, prises par leur club, ou inconnues (soirs du club pas notés). */
-export function freeByDay(girls: ClubGirl[], weeks: Record<string, TeamWeek>): { day: string; free: number; busy: number; unknown: number }[] {
+export function freeByDay(girls: ClubGirl[], weeks: Record<string, TeamWeek>, ref: SeasonRef): { day: string; free: number; busy: number; unknown: number }[] {
   return DAYS.map((day, i) => {
     const n = { free: 0, busy: 0, unknown: 0 };
     for (const g of girls) {
-      const w = g.club ? weeks[teamKey(g.club, g.year)] : undefined;
+      const w = g.club ? weeks[teamKey(g.club, g.year, ref)] : undefined;
       if (g.club === NO_CLUB) n.free += 1;
       else if (!w || !w.days.some(Boolean)) n.unknown += 1;
       else n[w.days[i] ? "busy" : "free"] += 1;

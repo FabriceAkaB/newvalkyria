@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 
-import { DAYS, type DayUse, type TeamWeek } from "@/lib/player-clubs";
+import { DAYS, USE_LABEL, type DayUse, type TeamWeek } from "@/lib/player-clubs";
 
-const NEXT: Record<string, DayUse | null> = { libre: "pratique", pratique: "match", match: null };
+const NEXT: Record<string, DayUse | null> = { libre: "pratique", pratique: "partie", partie: "match", match: null };
 
-/** Les soirs d'une équipe de club : toucher un jour = pratique, encore = match, encore = libre ; puis l'heure. */
+/** Les soirs d'une équipe de club : toucher un jour = pratique, puis selon le niveau, puis match, puis libre ; puis l'heure. */
 export function ClubWeekEditor({ label, week, onSave }: { label: string; week: TeamWeek; onSave: (week: TeamWeek) => void }) {
   // L'heure en cours de saisie reste ici tant que les deux cases ne sont pas remplies.
   const [draft, setDraft] = useState<Record<number, { start: string; end: string }>>({});
@@ -27,10 +27,10 @@ export function ClubWeekEditor({ label, week, onSave }: { label: string; week: T
         {DAYS.map((d, i) => {
           const use = week.days[i];
           return (
-            <button key={d} type="button" aria-label={`${d} : ${use ?? "libre"}`} onClick={() => setDay(i)}
+            <button key={d} type="button" aria-label={`${d} : ${use ? USE_LABEL[use].toLowerCase() : "libre"}`} onClick={() => setDay(i)}
               style={{ minHeight: 48, borderRadius: 8, border: `1px solid ${use ? "var(--adm-accent)" : "var(--adm-line)"}`, background: use ? "var(--adm-accent-soft)" : "var(--adm-surface)", color: "var(--adm-text)", cursor: "pointer", fontSize: "0.85rem", lineHeight: 1.25 }}>
               {d}
-              <strong style={{ display: "block", color: use ? "var(--adm-accent)" : "var(--adm-text-3)", fontWeight: use ? 600 : 400 }}>{use === "pratique" ? "Pratique" : use === "match" ? "Match" : "—"}</strong>
+              <strong style={{ display: "block", color: use ? "var(--adm-accent)" : "var(--adm-text-3)", fontWeight: use ? 600 : 400 }}>{use ? USE_LABEL[use] : "—"}</strong>
             </button>
           );
         })}

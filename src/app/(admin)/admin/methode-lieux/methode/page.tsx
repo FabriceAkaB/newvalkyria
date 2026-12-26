@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** La méthode commune, nourrie par tous les livres : ce qu'on refait à chaque lieu, et si ça se répète. */
 export default async function VenueMethodPage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const [method, books, voices, structure] = await Promise.all([getMethod(), listBooks(), getIrritantState().catch(() => null), Promise.all([getStructure(), getComponents()]).then(([s, c]) => ({ blocks: s.blocks, rules: c.items })).catch(() => null)]);
   return (
     <div className="admin-content">

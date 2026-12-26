@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 /** Le livre d'un lieu. Une lecture secondaire qui rate n'empêche jamais d'ouvrir le livre. */
 export default async function VenueBookPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  const role = await requireAdmin({ roles: ["admin", "gerante"] });
   const { id } = await params;
   const today = torontoToday();
   const [books, method] = await Promise.all([listBooks(today), getMethod()]);
@@ -40,6 +40,7 @@ export default async function VenueBookPage({ params }: { params: Promise<{ id: 
           fileCount={files.length}
           files={<LaunchFiles season="" files={files} target={{ api: "/api/admin/methode-lieux/fichiers", body: { book: id }, groups: VENUE_FILE_GROUPS }} />}
           today={today}
+          isJp={role === "admin"}
         />
       </div>
     </div>

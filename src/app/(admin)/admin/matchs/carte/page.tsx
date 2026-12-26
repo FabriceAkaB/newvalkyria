@@ -1,9 +1,11 @@
 import { AdminTopbar } from "@/components/admin-topbar";
 import { ClubMap } from "@/components/club-map";
 import { requireAdmin } from "@/lib/admin-auth";
-import { buildMap } from "@/lib/club-map-core";
+import { buildMap, FEDERATION_CLUBS } from "@/lib/club-map-core";
 import { toMapInput } from "@/lib/match-opponents";
 import { getClubs } from "@/lib/match-opponents-repo";
+import { clubName } from "@/lib/player-clubs";
+import { getShields } from "@/lib/prelim-schedule-repo";
 
 export const metadata = { title: "Carte des clubs — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -12,10 +14,11 @@ export const dynamic = "force-dynamic";
  *  Tout vient de la fiche du club (getClubs), la même que le carnet. `?club=<clé>` ouvre un club. */
 export default async function ClubMapPage({ searchParams }: { searchParams: Promise<{ club?: string }> }) {
   await requireAdmin({ roles: ["admin", "gerante"] });
-  const [{ club }, clubs] = await Promise.all([searchParams, getClubs()]);
+  const [{ club }, clubs, shields] = await Promise.all([searchParams, getClubs(), getShields(FEDERATION_CLUBS.map((f) => clubName(f.name)!)).catch((e) => (console.error("écussons", e), {} as Record<string, string>))]);
   const list = buildMap(
     clubs.filter((c) => !c.archived && !c.name.startsWith("DÉMO")).map(toMapInput),
-    clubs.map((c) => c.key)
+    clubs.map((c) => c.key),
+    (name) => shields[clubName(name) ?? ""] ?? null
   );
   return (
     <>

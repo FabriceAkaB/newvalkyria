@@ -7,9 +7,10 @@ import { describe, expect, it } from "vitest";
  *  adresses que ses écrans appellent. */
 
 const API = "src/app/api/admin";
-/** Réservé à JP volontairement : son plan, son espace, les accès des éducateurs, le réglage d'envoi. Les documents se vérifient
+/** Réservé à JP volontairement : son plan, son espace, les accès des éducateurs, le réglage d'envoi, les fichiers
+ *  d'une saison (dans un livre de lieu, `LaunchFiles` reçoit l'adresse du livre, ouverte à la gérante). Les documents se vérifient
  *  un par un dans leur route (ceux des finances et du lancement restent à JP, les diapos des pratiques lui sont ouvertes). */
-const JP_ONLY = ["/api/admin/mandalart", "/api/admin/moi", "/api/admin/courriel-config", "/api/admin/coach-portal", "/api/admin/coaches/[id]/invitation", "/api/admin/apercu/coach/[id]", "/api/admin/documents/[id]", "/api/admin/documents/[id]/download", "/api/admin/calendar-feed", "/api/admin/valkyria-lab"];
+const JP_ONLY = ["/api/admin/mandalart", "/api/admin/moi", "/api/admin/courriel-config", "/api/admin/coach-portal", "/api/admin/coaches/[id]/invitation", "/api/admin/apercu/coach/[id]", "/api/admin/documents/[id]", "/api/admin/documents/[id]/download", "/api/admin/calendar-feed", "/api/admin/valkyria-lab", "/api/admin/lancement-saison/fichiers"];
 
 const walk = (dir: string, name: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name), name) : e.name === name ? [path.join(dir, e.name)] : []));
 const read = (f: string) => fs.readFileSync(f, "utf8");
@@ -30,6 +31,8 @@ describe("les boutons de la gérante", () => {
     for (const page of walk("src/app/(admin)/admin", "page.tsx")) {
       const gate = read(page).match(/requireAdmin\(([^)]*)\)/);
       if (!gate || (gate[1] && !gate[1].includes("gerante"))) continue;
+      // « Prochaine saison » renvoie la gérante au rapport avant d'afficher quoi que ce soit.
+      if (/if \(role !== "admin"\) redirect\(/.test(read(page))) continue;
       for (const s of screens(page))
         for (const m of read(s).matchAll(/["`](\/api\/admin\/[\w/${}.()-]+)/g)) {
           const url = m[1].replace(/\$\{[^}]*\}/g, "x");
@@ -38,5 +41,13 @@ describe("les boutons de la gérante", () => {
         }
     }
     expect([...new Set(bad)]).toEqual([]);
+  });
+  it("le lancement lui est ouvert, sauf ce qui montre l'argent (JP, 26 déc. 2026)", () => {
+    const gate = (p: string) => read(`src/app/(admin)/admin/${p}/page.tsx`).match(/requireAdmin\(([^)]*)\)/)![1].includes("gerante");
+    expect(["lancement/saison", "lancement/saison/rapport", "lancement/horaire", "lancement/guide", "lancement/interet", "lancement/calendrier", "methode-lieux", "methode-lieux/[id]", "methode-lieux/methode"].filter((p) => !gate(p))).toEqual([]);
+    expect(["lancement", "lancement/projet", "lancement/simulation", "lancement/saisons", "lancement/voyage", "lancement/salaire", "lancement/salaire/rapport"].filter(gate)).toEqual([]);
+    // Le rapport complet montre le salaire et la banque : elle ne l'a jamais, même en changeant l'adresse.
+    expect(read("src/app/(admin)/admin/lancement/saison/rapport/page.tsx")).toContain("const forManager = isManager ||");
+    expect(read("src/app/(admin)/admin/lancement/saison/page.tsx")).toMatch(/if \(role !== "admin"\) redirect/);
   });
 });

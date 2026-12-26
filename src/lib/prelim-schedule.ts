@@ -1,6 +1,6 @@
 import { cityByName, kmBetween, type Point } from "@/lib/club-map-core";
 import { minutesOf } from "@/lib/launch-schedule";
-import { NO_CLUB, teamKey, type ClubGirl, type TeamWeek } from "@/lib/player-clubs";
+import { NO_CLUB, teamKey, type ClubGirl, type SeasonRef, type TeamWeek } from "@/lib/player-clubs";
 
 /** Horaire préliminaire (JP, 26 déc. 2026) : une semaine type, nos plages en face des soirs de chaque club, et des
  *  propositions calculées d'après les conflits, la distance et les votes des parents. Un conflit n'empêche pas une plage
@@ -15,10 +15,18 @@ export const MAX_GIRLS = 20;
 /** Le temps de sortir d'un terrain et de se rendre à l'autre. */
 export const TRAVEL_MIN = 30;
 
-export const PLACES: { name: string; at: Point }[] = [
-  { name: "Rosemère", at: { lat: 45.6512, lng: -73.7884 } },
-  { name: "Saint-Jérôme", at: { lat: 45.7804, lng: -74.0036 } }
-];
+/** Nos deux lieux : terrains l'été, gymnases l'hiver. */
+export const PLACES_OF: Record<SeasonRef["kind"], { name: string; at: Point }[]> = {
+  ete: [
+    { name: "Rosemère", at: { lat: 45.6512, lng: -73.7884 } },
+    { name: "Saint-Jérôme", at: { lat: 45.7804, lng: -74.0036 } }
+  ],
+  hiver: [
+    { name: "Sainte-Thérèse", at: { lat: 45.6396, lng: -73.8276 } },
+    { name: "Prévost", at: { lat: 45.8612, lng: -74.0588 } }
+  ]
+};
+const ALL_PLACES = [...PLACES_OF.ete, ...PLACES_OF.hiver];
 
 export interface Group {
   key: string;
@@ -42,21 +50,21 @@ export const cityPoint = (g: ClubGirl): Point | null => {
   return cityByName(c) ?? cityByName(String(g.city ?? ""));
 };
 export function kmTo(g: ClubGirl, place: string): number | null {
-  const p = PLACES.find((x) => x.name === place)?.at ?? cityByName(place);
+  const p = ALL_PLACES.find((x) => x.name === place)?.at ?? cityByName(place);
   const home = cityPoint(g);
   return p && home ? kmBetween(home, p) : null;
 }
-/** Lieu le plus proche de sa ville ; ville inconnue = Rosemère, le lieu central. */
-export const zoneOf = (g: ClubGirl): string => [...PLACES].sort((a, b) => (kmTo(g, a.name) ?? 0) - (kmTo(g, b.name) ?? 0))[0].name;
+/** Lieu le plus proche de sa ville ; ville inconnue = le premier, au centre. */
+export const zoneOf = (g: ClubGirl, ref: SeasonRef): string => [...PLACES_OF[ref.kind]].sort((a, b) => (kmTo(g, a.name) ?? 0) - (kmTo(g, b.name) ?? 0))[0].name;
 
 /** L'élite s'entraîne ensemble, en deux groupes d'âge ; les autres d'après le lieu le plus proche et l'âge. */
-export function buildGroups(girls: ClubGirl[]): Group[] {
+export function buildGroups(girls: ClubGirl[], ref: SeasonRef): Group[] {
   const out: Group[] = [
     { key: "elite-petites", label: "Élite 2016-2017", elite: true, zone: null, girls: girls.filter((g) => eliteOf(g) === "petites") },
     { key: "elite-grandes", label: "Élite 2014-2015", elite: true, zone: null, girls: girls.filter((g) => eliteOf(g) === "grandes") }
   ];
-  for (const p of PLACES) {
-    const near = girls.filter((g) => !eliteOf(g) && zoneOf(g) === p.name);
+  for (const p of PLACES_OF[ref.kind]) {
+    const near = girls.filter((g) => !eliteOf(g) && zoneOf(g, ref) === p.name);
     out.push({ key: `${p.name}-petites`, label: `${p.name}, 2016 et après`, elite: false, zone: p.name, girls: near.filter((g) => !older(g)) });
     out.push({ key: `${p.name}-grandes`, label: `${p.name}, 2015 et avant`, elite: false, zone: p.name, girls: near.filter(older) });
   }
@@ -74,17 +82,18 @@ export interface Slab {
   place: string;
 }
 
-export type GirlState = "libre" | "serre" | "conflit" | "inconnu";
-/** « serre » = son club l'a le même jour, à une autre heure. Un soir pris sans heure notée compte comme un conflit. */
-export function girlState(g: ClubGirl, slab: Pick<Slab, "day" | "start" | "end">, weeks: Record<string, TeamWeek>): GirlState {
+export type GirlState = "libre" | "serre" | "selon" | "conflit" | "inconnu";
+/** « selon » = à la même heure, mais seulement une partie de son équipe s'entraîne ce soir-là. « serre » = son club l'a le même jour, à une autre heure. Un soir pris sans heure notée compte comme un conflit. */
+export function girlState(g: ClubGirl, slab: Pick<Slab, "day" | "start" | "end">, weeks: Record<string, TeamWeek>, ref: SeasonRef): GirlState {
   if (g.club === NO_CLUB) return "libre";
-  const w = g.club ? weeks[teamKey(g.club, g.year)] : undefined;
+  const w = g.club ? weeks[teamKey(g.club, g.year, ref)] : undefined;
   if (!w || !w.days.some(Boolean)) return "inconnu";
   if (!w.days[slab.day]) return "libre";
+  const hit: GirlState = w.days[slab.day] === "partie" ? "selon" : "conflit";
   const h = w.hours[slab.day];
-  if (!h) return "conflit";
+  if (!h) return hit;
   const [a, b, c, d] = [minutesOf(slab.start)!, minutesOf(slab.end)!, minutesOf(h.start)!, minutesOf(h.end)!];
-  return a < d + TRAVEL_MIN && c < b + TRAVEL_MIN ? "conflit" : "serre";
+  return a < d + TRAVEL_MIN && c < b + TRAVEL_MIN ? hit : "serre";
 }
 
 /** Les plages offertes aux parents dans le sondage du bulletin, et ce qu'elles veulent dire. */
@@ -109,14 +118,14 @@ export interface SlabView {
   km: number | null;
   tooMany: boolean;
 }
-export function viewSlab(slab: Slab, groups: Group[], weeks: Record<string, TeamWeek>): SlabView {
+export function viewSlab(slab: Slab, groups: Group[], weeks: Record<string, TeamWeek>, ref: SeasonRef): SlabView {
   const list = groups.find((g) => g.key === slab.group)?.girls ?? [];
-  const girls: SlabView["girls"] = { libre: [], serre: [], conflit: [], inconnu: [] };
+  const girls: SlabView["girls"] = { libre: [], serre: [], selon: [], conflit: [], inconnu: [] };
   const votes = { oui: 0, non: 0 };
   const kms: number[] = [];
   for (const g of list) {
-    girls[girlState(g, slab, weeks)].push(g);
-    const v = voteFor(g, slab);
+    girls[girlState(g, slab, weeks, ref)].push(g);
+    const v = ref.kind === "ete" ? voteFor(g, slab) : null;
     if (v) votes[v] += 1;
     const km = kmTo(g, slab.place);
     if (km !== null) kms.push(km);
@@ -125,7 +134,7 @@ export function viewSlab(slab: Slab, groups: Group[], weeks: Record<string, Team
 }
 
 /** Plus c'est petit, mieux c'est : un conflit pèse le plus, puis un non des parents, puis un soir serré. */
-const cost = (v: SlabView) => v.girls.conflit.length * 4 + v.girls.serre.length + v.votes.non * 2 - v.votes.oui * 2 + (v.km ?? 0) * v.count * 0.02;
+const cost = (v: SlabView) => v.girls.conflit.length * 4 + v.girls.selon.length * 2 + v.girls.serre.length * 0.5 + v.votes.non * 2 - v.votes.oui * 2 + (v.km ?? 0) * v.count * 0.02;
 
 export interface Proposal {
   id: string;
@@ -140,7 +149,9 @@ function evening(keys: string[], groups: Group[], day: number, place: string): S
   return keys.map((k, i) => ({ id: `${k}-${day}`, group: k, label: groups.find((g) => g.key === k)?.label ?? k, day, ...blocks[i], place }));
 }
 
-export function propose(groups: Group[], weeks: Record<string, TeamWeek>): Proposal[] {
+export function propose(groups: Group[], weeks: Record<string, TeamWeek>, ref: SeasonRef): Proposal[] {
+  const PLACES = PLACES_OF[ref.kind];
+  const [main, second] = PLACES.map((p) => p.name);
   const WEEK = [0, 1, 2, 3, 4];
   // L'élite va au lieu qui fait le moins de route à l'ensemble des filles.
   const elite = groups.filter((g) => g.elite).flatMap((g) => g.girls);
@@ -162,7 +173,7 @@ export function propose(groups: Group[], weeks: Record<string, TeamWeek>): Propo
         if (used.includes(day)) continue;
         for (const place of u.places) {
           const add = evening(u.keys, groups, day, place);
-          walk(i + 1, [...used, day], [...slabs, ...add], sum + add.reduce((n, s) => n + cost(viewSlab(s, groups, weeks)), 0));
+          walk(i + 1, [...used, day], [...slabs, ...add], sum + add.reduce((n, s) => n + cost(viewSlab(s, groups, weeks, ref)), 0));
         }
       }
     };
@@ -170,9 +181,9 @@ export function propose(groups: Group[], weeks: Record<string, TeamWeek>): Propo
     return [...(win as { slabs: Slab[] } | null)!.slabs].sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
   };
   return [
-    { id: "semaine", name: "Tout en semaine", why: "Trois soirs, la fin de semaine reste libre pour les matchs de club et la famille.", slabs: best({ elite: WEEK, "Rosemère": WEEK, "Saint-Jérôme": WEEK }) },
-    { id: "elite-dimanche", name: "Élite le dimanche matin", why: "L'élite a sa matinée, loin des soirs de club ; deux soirs seulement en semaine.", slabs: best({ elite: [SUN], "Rosemère": WEEK, "Saint-Jérôme": WEEK }) },
-    { id: "rosemere-dimanche", name: "Rosemère le dimanche matin", why: "Comme l'été passé à Rosemère ; l'élite et Saint-Jérôme en semaine.", slabs: best({ elite: WEEK, "Rosemère": [SUN], "Saint-Jérôme": WEEK }) }
+    { id: "semaine", name: "Tout en semaine", why: "Trois soirs, la fin de semaine reste libre pour les matchs de club et la famille.", slabs: best({ elite: WEEK, [main]: WEEK, [second]: WEEK }) },
+    { id: "elite-dimanche", name: "Élite le dimanche matin", why: "L'élite a sa matinée, loin des soirs de club ; deux soirs seulement en semaine.", slabs: best({ elite: [SUN], [main]: WEEK, [second]: WEEK }) },
+    { id: "lieu-dimanche", name: `${main} le dimanche matin`, why: `${ref.kind === "ete" ? "Comme l'été passé" : "La matinée du dimanche"} à ${main} ; l'élite et ${second} en semaine.`, slabs: best({ elite: WEEK, [main]: [SUN], [second]: WEEK }) }
   ];
 }
 
@@ -180,6 +191,7 @@ export interface Totals {
   girls: number;
   libre: number;
   serre: number;
+  selon: number;
   conflit: number;
   inconnu: number;
   oui: number;
@@ -187,8 +199,8 @@ export interface Totals {
 }
 export const totalsOf = (views: SlabView[]): Totals =>
   views.reduce(
-    (t, v) => ({ girls: t.girls + v.count, libre: t.libre + v.girls.libre.length, serre: t.serre + v.girls.serre.length, conflit: t.conflit + v.girls.conflit.length, inconnu: t.inconnu + v.girls.inconnu.length, oui: t.oui + v.votes.oui, non: t.non + v.votes.non }),
-    { girls: 0, libre: 0, serre: 0, conflit: 0, inconnu: 0, oui: 0, non: 0 }
+    (t, v) => ({ girls: t.girls + v.count, libre: t.libre + v.girls.libre.length, serre: t.serre + v.girls.serre.length, selon: t.selon + v.girls.selon.length, conflit: t.conflit + v.girls.conflit.length, inconnu: t.inconnu + v.girls.inconnu.length, oui: t.oui + v.votes.oui, non: t.non + v.votes.non }),
+    { girls: 0, libre: 0, serre: 0, selon: 0, conflit: 0, inconnu: 0, oui: 0, non: 0 }
   );
 
 export interface FieldNeed {
@@ -203,7 +215,8 @@ export interface FieldNeed {
   size: string;
 }
 /** Les terrains à trouver : une location par lieu et par jour, de la première à la dernière plage. */
-export function fieldNeeds(views: SlabView[]): FieldNeed[] {
+export function fieldNeeds(views: SlabView[], ref: SeasonRef): FieldNeed[] {
+  const gym = ref.kind === "hiver";
   const by = new Map<string, SlabView[]>();
   for (const v of views) by.set(`${v.slab.day}|${v.slab.place}`, [...(by.get(`${v.slab.day}|${v.slab.place}`) ?? []), v]);
   return [...by]
@@ -212,7 +225,7 @@ export function fieldNeeds(views: SlabView[]): FieldNeed[] {
       const end = l.map((v) => v.slab.end).sort().at(-1)!;
       const at = (t: string) => l.filter((v) => v.slab.start <= t && t < v.slab.end).reduce((n, v) => n + v.count, 0);
       const peak = Math.max(...l.map((v) => at(v.slab.start)));
-      return { key, place: l[0].slab.place, day: l[0].slab.day, start, end, hours: (minutesOf(end)! - minutesOf(start)!) / 60, peak, size: peak === 0 ? "À décider selon les inscriptions" : peak <= MAX_GIRLS / 2 ? "Demi-terrain" : peak <= MAX_GIRLS ? "Grand synthétique" : "Grand synthétique et un demi de plus" };
+      return { key, place: l[0].slab.place, day: l[0].slab.day, start, end, hours: (minutesOf(end)! - minutesOf(start)!) / 60, peak, size: peak === 0 ? "À décider selon les inscriptions" : gym ? "Gymnase double" : peak <= MAX_GIRLS / 2 ? "Demi-terrain" : peak <= MAX_GIRLS ? "Grand synthétique" : "Grand synthétique et un demi de plus" };
     })
     .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
 }

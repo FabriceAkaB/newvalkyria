@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 /** Le guide du lancement (JP, 26 déc. 2026) : ce qu'on continue, ce qu'on commence et quand. Se met à jour tout seul. */
 export default async function GuidePage() {
-  await requireAdmin({ roles: ["admin"] });
+  await requireAdmin({ roles: ["admin", "gerante"] });
   const [state, structure] = await Promise.all([getIrritantState(), Promise.all([getStructure(), getComponents()]).then(([s, c]) => ({ blocks: s.blocks, rules: c.items })).catch(() => null)]);
   const g = buildGuide(state);
   const small = (title: string, items: typeof g.later) =>

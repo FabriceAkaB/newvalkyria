@@ -95,20 +95,24 @@ export const KNOWN_PLACES: Record<string, City> = {
   saintlouisarsenal: { name: "Québec", lat: 46.8137, lng: -71.2084 }
 };
 
-/** Clubs de la fédération autour de nous, pas dans notre carnet (Wikipédia, sites des clubs, carte de JP). JP, 18 déc.
- *  2026 : à part des académies privées, qui sont comme nous ; cachés sur la carte tant qu'on n'ouvre pas leur œil. */
-export const FEDERATION_CLUBS: { name: string; city: string; at?: Point }[] = [
-  { name: "FC Boréal", city: "Prévost", at: { lat: 45.829, lng: -74.0458 } },
-  { name: "Ambassadeurs de Saint-Jérôme", city: "Saint-Jérôme" },
-  { name: "FC Challenger", city: "Mirabel" },
-  { name: "AS Blainville", city: "Blainville" },
-  { name: "Titans", city: "Bois-des-Filion" },
-  { name: "CS Lorraine-Rosemère", city: "Lorraine" },
-  { name: "CS Sainte-Thérèse", city: "Sainte-Thérèse" },
-  { name: "CS Sainte-Anne-des-Plaines", city: "Sainte-Anne-des-Plaines" },
-  { name: "Revolution FC", city: "Saint-Eustache" },
-  { name: "CS Lachute", city: "Lachute" },
-  { name: "CS Sainte-Sophie", city: "Sainte-Sophie" },
+/** Clubs de la fédération, à part des académies privées qui sont comme nous (JP, 18 déc. 2026). Les 14 clubs de Soccer
+ *  Laurentides (liste officielle de soccerlaurentides.ca, lue le 26 déc. 2026) ont leur groupe, visible sur la carte : « ce sera
+ *  surtout là notre terrain de jeu » (JP, 26 déc. 2026). Les autres restent cachés tant qu'on n'ouvre pas leur œil. */
+export const FEDERATION_CLUBS: { name: string; city: string; at?: Point; laurentides?: true }[] = [
+  { name: "FC Boréal", city: "Prévost", at: { lat: 45.829, lng: -74.0458 }, laurentides: true },
+  { name: "Ambassadeurs de Saint-Jérôme", city: "Saint-Jérôme", laurentides: true },
+  { name: "FC Challenger", city: "Mirabel", laurentides: true },
+  { name: "AS Blainville", city: "Blainville", laurentides: true },
+  { name: "CS Titans", city: "Bois-des-Filion", laurentides: true },
+  { name: "FC LORO", city: "Lorraine", laurentides: true },
+  { name: "CS Sainte-Thérèse", city: "Sainte-Thérèse", laurentides: true },
+  { name: "CS Sainte-Anne-des-Plaines", city: "Sainte-Anne-des-Plaines", laurentides: true },
+  { name: "Revolution FC", city: "Saint-Eustache", laurentides: true },
+  { name: "CS Lachute", city: "Lachute", laurentides: true },
+  { name: "CS Sainte-Sophie", city: "Sainte-Sophie", laurentides: true },
+  { name: "FC Morin-Heights", city: "Morin-Heights", laurentides: true },
+  { name: "CF Mont-Tremblant", city: "Mont-Tremblant", laurentides: true },
+  { name: "CS Mont-Laurier", city: "Mont-Laurier", laurentides: true },
   { name: "Union Lanaudière Sud", city: "Repentigny", at: { lat: 45.7567, lng: -73.4525 } },
   { name: "CS Lanaudière-Nord", city: "Joliette" },
   { name: "AS Stars", city: "Rawdon" },
@@ -117,7 +121,7 @@ export const FEDERATION_CLUBS: { name: string; city: string; at?: Point }[] = [
   { name: "CS Longueuil", city: "Longueuil" }
 ];
 
-export type MapGroup = "nous" | "joue" | "discussion" | "partenaire" | "potentiel" | "ferme" | "federation";
+export type MapGroup = "nous" | "joue" | "discussion" | "partenaire" | "potentiel" | "ferme" | "laurentides" | "federation";
 export const MAP_GROUPS: { id: MapGroup; label: string; hint: string; color: string }[] = [
   { id: "nous", label: "Nous", hint: "Nos terrains", color: "#6d28d9" },
   { id: "joue", label: "Ont joué contre nous", hint: "Adversaires", color: "#c2410c" },
@@ -125,7 +129,8 @@ export const MAP_GROUPS: { id: MapGroup; label: string; hint: string; color: str
   { id: "partenaire", label: "Partenaires", hint: "Ils nous réfèrent leurs filles", color: "#15803d" },
   { id: "potentiel", label: "Partenaires potentiels", hint: "Offre à faire ou envoyée", color: "#1d6fd1" },
   { id: "ferme", label: "Ont refusé", hint: "Ou à ne plus inviter", color: "#475569" },
-  { id: "federation", label: "Clubs de la fédération", hint: "Pas des académies privées", color: "#64748b" }
+  { id: "laurentides", label: "Clubs des Laurentides", hint: "Les clubs de Soccer Laurentides", color: "#0e7490" },
+  { id: "federation", label: "Autres clubs de la fédération", hint: "Pas des académies privées", color: "#64748b" }
 ];
 
 export type ClubKind = "academie" | "federation";
@@ -222,14 +227,18 @@ export const nearestCity = (at: Point): City | null => {
   return kmBetween(c, at) <= 15 ? c : null;
 };
 
+/** Un club de fédération, d'ici ou d'ailleurs. */
+export const isFederation = (g: MapGroup) => g === "laurentides" || g === "federation";
+const fedGroup = (name: string): MapGroup => (FEDERATION_CLUBS.some((f) => f.laurentides && (orgKey(f.name) === orgKey(name) || plain(f.name) === plain(name))) ? "laurentides" : "federation");
+
 /** Une seule couleur par club. Le partenariat passe avant : c'est ce que JP cherche sur la carte. */
-export function groupOf(c: Pick<MapClubInput, "played" | "blocked" | "partnerStatus" | "partnerOnly" | "federationOnly">): MapGroup {
+export function groupOf(c: Pick<MapClubInput, "played" | "blocked" | "partnerStatus" | "partnerOnly" | "federationOnly" | "name">): MapGroup {
   if (c.blocked) return "ferme";
   if (c.partnerStatus === "accepte") return "partenaire";
   if (c.partnerStatus === "a-proposer" || c.partnerStatus === "propose") return "potentiel";
   if (c.partnerOnly) return "ferme";
   if (c.played) return "joue";
-  return c.federationOnly ? "federation" : "discussion";
+  return c.federationOnly ? fedGroup(c.name) : "discussion";
 }
 
 const day = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric" });
@@ -262,7 +271,7 @@ export function spread<T extends { at: Point | null }>(list: T[]): T[] {
 
 /** Tout ce que la carte montre : nous, les clubs du carnet, puis les clubs de la fédération qui n'y sont pas encore (`known` : toutes
  *  les clés déjà connues, archives comprises, pour ne jamais montrer un club deux fois). */
-export function buildMap(clubs: MapClubInput[], known: string[] = []): MapClub[] {
+export function buildMap(clubs: MapClubInput[], known: string[] = [], shieldOf: (name: string) => string | null = () => null): MapClub[] {
   const withDistance = (c: Omit<MapClub, "km" | "near">): MapClub => {
     if (!c.at || c.group === "nous") return { ...c, km: null, near: null };
     const home = closest(HOME_PLACES, c.at);
@@ -271,13 +280,13 @@ export function buildMap(clubs: MapClubInput[], known: string[] = []): MapClub[]
   const us = HOME_PLACES.map((h) => withDistance({ id: `nous-${plain(h.name)}`, key: null, name: `New Valkyria, ${h.name}`, group: "nous", city: h.name, at: { lat: h.lat, lng: h.lng }, logo: "/logo-carre.png", line: h.venue, hasPartner: false, ...NO_FACTS }));
   const book = clubs.map((c) => {
     const at = c.lat !== null && c.lng !== null ? { lat: c.lat, lng: c.lng } : null;
-    return withDistance({ id: c.key, key: c.key, name: c.name, group: groupOf(c), city: c.city, at, logo: c.logo, line: lineOf(c), hasPartner: Boolean(c.partnerStatus), teams: c.teams, chips: c.chips, girls: c.girls, info: c.info, lastNote: c.lastNote });
+    return withDistance({ id: c.key, key: c.key, name: c.name, group: groupOf(c), city: c.city, at, logo: c.logo ?? (c.federationOnly ? shieldOf(c.name) : null), line: lineOf(c), hasPartner: Boolean(c.partnerStatus), teams: c.teams, chips: c.chips, girls: c.girls, info: c.info, lastNote: c.lastNote });
   });
   const keys = new Set([...known, ...clubs.map((c) => c.key)]);
   const names = new Set(clubs.map((c) => plain(c.name)));
   const around = FEDERATION_CLUBS.filter((n) => !keys.has(orgKey(n.name)) && !names.has(plain(n.name))).map((n) => {
     const city = cityByName(n.city)!;
-    return withDistance({ id: `federation-${plain(n.name)}`, key: null, name: n.name, group: "federation", city: n.city, at: n.at ?? { lat: city.lat, lng: city.lng }, logo: null, line: "Pas encore dans notre carnet", hasPartner: false, ...NO_FACTS });
+    return withDistance({ id: `federation-${plain(n.name)}`, key: null, name: n.name, group: n.laurentides ? "laurentides" : "federation", city: n.city, at: n.at ?? { lat: city.lat, lng: city.lng }, logo: shieldOf(n.name), line: "Pas encore dans notre carnet", hasPartner: false, ...NO_FACTS });
   });
   return [...us, ...spread([...book, ...around])];
 }

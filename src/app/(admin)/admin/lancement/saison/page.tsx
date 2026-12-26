@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { BonusPlanBody } from "@/components/bonus-plan-body";
 import { LaunchTrip } from "@/components/launch-trip";
@@ -28,8 +29,10 @@ const day = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocale
 /** Lancement de la prochaine saison (JP, 21 déc. 2026) : programmes, trousse, chandail, livraison, expérience, rabais,
  *  pub, matériel, charges et résultat au même endroit ; on valide, on crée la saison, puis on archive l'ancienne. */
 export default async function SeasonLaunchPage({ searchParams }: { searchParams: Promise<{ saison?: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  const role = await requireAdmin({ roles: ["admin", "gerante"] });
   const { saison } = await searchParams;
+  // Christine voit la même saison par le rapport, qui ne lui envoie ni salaire, ni paie, ni banque, ni résultat (JP, 26 déc. 2026).
+  if (role !== "admin") redirect(`/admin/lancement/saison/rapport${saison ? `?saison=${encodeURIComponent(saison)}` : ""}`);
   const missing = (what: string) => (e: unknown) => (console.error(what, e), null);
   const [trip, plan, board] = [getTrip().catch(missing("voyage")), getBonusPlan().catch(missing("plan de bonus")), getBonusBoard().catch(missing("bonus"))];
   const [view, boxConcepts, christmasBoxUrl, quizFacts] = await Promise.all([getLaunchView(saison, true, true), getBoxConcepts(), getChristmasBoxUrl(), getQuizFacts().catch((e) => (console.error("paris de la saison", e), null))]);

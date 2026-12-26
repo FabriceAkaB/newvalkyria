@@ -216,7 +216,7 @@ export interface LaunchActuals {
 export const MAX_SKIP_DATES = 60;
 
 /** Périodes proposées en haut du calculateur (JP, 4 déc. 2026 : « hiver 27, été 27 ») ; on peut aussi en écrire une. */
-export const SEASON_CHOICES = ["Hiver 2027", "Printemps 2027", "Été 2027", "Automne 2027", "Hiver 2027-2028", "Été 2028"];
+export const SEASON_CHOICES = ["Hiver 2027", "Printemps 2027", "Été 2027", "Automne 2027", "Hiver 2027-2028", "Été 2028", "Hiver 2028-2029"];
 
 /** Titres proposés pour un projet (grille d'offres 2027, docs/strategie/offres-ete-2027-hiver-2028.md) ; on peut aussi en écrire un. */
 export const PROGRAM_TITLES = [

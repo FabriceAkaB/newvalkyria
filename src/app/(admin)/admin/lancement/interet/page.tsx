@@ -1,11 +1,11 @@
 import Link from "next/link";
 
 import { ProjectActions } from "@/components/project-actions";
-import { ProjectDemandCard, ReferralCard } from "@/components/project-demand";
+import { DemandPills, ProjectDemandCard, ReferralCard } from "@/components/project-demand";
 import { requireAdmin } from "@/lib/admin-auth";
 import { DECISION_LABEL, JP_HOUR_TARGET_CENTS, MAYBE_CONVERSION, YES_CONVERSION, type Decision } from "@/lib/project-pipeline";
 import { getProjectBoard } from "@/lib/project-pipeline-repo";
-import { getFamilyPortrait } from "@/lib/return-intents-repo";
+import { getDemandOverview, getFamilyPortrait } from "@/lib/return-intents-repo";
 
 export const metadata = { title: "Intérêt des familles — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -18,7 +18,8 @@ const pct = (x: number) => `${Math.round(x * 100)} %`;
  *  intéressées, les inscrites probables, le nombre pour ne rien perdre et le bénéfice de sa fiche, ce que rapporte
  *  une heure de JP. La décision se prend dans la fiche (Lancer un projet). */
 export default async function ProjectsPage() {
-  await requireAdmin({ roles: ["admin"] });
+  const role = await requireAdmin({ roles: ["admin", "gerante"] });
+  if (role !== "admin") return <ManagerInterest />;
   const [{ rows, surveys, referral, bulletin }, portrait] = await Promise.all([getProjectBoard(), getFamilyPortrait()]);
   // Les projets qui ont déjà des filles rangées, le plus de places à compter d'abord ; les autres, pas encore sondés.
   const live = rows.filter((r) => !r.project.dropped);
@@ -191,6 +192,36 @@ export default async function ProjectsPage() {
             </ul>
           </section>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** La même demande pour la gérante : qui veut quoi, sans prix, revenu promis ni bénéfice (JP, 26 déc. 2026). */
+async function ManagerInterest() {
+  const { projects, referral } = await getDemandOverview();
+  const wanted = projects.filter((d) => d.girls.sure + d.girls.probable > 0);
+  return (
+    <div className="admin-content">
+      <div className="admin-section mda">
+        <header>
+          <p className="mda-eyebrow">Lancement · intérêt des familles</p>
+          <h1 className="mda-h1">{wanted.length} projet{wanted.length > 1 ? "s ont" : " a"} déjà des filles intéressées</h1>
+          <p className="mda-lead">Sûre : elle a dit oui et choisi sa plage. Probable : « peut-être », ou pas de plage choisie. Ce que chaque famille a écrit est dans <Link href="/admin/sondages/intentions">Qui veut quoi</Link>.</p>
+        </header>
+        <section className="mda-card">
+          {wanted.map((d) => (
+            <details key={d.key} style={{ borderTop: "1px solid var(--adm-line)", padding: "12px 0" }}>
+              <summary style={{ cursor: "pointer", display: "flex", flexWrap: "wrap", gap: "6px 14px", justifyContent: "space-between", alignItems: "center", minHeight: 44 }}>
+                <strong>{d.label}</strong>
+                <DemandPills d={d} />
+              </summary>
+              <div style={{ marginTop: 14 }}><ProjectDemandCard d={d} money={false} heading={false} /></div>
+            </details>
+          ))}
+          {!wanted.length ? <p className="mda-muted" style={{ margin: 0 }}>Aucune réponse pour l&apos;instant.</p> : null}
+        </section>
+        {referral.length ? <ReferralCard list={referral} /> : null}
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  *  l'académie ; conflits, heures de terrain par semaine et plages à réserver. Lecture seule : on modifie l'horaire
  *  dans le calculateur. */
 export default async function ProjectCalendarPage() {
-  await requireAdmin({ roles: ["admin"] });
+  const role = await requireAdmin({ roles: ["admin", "gerante"] });
   const today = torontoToday();
 
   let scenarios: LaunchScenario[] = [];
@@ -54,7 +54,7 @@ export default async function ProjectCalendarPage() {
   return (
     <div className="admin-content">
       <div className="admin-section mda">
-        <ProjectYearCalendar today={today} from={from} to={to} projects={projects} academy={academy} loadError={loadError} academyError={academyError} />
+        <ProjectYearCalendar today={today} from={from} to={to} projects={projects} academy={academy} loadError={loadError} academyError={academyError} canOpen={role === "admin"} />
       </div>
     </div>
   );

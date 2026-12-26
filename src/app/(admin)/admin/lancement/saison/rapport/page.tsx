@@ -28,9 +28,11 @@ const money = (c: number | null) => (c === null ? "à trouver" : dollars(c));
  *  saison, que je peux imprimer pour le présenter à la gérante »). Tout vient du lancement, rien n'est recopié.
  *  Deux versions : la complète, et celle de Christine sans salaire, paie, banque ni résultat. Aucun nom d'enfant. */
 export default async function SeasonReportPage({ searchParams }: { searchParams: Promise<{ saison?: string; remplissage?: string; pour?: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
+  const role = await requireAdmin({ roles: ["admin", "gerante"] });
   const q = await searchParams;
-  const forManager = q.pour === "christine";
+  const isManager = role !== "admin";
+  // La gérante n'a jamais la version complète, même en changeant l'adresse.
+  const forManager = isManager || q.pour === "christine";
   const miss = (what: string) => (e: unknown) => (console.error(what, e), null);
   const [view, satisfaction, sponsors] = await Promise.all([getLaunchView(q.saison, true, true), getSatisfaction().catch(miss("satisfaction")), getSponsorCare().catch(miss("commanditaires"))]);
   const fill: SeasonFill = SEASON_FILLS.find((f) => f.key === q.remplissage)?.key ?? view.fill;
@@ -290,17 +292,27 @@ export default async function SeasonReportPage({ searchParams }: { searchParams:
     <div className="admin-content rp-wrap">
       <style>{CSS}</style>
       <div className="rp-tools">
-        <Link href={`/admin/lancement/saison?saison=${encodeURIComponent(view.season)}`} className="admin-btn-ghost">
-          Retour au lancement
-        </Link>
-        <div className="rp-pick" role="group" aria-label="Version du rapport">
+        {isManager ? (
+          <div className="rp-pick" role="group" aria-label="Saison">
+            {view.seasons.slice(0, 3).map((s) => (
+              <Link key={s} href={`/admin/lancement/saison/rapport?saison=${encodeURIComponent(s)}`} aria-current={s === view.season ? "page" : undefined}>
+                {s}
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <Link href={`/admin/lancement/saison?saison=${encodeURIComponent(view.season)}`} className="admin-btn-ghost">
+            Retour au lancement
+          </Link>
+        )}
+        {isManager ? null : <div className="rp-pick" role="group" aria-label="Version du rapport">
           <Link href={href({ who: "jp" })} aria-current={!forManager ? "page" : undefined}>
             Complète
           </Link>
           <Link href={href({ who: "christine" })} aria-current={forManager ? "page" : undefined}>
             Pour Christine
           </Link>
-        </div>
+        </div>}
         <div className="rp-pick" role="group" aria-label="Places remplies">
           {SEASON_FILLS.map((f) => (
             <Link key={f.key} href={href({ fill: f.key })} aria-current={f.key === fill ? "page" : undefined}>
@@ -310,7 +322,7 @@ export default async function SeasonReportPage({ searchParams }: { searchParams:
         </div>
         <PrintButton label="Imprimer ou garder en PDF" />
       </div>
-      <p className="rp-hint">{forManager ? "Cette version ne montre ni ton salaire, ni la paie des coachs, ni la banque, ni ce que la saison rapporte." : "Cette version montre tout, ton salaire compris. Pour la gérante, choisis « Pour Christine »."}</p>
+      <p className="rp-hint">{isManager ? "La saison qui s'en vient : programmes, dates, coachs, ce que chaque fille reçoit et où on en est." : forManager ? "Cette version ne montre ni ton salaire, ni la paie des coachs, ni la banque, ni ce que la saison rapporte." : "Cette version montre tout, ton salaire compris. Pour la gérante, choisis « Pour Christine »."}</p>
       <article className="rp">
         <div className="rp-cover">
           {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -436,19 +436,19 @@ export const ADMIN_NAV: AdminNavSection[] = [
         key: "lancement",
         label: "Lancement de saison",
         icon: "calendar",
-        description: "La prochaine saison : ce qu'elle rapporte, ce que tu te paies, tes programmes et leurs prix, et chaque section à remplir.",
+        description: "La prochaine saison : les programmes, l'horaire, notre façon de faire et ce que les familles veulent.",
         tabs: [
           {
             href: "/admin/lancement/saison",
             label: "Prochaine saison",
             views: [
-              { href: "/admin/lancement/saison", label: "Prochaine saison", adminOnly: true },
+              { href: "/admin/lancement/saison", label: "Prochaine saison" },
               { href: "/admin/lancement/saisons", label: "Plans de saison", adminOnly: true }
             ]
           },
-          { href: "/admin/lancement/horaire", label: "Horaire préliminaire", adminOnly: true },
-          { href: "/admin/lancement/guide", label: "Notre façon de faire", adminOnly: true },
-          { href: "/admin/lancement/interet", label: "Intérêt des familles", adminOnly: true },
+          { href: "/admin/lancement/horaire", label: "Horaire préliminaire" },
+          { href: "/admin/lancement/guide", label: "Notre façon de faire" },
+          { href: "/admin/lancement/interet", label: "Intérêt des familles" },
           { href: "/admin/lancement/voyage", label: "Voyage 2028", adminOnly: true }
         ]
       },
@@ -460,7 +460,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [
           { href: "/admin/lancement/simulation", label: "Simulateur", adminOnly: true },
           { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
-          { href: "/admin/lancement/calendrier", label: "Calendrier", adminOnly: true }
+          { href: "/admin/lancement/calendrier", label: "Calendrier" }
         ]
       },
       {
@@ -469,8 +469,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "list",
         description: "Un livre par lieu qu'on ouvre (étapes, familles, rapports, coûts, ce qu'on a appris), et la méthode à refaire ailleurs.",
         tabs: [
-          { href: "/admin/methode-lieux", label: "Livres de lancement", adminOnly: true },
-          { href: "/admin/methode-lieux/methode", label: "La méthode", adminOnly: true }
+          { href: "/admin/methode-lieux", label: "Livres de lancement" },
+          { href: "/admin/methode-lieux/methode", label: "La méthode" }
         ]
       }
     ]

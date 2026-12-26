@@ -77,10 +77,21 @@ describe("carte des clubs", () => {
     expect(new Set(laval).size).toBe(laval.length);
   });
 
+  it("montre les 14 clubs de Soccer Laurentides dans leur groupe, avec leur écusson, une seule fois", () => {
+    const lau = (l: ReturnType<typeof buildMap>) => l.filter((c) => c.group === "laurentides").map((c) => c.name);
+    const list = buildMap([], [], (n) => (n === "CS Lachute" ? "https://x/l.png" : null));
+    expect(lau(list)).toHaveLength(14);
+    expect(list.every((c) => c.at)).toBe(true);
+    expect(list.find((c) => c.name === "CS Lachute")!.logo).toBe("https://x/l.png");
+    // Rangé au carnet comme club de fédération : il reste dans son groupe, et le doublon tombe.
+    const after = buildMap([club({ key: "lachute", name: "CS Lachute", federationOnly: true })], ["lachute"]);
+    expect(lau(after).filter((n) => n === "CS Lachute")).toHaveLength(1);
+  });
+
   it("cherche par nom ou par ville, le plus proche d'abord", () => {
     const { groups } = mapIndex(buildMap([]), { ...NO_FILTER, query: "saint-jerome" });
     expect(groups.map((g) => g.clubs.map((c) => c.name))).toEqual([["Ambassadeurs de Saint-Jérôme"]]);
-    const km = mapIndex(buildMap([]), NO_FILTER).groups.find((g) => g.id === "federation")!.clubs.map((c) => c.km!);
+    const km = mapIndex(buildMap([]), NO_FILTER).groups.find((g) => g.id === "laurentides")!.clubs.map((c) => c.km!);
     expect(km).toEqual([...km].sort((a, b) => a - b));
     expect(initials("École D.H. Soccer Élite")).toBe("ÉDH");
   });

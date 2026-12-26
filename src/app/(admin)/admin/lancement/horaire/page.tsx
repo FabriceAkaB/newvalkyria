@@ -8,14 +8,14 @@ export const metadata = { title: "Horaire préliminaire — Admin New Valkyria",
 export const dynamic = "force-dynamic";
 
 /** L'horaire d'une saison à venir, avant de louer les terrains (JP, 26 déc. 2026). */
-export default async function PrelimSchedulePage({ searchParams }: { searchParams: Promise<{ saison?: string }> }) {
-  await requireAdmin({ roles: ["admin"] });
-  const { saison } = await searchParams;
+export default async function PrelimSchedulePage({ searchParams }: { searchParams: Promise<{ saison?: string; vue?: string }> }) {
+  const role = await requireAdmin({ roles: ["admin", "gerante"] });
+  const { saison, vue } = await searchParams;
   const season = saison && SEASON_CHOICES.includes(saison) ? saison : DEFAULT_LAUNCH_SEASON;
   return (
     <div className="admin-content">
       <div className="admin-section mda">
-        <PrelimScheduleBoard key={season} board={await getPrelimBoard(season)} />
+        <PrelimScheduleBoard key={season} board={await getPrelimBoard(season)} canApply={role === "admin"} firstView={vue === "clubs" ? "clubs" : "notre"} />
       </div>
     </div>
   );

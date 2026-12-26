@@ -61,8 +61,11 @@ export function ProjectYearCalendar({
   projects,
   academy,
   loadError,
-  academyError
+  academyError,
+  canOpen = true
 }: {
+  /** La fiche d'un projet montre des montants : JP seulement. */
+  canOpen?: boolean;
   today: string;
   from: string;
   to: string;
@@ -237,11 +240,11 @@ export function ProjectYearCalendar({
           </div>
         </section>
       ) : (
-        <p style={{ margin: 0 }}>
+        canOpen ? <p style={{ margin: 0 }}>
           <Link href="/admin/lancement/projet#lc-horaire" className="admin-btn-primary" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 18px" }}>
             Ouvrir le calculateur
           </Link>
-        </p>
+        </p> : null
       )}
 
       <div className="lyc-layout">
@@ -383,9 +386,9 @@ export function ProjectYearCalendar({
                       )}
                     </td>
                     <td className="r">
-                      <Link className="admin-btn-ghost" style={{ display: "inline-flex", alignItems: "center", minHeight: 36, padding: "0 12px" }} href={`/admin/lancement/projet?scenario=${p.id}#lc-horaire`}>
+                      {canOpen ? <Link className="admin-btn-ghost" style={{ display: "inline-flex", alignItems: "center", minHeight: 36, padding: "0 12px" }} href={`/admin/lancement/projet?scenario=${p.id}#lc-horaire`}>
                         Ouvrir
-                      </Link>
+                      </Link> : null}
                     </td>
                   </tr>
                 ))}

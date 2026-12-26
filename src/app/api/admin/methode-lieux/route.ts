@@ -28,13 +28,14 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("method-camp"), camp: loose })
 ]);
 
-/** Livres de lancement et méthode (JP, 24 déc. 2026), admin seulement. Refaire deux fois le même envoi ne change rien :
+/** Livres de lancement et méthode (JP, 24 déc. 2026), ouverts au complet à la gérante (JP, 26 déc. 2026). Refaire deux fois le même envoi ne change rien :
  *  chaque ligne porte son identifiant. */
 export async function POST(request: Request) {
-  if ((await getCurrentAdminRole()) !== "admin") return jsonError("Non autorisé", 401);
+  const role = await getCurrentAdminRole();
+  if (role !== "admin" && role !== "gerante") return jsonError("Non autorisé", 401);
   try {
     const b = schema.parse(await request.json());
-    const log = (action: string, id: string, label: string, after: object) => logAudit({ actorRole: "admin", actorLabel: "JP", action, entityType: "venue_book", entityId: id, entityLabel: label, before: null, after });
+    const log = (action: string, id: string, label: string, after: object) => logAudit({ actorRole: role, actorLabel: role === "admin" ? "JP" : "Christine", action, entityType: "venue_book", entityId: id, entityLabel: label, before: null, after });
     if (b.action === "method-step") {
       const { step } = b;
       const method = await changeMethod((m) => ({ ...m, steps: m.steps.some((s) => s.key === step.key) ? m.steps.map((s) => (s.key === step.key ? step : s)) : [...m.steps, step] }));
