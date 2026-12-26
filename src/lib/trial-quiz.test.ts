@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseSavedQuiz, placeCity, postalCode, quizActivities, quizLine, quizStats, recommend, roadmap, welcomeLetter, type QuizAnswers, type SavedQuiz } from "@/lib/trial-quiz";
+import { isLeadToken, leadContactError, leadDraftLine, parseSavedQuiz, placeCity, postalCode, quizActivities, quizLine, quizStats, readLeadContact, readLeadDraft, recommend, roadmap, welcomeLetter, type QuizAnswers, type SavedQuiz } from "@/lib/trial-quiz";
 
 const act = (id: string, title: string, date: string, location: string, extra: object = {}) => ({ id, title, date, start: "18:00", end: "19:25", type: "Pratique", location, ...extra });
 const CHAMBERY = "École Chambéry (gym / futsal) – 100, rue de Bellevue, Blainville";
@@ -73,5 +73,24 @@ describe("trouver son groupe", () => {
     expect(quizLine(saved)).toContain("P1 ou D1");
     expect([postalCode("j7z1a1"), postalCode("12345")]).toEqual(["J7Z 1A1", null]);
     expect(quizStats([{ quiz: saved, city: "Prevost" }, { quiz: saved, city: "Prévost" }]).cities).toEqual([{ label: "Prévost", count: 2 }]);
+  });
+});
+
+describe("le tunnel de l'académie", () => {
+  it("garde une famille dès un courriel ou un cellulaire, mais les demande tous les deux pour continuer", () => {
+    expect(readLeadContact({ name: "Marie", email: "marie@exemple.ca" })).toEqual({ name: "Marie", email: "marie@exemple.ca", phone: null });
+    expect(readLeadContact({ phone: "450 555-0123" })?.phone).toBe("450 555-0123");
+    expect(readLeadContact({ name: "Marie", email: "marie@exemple", phone: "450" })).toBeNull();
+    expect(leadContactError({ name: "Marie", email: "marie@exemple.ca", phone: "" })).toContain("cellulaire");
+    expect(leadContactError({ name: "Marie", email: "", phone: "4505550123" })).toContain("courriel");
+    expect(leadContactError({ name: "Marie", email: "marie@exemple.ca", phone: "4505550123" })).toBeNull();
+  });
+  it("lit seulement des réponses connues et les résume pour l'appel", () => {
+    const d = readLeadDraft({ girl: " Léa ", birthYear: 2016, city: "Prévost", level: "p3", goal: "invente", autre: 1 });
+    expect(d).toEqual({ girl: "Léa", birthYear: 2016, city: "Prévost", level: "p3", goal: null });
+    expect(leadDraftLine(d)).toBe("Léa, née en 2016, Prévost, P3 ou D3");
+    expect(readLeadDraft(null).birthYear).toBeNull();
+    expect(isLeadToken("abc")).toBe(false);
+    expect(isLeadToken("0b6f2c1e-1111-4222-8333-444455556666")).toBe(true);
   });
 });

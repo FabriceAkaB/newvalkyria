@@ -196,3 +196,44 @@ export function quizStats(rows: { quiz: SavedQuiz; city: string | null }[]): { l
     waiting: rows.filter((r) => r.quiz.status === "attente").length
   };
 }
+
+/* ── Le tunnel de l'académie, /academie (JP, 25 déc. 2026) : les coordonnées d'abord, gardées même si la famille part. ── */
+
+export const isLeadToken = (x: unknown): x is string => typeof x === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x);
+export interface LeadContact {
+  name: string;
+  email: string | null;
+  phone: string | null;
+}
+/** Un courriel ou un cellulaire suffit pour garder la famille ; ni l'un ni l'autre = rien à garder. */
+export function readLeadContact(raw: Record<string, unknown>): LeadContact | null {
+  const t = (x: unknown, max: number) => (typeof x === "string" ? x.replace(/\s+/g, " ").trim().slice(0, max) : "");
+  const email = t(raw.email, 160).toLowerCase();
+  const phone = t(raw.phone, 30);
+  const digits = phone.replace(/\D/g, "").length;
+  const c = { name: t(raw.name, 80), email: /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[a-z]{2,}$/.test(email) ? email : null, phone: digits >= 10 && digits <= 15 ? phone : null };
+  return c.email || c.phone ? c : null;
+}
+/** Le premier champ à corriger, ou null. */
+export function leadContactError(raw: { name: string; email: string; phone: string }): string | null {
+  const c = readLeadContact(raw);
+  if (raw.name.trim().length < 2) return "Écrivez votre nom.";
+  if (!c?.phone) return "Entrez un numéro de cellulaire à 10 chiffres.";
+  return c.email ? null : "Entrez votre courriel.";
+}
+
+export interface LeadDraft {
+  girl: string;
+  birthYear: number | null;
+  city: string;
+  level: Level | null;
+  goal: Goal | null;
+}
+export function readLeadDraft(raw: unknown): LeadDraft {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const t = (x: unknown, max: number) => (typeof x === "string" ? x.trim().slice(0, max) : "");
+  const y = Number(r.birthYear);
+  return { girl: t(r.girl, 60), birthYear: Number.isInteger(y) && y >= 2005 && y <= 2025 ? y : null, city: t(r.city, 80), level: levelOf(r.level)?.id ?? null, goal: goalOf(r.goal)?.id ?? null };
+}
+/** Ce qu'on sait déjà d'elle, pour l'appel. */
+export const leadDraftLine = (d: LeadDraft) => [d.girl, d.birthYear ? `née en ${d.birthYear}` : "", d.city, levelOf(d.level)?.label ?? "", goalOf(d.goal)?.label ?? ""].filter(Boolean).join(", ");

@@ -2,7 +2,7 @@ import { markConversions, playerKey, type AcqRecord } from "@/lib/acquisition-co
 import { logOutreach } from "@/lib/outreach";
 import type { FunnelCount, QuizFacts } from "@/lib/season-bets";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
-import { groupName, isoDay, parseSavedQuiz, postalCode, quizActivities, slotLabel, type QuizActivity, type SavedQuiz } from "@/lib/trial-quiz";
+import { groupName, isoDay, leadDraftLine, parseSavedQuiz, postalCode, quizActivities, slotLabel, type LeadContact, type LeadDraft, type QuizActivity, type SavedQuiz } from "@/lib/trial-quiz";
 
 /** « Trouver son groupe », côté base (règles pures : trial-quiz.ts) : l'horaire réel, ce que la famille a répondu, les
  *  lettres à poster. La date choisie est un souhait : l'équipe la confirme dans la liste des prospects. */
@@ -121,4 +121,59 @@ export async function getQuizFacts(): Promise<QuizFacts> {
     return { requests: marked.length, trials: marked.filter((t) => t.trialDate && t.trialDate < today).length, signed: marked.filter((t) => t.converted).length, matureRequests: old.length, matureSigned: old.filter((t) => t.converted).length };
   };
   return { quiz: count(trials.filter((r) => r.trial_quiz)), form: count(trials.filter((r) => !r.trial_quiz)) };
+}
+
+/* ── Le tunnel de l'académie (/academie) : la fiche existe dès les coordonnées ── */
+
+const LEAD_ACTOR = "Page de l'académie";
+const UNFINISHED = "L'appeler : essai commencé, pas fini";
+const byToken = async (token: string) => {
+  const { data, error } = await db().from("trial_prospects").select("id, first_name, birth_year, linked_ref, partner_code").eq("draft_token", token).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data && !data.partner_code ? data : null;
+};
+
+/** `token` est choisi par l'appareil de la famille : envoyer deux fois ne crée rien en double. Une famille déjà cliente ne
+ *  devient pas un prospect ; une fiche déjà connue est complétée d'une note, jamais remplacée. */
+export async function startQuizLead(token: string, c: LeadContact, from: string): Promise<void> {
+  const now = new Date().toISOString();
+  const mine = await byToken(token);
+  if (mine) {
+    if (mine.linked_ref) return;
+    await db().from("trial_prospects").update({ ...(c.name ? { parent_name: c.name } : {}), ...(c.email ? { parent_email: c.email } : {}), ...(c.phone ? { parent_phone: c.phone } : {}), draft_at: now, updated_at: now }).eq("id", mine.id);
+    return;
+  }
+  const note = `A laissé ses coordonnées sur la page de l'académie (${from}).`;
+  let id: string | null;
+  if (c.email) {
+    const { recordLead } = await import("@/lib/content-machine-repo");
+    id = (await recordLead({ parentName: c.name || null, parentEmail: c.email, parentPhone: c.phone, girlFirstName: null, birthYear: null }, { note, via: `Page de l'académie · ${from}`, nextStep: UNFINISHED, source: "reseaux", actor: LEAD_ACTOR })).prospectId;
+  } else {
+    const { saveProspect } = await import("@/lib/trial-prospects-repo");
+    const tomorrow = new Date(Date.parse(`${torontoDay()}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    id = (await saveProspect({ patch: { via: `Page de l'académie · ${from}`, parentName: c.name, parentPhone: c.phone, owner: "JP", status: "a-contacter", nextStep: UNFINISHED, nextStepOn: tomorrow, source: "reseaux" }, note, actor: LEAD_ACTOR })).id;
+  }
+  if (!id) return;
+  // Une fiche déjà reliée à un essai ou à une académie partenaire garde sa propre suite.
+  const { error } = await db().from("trial_prospects").update({ draft_token: token, draft: {}, draft_at: now }).eq("id", id).is("partner_code", null).is("linked_ref", null);
+  if (error) throw new Error(error.message);
+}
+
+/** Chaque réponse, au fur et à mesure. On remplit seulement ce qui était vide sur la fiche. */
+export async function saveQuizLead(token: string, d: LeadDraft): Promise<void> {
+  const lead = await byToken(token);
+  if (!lead || lead.linked_ref) return;
+  const now = new Date().toISOString();
+  const { error } = await db().from("trial_prospects").update({ draft: d, draft_at: now, updated_at: now, ...(d.girl && !lead.first_name ? { first_name: d.girl } : {}), ...(d.birthYear && !lead.birth_year ? { birth_year: d.birthYear } : {}) }).eq("id", lead.id).is("linked_ref", null);
+  if (error) throw new Error(error.message);
+}
+
+/** L'essai est demandé : la fiche suit son inscription, et la tâche dit quoi faire ensuite. */
+export async function finishQuizLead(token: string, registrationId: string, girl: { first: string; last: string }, d: LeadDraft, wish: string | null): Promise<void> {
+  const lead = await byToken(token);
+  if (!lead || lead.linked_ref) return;
+  const { saveProspect } = await import("@/lib/trial-prospects-repo");
+  await saveProspect({ id: lead.id, patch: { firstName: girl.first, lastName: girl.last, ...(d.birthYear ? { birthYear: d.birthYear } : {}), nextStep: wish ? "Confirmer la date d'essai demandée" : "L'appeler : aucun groupe à l'horaire pour elle", nextStepOn: torontoDay() }, note: `Essai demandé. ${leadDraftLine(d)}${wish ? `. Date souhaitée : ${wish}` : ""}`, actor: LEAD_ACTOR });
+  const { error } = await db().from("trial_prospects").update({ linked_ref: `registrations:${registrationId}`, draft: d }).eq("id", lead.id);
+  if (error) throw new Error(error.message);
 }

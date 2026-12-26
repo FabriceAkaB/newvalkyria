@@ -6,13 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChannelIcon } from "@/components/channel-icon";
 import { AGES, childAlone, contactError, goalOf, GOALS, HELPS, nextQuestion, NO_ANSWERS, okEmail, okPhone, outcomeOf, questionsFor, ZONES, type HubAnswers, type HubStep, type Question } from "@/lib/jp-hub";
 import type { FollowerNetwork } from "@/lib/marketing-posts-core";
-
-/** randomUUID n'existe pas dans les vieux navigateurs intégrés aux applications (Instagram, TikTok). */
-const newId = () => {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  const h = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}`;
-};
+import { newId } from "@/lib/new-id";
 
 async function send(body: object): Promise<string | null> {
   try {
@@ -166,6 +160,7 @@ export function JpHub({ network, socials, academy }: { network: FollowerNetwork 
   };
   /** Vers l'académie sans rien retaper : le quiz reprend ces coordonnées, sur cet appareil seulement. */
   const carry = () => {
+    if (!c.email.trim() && !c.phone.trim()) return;
     try {
       const [first, ...rest] = c.name.trim().split(/\s+/);
       sessionStorage.setItem("nv-coordonnees", JSON.stringify({ first, last: rest.join(" "), email: c.email.trim(), phone: c.phone.trim() }));
@@ -216,6 +211,7 @@ export function JpHub({ network, socials, academy }: { network: FollowerNetwork 
               <img src="/brand/jp-coach/photo.jpg" alt="JP Aka" width={104} height={104} />
               <p>JP Coach · Coach de soccer</p>
               {h1(<><span>Prends plus de plaisir.</span> <span>Deviens meilleur.</span></>)}
+              <p>Pour tous les jeunes, gars et filles.</p>
             </header>
             <form className="jh-card jh-form" onSubmit={begin} noValidate>
               <p className="jh-intro">Un plan de 7 jours gratuit ou une place avec moi : dis-moi ce que tu cherches.</p>
@@ -225,6 +221,7 @@ export function JpHub({ network, socials, academy }: { network: FollowerNetwork 
               <button type="submit" className="jh-go" disabled={busy}>{busy ? "Un instant…" : "Commencer"}</button>
               <small>Gratuit, 30 secondes. Moins de 14 ans ? Mets les infos de ton parent.</small>
             </form>
+            <a className="jh-soft jh-door" href={academy} onClick={carry}>Ta fille veut jouer à New Valkyria ? C&apos;est par ici</a>
             {socials.length ? (
               <div className="jh-socials">
                 {socials.map((s) => (

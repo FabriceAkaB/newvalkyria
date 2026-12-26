@@ -120,8 +120,8 @@ export function profileUrl(network: FollowerNetwork, handle: string): string {
 
 /** Le lien à mettre dans la bio (JP, 25 déc. 2026) : sa page de liens, qui trie chaque personne (jp-hub.ts). */
 export const bioLink = (network: FollowerNetwork, site = "https://www.newvalkyria.com") => `${site.replace(/\/$/, "")}/jp?de=${network}`;
-/** De sa page vers l'académie : le quiz, avec « JP Coach » déjà coché pour compter les familles. */
-export const academyLink = (network: FollowerNetwork | null) => (network ? `/trouver-son-groupe?source=jpcoach-${network}` : "/trouver-son-groupe");
+/** De sa page vers le tunnel de l'académie (/academie), avec « JP Coach » déjà coché pour compter les familles. */
+export const academyLink = (network: FollowerNetwork | null) => (network ? `/academie?source=jpcoach-${network}` : "/academie");
 
 /* ── Le rythme : monter seulement si le palier tient ──────────────────── */
 

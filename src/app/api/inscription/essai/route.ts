@@ -7,14 +7,14 @@ import { attachPartner } from "@/lib/club-partners-repo";
 import { sendLeadNotificationEmail, sendSeasonTrialConfirmationEmail } from "@/lib/email";
 import { jsonError } from "@/lib/http";
 import { createRegistration, getTrialSlotById } from "@/lib/season-admin-repo";
-import { saveTrialAnswers } from "@/lib/trial-quiz-repo";
-import { quizLine } from "@/lib/trial-quiz";
+import { finishQuizLead, saveTrialAnswers } from "@/lib/trial-quiz-repo";
+import { isLeadToken, quizLine, readLeadDraft } from "@/lib/trial-quiz";
 import { SEASON_DB_ID } from "@/lib/season-2027-db-map";
 import { seasonTrialSchema } from "@/lib/validations";
 
 // « Comment nous avez-vous connus ? » + entreprise : facultatif ici (anciens clients), obligatoire dans le formulaire.
 // Adresse et réponses de « Trouver son groupe » (JP, 22 déc. 2026). `site` : champ piège, invisible pour une famille.
-const trialSchema = seasonTrialSchema.extend({ ...acquisitionField, postalAddress: z.string().max(200).optional(), postalCode: z.string().max(12).optional(), mailConsent: z.boolean().optional(), quiz: z.unknown().optional(), site: z.string().max(200).optional() });
+const trialSchema = seasonTrialSchema.extend({ ...acquisitionField, postalAddress: z.string().max(200).optional(), postalCode: z.string().max(12).optional(), mailConsent: z.boolean().optional(), quiz: z.unknown().optional(), leadToken: z.string().max(40).optional(), site: z.string().max(200).optional() });
 
 export async function POST(request: Request) {
   try {
@@ -57,6 +57,8 @@ export async function POST(request: Request) {
       console.error("réponses de l'essai pas gardées", err);
       return null;
     });
+
+    if (isLeadToken(payload.leadToken)) await finishQuizLead(payload.leadToken, id, { first: payload.playerFirstName, last: payload.playerLastName }, readLeadDraft({ ...quiz, girl: payload.playerFirstName, city: payload.city }), quiz?.wish ?? null).catch((err) => console.error("fiche de la page de l'académie", err));
 
     void sendLeadNotificationEmail({
       parent_name: payload.parentName,

@@ -1,7 +1,7 @@
 /** Compteur de visites du site public (JP, 24 déc. 2026 : « le temps que les gens passent sur notre site, comme un pixel »).
  *  Rien de personnel : la page, la provenance, les secondes où la page est vraiment à l'écran. Fichier PUR, testé. */
 
-const PUBLIC = /^\/($|inscription|soccer-filles|programmes|programme|trouver-son-groupe|blogue|methode|equipe|contact|boutique|avis-des-parents|sport-etudes|location-terrains|routine-maison|academie-soccer-rive-nord|camp-soccer-filles|avec\/)/;
+const PUBLIC = /^\/($|inscription|soccer-filles|programmes|programme|trouver-son-groupe|blogue|methode|equipe|contact|boutique|avis-des-parents|sport-etudes|location-terrains|routine-maison|academie|camp-soccer-filles|avec\/)/;
 /** La page à compter, sans ce qui pourrait identifier quelqu'un ; null = page privée ou d'administration. */
 export function countedPath(path: string): string | null {
   const p = path.split(/[?#]/)[0].replace(/\/+$/, "") || "/";

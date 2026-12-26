@@ -50,5 +50,6 @@
 .jh-choices button:active { border-color: #7929e8; background: #efe7fd; }
 .jh-plan + .jh-next, .jh-bonus .jh-plan, .jh-bonus { margin-top: 0; }
 .jh-soft { min-height: 52px; padding: 12px 18px; border: 1.5px solid #c9b6ea; border-radius: 13px; background: transparent; color: #4b1298; font: inherit; font-weight: 600; cursor: pointer; }
+.jh .jh-door { display: grid; place-items: center; text-align: center; text-decoration: none; }
 .jh-ok { display: flex; align-items: center; gap: 8px; margin: 0; padding: 13px 14px; border-radius: 13px; background: #e4f5ea; color: #14532d; font-weight: 600; }
 @media (min-width: 700px) { .jh-cover { height: 270px; } }
