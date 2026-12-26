@@ -126,7 +126,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
             views: [
               { href: "/admin/saison/{saison}/horaire", label: "Horaire" },
               { href: "/admin/saison/{saison}/capacite", label: "Places" },
-              { href: "/admin/saison/{saison}/solo", label: "Groupes solo" }
+              { href: "/admin/saison/{saison}/solo", label: "Groupes solo" },
+              { href: "/admin/saison/{saison}/clubs", label: "Clubs des filles" }
             ]
           },
           { href: "/admin/promesses", label: "Promesses tenues" }

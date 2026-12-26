@@ -429,6 +429,17 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
     );
   });
 
+  // ── Nouvelle inscrite sans club noté (JP, 26 déc. 2026) : il sert à bâtir l'horaire ──
+  blocks.push(async (sections) => {
+    const { getActiveSeasonId } = await import("@/lib/season-admin-repo");
+    const { getClubGirls } = await import("@/lib/player-clubs-repo");
+    const seasonId = await getActiveSeasonId();
+    const missing = seasonId ? (await getClubGirls(seasonId).catch(() => [])).filter((g) => !g.club) : [];
+    if (!missing.length) return;
+    const href = `/admin/saison/${seasonId}/clubs`;
+    sections.push(section({ key: "clubs-joueuses", title: "Dans quel club joue-t-elle ?", level: "info", emptyText: "Chaque fille a son club.", href, hrefLabel: "Clubs des filles", items: missing.map((g) => ({ title: g.name, detail: "Son club n'est pas noté : il sert à placer ses pratiques sans conflit.", href })) }));
+  });
+
   // ── Anniversaires : qui on fête aujourd'hui et cette semaine (JP, 20 déc. 2026) ──
   blocks.push(async (sections) => {
     {
