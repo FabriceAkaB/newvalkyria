@@ -123,10 +123,10 @@ export interface Slab {
   place: string;
 }
 
-/** Ligue des Laurentides : le dernier match d'enfants commence à 16 h (JP, 26 déc. 2026). Avec 1 h 15 de match (notre hypothèse) et la
- *  route, une fille est libre dès 17 h 45 : jamais en conflit avec nos plages du soir. */
-export const LAST_MATCH = "16:00";
-const FREE_AFTER_MATCH = minutesOf(LAST_MATCH)! + 75 + TRAVEL_MIN;
+/** Ligue des Laurentides : à 16 h, tous les matchs d'enfants sont finis (JP, 26 déc. 2026). Avec la route, une fille est libre dès
+ *  16 h 30 : jamais en conflit avec nos plages du soir. */
+export const MATCHES_DONE = "16:00";
+const FREE_AFTER_MATCH = minutesOf(MATCHES_DONE)! + TRAVEL_MIN;
 export type GirlState = "libre" | "serre" | "selon" | "conflit" | "inconnu";
 /** « selon » = conflit possible : à la même heure, mais un soir pas confirmé ou un match sans heure. « serre » = son club l'a le même jour, à une autre heure. Une pratique sans heure notée compte comme un conflit, un match sans heure comme un conflit possible. */
 export function girlState(g: ClubGirl, slab: Pick<Slab, "day" | "start" | "end">, weeks: Record<string, TeamWeek>, ref: SeasonRef): GirlState {

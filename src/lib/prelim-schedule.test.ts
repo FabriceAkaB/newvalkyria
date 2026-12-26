@@ -18,8 +18,8 @@ describe("horaire préliminaire", () => {
     // Le temps de la route : finir à 19 h 25 ailleurs et commencer à 19 h 25 ici reste un conflit.
     expect(at(2016, "19:25", "20:55")).toEqual(["libre", "conflit", "libre", "conflit", "conflit", "libre", "libre"]);
     expect(at(2017, "20:00", "21:00")[1]).toBe("serre");
-    // Le dernier match commence à 16 h dans la ligue des Laurentides ; avant la fin de ce match, on ne sait pas. Un club d'ailleurs n'a pas cette règle.
-    expect([at(2017, "15:00", "16:25")[5], at(2017, "17:00", "18:25")[5], at(2017, "17:45", "19:10")[5], at(2017, "18:00", "19:25")[5]]).toEqual(["selon", "selon", "libre", "libre"]);
+    // À 16 h, tous les matchs de la ligue des Laurentides sont finis ; plus tôt dans la journée, on ne sait pas l'heure. Un club d'ailleurs n'a pas cette règle.
+    expect([at(2017, "15:00", "16:25")[5], at(2017, "16:15", "17:40")[5], at(2017, "16:30", "17:55")[5], at(2017, "17:30", "18:55")[5]]).toEqual(["selon", "selon", "libre", "libre"]);
     const away = readWeeks({ [teamKey("ULS", 2016, ETE)]: { days: [null, null, null, "match"], hours: [] } });
     expect(girlState(girl("u", { club: "ULS" }), slab({ day: 3 }), away, ETE)).toBe("selon");
   });

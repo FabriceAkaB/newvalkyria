@@ -459,7 +459,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
 
       <section className="mda-card ps-noprint" id="soirs">
         <h2 className="mda-h2">Changer ou ajouter les soirs d&apos;un club</h2>
-        <p className="ps-soft" style={{ margin: "4px 0 10px" }}>Les équipes où on a le plus de filles d&apos;abord. Touche un jour : pratique, puis selon le niveau, puis match, puis libre. Une pratique sans heure prend toute la soirée ; un match sans heure compte comme un conflit possible dans la journée. Le soir, il ne gêne pas : dans la ligue des Laurentides, le dernier match commence à 16 h. <Link href="/admin/saison">Changer le club d&apos;une fille</Link> : Saison en cours, Clubs des filles.</p>
+        <p className="ps-soft" style={{ margin: "4px 0 10px" }}>Les équipes où on a le plus de filles d&apos;abord. Touche un jour : pratique, puis selon le niveau, puis match, puis libre. Une pratique sans heure prend toute la soirée ; un match sans heure compte comme un conflit possible dans la journée. Le soir, il ne gêne pas : dans la ligue des Laurentides, tous les matchs sont finis à 16 h. <Link href="/admin/saison">Changer le club d&apos;une fille</Link> : Saison en cours, Clubs des filles.</p>
         <div className="ps-teams">
           {[...teams, ...others].map((t) => {
             const w = weeks[t.key];
