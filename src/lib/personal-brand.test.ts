@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { bioLink, brandGoals, BRAND_NETWORKS, BRAND_SECTIONS, cleanHandle, DEFAULT_BRAND, linesOf, nextVideos, normalizeBrand, publishedPerDay, rhythm, SECTION_GROUPS } from "./personal-brand";
+import { academyLink, bioLink, brandGoals, BRAND_NETWORKS, BRAND_SECTIONS, cleanHandle, DEFAULT_BRAND, linesOf, nextVideos, normalizeBrand, publishedPerDay, rhythm, SECTION_GROUPS } from "./personal-brand";
 import { familiesByNetwork, isJpCoachDetail, networkOfFamily } from "./social-publications";
+import { networkParam } from "./jp-hub";
 import { scopeId } from "./social-scope";
 import { parseSourceParam } from "./trial-invite";
 
@@ -14,8 +15,9 @@ describe("ma marque", () => {
   });
   it("le lien de bio de chaque réseau coche JP Coach, compté dans la marque et jamais inconnu", () => {
     for (const n of BRAND_NETWORKS) {
-      const s = parseSourceParam(new URL(bioLink(n)).searchParams.get("source"));
+      const s = parseSourceParam(new URL(academyLink(n), "https://x.ca").searchParams.get("source"));
       expect(s?.source).toBe("reseaux");
+      expect(networkParam(new URL(bioLink(n)).searchParams.get("de"))).toBe(n);
       expect(isJpCoachDetail(s?.detail)).toBe(true);
       expect(networkOfFamily("reseaux", s?.detail)).toBe(n);
       expect(familiesByNetwork([{ day: "2027-01-12", source: "reseaux", detail: s!.detail, kind: "essai", family: "a" }], "2027-01-01").rows.find((r) => r.network === n)?.trials).toBe(1);

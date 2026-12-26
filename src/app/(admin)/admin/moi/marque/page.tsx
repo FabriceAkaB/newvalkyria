@@ -244,7 +244,7 @@ export default async function MarquePage() {
                 ))}
               </div>
               <p className="sb-muted" style={{ marginTop: 12 }}>
-                Il mène au quiz « Trouver son groupe » de l&apos;académie. La famille qui passe par là compte dans tes chiffres, pas dans ceux de l&apos;académie.
+                Il mène à <Link href="/admin/moi/marque/liens">ta page de liens</Link>, qui trie chaque personne. Une famille qui continue vers l&apos;académie compte dans tes chiffres, pas dans les siens.
               </p>
             </section>
           </div>

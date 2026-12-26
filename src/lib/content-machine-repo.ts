@@ -810,6 +810,36 @@ export async function getHomeRoutine(): Promise<{ gesture: string; minutes: numb
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/** Une famille laisse ses coordonnées : une fiche de prospect (tâche « appeler demain » de JP), ou une note sur la fiche
+ *  qu'elle a déjà. Une fille déjà inscrite ne devient jamais prospect. */
+export async function recordLead(
+  v: { parentName: string | null; parentEmail: string; girlFirstName: string | null; birthYear: number | null; parentPhone?: string | null },
+  o: { note: string; via: string; nextStep: string; source: string; actor: string }
+): Promise<{ registered: boolean; prospectId: string | null }> {
+  if (v.girlFirstName && isRegistered({ girl: v.girlFirstName, lastName: null, parentEmail: v.parentEmail }, await paidGirls())) return { registered: true, prospectId: null };
+  const { listProspects, saveProspect, addProspectNote } = await import("@/lib/trial-prospects-repo");
+  const existing = (await listProspects()).find((p) => emailKey(p.parentEmail) === v.parentEmail);
+  if (existing) return { registered: false, prospectId: (await addProspectNote({ id: existing.id, text: o.note, actor: o.actor })).id };
+  const saved = await saveProspect({
+    patch: {
+      firstName: v.girlFirstName ?? "",
+      via: v.girlFirstName ? null : o.via,
+      birthYear: v.birthYear,
+      parentName: v.parentName,
+      parentEmail: v.parentEmail,
+      ...(v.parentPhone ? { parentPhone: v.parentPhone } : {}),
+      owner: "JP",
+      status: "a-contacter",
+      nextStep: o.nextStep,
+      nextStepOn: addDays(torontoDay(new Date()), 1),
+      source: o.source
+    },
+    note: o.note,
+    actor: o.actor
+  });
+  return { registered: false, prospectId: saved.id };
+}
+
 /** Un parent demande la routine : une fiche de prospect (ou une note sur sa fiche s'il en a déjà une), la tâche
  *  « appeler demain » de JP, et la routine par courriel (Christine en copie). Une fille déjà inscrite reçoit la
  *  routine sans devenir prospect. */
@@ -817,32 +847,13 @@ export async function createMagnetLead(input: MagnetInput & { source?: string | 
   const n = normalizeMagnet(input);
   if (!n.ok) return n;
   const v = n.value;
-  const paid = await paidGirls();
-  const registered = !!v.girlFirstName && isRegistered({ girl: v.girlFirstName, lastName: null, parentEmail: v.parentEmail }, paid);
-  const { listProspects, saveProspect, addProspectNote } = await import("@/lib/trial-prospects-repo");
-  const today = torontoDay(new Date());
-  const note = `Routine de 10 minutes demandée (aimant à prospects)${input.sourceDetail ? ` · ${input.sourceDetail}` : ""}.`;
-  if (!registered) {
-    const existing = (await listProspects()).find((p) => emailKey(p.parentEmail) === v.parentEmail);
-    if (existing) await addProspectNote({ id: existing.id, text: note, actor: "Aimant à prospects" });
-    else
-      await saveProspect({
-        patch: {
-          firstName: v.girlFirstName ?? "",
-          via: v.girlFirstName ? null : "Routine de 10 minutes (aimant)",
-          birthYear: v.birthYear,
-          parentName: v.parentName,
-          parentEmail: v.parentEmail,
-          owner: "JP",
-          status: "a-contacter",
-          nextStep: "Appeler ou texter : a demandé la routine de 10 minutes",
-          nextStepOn: addDays(today, 1),
-          source: input.source ?? "reseaux"
-        },
-        note,
-        actor: "Aimant à prospects"
-      });
-  }
+  const { registered } = await recordLead(v, {
+    note: `Routine de 10 minutes demandée (aimant à prospects)${input.sourceDetail ? ` · ${input.sourceDetail}` : ""}.`,
+    via: "Routine de 10 minutes (aimant)",
+    nextStep: "Appeler ou texter : a demandé la routine de 10 minutes",
+    source: input.source ?? "reseaux",
+    actor: "Aimant à prospects"
+  });
   const routine = await getHomeRoutine();
   const url = "https://www.newvalkyria.com/routine-maison";
   const html = `<p>Bonjour${v.parentName ? ` ${esc(v.parentName.split(" ")[0])}` : ""},</p>

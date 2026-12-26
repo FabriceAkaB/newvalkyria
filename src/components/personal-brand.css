@@ -35,3 +35,24 @@
   .pb-account strong { grid-column: 1 / -1; }
   .pb-bios li { align-items: flex-start; flex-direction: column; }
 }
+/* Ma page de liens */
+.jc-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.jc-tabs button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--adm-border); background: var(--adm-surface); color: var(--adm-text-2); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; }
+.jc-tabs button[aria-pressed="true"] { background: var(--adm-accent); border-color: var(--adm-accent); color: var(--adm-on-accent); }
+.jc-tabs b { font-weight: 700; font-variant-numeric: tabular-nums; margin-left: 4px; }
+.jc-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
+.jc-list, .jc-demand { list-style: none; margin: 8px 0 0; padding: 0; }
+.jc-list li { display: flex; justify-content: space-between; gap: 14px; padding: 14px 0; border-top: 1px solid var(--adm-line); }
+.jc-list li > div:first-child { display: grid; gap: 3px; min-width: 0; font-size: 13.5px; line-height: 1.5; color: var(--adm-text-2); overflow-wrap: anywhere; }
+.jc-list strong { font-size: 15px; font-weight: 600; color: var(--adm-text); }
+.jc-list li[data-done="true"] strong { color: var(--adm-text-3); }
+.jc-list a { color: var(--adm-accent); }
+.jc-msg { margin: 0; white-space: pre-line; color: var(--adm-text); }
+.jc-warn { color: var(--adm-warn, var(--adm-text-2)); }
+.jc-actions { display: flex; gap: 6px; align-items: flex-start; flex: none; flex-wrap: wrap; justify-content: flex-end; }
+.jc-demand li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--adm-line); font-size: 14px; color: var(--adm-text); }
+.jc-demand li:first-child { border-top: 0; }
+.jc-demand strong { min-width: 34px; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.jc-demand small { display: block; font-size: 12.5px; color: var(--adm-text-3); }
+.jc-demand em { margin-left: auto; font-style: normal; font-size: 12.5px; font-weight: 600; color: var(--adm-good); }
+@media (max-width: 640px) { .jc-list li { flex-direction: column; } .jc-actions { justify-content: flex-start; } }

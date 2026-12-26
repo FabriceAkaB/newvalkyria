@@ -889,6 +889,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "JP Coach, ton compte à toi : tes abonnés, tes vidéos, ton rythme et ton cahier de marque. Jamais mélangé avec l'académie.",
         tabs: [
           { href: "/admin/moi/marque", label: "Tableau de bord", adminOnly: true },
+          { href: "/admin/moi/marque/liens", label: "Ma page de liens", adminOnly: true },
           { href: "/admin/moi/marque/videos", label: "Mes vidéos", adminOnly: true },
           { href: "/admin/moi/marque/publications", label: "Mes publications", adminOnly: true },
           { href: "/admin/moi/marque/cahier", label: "Mon cahier de marque", adminOnly: true },
