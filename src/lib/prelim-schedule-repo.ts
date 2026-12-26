@@ -3,11 +3,14 @@ import { randomUUID } from "node:crypto";
 import { CLUB_ID } from "@/lib/club";
 import { getLogoFinder } from "@/lib/club-logos";
 import { projectIsLive } from "@/lib/launch-calculator";
+import { projectsForSeason } from "@/lib/launch-clients";
 import { listScenarios, patchScenario } from "@/lib/launch-scenarios-repo";
 import { minutesOf } from "@/lib/launch-schedule";
 import { clubName, CLUBS, TIER_LABEL, type ClubGirl, type TeamWeek, type Tier } from "@/lib/player-clubs";
 import { getClubWeeks, getEveryGirl } from "@/lib/player-clubs-repo";
+import type { PlayProgram } from "@/lib/prelim-play";
 import { cleanSlabs, programFor, readSchedules, type SeasonSchedules, type Slab, type Version } from "@/lib/prelim-schedule";
+import { girlKey, NOTED_KEY, readNoted } from "@/lib/return-intents";
 import { getActiveSeasonId } from "@/lib/season-admin-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -35,19 +38,21 @@ async function store(key: string, value: unknown): Promise<void> {
 }
 
 /** Les plages d'été choisies par chaque famille dans le sondage du bulletin (la réponse la plus récente). */
-async function votesByEmail(): Promise<Map<string, string[]>> {
+async function votesByEmail(): Promise<{ votes: Map<string, string[]>; answered: Set<string> }> {
   const [{ data: answers, error }, { data: invites, error: e2 }] = await Promise.all([
-    db().from("survey_responses").select("invite_id, answers, created_at").not("answers->ete_plage", "is", null).order("created_at").limit(5000),
+    db().from("survey_responses").select("invite_id, answers, created_at").or("answers->ete_plage.not.is.null,answers->retour.not.is.null").order("created_at").limit(5000),
     db().from("survey_invites").select("id, parent_email").limit(20000)
   ]);
   if (error || e2) throw new Error((error ?? e2).message);
   const email = new Map(((invites ?? []) as any[]).map((i) => [i.id, String(i.parent_email ?? "").trim().toLowerCase()]));
   const out = new Map<string, string[]>();
+  const answered = new Set<string>();
   for (const a of (answers ?? []) as any[]) {
     const mail = email.get(a.invite_id);
+    if (mail) answered.add(mail);
     if (mail && Array.isArray(a.answers?.ete_plage)) out.set(mail, a.answers.ete_plage.map(String));
   }
-  return out;
+  return { votes: out, answered };
 }
 
 /** Écusson de chaque club : celui du carnet, sinon celui rangé pour l'horaire ; absent = initiales. */
@@ -60,11 +65,7 @@ export async function getShields(clubs: string[]): Promise<Record<string, string
   }));
 }
 
-export interface PrelimProgram {
-  id: string;
-  name: string;
-  capacity: number;
-}
+export type PrelimProgram = PlayProgram;
 export interface PrelimBoard {
   season: string;
   girls: ClubGirl[];
@@ -74,14 +75,17 @@ export interface PrelimBoard {
   schedules: SeasonSchedules;
 }
 
-export async function getPrelimBoard(season: string): Promise<PrelimBoard> {
+/** `withMoney` : prix et coûts des fiches, pour JP seulement. */
+export async function getPrelimBoard(season: string, withMoney = false): Promise<PrelimBoard> {
   const seasonId = await getActiveSeasonId();
-  const [girls, weeks, scenarios, schedules, votes, picks] = await Promise.all([getEveryGirl(seasonId), getClubWeeks(), listScenarios(), setting(keyOf(season)), votesByEmail(), setting(PICKS)]);
+  const [girls, weeks, scenarios, schedules, { votes, answered }, picks, noted] = await Promise.all([getEveryGirl(seasonId), getClubWeeks(), listScenarios(), setting(keyOf(season)), votesByEmail(), setting(PICKS), setting(NOTED_KEY)]);
   const chosen = (picks && typeof picks === "object" ? picks : {}) as Record<string, { tier?: Tier; club?: string }>;
+  // Une réponse de vive voix notée par JP compte autant qu'un sondage ; une ancienne qui a dit non n'est plus à ramener.
+  const said = new Map(readNoted(noted).filter((x) => x.project === projectsForSeason(season)[0]).map((x) => [x.key, x.bucket]));
   // Les courriels servent à relier les votes ; ils ne partent jamais au navigateur.
-  const withVotes: ClubGirl[] = girls.map(({ emails, ...g }) => {
+  const withVotes: ClubGirl[] = girls.filter((g) => !(g.link && said.get(girlKey(g.name)) === "non")).map(({ emails, ...g }) => {
     const p = chosen[g.playerId];
-    return { ...g, votes: emails.map((e) => votes.get(e)).find(Boolean), club: clubName(p?.club) ?? g.club, ...(p?.tier && p.tier in TIER_LABEL ? { tier: p.tier } : {}) };
+    return { ...g, answered: emails.some((e) => answered.has(e)) || said.has(girlKey(g.name)), votes: emails.map((e) => votes.get(e)).find(Boolean), club: clubName(p?.club) ?? g.club, ...(p?.tier && p.tier in TIER_LABEL ? { tier: p.tier } : {}) };
   });
   const clubs = [...new Set([...CLUBS, ...withVotes.flatMap((g) => (g.club ? [g.club] : []))])];
   return {
@@ -89,7 +93,7 @@ export async function getPrelimBoard(season: string): Promise<PrelimBoard> {
     girls: withVotes,
     weeks,
     shields: await getShields(clubs),
-    programs: scenarios.filter((s) => s.inputs.season === season && s.inputs.format !== "camp" && projectIsLive(s.inputs)).map((s) => ({ id: s.id, name: s.name, capacity: s.inputs.capacity })),
+    programs: scenarios.filter((s) => s.inputs.season === season && s.inputs.format !== "camp" && projectIsLive(s.inputs)).map((s) => ({ id: s.id, name: s.name, capacity: s.inputs.capacity, ...(withMoney ? { money: { priceCents: s.inputs.priceCents, sessions: s.inputs.sessions, fieldHourlyCents: s.inputs.fieldHourlyCents, coachHourlyCents: s.inputs.coachLines.reduce((n, c) => n + c.hourlyCents, 0) || s.inputs.coachCount * s.inputs.coachHourlyCents } } : {}) })),
     schedules: readSchedules(schedules)
   };
 }

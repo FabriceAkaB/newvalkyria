@@ -8,12 +8,14 @@ import { useMemo, useRef, useState } from "react";
 
 import { ClubWeekEditor } from "@/components/club-week-editor";
 import { PrintButton } from "@/components/print-button";
+import { PrelimPlay } from "@/components/prelim-play";
 import { postJson, safeFetch } from "@/lib/admin-post";
 import { initials } from "@/lib/club-map-core";
 import { timeLabel } from "@/lib/launch-schedule";
 import { newId } from "@/lib/new-id";
 import { DAYS, EMPTY_WEEK, groupByClub, LAURENTIDES, isKnown, LINK_LABEL, NO_CLUB, seasonRef, teamKey, categoryOf, TIER_LABEL, USE_LABEL, yearSeasons, type ClubGirl, type TeamWeek, type Tier } from "@/lib/player-clubs";
-import { bestProposal, buildGroups, EVENING, placesOf, programFill, fieldNeeds, MAX_GIRLS, PLACES_OF, programFor, propose, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
+import { freeSlab, playTotals } from "@/lib/prelim-play";
+import { bestProposal, buildGroups, eveningKey, maxFor, type PlaceSetting, EVENING, placesOf, programFill, fieldNeeds, isPotential, MAX_GIRLS, PLACES_OF, programFor, propose, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
 import type { PrelimBoard } from "@/lib/prelim-schedule-repo";
 
 const STATES: { key: GirlState; label: string; color: string }[] = [
@@ -23,6 +25,7 @@ const STATES: { key: GirlState; label: string; color: string }[] = [
   { key: "conflit", label: "En conflit avec le club", color: "var(--adm-bad)" },
   { key: "inconnu", label: "Soirs du club à noter", color: "var(--adm-text-3)" }
 ];
+const POTENTIAL = [["ancienne", "Déjà venues"], ["essai", "Venues à l'essai"], ["contact", "Nous ont écrit, jamais venues"]] as const;
 const s = (n: number) => (n > 1 ? "s" : "");
 const span = (a: string, b: string) => `${timeLabel(a)} à ${timeLabel(b)}`;
 const order = (l: Slab[]) => [...l].sort((a, b) => a.day - b.day || a.start.localeCompare(b.start) || a.label.localeCompare(b.label, "fr"));
@@ -47,12 +50,17 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
   const summer = ref.kind === "ete";
   const [girls, setGirls] = useState<ClubGirl[]>(board.girls);
   const enrolled = girls.filter((g) => !g.link).length;
+  const potential = girls.filter(isPotential);
+  const counted = girls.length - potential.length;
   const groups = useMemo(() => buildGroups(girls, ref), [girls, ref]);
   const proposals = useMemo(() => propose(groups, weeks, ref), [groups, weeks, ref]);
   const least = useMemo(() => bestProposal(proposals, groups, weeks, ref)?.id, [proposals, groups, weeks, ref]);
   const [current, setCurrent] = useState<string>(board.schedules.chosen ?? board.schedules.versions[0]?.id ?? least ?? "semaine");
   /** Changements pas encore gardés ; null = la proposition ou la version telle quelle. */
   const [edited, setEdited] = useState<Slab[] | null>(null);
+  /** Maximums essayés, soir par soir, pas encore gardés. */
+  const [tried, setTried] = useState<Record<string, number>>({});
+  const [playNote, setPlayNote] = useState("");
   const [name, setName] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [month, setMonth] = useState(false);
@@ -67,20 +75,25 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
   const total = totalsOf(views);
   const fields = fieldNeeds(views, ref);
   const split = splitDays(slabs);
-  const places = placesOf(views, board.programs, schedules.places);
+  const settings: Record<string, PlaceSetting> = { ...schedules.places, ...Object.fromEntries(Object.entries(tried).map(([k, max]) => [k, { want: null, max }])) };
+  const places = placesOf(views, board.programs, settings);
   const fill = programFill(views, board.programs);
-  const maxOf = (place: string) => places.find((x) => x.place === place)?.max ?? MAX_GIRLS;
+  const maxOf = (x: Slab) => maxFor(x, settings);
+  const kept = order(base.slabs).map((x) => viewSlab(x, groups, weeks, ref));
   const { clubs } = useMemo(() => groupByClub(girls, ref), [girls, ref]);
   const teams = useMemo(() => clubs.filter((c) => c.club !== NO_CLUB).flatMap((c) => c.teams.map((t) => ({ ...t, club: c.club }))).sort((a, b) => b.girls.length - a.girls.length), [clubs]);
   const known = teams.filter((t) => isKnown(weeks[t.key]));
   const knownGirls = known.reduce((n, t) => n + t.girls.length, 0);
-  const placed = new Set(slabs.map((x) => x.group));
+  const knownCounted = known.reduce((n, t) => n + t.girls.filter((g) => !isPotential(g)).length, 0);
+  const placed = new Set(slabs.flatMap((x) => [x.group, ...(x.also ?? [])]));
   const forgotten = groups.filter((g) => g.girls.length && !placed.has(g.key));
 
   const pick = (id: string) => {
-    if (edited && !window.confirm("Tes changements ne sont pas gardés. Les laisser tomber ?")) return;
+    if ((edited || Object.keys(tried).length) && !window.confirm("Tes changements ne sont pas gardés. Les laisser tomber ?")) return;
     setCurrent(id);
     setEdited(null);
+    setTried({});
+    setPlayNote("");
     setOpen(null);
     setName("");
   };
@@ -106,6 +119,23 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
     setCurrent(r.id);
     setEdited(null);
     setName("");
+  }
+  const free = (id: string) => {
+    const gone = views.find((v) => v.slab.id === id)!;
+    const r = freeSlab(id, views, settings);
+    setEdited(r.slabs);
+    if (open === id) setOpen(null);
+    const at = (x: Slab) => `${DAYS[x.day].toLowerCase()} ${timeLabel(x.start)}`;
+    setPlayNote(r.to ? `Plage du ${at(gone.slab)} libérée : ses ${r.moved} filles vont le ${at(r.to)}, à ${r.to.place}.` : r.moved ? `Plage du ${at(gone.slab)} libérée, mais aucune autre plage de ${gone.slab.place} n'a assez de place pour ses ${r.moved} filles. Monte un maximum, ou remets comme avant.` : `Plage du ${at(gone.slab)} libérée.`);
+  };
+  /** Garde les maximums, puis l'horaire s'il a changé. */
+  async function keepPlay() {
+    for (const [key, max] of Object.entries(tried)) {
+      if (!(await send({ action: "place", place: key, setting: { want: null, max } }, "Places gardées."))) return;
+    }
+    setTried({});
+    if (edited) await keep(!version);
+    setPlayNote("");
   }
   async function saveWeek(key: string, week: TeamWeek) {
     const before = weeks[key];
@@ -150,7 +180,8 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
               <button key={v.slab.id} type="button" className="ps-slab" data-elite={v.slab.group.startsWith("elite") ? "" : undefined} aria-expanded={open === v.slab.id} onClick={() => setOpen(open === v.slab.id ? null : v.slab.id)}>
                 <b>{span(v.slab.start, v.slab.end)}</b>
                 <span><strong>{v.slab.label}</strong></span>
-                <span>{v.slab.place}{v.count ? ` · ${v.count} fille${s(v.count)} sur ${maxOf(v.slab.place)}` : `, jusqu'à ${maxOf(v.slab.place)} places`}{v.count > v.enrolled ? `, dont ${v.enrolled} inscrite${s(v.enrolled)}` : ""}</span>
+                <span>{v.slab.place}{v.count ? ` · ${v.count} fille${s(v.count)} sur ${maxOf(v.slab)}` : `, jusqu'à ${maxOf(v.slab)} places`}{v.count > v.enrolled ? `, dont ${v.enrolled} inscrite${s(v.enrolled)}` : ""}</span>
+                {v.potential.length ? <span className="ps-soft">+ {v.potential.length} à ramener</span> : null}
                 {week === null && v.count ? bar(v) : null}
               </button>
             ))}
@@ -201,7 +232,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
         <p className="mda-lead">
           {view === "clubs"
             ? `Quand nos filles sont prises par leur club, ${summer ? "l'été" : "l'hiver"}. Il sert à bâtir notre horaire. Connu pour ${knownGirls} de nos ${girls.length} filles, inscrites ou déjà passées chez nous.`
-            : `Nos plages seulement : une semaine type pour ${girls.length} filles : nos ${enrolled} inscrites et ${girls.length - enrolled} autres passées par l'académie (anciennes, essais, formulaires). Les conflits se calculent avec le calendrier des clubs, connu pour ${knownGirls} d'entre elles.`}
+            : `Nos plages seulement : une semaine type pour ${counted} filles : nos ${enrolled} inscrites${counted > enrolled ? ` et ${counted - enrolled} autre${s(counted - enrolled)} qui ${counted - enrolled > 1 ? "ont" : "a"} répondu` : ""}. ${potential.length} autres sont dans Potentiel : pas de réponse, donc pas comptées. Les conflits se calculent avec le calendrier des clubs, connu pour ${knownCounted} d'entre elles.`}
         </p>
         <nav className="ps-row ps-noprint" aria-label="Saison" style={{ marginTop: 12 }}>
           {yearSeasons(ref).map((x) => <Link key={x} className={x === board.season ? "admin-btn-primary" : "admin-btn-ghost"} aria-current={x === board.season ? "page" : undefined} href={`/admin/lancement/horaire?saison=${encodeURIComponent(x)}${view === "clubs" ? "&vue=clubs" : ""}`}>{x}</Link>)}
@@ -245,7 +276,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
         {sel ? (
           <div key={sel.slab.id} style={{ display: "grid", gap: 14, borderTop: "1px solid var(--adm-line)", paddingTop: 14 }}>
             <h3 style={{ fontSize: "1rem", fontWeight: 600 }}>{sel.slab.label}, {DAYS[sel.slab.day].toLowerCase()} {span(sel.slab.start, sel.slab.end)}</h3>
-            {sel.count ? <p className="ps-soft">{sel.count} fille{s(sel.count)} sur {maxOf(sel.slab.place)} places{sel.count > maxOf(sel.slab.place) ? " : trop pour ce terrain" : ""}{sel.km !== null ? `, à ${sel.km} km en moyenne à vol d'oiseau` : ""}{sel.votes.oui + sel.votes.non ? `. Dans le sondage, ${sel.votes.oui} ont choisi cette plage et ${sel.votes.non} non` : ""}.</p> : <p className="ps-soft">Aucune fille connue : une plage pour de nouvelles familles.</p>}
+            {sel.count ? <p className="ps-soft">{sel.count} fille{s(sel.count)} sur {maxOf(sel.slab)} places{sel.count > maxOf(sel.slab) ? " : trop pour ce terrain" : ""}{sel.km !== null ? `, à ${sel.km} km en moyenne à vol d'oiseau` : ""}{sel.votes.oui + sel.votes.non ? `. Dans le sondage, ${sel.votes.oui} ont choisi cette plage et ${sel.votes.non} non` : ""}.</p> : <p className="ps-soft">Aucune fille connue : une plage pour de nouvelles familles.</p>}
             <div className="ps-form ps-noprint">
               <label>Groupe
                 <select className="admin-input" value={sel.slab.group} onChange={(e) => patch(sel.slab.id, { group: e.target.value, label: groups.find((g) => g.key === e.target.value)?.label ?? sel.slab.label })}>
@@ -282,10 +313,18 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
                 </div>
               ))}
             </div>
+            {sel.potential.length ? <p className="ps-soft"><strong>Potentiel, pas comptées ({sel.potential.length})</strong> : {sel.potential.map((g) => g.name).sort((a, b) => a.localeCompare(b, "fr")).join(", ")}. <a href="#potentiel">Voir la section</a></p> : null}
             <div className="ps-noprint"><button type="button" className="admin-btn-ghost" onClick={() => { setEdited(slabs.filter((x) => x.id !== sel.slab.id)); setOpen(null); }}>Enlever cette plage</button></div>
           </div>
         ) : <p className="ps-soft ps-noprint">Touche une plage pour voir ses filles, son heure et son lieu.</p>}
       </section>
+
+      <PrelimPlay
+        views={views} places={settings} before={playTotals(kept, board.programs, schedules.places, ref)} after={playTotals(views, board.programs, settings, ref)}
+        forgotten={forgotten.reduce((n, g) => n + g.girls.filter((x) => !isPotential(x)).length, 0)} dirty={Boolean(edited) || Object.keys(tried).length > 0} busy={busy} note={playNote}
+        onMax={(key, max) => setTried((t) => { const next = { ...t, [key]: max }; if (maxFor({ place: key.slice(0, key.lastIndexOf("|")), day: Number(key.slice(key.lastIndexOf("|") + 1)) }, schedules.places) === max) delete next[key]; return next; })}
+        onFree={free} onReset={() => { setEdited(null); setTried({}); setPlayNote(""); setOpen(null); }} onKeep={keepPlay}
+      />
 
       {fill.rows.length ? (
         <section className="mda-card" id="remplir">
@@ -304,7 +343,29 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
               </div>
             ))}
           </div>
-          <p className="ps-soft">{fill.pooled ? "Ces programmes se donnent dans les mêmes plages : les filles sont comptées une fois pour l'ensemble." : "Le pâle : des filles déjà passées chez nous, pas inscrites cette saison."} Les camps sont à part. <Link href="/admin/relances/prospects">Voir qui appeler</Link></p>
+          <p className="ps-soft">{fill.pooled ? "Ces programmes se donnent dans les mêmes plages : les filles sont comptées une fois pour l'ensemble." : "Le pâle : des filles déjà passées chez nous, surtout du Potentiel."} Les camps sont à part. <Link href="/admin/relances/prospects">Voir qui appeler</Link></p>
+        </section>
+      ) : null}
+
+      {potential.length ? (
+        <section className="mda-card" id="potentiel" style={{ scrollMarginTop: 80 }}>
+          <h2 className="mda-h2">Potentiel</h2>
+          <p style={{ margin: "4px 0" }}><b className="ps-num">{potential.length}</b> filles qu&apos;on peut ramener.</p>
+          <p className="ps-soft" style={{ marginBottom: 12 }}>Elles nous connaissent, mais personne n&apos;a dit qu&apos;elles seraient là. Elles ne comptent ni dans les groupes, ni dans les conflits. Entre parenthèses : où chacune irait. <Link href="/admin/relances/carnet">Trouver leurs parents</Link></p>
+          <div className="ps-states">
+            {POTENTIAL.map(([link, label]) => {
+              const mine = potential.filter((g) => g.link === link).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+              return mine.length ? (
+                <details key={link} open={link !== "contact"}>
+                  <summary><strong>{label} ({mine.length})</strong></summary>
+                  <ul>{mine.map((g) => {
+                    const v = views.find((x) => x.potential.includes(g));
+                    return <li key={g.playerId}>{g.name} <span className="ps-soft">{g.year ?? "année à noter"}{g.club && g.club !== NO_CLUB ? `, ${g.club}` : ""}{v ? ` (${DAYS[v.slab.day].toLowerCase()} ${timeLabel(v.slab.start)}, ${v.slab.place})` : ""}</span></li>;
+                  })}</ul>
+                </details>
+              ) : null;
+            })}
+          </div>
         </section>
       ) : null}
 
@@ -320,7 +381,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
                 <i style={{ width: `${Math.min(100, (x.girls / Math.max(x.room, x.want, 1)) * 100)}%`, background: x.girls > x.room ? "var(--adm-bad)" : "var(--adm-accent)" }} />
                 {x.want ? <i style={{ position: "absolute", left: `calc(${Math.min(100, (x.want / Math.max(x.room, x.want, 1)) * 100)}% - 2px)`, width: 3, background: "var(--adm-text)" }} /> : null}
               </span>
-              <p className="ps-soft">Au plus {x.room} dans la semaine : {x.slabs} plage{s(x.slabs)} de {x.max}. Le trait noir : tes places voulues.</p>
+              <p className="ps-soft">Au plus {x.room} dans la semaine, en {x.slabs} plage{s(x.slabs)}{(() => { const own = [...new Map(views.filter((v) => v.slab.place === x.place && settings[eveningKey(v.slab)]?.max).map((v) => [v.slab.day, v.slab])).values()]; return own.length ? ` (${own.map((y) => `${DAYS[y.day].toLowerCase()} : ${maxOf(y)} par plage`).join(", ")})` : ""; })()}. Le trait noir : tes places voulues.</p>
               <div className="ps-form ps-noprint">
                 {(["want", "max"] as const).map((k) => (
                   <label key={k}>{k === "want" ? "Places voulues" : "Maximum en même temps"}
@@ -385,7 +446,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
 
       <section className="mda-card ps-noprint" id="soirs">
         <h2 className="mda-h2">Changer ou ajouter les soirs d&apos;un club</h2>
-        <p className="ps-soft" style={{ margin: "4px 0 10px" }}>Les équipes où on a le plus de filles d&apos;abord. Touche un jour : pratique, puis selon le niveau, puis match, puis libre. Une pratique sans heure prend toute la soirée ; un match sans heure compte comme un conflit possible. <Link href="/admin/saison">Changer le club d&apos;une fille</Link> : Saison en cours, Clubs des filles.</p>
+        <p className="ps-soft" style={{ margin: "4px 0 10px" }}>Les équipes où on a le plus de filles d&apos;abord. Touche un jour : pratique, puis selon le niveau, puis match, puis libre. Une pratique sans heure prend toute la soirée ; un match sans heure compte comme un conflit possible dans la journée. Le soir, il ne gêne pas : dans la ligue des Laurentides, le dernier match commence à 16 h. <Link href="/admin/saison">Changer le club d&apos;une fille</Link> : Saison en cours, Clubs des filles.</p>
         <div className="ps-teams">
           {[...teams, ...others].map((t) => {
             const w = weeks[t.key];

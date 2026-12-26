@@ -4,9 +4,10 @@ import { CLUB_ID } from "@/lib/club";
 import { buildNeeds, cleanRecord, isHeld, progress, readRecords, type ContractRecord, type FieldProgram, type Need, type PastRental } from "@/lib/field-contracts";
 import { pairOf } from "@/lib/launch-experience";
 import { seasonRef } from "@/lib/player-clubs";
-import { bestProposal, buildGroups, fieldNeeds, propose, viewSlab, type FieldNeed } from "@/lib/prelim-schedule";
+import { bestProposal, buildGroups, fieldNeeds, isPotential, propose, viewSlab, type FieldNeed } from "@/lib/prelim-schedule";
 import { getPrelimBoard } from "@/lib/prelim-schedule-repo";
 import { byCredibility, levelOf } from "@/lib/project-credibility";
+import { seasonTitle } from "@/lib/season-title";
 import { DEFAULT_LAUNCH_SEASON } from "@/lib/season-launch";
 import { getLaunchView, type LaunchProjectView } from "@/lib/season-launch-repo";
 import { usualDates } from "@/lib/salary-18";
@@ -15,8 +16,6 @@ import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 const db = () => getSupabaseAdminClient() as any;
 const KEY = "contrats_terrain";
 
-/** « Hiver 2027-2028 » commence à l'automne : c'est ainsi que JP l'appelle. */
-export const seasonTitle = (s: string) => s.replace(/^Hiver/, "Automne-hiver");
 export interface YearSeason {
   season: string;
   title: string;
@@ -29,6 +28,8 @@ export interface YearSeason {
   /** D'où viennent les plages : un horaire choisi, ou la proposition avec le moins de conflits. */
   schedule: { name: string; chosen: boolean } | null;
   records: Record<string, ContractRecord>;
+  /** Filles à ramener : déjà venues ou à l'essai, sans réponse au sondage ; null = pas lu. */
+  potential: { ancienne: number; essai: number } | null;
 }
 
 async function readAll(): Promise<Record<string, Record<string, ContractRecord>>> {
@@ -38,14 +39,16 @@ async function readAll(): Promise<Record<string, Record<string, ContractRecord>>
   return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([s, r]) => [s, readRecords(r)]));
 }
 
-async function slotsOf(season: string): Promise<{ slots: FieldNeed[]; schedule: YearSeason["schedule"] }> {
+async function slotsOf(season: string): Promise<{ slots: FieldNeed[]; schedule: YearSeason["schedule"]; potential: YearSeason["potential"] }> {
   const board = await getPrelimBoard(season);
   const ref = seasonRef(season);
   const groups = buildGroups(board.girls, ref);
+  const away = board.girls.filter(isPotential);
+  const potential = { ancienne: away.filter((g) => g.link === "ancienne").length, essai: away.filter((g) => g.link === "essai").length };
   const views = (slabs: Parameters<typeof viewSlab>[0][]) => slabs.map((x) => viewSlab(x, groups, board.weeks, ref));
   const chosen = board.schedules.versions.find((v) => v.id === board.schedules.chosen);
   const best = chosen ?? bestProposal(propose(groups, board.weeks, ref), groups, board.weeks, ref);
-  return best ? { slots: fieldNeeds(views(best.slabs), ref), schedule: { name: best.name, chosen: Boolean(chosen) } } : { slots: [], schedule: null };
+  return best ? { slots: fieldNeeds(views(best.slabs), ref), schedule: { name: best.name, chosen: Boolean(chosen) }, potential } : { slots: [], schedule: null, potential };
 }
 
 async function rentalsOf(season: string): Promise<PastRental[]> {
@@ -62,10 +65,10 @@ const asProgram = (p: LaunchProjectView): FieldProgram => ({ id: p.id, name: p.n
 export async function getSeasonYear(season = DEFAULT_LAUNCH_SEASON): Promise<YearSeason[]> {
   const all = await readAll();
   return Promise.all([season, pairOf(season)!].map(async (s) => {
-    const [view, { slots, schedule }, rentals] = await Promise.all([getLaunchView(s, false), slotsOf(s).catch((e) => (console.error("horaire préliminaire", e), { slots: [], schedule: null })), rentalsOf(s)]);
+    const [view, { slots, schedule, potential }, rentals] = await Promise.all([getLaunchView(s, false), slotsOf(s).catch((e) => (console.error("horaire préliminaire", e), { slots: [], schedule: null, potential: null })), rentalsOf(s)]);
     const projects = byCredibility(view.projects.filter((p) => p.live));
     const { needs, shared } = buildNeeds(projects.map(asProgram), slots, rentals);
-    return { season: s, title: seasonTitle(s), opensOn: view.data.opensOn ?? usualDates(s).opensOn, opensGuessed: !view.data.opensOn, projects, needs, shared, schedule, records: all[s] ?? {} };
+    return { season: s, title: seasonTitle(s), opensOn: view.data.opensOn ?? usualDates(s).opensOn, opensGuessed: !view.data.opensOn, projects, needs, shared, schedule, records: all[s] ?? {}, potential };
   }));
 }
 

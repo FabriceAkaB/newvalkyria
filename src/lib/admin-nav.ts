@@ -433,6 +433,14 @@ export const ADMIN_NAV: AdminNavSection[] = [
     dotColor: "#c9a7ff",
     hubs: [
       {
+        // Le lancement regroupé par année (JP, 26 déc. 2026) : deux saisons, leur résumé et sa paie de janvier à décembre.
+        key: "lancement-annee",
+        label: "Année par année",
+        icon: "calendar",
+        description: "Choisis une année : ses deux saisons en simulation, leur résumé, puis ta paie du 1er janvier au 31 décembre.",
+        tabs: [{ href: "/admin/lancement/annee", label: "Année par année", adminOnly: true }]
+      },
+      {
         key: "lancement",
         label: "Lancement de saison",
         icon: "calendar",
@@ -472,7 +480,6 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "flask",
         description: "Un nom, un prix, un nombre, les coûts : le responsable financier dit si la marge de 50 % y est, puis tu le lances ou tu le gardes en simulation.",
         tabs: [
-          { href: "/admin/lancement/annee", label: "Été et automne-hiver", adminOnly: true },
           { href: "/admin/lancement/simulation", label: "Simulateur", adminOnly: true },
           { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
           { href: "/admin/lancement/calendrier", label: "Calendrier" }

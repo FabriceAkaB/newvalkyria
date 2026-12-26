@@ -229,11 +229,14 @@ export async function getPastCities(): Promise<string[]> {
 }
 const weeksOf = (list: LaunchScenario[]) => Object.fromEntries(list.map((s) => [s.id, s.inputs.weeksPerChild]));
 
+/** Une saison plus lointaine s'ouvre aussi, vide, pour la préparer année par année. */
+const FAR_SEASON = /^(Été 20(2[7-9]|3\d)|Hiver 20(27-2028|28-2029|29-2030|30-2031))$/;
+
 /** `withClients` : lit aussi chaque commentaire et chaque famille ; inutile pour un résumé d'argent. */
 export async function getLaunchView(wanted?: string | null, withClients = true, withDuo = false): Promise<LaunchView> {
   const today = torontoToday();
   const [scenarios, settingsMap, demand, active] = await Promise.all([listScenarios(200, today), getSeasonSettings(), getDemandOverview().catch(() => null), activeSeason()]);
-  const seasons = [...new Set([DEFAULT_LAUNCH_SEASON, ...seasonLabels(scenarios).filter((s) => s !== "Sans saison"), "Hiver 2027-2028", "Été 2028"])];
+  const seasons = [...new Set([DEFAULT_LAUNCH_SEASON, ...seasonLabels(scenarios).filter((s) => s !== "Sans saison"), "Hiver 2027-2028", "Été 2028", ...(wanted && FAR_SEASON.test(wanted) ? [wanted] : [])])];
   const season = wanted && seasons.includes(wanted) ? wanted : DEFAULT_LAUNCH_SEASON;
   const pair = pairOf(season);
   const duoRead = withDuo && pair && seasons.includes(pair) ? getLaunchView(pair, false).then(asSeasonCard).catch((e) => (console.error("deuxième saison", e), null)) : Promise.resolve(null);

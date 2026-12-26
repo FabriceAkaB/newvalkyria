@@ -5,6 +5,7 @@ import { buildAcademySnapshot } from "@/lib/academy-history";
 import { CLUB_ID } from "@/lib/club";
 import { duesOf } from "@/lib/launch-pilot";
 import { getSeasonSettings, listScenarios } from "@/lib/launch-scenarios-repo";
+import { seasonsNeeded } from "@/lib/pay-by-year";
 import type { PaidMonth } from "@/lib/pay-plan";
 import { activeOf, checkPayment, normalizePaid, normalizeStore, type PayStore } from "@/lib/pay-store";
 import { seasonChain } from "@/lib/salary-18";
@@ -79,14 +80,17 @@ export async function removePaid(id: string, reason: string): Promise<void> {
   await logAudit({ actorRole: "admin", actorLabel: "JP", action: "pay_corrected", entityType: "pay", entityId: id, entityLabel: x.month, before: x, after: { reason } });
 }
 
-export async function getSalaryInput(first = DEFAULT_LAUNCH_SEASON): Promise<SalaryInput & { store: PayStore; paid: PaidMonth[] }> {
-  const labels = seasonChain(first);
-  const [views, scenarios, settings, past, { store }, paid] = await Promise.all([
-    Promise.all(labels.map((l) => getLaunchView(l, false).then((v) => (v.season === l ? v : null)))),
-    listScenarios(200),
+/** `count` : combien de saisons lire à partir de la prochaine ; plus si le plan de JP va plus loin. Une saison lointaine sans
+ *  aucun programme n'est pas lue : elle s'estime d'après la même saison, un an plus tôt. */
+export async function getSalaryInput(count = 3): Promise<SalaryInput & { store: PayStore; paid: PaidMonth[] }> {
+  const [{ store }, scenarios] = await Promise.all([getPayStore(), listScenarios(200)]);
+  const to = activeOf(store).plan.payTo;
+  const labels = seasonChain(DEFAULT_LAUNCH_SEASON, Math.min(12, Math.max(count, to ? seasonsNeeded(Number(to.slice(0, 4)) - (to.slice(5) <= "04" ? 1 : 0)) : 3)));
+  const busy = new Set(scenarios.map((s) => seasonOf(s.inputs)));
+  const [views, settings, past, paid] = await Promise.all([
+    Promise.all(labels.map((l, i) => (i < 3 || busy.has(l) ? getLaunchView(l, false).then((v) => (v.season === l ? v : null)) : null))),
     getSeasonSettings(),
     buildAcademySnapshot().then((s) => s.margins).catch((e) => (console.error("dernière saison", e), [])),
-    getPayStore(),
     getPaid()
   ]);
   const packs = views.flatMap((v): LaunchPack[] => (v ? [{ season: v.season, data: v.data, settings: settings[v.season] ?? DEFAULT_SEASON_SETTINGS, weeks: v.weeks, list: scenarios.filter((s) => seasonOf(s.inputs) === v.season).map(({ id, name, inputs, results }) => ({ id, name, inputs, results })) }] : []));

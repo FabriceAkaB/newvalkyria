@@ -15,7 +15,7 @@ export default async function PrelimSchedulePage({ searchParams }: { searchParam
   return (
     <div className="admin-content">
       <div className="admin-section mda">
-        <PrelimScheduleBoard key={season} board={await getPrelimBoard(season)} canApply={role === "admin"} firstView={vue === "clubs" ? "clubs" : "notre"} />
+        <PrelimScheduleBoard key={season} board={await getPrelimBoard(season, role === "admin")} canApply={role === "admin"} firstView={vue === "clubs" ? "clubs" : "notre"} />
       </div>
     </div>
   );

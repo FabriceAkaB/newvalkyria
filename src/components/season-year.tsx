@@ -20,7 +20,7 @@ const at70 = (p: P) => Math.floor(p.capacity * 0.7) * p.priceCents;
 const TONE: Record<Level, string> = { solide: "var(--adm-good)", confirmer: "var(--adm-warn)", pari: "var(--adm-bad)" };
 const sum = (l: P[], f: (p: P) => number) => l.reduce((t, p) => t + f(p), 0);
 
-function Season({ y }: { y: YearSeason }) {
+function Season({ y, contracts }: { y: YearSeason; contracts: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -62,7 +62,8 @@ function Season({ y }: { y: YearSeason }) {
           </div>
           <dl className="sy-key">{ORDER.map((l) => <div key={l}><dt><i style={{ background: TONE[l] }} /> {LEVELS[l].label}</dt><dd>{dollars(sum(by(l), at70))}</dd></div>)}</dl>
           <p><b>Avec les filles sur qui compter : {dollars(sum(y.projects, (p) => expectedOf(p) * p.priceCents))}</b></p>
-          <p>Terrains : {fields.held} réservé{fields.held > 1 ? "s" : ""} sur {fields.total}. <Link href={`/admin/lancement/terrains#${/^Été/.test(y.season) ? "ete" : "automne-hiver"}`}>Voir les contrats à aller chercher</Link></p>
+          <p>Terrains : {fields.held} réservé{fields.held > 1 ? "s" : ""} sur {fields.total}.{contracts ? <> <Link href={`/admin/lancement/terrains#${/^Été/.test(y.season) ? "ete" : "automne-hiver"}`}>Voir les contrats à aller chercher</Link></> : null}</p>
+          {y.potential && y.potential.ancienne + y.potential.essai ? <p>Potentiel, pas compté : {y.potential.ancienne} anciennes et {y.potential.essai} filles à l&apos;essai à ramener. <Link href={`/admin/lancement/horaire?saison=${encodeURIComponent(y.season)}#potentiel`}>Voir qui</Link></p> : null}
           {error ? <p role="alert" style={{ color: "var(--adm-bad)" }}>{error}</p> : null}
           <ol className="sy-list">
             {y.projects.map((p, n) => (
@@ -79,7 +80,7 @@ function Season({ y }: { y: YearSeason }) {
             ))}
           </ol>
         </>
-      ) : <p>Aucun programme encore.</p>}
+      ) : <p>Aucun programme encore. Ajoute le premier : la saison et ta paie se calculent toutes seules ensuite.</p>}
       <div className="sy-row">
         <Link className="admin-btn-primary" href={`/admin/lancement/saison?saison=${encodeURIComponent(y.season)}`}>Tout le détail</Link>
         <Link className="admin-btn-ghost" href={`/admin/lancement/simulation?saison=${encodeURIComponent(y.season)}`}>Ajouter un programme</Link>
@@ -89,17 +90,58 @@ function Season({ y }: { y: YearSeason }) {
   );
 }
 
-export function SeasonYear({ seasons }: { seasons: YearSeason[] }) {
+/** Une année du lancement : ses deux saisons, puis leur résumé et la paie de l'année (JP, 26 déc. 2026). */
+export function SeasonYear({ seasons, year, years, children }: { seasons: YearSeason[]; year: number; years: number[]; children?: React.ReactNode }) {
   return (
     <div className="sy">
       <header>
-        <p className="mda-eyebrow">Simulation 2027</p>
-        <h1 className="mda-h1">Été et automne-hiver, côte à côte</h1>
-        <p className="mda-lead">Chaque saison, du projet le plus crédible au plus risqué. Un « peut-être » compte pour la moitié. Les paris ouvrent seulement quand c&apos;est prêt : <Link href="/admin/lancement/reservations">suivre les réservations</Link>.</p>
+        <p className="mda-eyebrow"><Link href="/admin/lancement/annee">Année par année</Link></p>
+        <h1 className="mda-h1">Année {year}</h1>
+        <p className="mda-lead">Tes deux saisons, leur résumé, puis ce que tu peux te payer du 1er janvier au 31 décembre.</p>
+        <nav className="sy-row" aria-label="Années" style={{ marginTop: 12 }}>{years.map((y) => <Link key={y} href={`/admin/lancement/annee/${y}`} className={y === year ? "admin-btn-primary" : "admin-btn-ghost"} aria-current={y === year ? "page" : undefined}>{y}</Link>)}<a className="admin-btn-ghost" href="#paie">Aller à ma paie</a></nav>
       </header>
-      <ul className="sy-legend">{ORDER.map((l) => <li key={l}><span className="mda-pill" data-tone={LEVELS[l].tone}>{LEVELS[l].label}</span> {LEVELS[l].text}</li>)}</ul>
-      <div className="sy-two">{seasons.map((y) => <Season key={y.season} y={y} />)}</div>
-      <p className="mda-muted">« Assez de filles » et « sur qui compter » : les sûres plus la moitié des « peut-être », d&apos;après les réponses des parents. Montants avant les coûts et les taxes. Une même fille peut être sûre dans deux programmes.</p>
+      <div className="sy-two">{seasons.map((y) => <Season key={y.season} y={y} contracts={year === years[0]} />)}</div>
+      <details className="sy-help">
+        <summary>Comment lire ces chiffres</summary>
+        <ul className="sy-legend">{ORDER.map((l) => <li key={l}><span className="mda-pill" data-tone={LEVELS[l].tone}>{LEVELS[l].label}</span> {LEVELS[l].text}</li>)}</ul>
+        <p className="mda-muted">Un « peut-être » compte pour la moitié. Dans les cartes des saisons, les montants sont avant les coûts et les taxes. Une même fille peut être sûre dans deux programmes. Les paris ouvrent seulement quand c&apos;est prêt : <Link href="/admin/lancement/reservations">suivre les réservations</Link>.</p>
+      </details>
+      {children}
+    </div>
+  );
+}
+
+export interface YearCard {
+  year: number;
+  seasons: { title: string; programs: number; leftCents: number | null; estimated: boolean }[];
+  wantNet: number;
+  canNet: number;
+  auto: boolean;
+  /** Si les projets en simulation ouvrent aussi ; null = aucun. */
+  withSimsNet: number | null;
+}
+/** Les années du lancement : on en choisit une. */
+export function YearList({ cards }: { cards: YearCard[] }) {
+  return (
+    <div className="sy">
+      <header>
+        <h1 className="mda-h1">Année par année</h1>
+        <p className="mda-lead">Choisis une année : ses deux saisons, leur résumé, et ta paie de janvier à décembre.</p>
+      </header>
+      <div className="sy-years">
+        {cards.map((c) => (
+          <Link key={c.year} href={`/admin/lancement/annee/${c.year}`} className="mda-card sy-year">
+            <strong className="sy-big">{c.year}</strong>
+            <dl className="sy-key">
+              {c.seasons.map((s) => <div key={s.title}><dt>{s.title}<small>{s.programs ? `${s.programs} programme${s.programs > 1 ? "s" : ""}` : "à monter"}{s.estimated ? ", estimation" : ""}</small></dt><dd style={s.leftCents !== null && s.leftCents < 0 ? { color: "var(--adm-bad)" } : undefined}>{s.leftCents === null ? "—" : dollars(s.leftCents)}</dd></div>)}
+              <div className="sy-pay"><dt>Ta paie, nette<small>{c.auto ? "le plus possible" : `sur ${dollars(c.wantNet)} voulus`}</small></dt><dd>{dollars(c.canNet)}</dd></div>
+              {c.withSimsNet !== null ? <div><dt>Avec les projets en simulation</dt><dd>{dollars(c.withSimsNet)}</dd></div> : null}
+            </dl>
+            <span className="sy-open">Ouvrir {c.year}</span>
+          </Link>
+        ))}
+      </div>
+      <p className="mda-muted">À 70 % des places, avec les programmes qui comptent déjà dans la saison. À côté de chaque saison : ce qu&apos;elle laisse avant ta paie. Une saison pas encore montée est estimée d&apos;après la même saison, un an plus tôt.</p>
     </div>
   );
 }

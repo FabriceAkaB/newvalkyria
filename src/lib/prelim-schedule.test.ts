@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { bestProposal } from "@/lib/prelim-schedule";
 import { DAYS, NO_CLUB, readWeeks, seasonRef, teamKey, type ClubGirl } from "@/lib/player-clubs";
-import { buildGroups, placesOf, programFill, cleanSlabs, fieldNeeds, girlState, programFor, propose, readSchedules, splitDays, SUN, totalsOf, viewSlab, voteFor, zoneOf, type Slab } from "@/lib/prelim-schedule";
+import { buildGroups, placesOf, programFill, cleanSlabs, fieldNeeds, girlState, isPotential, programFor, propose, readSchedules, splitDays, SUN, totalsOf, viewSlab, voteFor, zoneOf, type Slab } from "@/lib/prelim-schedule";
 
 const girl = (name: string, over: Partial<ClubGirl> = {}): ClubGirl => ({ playerId: name, name, year: 2016, city: "Boisbriand", club: "FC Révolution", groups: [], ...over });
 const slab = (over: Partial<Slab> = {}): Slab => ({ id: "s", group: "g", label: "G", day: 0, start: "18:00", end: "19:25", place: "Rosemère", ...over });
@@ -14,10 +14,14 @@ describe("horaire préliminaire", () => {
     const h = { start: "18:00", end: "19:25" };
     const w = readWeeks({ [teamKey("FC Révolution", 2017, ETE)]: { days: [null, "pratique", null, "pratique", "pratique", "match", null], hours: [null, h, null, h, h, null, null] }, [teamKey("FC Révolution", 2016, ETE)]: { days: [null, "pratique", null, "pratique", "pratique", "match", null], hours: [null, { start: "19:25", end: "20:55" }, null, h, h, null, null] } });
     const at = (year: number, start: string, end: string) => [0, 1, 2, 3, 4, 5, 6].map((day) => girlState(girl("r", { year }), slab({ day, start, end }), w, ETE));
-    expect(at(2017, "18:00", "19:25")).toEqual(["libre", "conflit", "libre", "conflit", "conflit", "selon", "libre"]);
+    expect(at(2017, "18:00", "19:25")).toEqual(["libre", "conflit", "libre", "conflit", "conflit", "libre", "libre"]);
     // Le temps de la route : finir à 19 h 25 ailleurs et commencer à 19 h 25 ici reste un conflit.
-    expect(at(2016, "19:25", "20:55")).toEqual(["libre", "conflit", "libre", "conflit", "conflit", "selon", "libre"]);
+    expect(at(2016, "19:25", "20:55")).toEqual(["libre", "conflit", "libre", "conflit", "conflit", "libre", "libre"]);
     expect(at(2017, "20:00", "21:00")[1]).toBe("serre");
+    // Le dernier match commence à 16 h dans la ligue des Laurentides ; avant la fin de ce match, on ne sait pas. Un club d'ailleurs n'a pas cette règle.
+    expect([at(2017, "15:00", "16:25")[5], at(2017, "17:00", "18:25")[5], at(2017, "17:45", "19:10")[5], at(2017, "18:00", "19:25")[5]]).toEqual(["selon", "selon", "libre", "libre"]);
+    const away = readWeeks({ [teamKey("ULS", 2016, ETE)]: { days: [null, null, null, "match"], hours: [] } });
+    expect(girlState(girl("u", { club: "ULS" }), slab({ day: 3 }), away, ETE)).toBe("selon");
   });
   it("places voulues et maximum de chaque lieu, et ce qu'il manque", () => {
     const groups = buildGroups([girl("a"), girl("b", { year: 2014 })], ETE);
@@ -94,7 +98,10 @@ describe("horaire préliminaire", () => {
       expect(splitDays(p.slabs)).toEqual([]);
       expect(new Set(p.slabs.map((x) => `${x.day}${x.start}`)).size).toBe(p.slabs.length);
     }
-    expect(viewSlab(slab({ group: "Rosemère-grandes-1" }), groups, weeks, ETE)).toMatchObject({ count: 17 });
+    // Les anciennes sans réponse sont du Potentiel : montrées à part, jamais comptées ; une réponse les remet dans le compte.
+    const v = viewSlab(slab({ group: "Rosemère-grandes-1" }), groups, weeks, ETE);
+    expect([v.count, v.potential.length, v.potential.every((g) => g.link === "ancienne"), Object.values(v.girls).flat().some(isPotential)]).toEqual([6, 11, true, false]);
+    expect([isPotential(girl("x", { link: "essai" })), isPotential(girl("x", { link: "essai", answered: true })), isPotential(girl("x", { link: "ancienne", votes: ["Le lundi"] })), isPotential(girl("x"))]).toEqual([true, false, false, false]);
   });
   it("propose des horaires complets, un seul lieu par jour, en évitant les conflits", () => {
     const all = [...Array.from({ length: 6 }, (_, i) => girl(`r${i}`)), ...Array.from({ length: 4 }, (_, i) => girl(`b${i}`, { club: "FC Boréal", city: "Prévost" })), girl("e", { groups: ["Lundi 2016-2017 AV"] })];

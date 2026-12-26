@@ -115,6 +115,8 @@ export interface ClubGirl {
   votes?: string[];
   /** Son lien avec nous ; absent = inscrite cette saison. */
   link?: "ancienne" | "essai" | "contact";
+  /** Sa famille a répondu au sondage, ou JP a noté sa réponse. */
+  answered?: boolean;
   /** Joue au plus haut niveau (P1) dans son club : à essayer avec l'élite. */
   p1?: boolean;
   /** Groupe choisi par JP ou Christine : il passe avant le calcul. */

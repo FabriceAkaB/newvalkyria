@@ -454,7 +454,7 @@ function DuoCard({ a, b, current }: { a: SeasonCard; b: SeasonCard; current: str
     <section>
       <div className="ld-bar">
         <h2>L&apos;année : tes deux saisons</h2>
-        <Link className="admin-btn-ghost ld-report" href="/admin/lancement/annee">Les deux simulations</Link>
+        <Link className="admin-btn-ghost ld-report" href={`/admin/lancement/annee/${a.season.match(/20\d\d/)![0]}`}>L&apos;année et ma paie</Link>
         <Link className="admin-btn-ghost ld-report" href="/admin/lancement/terrains">Contrats de terrain</Link>
       </div>
       <div className="ld-frame ld-duo">
