@@ -9,7 +9,7 @@ import { academyLink, profileUrl } from "@/lib/personal-brand";
 import { getBrand } from "@/lib/personal-brand-repo";
 
 const TITLE = "JP Aka | Coach de soccer";
-const DESCRIPTION = "Prends plus de plaisir et deviens meilleur dans ton sport. Réponds à 5 questions et repars avec ton plan de 7 jours, gratuit.";
+const DESCRIPTION = "Prends plus de plaisir et deviens meilleur dans ton sport. Dis-moi ce que tu cherches, je te montre par où commencer. Gratuit, 30 secondes.";
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,

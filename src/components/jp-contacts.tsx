@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { BrandCopy } from "@/components/brand-copy";
 import { safeFetch } from "@/lib/admin-post";
-import { comeBackText, emailsOf, goalOf, SEGMENT_ORDER, SEGMENTS, WANTS, ZONES, type SavedContact, type Segment } from "@/lib/jp-hub";
+import { comeBackText, emailsOf, goalOf, HELPS, SEGMENT_ORDER, SEGMENTS, WANTS, ZONES, type SavedContact, type Segment } from "@/lib/jp-hub";
 import { networkLabel, type FollowerNetwork } from "@/lib/marketing-posts-core";
 
 const GENDER: Record<string, string> = { fille: "fille", gars: "gars" };
@@ -52,7 +52,7 @@ export function JpContacts({ rows }: { rows: SavedContact[] }) {
         <p className="sb-muted">{SEGMENTS[seg].admin}</p>
         {bulk ? <BrandCopy text={bulk} /> : null}
       </div>
-      {bulk ? <p className="sb-muted">« Copier » prend les courriels de ceux qui ont accepté que tu leur écrives, à coller en copie cachée (Cci).</p> : null}
+      {bulk ? <p className="sb-muted">« Copier » prend les courriels de ceux qui ont touché « Avertis-moi », à coller en copie cachée (Cci).</p> : null}
       {error ? <p className="sb-msg" data-tone="bad" role="alert">{error}</p> : null}
       {!list.length ? <p className="sb-empty">Personne dans ce canal pour l&apos;instant.</p> : null}
       <ul className="jc-list">
@@ -60,17 +60,16 @@ export function JpContacts({ rows }: { rows: SavedContact[] }) {
           <li key={r.id} data-done={r.status === "contacte"}>
             <div>
               <strong>
-                {r.contactName ? (r.firstName && r.firstName !== r.contactName.split(" ")[0] ? `${r.firstName} (${r.contactName})` : r.contactName) : r.firstName ?? "Sans nom"}
+                {r.contactName ?? "Sans nom"}
                 {r.draft ? <i className="jc-open">Pas fini</i> : null}
               </strong>
               {r.segment === "collab" ? (
                 <p className="jc-msg">{r.message}</p>
               ) : (
                 <span>
-                  {[GENDER[r.gender ?? ""], r.age ? (r.age === 18 ? "18 ans et plus" : `${r.age} ans`) : null, ZONES.find((z) => z.id === r.zone)?.label].filter(Boolean).join(" · ")}
-                  <br />
-                  Veut : {(r.forWhom === "enfant" ? goalOf(r.goal)?.child : goalOf(r.goal)?.me)?.toLowerCase() ?? "—"}
-                  {r.interest === "un-a-un" || r.wants.length ? `. Prendrait : ${[...new Set([...(r.interest === "un-a-un" ? ["du coaching un à un"] : []), ...r.wants.map((w) => WANTS.find((x) => x.id === w)!.label.toLowerCase())])].join(", ")}` : ""}
+                  {[r.forWhom === "enfant" ? "Pour son enfant" : null, GENDER[r.gender ?? ""], r.age ? (r.age === 18 ? "18 ans et plus" : `${r.age} ans`) : null, ZONES.find((z) => z.id === r.zone)?.label].filter(Boolean).join(" · ")}
+                  {r.help ? <><br />Cherche : {HELPS.find((h) => h.id === r.help)!.label.toLowerCase()}{r.goal ? `, ${(r.forWhom === "enfant" ? goalOf(r.goal)?.child : goalOf(r.goal)?.me)?.toLowerCase()}` : ""}</> : null}
+                  {r.consent ? <><br />À avertir : {r.wants.map((w) => WANTS.find((x) => x.id === w)!.label.toLowerCase()).join(", ") || "oui"}</> : null}
                 </span>
               )}
               <span>

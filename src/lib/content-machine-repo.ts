@@ -816,7 +816,9 @@ export async function recordLead(
   v: { parentName: string | null; parentEmail: string; girlFirstName: string | null; birthYear: number | null; parentPhone?: string | null },
   o: { note: string; via: string; nextStep: string; source: string; actor: string }
 ): Promise<{ registered: boolean; prospectId: string | null }> {
-  if (v.girlFirstName && isRegistered({ girl: v.girlFirstName, lastName: null, parentEmail: v.parentEmail }, await paidGirls())) return { registered: true, prospectId: null };
+  const paid = await paidGirls();
+  // Sans prénom, le courriel du parent suffit : une famille déjà cliente n'est pas un prospect.
+  if (v.girlFirstName ? isRegistered({ girl: v.girlFirstName, lastName: null, parentEmail: v.parentEmail }, paid) : paid.some((p) => emailKey(p.parentEmail) === emailKey(v.parentEmail))) return { registered: true, prospectId: null };
   const { listProspects, saveProspect, addProspectNote } = await import("@/lib/trial-prospects-repo");
   const existing = (await listProspects()).find((p) => emailKey(p.parentEmail) === v.parentEmail);
   if (existing) return { registered: false, prospectId: (await addProspectNote({ id: existing.id, text: o.note, actor: o.actor })).id };

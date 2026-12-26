@@ -42,7 +42,7 @@ async function touches(admin: boolean): Promise<Touch[]> {
     ...se.map((r) => row(r, paid(r))),
     ...hub
       .filter((c) => c.segment !== "collab")
-      .map((c): Touch => ({ at: c.createdAt, family: key(c.email, c.id), name: c.contactName ?? c.firstName ?? "", child: c.forWhom === "enfant" ? c.firstName : null, source: "reseaux", detail: c.network ? `JP Coach · ${networkLabel(c.network as FollowerNetwork)}` : "JP Coach", stage: "page" }))
+      .map((c): Touch => ({ at: c.createdAt, family: key(c.email, c.id), name: c.contactName ?? "", child: null, source: "reseaux", detail: c.network ? `JP Coach · ${networkLabel(c.network as FollowerNetwork)}` : "JP Coach", stage: "page" }))
   ];
 }
 

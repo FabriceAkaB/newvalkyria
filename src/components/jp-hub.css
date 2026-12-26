@@ -15,20 +15,9 @@
 .jh-card { background: #fff; border-radius: 18px; padding: 22px 20px; display: grid; gap: 14px; }
 .jh-card > p, .jh-form > p { margin: 0; }
 .jh small { font-size: 14.5px; color: #5a4a75; }
-.jh-start { background: #3a0d7a; color: #fff; }
-.jh-start h2 { font-size: 25px; }
-.jh-start small { color: #dccdf5; }
-.jh-who { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.jh-who button { min-height: 84px; display: grid; place-items: center; place-content: center; gap: 6px; border: 0; border-radius: 14px; background: #ffd84d; color: #2a0a57; font: inherit; font-weight: 700; cursor: pointer; }
-.jh-links { display: grid; gap: 10px; }
-.jh-links > * { min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border: 1px solid #ddd2ee; border-radius: 14px; background: #fff; color: #1b0b33; font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
-.jh-links span { display: grid; gap: 1px; font-size: 15px; color: #5a4a75; }
-.jh-links strong { font-size: 17px; font-weight: 700; color: #1b0b33; }
-.jh-links svg { flex: none; color: #5b21b6; }
 .jh-socials { display: flex; justify-content: center; gap: 14px; padding: 4px 0; }
 .jh-socials a { display: block; line-height: 0; }
 .jh-step, .jh-plan, .jh-next { margin-top: -28px; }
-.jh-plan + .jh-next { margin-top: 0; }
 .jh-step h1, .jh-plan h1, .jh-next h1 { font-size: 27px; }
 .jh-next h2 { font-size: 23px; }
 .jh-bar { display: flex; align-items: center; gap: 12px; font-size: 14.5px; color: #5a4a75; font-variant-numeric: tabular-nums; }
@@ -36,16 +25,12 @@
 .jh-bar i { flex: 1; height: 6px; border-radius: 99px; background: linear-gradient(#5b21b6, #5b21b6) left / var(--p) 100% no-repeat #e7def5; }
 .jh-choices { display: grid; gap: 10px; }
 .jh-choices button { min-height: 54px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border: 1.5px solid #d5c7ec; border-radius: 13px; background: #fff; color: #1b0b33; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
-.jh-choices button[aria-pressed="true"] { border-color: #5b21b6; background: #efe7fd; }
 .jh-choices[data-compact="true"] { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
 .jh-choices[data-compact="true"] button { justify-content: center; padding: 12px 6px; }
 .jh-form { display: grid; gap: 14px; }
-.jh-form label:not(.jh-check) { display: grid; gap: 5px; font-size: 15.5px; font-weight: 600; }
-.jh-form :is(input:not([type="checkbox"]), textarea) { width: 100%; min-height: 50px; padding: 11px 14px; border: 1.5px solid #cfc0e8; border-radius: 12px; background: #fff; color: #1b0b33; font: inherit; font-weight: 400; }
-.jh-check { display: grid; grid-template-columns: 24px 1fr; gap: 10px; font-size: 15px; color: #3c2b58; cursor: pointer; }
-.jh-check input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: #5b21b6; }
+.jh-form label { display: grid; gap: 5px; font-size: 15.5px; font-weight: 600; }
+.jh-form :is(input:not(.jh-trap), textarea) { width: 100%; min-height: 50px; padding: 11px 14px; border: 1.5px solid #cfc0e8; border-radius: 12px; background: #fff; color: #1b0b33; font: inherit; font-weight: 400; }
 .jh a { color: #5b21b6; }
-.jh-note { padding: 12px 14px; border-radius: 12px; background: #fff4c7; font-size: 15.5px; }
 .jh-error { padding: 12px 14px; border-radius: 12px; background: #fde8e8; color: #8f1414; font-size: 15.5px; }
 .jh .jh-go { min-height: 54px; display: grid; place-items: center; padding: 12px 18px; border: 0; border-radius: 13px; background: #5b21b6; color: #fff; font: inherit; font-weight: 700; text-align: center; text-decoration: none; cursor: pointer; }
 .jh-go[disabled] { opacity: 0.6; }
@@ -55,11 +40,12 @@
 .jh-plan li span { font-size: 14.5px; font-weight: 600; color: #5b21b6; }
 .jh-plan li strong { font-size: 19px; font-weight: 700; }
 .jh-plan li p { margin: 0; }
-.jh-next fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; }
-.jh-next legend { padding: 0; margin-bottom: 10px; font-weight: 700; }
-.jh-follow { text-align: center; }
-.jh-follow p { margin: 0 0 6px; color: #5a4a75; }
 .jh-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
-.jh-foot { text-align: center; font-size: 14px; padding-top: 6px; }
-.jh .jh-foot a { color: #5a4a75; }
+.jh-foot { margin: 0; text-align: center; font-size: 14px; color: #5a4a75; }
+.jh-intro { font-size: 18px; font-weight: 600; }
+.jh-form small { text-align: center; }
+.jh-choices button:active { border-color: #5b21b6; background: #efe7fd; }
+.jh-plan + .jh-next, .jh-bonus .jh-plan, .jh-bonus { margin-top: 0; }
+.jh-soft { min-height: 52px; padding: 12px 18px; border: 1.5px solid #c9b6ea; border-radius: 13px; background: transparent; color: #4a1a99; font: inherit; font-weight: 600; cursor: pointer; }
+.jh-ok { display: flex; align-items: center; gap: 8px; margin: 0; padding: 13px 14px; border-radius: 13px; background: #e4f5ea; color: #14532d; font-weight: 600; }
 @media (min-width: 700px) { .jh-cover { height: 270px; } .jh-id h1 { font-size: 40px; } }

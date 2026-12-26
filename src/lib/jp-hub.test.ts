@@ -1,72 +1,98 @@
 import { describe, expect, it } from "vitest";
 
-import { AGES, demandOf, emailsOf, funnelOf, GOALS, needsParent, networkParam, readContact, readDraft, readWants, SEGMENT_ORDER, SEGMENTS, segmentOf, ZONES } from "@/lib/jp-hub";
+import { AGES, comeBackText, contactError, demandOf, emailsOf, funnelOf, GOALS, HELPS, networkParam, nextQuestion, NO_ANSWERS, outcomeOf, questionsFor, readHub, readWants, SEGMENT_ORDER, segmentOf, ZONES, type Gender, type HubAnswers, type Who } from "@/lib/jp-hub";
 
-const ok = { clientId: "11111111-2222-4333-8444-555555555555", consent: true, interest: "plan", forWhom: "enfant", firstName: "Test", gender: "fille", age: 10, zone: "rive-nord", goal: "ballon", contactName: "Parent Test", email: "Parent@Exemple.com", network: "tiktok" };
-const read = (x: object) => readContact({ ...ok, ...x } as Record<string, unknown>);
-const seg = (x: object) => { const r = read(x); return r.ok ? r.value.segment : r.error; };
+const A = (x: Partial<HubAnswers> = {}): HubAnswers => ({ ...NO_ANSWERS, ...x });
+const base = { clientId: "11111111-2222-4333-8444-555555555555", name: "Parent Test", email: "Parent@Exemple.com", phone: "450 555-0100", network: "tiktok" };
+const read = (x: object) => readHub({ ...base, ...x } as Record<string, unknown>);
+const girl = { help: "groupe", forWhom: "enfant", gender: "fille", age: 10, zone: "rive-nord" } as const;
 
-describe("page de liens de JP Coach", () => {
-  it("les trois canaux de JP", () => {
-    expect(seg({})).toBe("filles-academie");
-    expect(seg({ gender: "gars" })).toBe("garcons");
-    expect(seg({ gender: "gars", age: 16 })).toBe("juveniles");
-    expect(seg({ gender: "fille", age: 15 })).toBe("juveniles");
+/** Tous les parcours possibles, de la première question à la fin. */
+function* paths(): Generator<HubAnswers> {
+  for (const h of HELPS) {
+    if (h.id === "collab") { yield A({ help: "collab", message: "Bonjour" }); continue; }
+    for (const forWhom of ["moi", "enfant"] as Who[]) for (const gender of ["fille", "gars", "autre"] as Gender[]) for (const age of AGES) for (const z of ZONES) {
+      const a = A({ help: h.id, forWhom, gender, age, parentOk: true, goal: h.id === "plan" ? "ballon" : null });
+      yield questionsFor(a).includes("zone") ? { ...a, zone: z.id } : a;
+    }
+  }
+}
+
+describe("page de JP Coach", () => {
+  it("nom, numéro et courriel d'abord", () => {
+    expect(contactError({ name: "", phone: "", email: "" })).toBe("Écris ton nom.");
+    expect(contactError({ name: "Al", phone: "450", email: "" })).toBe("Vérifie ton numéro.");
+    expect(contactError({ name: "Al", phone: "450 555 0100", email: "a@b" })).toBe("Vérifie ton courriel.");
+    expect(contactError({ name: "Al", phone: "+33 6 12 34 56 78", email: "a@b.fr" })).toBeNull();
   });
-  it("les adultes, gars et filles, ont leur canal", () => {
-    expect(seg({ age: 18 })).toBe("adultes");
-    expect(seg({ age: 18, gender: "gars", zone: "ailleurs", forWhom: "moi" })).toBe("adultes");
+  it("chaque besoin a sa propre suite de questions", () => {
+    expect(questionsFor(A({ help: "collab" }))).toEqual(["help", "message"]);
+    expect(questionsFor(A({ help: "plan", forWhom: "moi", gender: "gars", age: 16 }))).toEqual(["help", "forWhom", "gender", "age", "goal"]);
+    expect(questionsFor(A({ help: "un-a-un", forWhom: "moi", gender: "gars", age: 16 }))).toEqual(["help", "forWhom", "gender", "age", "zone"]);
+    expect(questionsFor(A({ help: "plan", forWhom: "enfant", gender: "fille", age: 10 }))).toEqual(["help", "forWhom", "gender", "age", "goal", "zone"]);
+    expect(questionsFor(A({ help: "plan", forWhom: "moi", gender: "gars", age: 12 }))).toContain("parent");
+    expect(nextQuestion(A())).toBe("help");
   });
-  it("le chemin d'une visite et la demande par âge et région", () => {
-    expect(funnelOf([{ visit: "a", path: "/jp" }, { visit: "a", path: "/jp/commence" }, { visit: "b", path: "/jp" }, { visit: "c", path: "/jp/fini" }])).toEqual({ seen: 3, started: 2, reached: 1, finished: 1 });
-    const row = { segment: "garcons" as const, age: 12, zone: "rive-nord", gender: "gars", wants: readWants(["un-a-un", "faux"]) };
-    expect(demandOf([row, row, { ...row, segment: "filles-academie" }])).toEqual([{ age: "11 à 14 ans", zone: "Laurentides, Lanaudière ou Rive-Nord", gender: "Gars", count: 2, wants: { "un-a-un": 2, groupe: 0, distance: 0 } }]);
+  it("tous les parcours finissent, dans un canal, avec une seule prochaine étape", () => {
+    let n = 0;
+    for (const a of paths()) {
+      n++;
+      expect(nextQuestion(a)).toBeNull();
+      expect(SEGMENT_ORDER).toContain(segmentOf(a));
+      expect(segmentOf(a)).not.toBe("a-trier");
+      const o = outcomeOf(a);
+      expect(o.title.length).toBeGreaterThan(5);
+      // Personne n'arrive au bout sans quelque chose à faire, et jamais l'académie pour un gars ou une adulte.
+      expect(o.kind === "merci" || o.kind === "academie" || o.want !== null).toBe(true);
+      expect(o.kind === "academie").toBe(segmentOf(a) === "filles-academie");
+      expect(o.text).not.toMatch(/\$|garanti/i);
+    }
+    expect(n).toBeGreaterThan(500);
   });
-  it("une fille trop loin ou hors âge ne va pas à l'académie, mais on ne la perd pas", () => {
-    expect(seg({ zone: "ailleurs" })).toBe("autres");
-    expect(seg({ age: 7 })).toBe("autres");
+  it("la fin répond à ce qui a été demandé", () => {
+    expect(outcomeOf(A(girl)).title).toBe("Ce groupe existe déjà");
+    expect(outcomeOf(A({ ...girl, help: "un-a-un" }))).toMatchObject({ kind: "academie", want: "un-a-un" });
+    expect(outcomeOf(A({ ...girl, gender: "gars" }))).toMatchObject({ kind: "liste", want: "groupe" });
+    expect(outcomeOf(A({ ...girl, gender: "gars", zone: "ailleurs" }))).toMatchObject({ kind: "distance", want: "distance" });
   });
-  it("chaque réponse possible tombe dans un canal connu", () => {
-    for (const gender of ["fille", "gars", "autre"] as const) for (const age of AGES) for (const z of ZONES) expect(SEGMENT_ORDER).toContain(segmentOf({ gender, age, zone: z.id }));
-    for (const s of SEGMENT_ORDER) expect(SEGMENTS[s].next.length).toBeGreaterThan(20);
+  it("les canaux de JP", () => {
+    const s = (x: Partial<HubAnswers>) => segmentOf(A({ ...girl, ...x }));
+    expect([s({}), s({ gender: "gars" }), s({ age: 16 }), s({ age: 18, gender: "gars" }), s({ zone: "quebec" }), s({ age: 7 })]).toEqual(["filles-academie", "garcons", "juveniles", "adultes", "autres", "autres"]);
   });
-  it("moins de 14 ans : c'est le parent qui laisse ses coordonnées", () => {
-    expect(needsParent("moi", 13)).toBe(true);
-    expect(needsParent("moi", 14)).toBe(false);
-    expect(needsParent("enfant", 17)).toBe(true);
-    expect(read({ forWhom: "moi", age: 13, firstName: "" }).ok).toBe(false);
-    const self = read({ forWhom: "moi", age: 16, firstName: "", contactName: "Alex Test" });
-    expect(self.ok && self.value.firstName).toBe("Alex");
+  it("gardé dès les coordonnées, même parti avant la première question", () => {
+    expect(read({})).toMatchObject({ keep: { segment: "a-trier", done: false, email: "parent@exemple.com", notify: false } });
+    expect(read({ email: "parent@exem" })).toMatchObject({ keep: { email: null, phone: "450 555-0100" } });
+    expect(read({ email: "", phone: "450" })).toBeNull();
+    expect(read({ clientId: "1" })).toBeNull();
   });
-  it("rien sans la case cochée, un vrai courriel et toutes les réponses", () => {
-    for (const bad of [{ consent: false }, { email: "x@y" }, { age: 99 }, { goal: "rien" }, { zone: "lune" }, { contactName: "" }, { clientId: "1" }]) expect(read(bad).ok).toBe(false);
-    const r = read({ segment: "garcons" });
-    expect(r.ok && [r.value.segment, r.value.email]).toEqual(["filles-academie", "parent@exemple.com"]);
+  it("fini et canal sont calculés ici ; l'accord ne compte qu'à la fin", () => {
+    expect(read({ ...girl, segment: "garcons", done: false })).toMatchObject({ keep: { segment: "filles-academie", done: true } });
+    expect(read({ help: "groupe", notify: true, wants: ["groupe"] })).toMatchObject({ keep: { done: false, notify: false, wants: [] } });
+    expect(read({ ...girl, gender: "gars", notify: true, wants: ["groupe", "faux"] })).toMatchObject({ keep: { notify: true, wants: ["groupe"] } });
+    expect(read({ ...girl, phone: "" })).toMatchObject({ keep: { done: false } });
   });
-  it("quelqu'un qui n'a pas fini est gardé dès qu'on peut le joindre", () => {
-    const d = (x: object) => readDraft({ ...ok, consent: false, contactName: "", firstName: "", ...x } as Record<string, unknown>);
-    expect(d({})).toMatchObject({ email: "parent@exemple.com", contactName: null, segment: "filles-academie" });
-    expect(d({ email: "parent@exem", phone: "450 555-0100" })).toMatchObject({ email: null, phone: "450 555-0100" });
-    expect(d({ email: "parent@", phone: "450 55" })).toBeNull();
-    expect(d({ forWhom: "moi", age: 13 })).toBeNull();
-    expect(d({ forWhom: "moi", age: 14 })).not.toBeNull();
-    expect(d({ interest: "collab", message: "Bon" })?.segment).toBe("collab");
-  });
-  it("un club ou une marque écrit un message", () => {
-    expect(seg({ interest: "collab", message: "Bonjour JP" })).toBe("collab");
-    expect(read({ interest: "collab", message: "" }).ok).toBe(false);
+  it("moins de 14 ans et seul : rien n'est gardé avant les coordonnées du parent", () => {
+    expect(read({ help: "plan", forWhom: "moi", gender: "gars", age: 12 })).toEqual({ forget: base.clientId });
+    expect(read({ help: "plan", forWhom: "moi", gender: "gars", age: 12, parentOk: true, goal: "ballon" })).toMatchObject({ keep: { done: true, segment: "garcons" } });
+    expect(read({ help: "plan", forWhom: "moi", gender: "gars", age: 14, goal: "ballon" })).toMatchObject({ keep: { done: true } });
   });
   it("chaque objectif a un plan qui couvre la semaine, sans promesse ni prix", () => {
     for (const g of GOALS) {
-      expect(g.plan).toHaveLength(3);
       const days = new Set(g.plan.flatMap((p) => { const n = p.days.match(/\d/g)!.map(Number); return / à /.test(p.days) ? Array.from({ length: n[1] - n[0] + 1 }, (_, i) => n[0] + i) : n; }));
       expect(days.size).toBe(7);
       expect(JSON.stringify(g)).not.toMatch(/\$|garanti/i);
     }
   });
-  it("réseau de provenance et courriels sans doublon", () => {
-    expect(networkParam("TikTok")).toBe("tiktok");
+  it("envoi de groupe seulement à ceux qui ont dit « Avertis-moi » ; un mot pour chaque besoin", () => {
+    expect(emailsOf([{ email: "a@b.ca", consent: true }, { email: "A@b.ca", consent: true }, { email: "non@b.ca", consent: false }, { email: null, consent: true }])).toBe("a@b.ca");
+    const t = [null, ...HELPS.map((h) => h.id)].map((help) => comeBackText({ contactName: "Alex Test", network: "tiktok", help }));
+    expect(new Set(t).size).toBe(5);
+    for (const x of t) expect(x.startsWith("Salut Alex, c'est JP")).toBe(true);
+  });
+  it("le chemin d'une visite et la demande par âge et région", () => {
+    expect(funnelOf([{ visit: "a", path: "/jp" }, { visit: "a", path: "/jp/commence" }, { visit: "b", path: "/jp" }, { visit: "c", path: "/jp/fini" }])).toEqual({ seen: 3, started: 2, reached: 1, finished: 1 });
+    const row = { segment: "garcons" as const, age: 12, zone: "rive-nord", gender: "gars", help: "groupe" as const, wants: readWants(["un-a-un", "faux"]) };
+    expect(demandOf([row, row, { ...row, segment: "filles-academie" }])).toMatchObject([{ count: 2, wants: { "un-a-un": 2, groupe: 2, distance: 0 } }]);
     expect(networkParam("<script>")).toBeNull();
-    expect(emailsOf([{ email: "a@b.ca", draft: false }, { email: "A@b.ca", draft: false }, { email: "c@d.ca", draft: false }, { email: "pas@fini.ca", draft: true }, { email: null, draft: true }])).toBe("a@b.ca, c@d.ca");
   });
 });

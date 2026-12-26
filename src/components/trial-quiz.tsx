@@ -58,6 +58,15 @@ export function TrialQuiz({ acts, days, cities, today }: { acts: QuizActivity[];
     }
     if (step === 0 && linkCity && !a.city) setA((o) => ({ ...o, city: linkCity }));
     if (step === 1 && a.city.trim().length < 2) return setError("Écrivez votre ville.");
+    // Une famille qui vient de la page de JP Coach a déjà donné ses coordonnées : on ne les redemande pas.
+    if (step === 0 && !p.email) {
+      try {
+        const k = JSON.parse(sessionStorage.getItem("nv-coordonnees") ?? "null");
+        if (k) setP((o) => ({ ...o, first: o.first || String(k.first ?? ""), last: o.last || String(k.last ?? ""), email: String(k.email ?? ""), phone: o.phone || String(k.phone ?? "") }));
+      } catch {
+        /* rien de gardé */
+      }
+    }
     go(step + 1);
   };
 
