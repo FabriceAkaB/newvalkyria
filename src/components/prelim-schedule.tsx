@@ -13,7 +13,7 @@ import { initials } from "@/lib/club-map-core";
 import { timeLabel } from "@/lib/launch-schedule";
 import { newId } from "@/lib/new-id";
 import { DAYS, EMPTY_WEEK, groupByClub, LAURENTIDES, isKnown, LINK_LABEL, NO_CLUB, seasonRef, teamKey, categoryOf, TIER_LABEL, USE_LABEL, yearSeasons, type ClubGirl, type TeamWeek, type Tier } from "@/lib/player-clubs";
-import { bestProposal, buildGroups, EVENING, placesOf, fieldNeeds, MAX_GIRLS, PLACES_OF, programFor, propose, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
+import { bestProposal, buildGroups, EVENING, placesOf, programFill, fieldNeeds, MAX_GIRLS, PLACES_OF, programFor, propose, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
 import type { PrelimBoard } from "@/lib/prelim-schedule-repo";
 
 const STATES: { key: GirlState; label: string; color: string }[] = [
@@ -68,6 +68,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
   const fields = fieldNeeds(views, ref);
   const split = splitDays(slabs);
   const places = placesOf(views, board.programs, schedules.places);
+  const fill = programFill(views, board.programs);
   const maxOf = (place: string) => places.find((x) => x.place === place)?.max ?? MAX_GIRLS;
   const { clubs } = useMemo(() => groupByClub(girls, ref), [girls, ref]);
   const teams = useMemo(() => clubs.filter((c) => c.club !== NO_CLUB).flatMap((c) => c.teams.map((t) => ({ ...t, club: c.club }))).sort((a, b) => b.girls.length - a.girls.length), [clubs]);
@@ -286,6 +287,27 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
         ) : <p className="ps-soft ps-noprint">Touche une plage pour voir ses filles, son heure et son lieu.</p>}
       </section>
 
+      {fill.rows.length ? (
+        <section className="mda-card" id="remplir">
+          <h2 className="mda-h2">Les places à remplir</h2>
+          <p style={{ margin: "4px 0" }}><b className="ps-num">{fill.seats}</b> filles peuvent entrer dans tes programmes.</p>
+          <p className="ps-soft">{fill.enrolled} de nos inscrites d&apos;aujourd&apos;hui ont déjà une plage. Même si elles reviennent toutes, il reste <b>{fill.toFill} places à remplir</b>{!fill.pooled && fill.inSchedule.seats < fill.seats ? `, dont ${fill.inSchedule.toFill} dans cet horaire (${fill.inSchedule.seats} places) et ${fill.toFill - fill.inSchedule.toFill} dans des programmes qui n'ont pas encore de plage` : ""}.</p>
+          <div className="ps-fill">
+            {fill.rows.map((r) => (
+              <div key={r.id}>
+                <p><strong>{r.name}</strong> <span className="ps-soft">{r.seats} places</span></p>
+                {fill.pooled ? null : <span className="ps-bar" style={{ height: 12 }} role="img" aria-label={`${r.enrolled} inscrites cette saison, ${r.known} autres filles connues, ${r.seats} places`}>
+                  <i style={{ width: `${Math.min(100, (r.enrolled / r.seats) * 100)}%`, background: "var(--adm-accent)" }} />
+                  <i style={{ width: `${Math.max(0, Math.min(100 - (r.enrolled / r.seats) * 100, (r.known / r.seats) * 100))}%`, background: "color-mix(in srgb, var(--adm-accent) 35%, var(--adm-surface-2))" }} />
+                </span>}
+                {fill.pooled ? null : <p className="ps-soft">{r.slabs ? <>{r.enrolled} inscrite{s(r.enrolled)} aujourd&apos;hui{r.known ? `, ${r.known} autre${s(r.known)} déjà passée${s(r.known)} chez nous` : ""}. </> : "Pas encore de plage dans cet horaire. "}<b>{r.toFill ? `${r.toFill} à trouver` : `Plein${r.enrolled > r.seats ? ` : ${r.enrolled - r.seats} de trop` : ""}`}</b></p>}
+              </div>
+            ))}
+          </div>
+          <p className="ps-soft">{fill.pooled ? "Ces programmes se donnent dans les mêmes plages : les filles sont comptées une fois pour l'ensemble." : "Le pâle : des filles déjà passées chez nous, pas inscrites cette saison."} Les camps sont à part. <Link href="/admin/relances/prospects">Voir qui appeler</Link></p>
+        </section>
+      ) : null}
+
       <section className="mda-card" id="places">
         <h2 className="mda-h2">Les places, lieu par lieu</h2>
         <p className="ps-soft" style={{ marginBottom: 8 }}>« Places voulues » : combien de filles tu veux à ce lieu, tous les soirs ensemble. « Maximum » : combien le terrain en accueille en même temps.</p>
@@ -355,7 +377,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
           {[...new Set(known.map((t) => t.club))].map((c) => <button key={c} type="button" className="ps-chip" aria-pressed={club === c} onClick={() => setClub(club === c ? null : c)}><Shield club={c} url={board.shields[c]} />{c}</button>)}
         </div>
         {clubGrid}
-        <p className="ps-soft">« Selon le niveau » : une 2e ou 3e pratique que seule une partie de l&apos;équipe a. « Hypothèse » : pas confirmé par le club, compté comme un conflit possible.</p>
+        <p className="ps-soft">« Selon le niveau » : une 2e ou 3e pratique du groupe élite. Elle compte comme obligatoire, parce que la plupart de nos filles jouent élite dans leur club. « Hypothèse » : pas confirmé par le club, compté comme un conflit possible.</p>
         {off.length ? <p className="ps-soft">Pas de programme cette saison : {off.map((t) => `${t.club} ${t.category}${weeks[t.key].guess ? " (hypothèse)" : ""}`).join(", ")}.</p> : null}
         {missing.length ? <p style={{ color: "var(--adm-warn)" }}>À trouver encore : {missing.map((t) => `${t.club} ${t.year ? t.category : "(année à compléter)"} (${t.girls.length})`).join(", ")}.</p> : null}
         <p role="status" aria-live="polite" style={{ color: status?.ok === false ? "var(--adm-bad)" : "var(--adm-good)" }}>{status?.text}</p>

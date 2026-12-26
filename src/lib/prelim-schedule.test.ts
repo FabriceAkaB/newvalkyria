@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { bestProposal } from "@/lib/prelim-schedule";
 import { DAYS, NO_CLUB, readWeeks, seasonRef, teamKey, type ClubGirl } from "@/lib/player-clubs";
-import { buildGroups, placesOf, cleanSlabs, fieldNeeds, girlState, programFor, propose, readSchedules, splitDays, SUN, totalsOf, viewSlab, voteFor, zoneOf, type Slab } from "@/lib/prelim-schedule";
+import { buildGroups, placesOf, programFill, cleanSlabs, fieldNeeds, girlState, programFor, propose, readSchedules, splitDays, SUN, totalsOf, viewSlab, voteFor, zoneOf, type Slab } from "@/lib/prelim-schedule";
 
 const girl = (name: string, over: Partial<ClubGirl> = {}): ClubGirl => ({ playerId: name, name, year: 2016, city: "Boisbriand", club: "FC Révolution", groups: [], ...over });
 const slab = (over: Partial<Slab> = {}): Slab => ({ id: "s", group: "g", label: "G", day: 0, start: "18:00", end: "19:25", place: "Rosemère", ...over });
@@ -27,6 +27,15 @@ describe("horaire préliminaire", () => {
     expect(placesOf(views, programs, { Rosemère: { want: 30, max: 24 } })[0]).toMatchObject({ want: 30, wantGuessed: false, max: 24, room: 48, moreSlabs: 0 });
     expect(readSchedules({ places: { Rosemère: { want: 40, max: "x" } } }).places).toEqual({ Rosemère: { want: 40, max: null } });
   });
+  it("total de places par programme et ce qu'il reste à remplir", () => {
+    const groups = buildGroups([girl("a"), girl("b", { link: "essai" }), girl("c", { groups: ["Lundi 2016-2017 AV"] })], ETE);
+    const views = [slab({ id: "1", group: "Rosemère-petites" }), slab({ id: "2", group: "elite-petites", day: 2 })].map((x) => viewSlab(x, groups, {}, ETE));
+    const f = programFill(views, [{ id: "m", name: "Pré-académie (Montréal)", capacity: 40 }, { id: "r", name: "Pré-académie (Rosemère)", capacity: 40 }, { id: "a", name: "Académie", capacity: 1 }, { id: "x", name: "Sans places", capacity: 0 }]);
+    expect(f.rows.map((r) => [r.id, r.seats, r.enrolled, r.known, r.toFill, r.slabs])).toEqual([["a", 1, 1, 0, 0, 1], ["r", 40, 1, 1, 39, 1], ["m", 40, 0, 0, 40, 0]]);
+    expect([f.seats, f.enrolled, f.known, f.toFill, f.pooled, f.inSchedule]).toEqual([81, 2, 1, 79, false, { seats: 41, toFill: 39 }]);
+    // Des programmes qui partagent toutes les plages : les filles comptent une fois pour l'ensemble.
+    expect(programFill(views, [{ id: "t", name: "Team Valkyria", capacity: 30 }, { id: "n", name: "New Valkyria", capacity: 20 }])).toMatchObject({ seats: 50, enrolled: 2, known: 1, toFill: 48, pooled: true });
+  });
   it("une hypothèse donne un conflit possible, un club sans programme laisse la fille libre", () => {
     const g = girl("h", { club: "ULS", year: 2016 });
     const k = teamKey("ULS", 2016, ETE);
@@ -46,10 +55,10 @@ describe("horaire préliminaire", () => {
     expect(girlState(girl("c", { club: null }), slab(), weeks, ETE)).toBe("inconnu");
     expect(girlState(girl("d", { club: NO_CLUB }), slab(), weeks, ETE)).toBe("libre");
   });
-  it("une 2e pratique réservée à une partie de l'équipe n'est pas un conflit sûr", () => {
+  it("une 2e ou 3e pratique du groupe élite est obligatoire : un conflit sûr", () => {
     const w = readWeeks({ [teamKey("FC Boréal", 2016, ETE)]: { days: ["pratique", null, "partie"], hours: [{ start: "18:00", end: "19:15" }, null, { start: "18:30", end: "19:45" }] } });
     const g = girl("a", { club: "FC Boréal" });
-    expect([girlState(g, slab({ day: 2 }), w, ETE), girlState(g, slab({ day: 2, start: "20:30", end: "21:30" }), w, ETE), girlState(g, slab(), w, ETE)]).toEqual(["selon", "serre", "conflit"]);
+    expect([girlState(g, slab({ day: 2 }), w, ETE), girlState(g, slab({ day: 2, start: "20:30", end: "21:30" }), w, ETE), girlState(g, slab(), w, ETE)]).toEqual(["conflit", "serre", "conflit"]);
     // L'hiver a ses propres soirs, et l'été d'après elle change de catégorie.
     expect([girlState(g, slab(), w, seasonRef("Hiver 2027-2028")), girlState(g, slab(), w, seasonRef("Été 2028"))]).toEqual(["inconnu", "inconnu"]);
   });

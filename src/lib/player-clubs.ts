@@ -35,7 +35,7 @@ export function clubName(raw: unknown): string | null {
   return ALIASES.find(([re]) => re.test(p))?.[1] ?? text;
 }
 
-/** « partie » = seulement une partie de l'équipe (2e ou 3e pratique selon le niveau). */
+/** « partie » = seulement une partie de l'équipe (2e ou 3e pratique selon le niveau). Comptée comme obligatoire : la plupart de nos filles jouent élite. */
 export type DayUse = "pratique" | "partie" | "match";
 const USES: DayUse[] = ["pratique", "partie", "match"];
 export const USE_LABEL: Record<DayUse, string> = { pratique: "Pratique", partie: "Selon le niveau", match: "Match" };

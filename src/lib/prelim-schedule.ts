@@ -107,13 +107,14 @@ export interface Slab {
 }
 
 export type GirlState = "libre" | "serre" | "selon" | "conflit" | "inconnu";
-/** « selon » = conflit possible : à la même heure, mais une partie de l'équipe seulement, ou un soir pas confirmé. « serre » = son club l'a le même jour, à une autre heure. Une pratique sans heure notée compte comme un conflit, un match sans heure comme un conflit possible. */
+/** « selon » = conflit possible : à la même heure, mais un soir pas confirmé ou un match sans heure. « serre » = son club l'a le même jour, à une autre heure. Une pratique sans heure notée compte comme un conflit, un match sans heure comme un conflit possible. */
 export function girlState(g: ClubGirl, slab: Pick<Slab, "day" | "start" | "end">, weeks: Record<string, TeamWeek>, ref: SeasonRef): GirlState {
   if (g.club === NO_CLUB) return "libre";
   const w = g.club ? weeks[teamKey(g.club, g.year, ref)] : undefined;
   if (!isKnown(w)) return "inconnu";
   if (!w.days[slab.day]) return "libre";
-  const hit: GirlState = w.guess || w.days[slab.day] === "partie" ? "selon" : "conflit";
+  // « partie » : la plupart de nos filles jouent élite dans leur club, et leur 2e ou 3e pratique y est obligatoire (JP, 26 déc. 2026).
+  const hit: GirlState = w.guess ? "selon" : "conflit";
   const h = w.hours[slab.day];
   // Un match sans heure peut être le matin : conflit possible, jamais sûr.
   if (!h) return w.days[slab.day] === "match" ? "selon" : hit;
@@ -278,6 +279,42 @@ export function placesOf(views: SlabView[], programs: { id: string; name: string
     const room = max * mine.length;
     return { place, slabs: mine.length, girls, want, wantGuessed: s.want === null, max, maxGuessed: s.max === null, room, moreSlabs: max ? Math.max(0, Math.ceil((want - room) / max)) : 0, full: mine.filter((v) => v.count > max).map((v) => v.slab.id) };
   });
+}
+
+export interface ProgramFill {
+  id: string;
+  name: string;
+  /** Places du programme, écrites dans sa fiche du lancement. */
+  seats: number;
+  /** Inscrites cette saison, puis les autres filles déjà passées chez nous, placées dans ses plages. */
+  enrolled: number;
+  known: number;
+  /** Places à remplir avec des filles qui ne sont pas inscrites cette saison, même si toutes nos inscrites reviennent. */
+  toFill: number;
+  slabs: number;
+}
+/** Combien de filles chaque programme peut accueillir, et combien il en reste à trouver (JP, 26 déc. 2026 : « pour qu'on veille à le
+ *  remplir »). Un programme sans plage dans l'horaire a toutes ses places à remplir. */
+export function programFill(views: SlabView[], programs: { id: string; name: string; capacity: number }[]): { rows: ProgramFill[]; seats: number; enrolled: number; known: number; toFill: number; pooled: boolean; inSchedule: { seats: number; toFill: number } } {
+  const rows = programs.filter((p) => p.capacity > 0).map((p) => {
+    const mine = views.filter((v) => programFor(v.slab, programs) === p.id);
+    const girls = [...new Map(mine.flatMap((v) => Object.values(v.girls).flat()).map((g) => [g.playerId, g])).values()];
+    const enrolled = girls.filter((g) => !g.link).length;
+    return { id: p.id, name: p.name, seats: p.capacity, enrolled, known: girls.length - enrolled, toFill: Math.max(0, p.capacity - enrolled), slabs: mine.length };
+  });
+  rows.sort((a, b) => Number(b.slabs > 0) - Number(a.slabs > 0) || b.enrolled / b.seats - a.enrolled / a.seats || a.name.localeCompare(b.name, "fr"));
+  const sum = (f: (r: ProgramFill) => number) => rows.reduce((n, r) => n + f(r), 0);
+  const seats = sum((r) => r.seats);
+  const placed = [...new Map(views.flatMap((v) => Object.values(v.girls).flat()).map((g) => [g.playerId, g])).values()];
+  // L'automne-hiver : nos programmes se donnent tous dans les mêmes plages. On compte alors les filles une fois, pour l'ensemble.
+  const pooled = placed.length > 0 && rows.every((r) => !r.slabs);
+  if (pooled) {
+    const enrolled = placed.filter((g) => !g.link).length;
+    const toFill = Math.max(0, seats - enrolled);
+    return { rows, seats, enrolled, known: placed.length - enrolled, toFill, pooled, inSchedule: { seats, toFill } };
+  }
+  const on = rows.filter((r) => r.slabs);
+  return { rows, seats, enrolled: sum((r) => r.enrolled), known: sum((r) => r.known), toFill: sum((r) => r.toFill), pooled, inSchedule: { seats: on.reduce((n, r) => n + r.seats, 0), toFill: on.reduce((n, r) => n + r.toFill, 0) } };
 }
 
 export interface FieldNeed {

@@ -50,3 +50,4 @@
 @media print { .ps-noprint { display: none !important; } .ps-week, .mda-card { break-inside: avoid; } }
 .ps-move { display: block; font: inherit; font-size: 0.85rem; min-height: 36px; margin: 2px 0 8px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--adm-line); background: var(--adm-surface); color: var(--adm-text-2); max-width: 100%; }
 .ps-places { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); } .ps-places > div { display: grid; gap: 8px; align-content: start; } .ps-places h3 { font-size: 1.1rem; font-weight: 600; } .ps-num { font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+.ps-fill { display: grid; gap: 16px; margin: 14px 0; } .ps-fill > div { display: grid; gap: 6px; }
