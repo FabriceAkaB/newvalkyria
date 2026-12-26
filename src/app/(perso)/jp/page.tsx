@@ -14,8 +14,8 @@ export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   robots: "noindex",
-  openGraph: { title: TITLE, description: DESCRIPTION, type: "profile", images: [{ url: "/brand/jp-coach/terrain.jpg", width: 1600, height: 900 }] },
-  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/brand/jp-coach/terrain.jpg"] }
+  openGraph: { title: TITLE, description: DESCRIPTION, type: "profile", images: [{ url: "/brand/jp-coach/salle.jpg", width: 1180, height: 560 }] },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: ["/brand/jp-coach/salle.jpg"] }
 };
 export const dynamic = "force-dynamic";
 

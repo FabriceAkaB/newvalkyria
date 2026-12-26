@@ -1,7 +1,7 @@
-/* La page de JP Coach (/jp) : sa marque à lui, mauve et terrain. Pensée d'abord pour le téléphone. */
+/* La page de JP Coach (/jp) : sa marque à lui, sa salle aux murs mauves. Pensée d'abord pour le téléphone. */
 .jh { min-height: 100vh; min-height: 100dvh; background: #f6f3fb; color: #1b0b33; font-family: var(--font-body), system-ui, sans-serif; font-size: 17px; line-height: 1.45; }
 .jh *, .jh *::before, .jh *::after { box-sizing: border-box; }
-.jh-cover { height: 210px; background: linear-gradient(180deg, rgba(60, 18, 120, 0.1), rgba(44, 10, 92, 0.46)), url(/brand/jp-coach/terrain.jpg) center 46% / cover no-repeat; }
+.jh-cover { height: 210px; background: #2a0a62 url(/brand/jp-coach/salle.jpg) center 78% / cover no-repeat; }
 .jh-cover[data-small="true"] { height: 96px; }
 .jh-main { max-width: 520px; margin: 0 auto; padding: 0 18px 28px; display: grid; gap: 16px; }
 .jh h1, .jh h2 { font-family: var(--font-display), sans-serif; font-weight: 600; line-height: 1.16; margin: 0; text-wrap: balance; letter-spacing: 0; text-transform: none; color: inherit; }
