@@ -14,7 +14,7 @@ import { initials } from "@/lib/club-map-core";
 import { timeLabel } from "@/lib/launch-schedule";
 import { newId } from "@/lib/new-id";
 import { DAYS, EMPTY_WEEK, groupByClub, LAURENTIDES, isKnown, LINK_LABEL, NO_CLUB, seasonRef, teamKey, categoryOf, TIER_LABEL, USE_LABEL, yearSeasons, type ClubGirl, type TeamWeek, type Tier } from "@/lib/player-clubs";
-import { freeSlab, playTotals } from "@/lib/prelim-play";
+import { freeSlab, playTotals, shiftNight } from "@/lib/prelim-play";
 import { bestProposal, buildGroups, eveningKey, maxFor, type PlaceSetting, EVENING, placesOf, programFill, fieldNeeds, isPotential, isSemi, keysOf, loneSlabs, maybeSemi, MAX_GIRLS, PLACES_OF, programFor, propose, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
 import type { PrelimBoard } from "@/lib/prelim-schedule-repo";
 
@@ -327,6 +327,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
         views={views} places={settings} before={playTotals(kept, board.programs, schedules.places, ref)} after={playTotals(views, board.programs, settings, ref)}
         forgotten={forgotten.reduce((n, g) => n + g.girls.filter((x) => !isPotential(x)).length, 0)} dirty={Boolean(edited) || Object.keys(tried).length > 0} busy={busy} note={playNote}
         onMax={(key, max) => setTried((t) => { const next = { ...t, [key]: max }; if (maxFor({ place: key.slice(0, key.lastIndexOf("|")), day: Number(key.slice(key.lastIndexOf("|") + 1)) }, schedules.places) === max) delete next[key]; return next; })}
+        onStart={(key, start) => { const next = shiftNight(slabs, key, start); if (next !== slabs) setEdited(next); }}
         onFree={free} onReset={() => { setEdited(null); setTried({}); setPlayNote(""); setOpen(null); }} onKeep={keepPlay}
       />
 

@@ -12,16 +12,17 @@ const s = (n: number) => (n > 1 ? "s" : "");
 const gap = (n: number, text: (n: number) => string = String) => (n ? `${n > 0 ? "+" : "−"}${text(Math.abs(n))}` : "pareil");
 
 /** Jouer avec les places : le maximum de chaque soir, une plage libérée, et ce que ça change (JP, 26 déc. 2026). */
-export function PrelimPlay({ views, places, before, after, forgotten, dirty, busy, note, onMax, onFree, onReset, onKeep }: {
+export function PrelimPlay({ views, places, before, after, forgotten, dirty, busy, note, onMax, onStart, onFree, onReset, onKeep }: {
   views: SlabView[]; places: Record<string, PlaceSetting>; before: PlayTotals; after: PlayTotals; forgotten: number; dirty: boolean; busy: boolean; note: string;
-  onMax: (key: string, max: number) => void; onFree: (id: string) => void; onReset: () => void; onKeep: () => void;
+  onMax: (key: string, max: number) => void; onStart: (key: string, start: string) => void; onFree: (id: string) => void; onReset: () => void; onKeep: () => void;
 }) {
   const nights = [...new Set(views.map((v) => eveningKey(v.slab)))].map((key) => views.filter((v) => eveningKey(v.slab) === key));
   const rows: [string, string, string, string][] = [
     ["Places offertes", String(before.seats), String(after.seats), gap(after.seats - before.seats)],
     ["Plages", String(before.slabs), String(after.slabs), gap(after.slabs - before.slabs)],
     ["Terrain par semaine", `${before.hours.toLocaleString("fr-CA", { maximumFractionDigits: 1 })} h`, `${after.hours.toLocaleString("fr-CA", { maximumFractionDigits: 1 })} h`, gap(after.hours - before.hours, (n) => `${n.toLocaleString("fr-CA", { maximumFractionDigits: 1 })} h`)],
-    ["Filles en conflit", String(before.conflicts), String(after.conflicts), gap(after.conflicts - before.conflicts)]
+    ["Filles en conflit", String(before.conflicts), String(after.conflicts), gap(after.conflicts - before.conflicts)],
+    ["Conflits possibles", String(before.maybe), String(after.maybe), gap(after.maybe - before.maybe)]
   ];
   const [m, n] = [before.money, after.money];
   if (m && n) {
@@ -34,11 +35,12 @@ export function PrelimPlay({ views, places, before, after, forgotten, dirty, bus
   return (
     <section className="mda-card ps-noprint ps-play" id="jouer">
       <h2 className="mda-h2">Jouer avec les places</h2>
-      <p className="ps-soft">Change le maximum d&apos;un soir ou libère une plage : ses filles vont dans une autre plage du même lieu. Rien n&apos;est gardé avant que tu le dises.</p>
+      <p className="ps-soft">Change l&apos;heure de départ ou le maximum d&apos;un soir : les blocs qui suivent se décalent. Libère une plage : ses filles vont dans une autre du même lieu. Rien n&apos;est gardé avant que tu le dises.</p>
       <div className="ps-nights">
         {nights.map((l) => {
           const key = eveningKey(l[0].slab);
           const max = maxFor(l[0].slab, places);
+          const first = l.map((v) => v.slab.start).sort()[0];
           return (
             <div key={key}>
               <div className="ps-night">
@@ -50,9 +52,12 @@ export function PrelimPlay({ views, places, before, after, forgotten, dirty, bus
                   <small>par plage</small>
                 </span>
               </div>
+              <label className="ps-start">Le premier bloc commence à
+                <input type="time" step={300} className="admin-input" value={first} onChange={(e) => e.target.value && onStart(key, e.target.value)} />
+              </label>
               {l.map((v) => (
                 <div key={v.slab.id} className="ps-room">
-                  <span><b>{timeLabel(v.slab.start)}</b> {v.slab.label}{v.slab.also?.length ? ` + ${v.slab.also.length} groupe${s(v.slab.also.length)}` : ""}
+                  <span><b>{timeLabel(v.slab.start)} à {timeLabel(v.slab.end)}</b> {v.slab.label}{v.slab.also?.length ? ` + ${v.slab.also.length} groupe${s(v.slab.also.length)}` : ""}
                     <small style={v.count > max ? { color: "var(--adm-bad)" } : undefined}>{v.count} fille{s(v.count)}, {v.count > max ? `${v.count - max} de trop` : `${max - v.count} place${s(max - v.count)} libre${s(max - v.count)}`}{v.potential.length ? `, ${v.potential.length} à ramener` : ""}</small>
                   </span>
                   <button type="button" className="admin-btn-ghost" aria-label={`Libérer la plage de ${timeLabel(v.slab.start)}, ${DAYS[v.slab.day]} ${v.slab.place}`} onClick={() => onFree(v.slab.id)}>Libérer</button>

@@ -1,5 +1,5 @@
 import { minutesOf } from "@/lib/launch-schedule";
-import { fieldNeeds, maxFor, programFor, type PlaceSetting, type Slab, type SlabView } from "@/lib/prelim-schedule";
+import { eveningKey, fieldNeeds, maxFor, programFor, type PlaceSetting, type Slab, type SlabView } from "@/lib/prelim-schedule";
 import type { SeasonRef } from "@/lib/player-clubs";
 
 /** Jouer avec les places de l'horaire préliminaire (JP, 26 déc. 2026 : « voir ce que ça apporterait, et libérer des plages »).
@@ -34,6 +34,18 @@ export function freeSlab(id: string, views: SlabView[], places: Record<string, P
   return { slabs: rest.map((v) => (v === fit.v ? to : v.slab)), to, moved: gone.count };
 }
 
+const clock = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+/** Change l'heure de départ d'un soir à un lieu : tous ses blocs se décalent d'autant, la durée ne change pas (JP, 26 déc. 2026).
+ *  Rien ne bouge si un bloc commençait avant 6 h ou finissait après 23 h. */
+export function shiftNight(slabs: Slab[], key: string, start: string): Slab[] {
+  const mine = slabs.filter((x) => eveningKey(x) === key);
+  const to = minutesOf(start);
+  if (!mine.length || to === null) return slabs;
+  const by = to - Math.min(...mine.map((x) => minutesOf(x.start)!));
+  if (!by || mine.some((x) => minutesOf(x.start)! + by < 360 || minutesOf(x.end)! + by > 1380)) return slabs;
+  return slabs.map((x) => (eveningKey(x) === key ? { ...x, start: clock(minutesOf(x.start)! + by), end: clock(minutesOf(x.end)! + by) } : x));
+}
+
 export interface ProgramPlay {
   id: string;
   name: string;
@@ -50,6 +62,8 @@ export interface PlayTotals {
   /** Filles de trop dans une plage. */
   over: number;
   conflicts: number;
+  /** À la même heure, mais rien de sûr : hypothèse, ou match sans heure notée. */
+  maybe: number;
   /** Heures de terrain à louer par semaine. */
   hours: number;
   programs: ProgramPlay[];
@@ -70,6 +84,7 @@ export function playTotals(views: SlabView[], programs: PlayProgram[], places: R
     girls: sum((r) => r.v.count),
     over: sum((r) => Math.max(0, r.v.count - r.max)),
     conflicts: sum((r) => r.v.girls.conflit.length),
+    maybe: sum((r) => r.v.girls.selon.length),
     hours: fieldNeeds(views, ref).reduce((n, f) => n + f.hours, 0),
     programs: programs.flatMap((p) => {
       const mine = rows.filter((r) => r.program?.id === p.id);
