@@ -14,7 +14,7 @@ export function ClubWeekEditor({ label, week, onSave }: { label: string; week: T
   const setDay = (i: number) => {
     const use = NEXT[week.days[i] ?? "libre"];
     setDraft((d) => Object.fromEntries(Object.entries(d).filter(([k]) => Number(k) !== i)));
-    onSave({ ...week, days: week.days.map((x, n) => (n === i ? use : x)), hours: week.hours.map((h, n) => (n === i && !use ? null : h)) });
+    onSave({ ...week, off: false, days: week.days.map((x, n) => (n === i ? use : x)), hours: week.hours.map((h, n) => (n === i && !use ? null : h)) });
   };
   const setHour = (i: number, part: "start" | "end", value: string) => {
     const h = { ...(draft[i] ?? week.hours[i] ?? { start: "", end: "" }), [part]: value };
@@ -34,6 +34,10 @@ export function ClubWeekEditor({ label, week, onSave }: { label: string; week: T
             </button>
           );
         })}
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 18px", color: "var(--adm-text)" }}>
+        <label style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 44 }}><input type="checkbox" checked={week.guess === true} onChange={(e) => onSave({ ...week, guess: e.target.checked })} /> Hypothèse, à confirmer</label>
+        <label style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 44 }}><input type="checkbox" checked={week.off === true} onChange={(e) => onSave(e.target.checked ? { ...week, off: true, days: week.days.map(() => null), hours: week.hours.map(() => null) } : { ...week, off: false })} /> Pas de programme pour ces filles</label>
       </div>
       {busy.length ? (
         <div style={{ display: "grid", gap: 6 }}>

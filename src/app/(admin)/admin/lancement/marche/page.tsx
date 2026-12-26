@@ -1,8 +1,7 @@
-import Link from "next/link";
-
 import { MarketBoard } from "@/components/market-board";
+import { MarketMap } from "@/components/market-map";
 import { requireAdmin } from "@/lib/admin-auth";
-import { getMarket } from "@/lib/market-repo";
+import { getMarketPage } from "@/lib/market-repo";
 
 export const metadata = { title: "Marché potentiel — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -10,11 +9,12 @@ export const dynamic = "force-dynamic";
 /** Combien de filles jouent autour de nous, et qui peut nous en amener (JP, 26 déc. 2026). Aucun montant. */
 export default async function MarketPage() {
   await requireAdmin({ roles: ["admin", "gerante"] });
-  const data = await getMarket();
+  const { map, board } = await getMarketPage();
   return (
     <div className="admin-content">
       <div className="admin-section mda">
-        {data ? <MarketBoard {...data} /> : <p className="mda-muted">Aucun relevé pour l&apos;instant. <Link href="/admin/lancement/horaire">Voir l&apos;horaire préliminaire</Link></p>}
+        <MarketMap {...map} />
+        {board ? <div style={{ marginTop: 32 }}><MarketBoard {...board} /></div> : null}
       </div>
     </div>
   );

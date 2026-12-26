@@ -1,5 +1,6 @@
 /** Marché potentiel (JP, 26 déc. 2026) : combien de filles jouent dans les clubs des Laurentides, à quel âge, et dans quelles équipes on a
- *  déjà une joueuse. Relevé dans les effectifs publics de Spordle. **Jamais le nom d'un enfant qui n'est pas chez nous** : seulement des
+ *  déjà une joueuse. Relevé unique du 26 déc. 2026 sur Spordle : **ne pas le refaire ni
+ *  l'étendre**, leurs conditions interdisent d'extraire leurs données, même à la main (lu le 26 déc. 2026). **Jamais le nom d'un enfant qui n'est pas chez nous** : seulement des
  *  nombres. Pur, testé. */
 
 export const AGES = ["U9", "U10", "U11", "U12"] as const;

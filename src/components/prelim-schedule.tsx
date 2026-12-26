@@ -12,14 +12,14 @@ import { postJson, safeFetch } from "@/lib/admin-post";
 import { initials } from "@/lib/club-map-core";
 import { timeLabel } from "@/lib/launch-schedule";
 import { newId } from "@/lib/new-id";
-import { DAYS, EMPTY_WEEK, groupByClub, LAURENTIDES, LINK_LABEL, NO_CLUB, seasonRef, teamKey, categoryOf, TIER_LABEL, USE_LABEL, yearSeasons, type ClubGirl, type TeamWeek, type Tier } from "@/lib/player-clubs";
+import { DAYS, EMPTY_WEEK, groupByClub, LAURENTIDES, isKnown, LINK_LABEL, NO_CLUB, seasonRef, teamKey, categoryOf, TIER_LABEL, USE_LABEL, yearSeasons, type ClubGirl, type TeamWeek, type Tier } from "@/lib/player-clubs";
 import { buildGroups, EVENING, fieldNeeds, MAX_GIRLS, PLACES_OF, programFor, propose, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
 import type { PrelimBoard } from "@/lib/prelim-schedule-repo";
 
 const STATES: { key: GirlState; label: string; color: string }[] = [
   { key: "libre", label: "Libres", color: "var(--adm-good)" },
   { key: "serre", label: "Même jour, autre heure", color: "var(--adm-warn)" },
-  { key: "selon", label: "Conflit selon son niveau", color: "color-mix(in srgb, var(--adm-bad) 55%, var(--adm-warn))" },
+  { key: "selon", label: "Conflit possible, à confirmer", color: "color-mix(in srgb, var(--adm-bad) 55%, var(--adm-warn))" },
   { key: "conflit", label: "En conflit avec le club", color: "var(--adm-bad)" },
   { key: "inconnu", label: "Soirs du club à noter", color: "var(--adm-text-3)" }
 ];
@@ -68,7 +68,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
   const split = splitDays(slabs);
   const { clubs } = useMemo(() => groupByClub(girls, ref), [girls, ref]);
   const teams = useMemo(() => clubs.filter((c) => c.club !== NO_CLUB).flatMap((c) => c.teams.map((t) => ({ ...t, club: c.club }))).sort((a, b) => b.girls.length - a.girls.length), [clubs]);
-  const known = teams.filter((t) => weeks[t.key]?.days.some(Boolean));
+  const known = teams.filter((t) => isKnown(weeks[t.key]));
   const knownGirls = known.reduce((n, t) => n + t.girls.length, 0);
   const placed = new Set(slabs.map((x) => x.group));
   const forgotten = groups.filter((g) => g.girls.length && !placed.has(g.key));
@@ -166,14 +166,14 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
         return (
           <div key={d} className="ps-day">
             <h3>{d}</h3>
-            <p className="ps-soft">{taken ? `${list.some((t) => weeks[t.key].days[i] === "partie") ? "Jusqu'à " : ""}${taken} fille${s(taken)} prise${s(taken)}` : "Libre"}</p>
+            <p className="ps-soft">{taken ? `${list.some((t) => weeks[t.key].guess || weeks[t.key].days[i] === "partie") ? "Jusqu'à " : ""}${taken} fille${s(taken)} prise${s(taken)}` : "Libre"}</p>
             {list.map((t) => {
               const h = weeks[t.key].hours[i];
               const use = weeks[t.key].days[i]!;
               return (
-                <div key={t.key} className="ps-club" data-use={use}>
+                <div key={t.key} className="ps-club" data-use={use} style={weeks[t.key].guess ? { borderStyle: "dashed" } : undefined}>
                   <Shield club={t.club} url={board.shields[t.club]} />
-                  <span><strong>{t.club} {t.category}</strong>{h ? span(h.start, h.end) : "Heure à confirmer"}<br />{USE_LABEL[use]}, {t.girls.length} fille{s(t.girls.length)}</span>
+                  <span><strong>{t.club} {t.category}</strong>{h ? span(h.start, h.end) : "Heure à confirmer"}<br />{weeks[t.key].guess ? "Hypothèse, " : ""}{weeks[t.key].guess ? USE_LABEL[use].toLowerCase() : USE_LABEL[use]}, {t.girls.length} fille{s(t.girls.length)}</span>
                 </div>
               );
             })}
@@ -184,7 +184,9 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
   );
   // Les autres clubs des Laurentides, sans fille à nous pour l'instant : on peut quand même noter leurs soirs.
   const others = LAURENTIDES.filter((c) => !teams.some((t) => t.club === c)).flatMap((c) => [2016, 2015].map((year) => ({ key: teamKey(c, year, ref), year, category: categoryOf(year, ref), girls: [] as ClubGirl[], club: c })));
-  const missing = teams.filter((t) => !weeks[t.key]?.days.some(Boolean));
+  const missing = teams.filter((t) => !isKnown(weeks[t.key]));
+
+  const off = [...teams, ...others].filter((t) => weeks[t.key]?.off);
 
   const sel = views.find((v) => v.slab.id === open) ?? null;
   return (
@@ -213,7 +215,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
             <button key={p.id} type="button" className="ps-card" aria-pressed={current === p.id} onClick={() => pick(p.id)}>
               <strong>{schedules.chosen === p.id ? <Check size={16} aria-label="Choisi" style={{ verticalAlign: "-3px", color: "var(--adm-good)" }} /> : null} {p.name}</strong>
               <small>{p.why}</small>
-              <small>{t.conflit ? `${t.conflit} en conflit` : "Aucun conflit connu"}{t.selon ? `, ${t.selon} selon le niveau` : ""}{t.inconnu ? `, ${t.inconnu} à vérifier` : ""}{t.oui + t.non ? ` · parents : ${t.oui} oui, ${t.non} non` : ""}</small>
+              <small>{t.conflit ? `${t.conflit} en conflit` : "Aucun conflit connu"}{t.selon ? `, ${t.selon} possible${s(t.selon)}` : ""}{t.inconnu ? `, ${t.inconnu} à vérifier` : ""}{t.oui + t.non ? ` · parents : ${t.oui} oui, ${t.non} non` : ""}</small>
             </button>
           );
         })}
@@ -320,7 +322,8 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
           {[...new Set(known.map((t) => t.club))].map((c) => <button key={c} type="button" className="ps-chip" aria-pressed={club === c} onClick={() => setClub(club === c ? null : c)}><Shield club={c} url={board.shields[c]} />{c}</button>)}
         </div>
         {clubGrid}
-        <p className="ps-soft">« Selon le niveau » : une 2e ou 3e pratique que seule une partie de l&apos;équipe a.</p>
+        <p className="ps-soft">« Selon le niveau » : une 2e ou 3e pratique que seule une partie de l&apos;équipe a. « Hypothèse » : pas confirmé par le club, compté comme un conflit possible.</p>
+        {off.length ? <p className="ps-soft">Pas de programme cette saison : {off.map((t) => `${t.club} ${t.category}${weeks[t.key].guess ? " (hypothèse)" : ""}`).join(", ")}.</p> : null}
         {missing.length ? <p style={{ color: "var(--adm-warn)" }}>À trouver encore : {missing.map((t) => `${t.club} ${t.year ? t.category : "(année à compléter)"} (${t.girls.length})`).join(", ")}.</p> : null}
         <p role="status" aria-live="polite" style={{ color: status?.ok === false ? "var(--adm-bad)" : "var(--adm-good)" }}>{status?.text}</p>
       </section>
@@ -331,13 +334,13 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
         <div className="ps-teams">
           {[...teams, ...others].map((t) => {
             const w = weeks[t.key];
-            const done = w?.days.some(Boolean);
+            const done = isKnown(w);
             return (
               <details key={t.key}>
                 <summary>
                   <Shield club={t.club} url={board.shields[t.club]} />
                   <span><strong>{t.club} {t.year ? t.category : "(année à compléter)"}</strong> <span className="ps-soft">{t.year ? `nées en ${t.year}, ` : ""}{t.girls.length} fille{s(t.girls.length)}</span></span>
-                  <span className="ps-soft" style={{ flex: "none" }}>{done ? w!.days.flatMap((x, i) => (x ? [DAYS[i].slice(0, 3).toLowerCase()] : [])).join(", ") : "à noter"}</span>
+                  <span className="ps-soft" style={{ flex: "none" }}>{done ? `${w.guess ? "hypothèse : " : ""}` + (w.off ? "pas de programme" : w.days.flatMap((x, i) => (x ? [DAYS[i].slice(0, 3).toLowerCase()] : [])).join(", ")) : "à noter"}</span>
                 </summary>
                 <div style={{ padding: "4px 0 14px", display: "grid", gap: 8 }}>
                   <ClubWeekEditor label={`Soirs de ${t.club} ${t.category}`} week={w ?? EMPTY_WEEK} onSave={(week) => saveWeek(t.key, week)} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NO_CLUB, readWeeks, seasonRef, teamKey, type ClubGirl } from "@/lib/player-clubs";
+import { DAYS, NO_CLUB, readWeeks, seasonRef, teamKey, type ClubGirl } from "@/lib/player-clubs";
 import { buildGroups, cleanSlabs, fieldNeeds, girlState, programFor, propose, readSchedules, splitDays, SUN, totalsOf, viewSlab, voteFor, zoneOf, type Slab } from "@/lib/prelim-schedule";
 
 const girl = (name: string, over: Partial<ClubGirl> = {}): ClubGirl => ({ playerId: name, name, year: 2016, city: "Boisbriand", club: "FC Révolution", groups: [], ...over });
@@ -9,6 +9,13 @@ const ETE = seasonRef("Été 2027");
 const weeks = readWeeks({ [teamKey("FC Révolution", 2016, ETE)]: { days: ["pratique", "pratique", null, null, null, "match", null], hours: [{ start: "18:00", end: "19:15" }, null] }, [teamKey("FC Boréal", 2016, ETE)]: { days: [null, null, "pratique"], hours: [null, null, { start: "17:00", end: "18:15" }] } });
 
 describe("horaire préliminaire", () => {
+  it("une hypothèse donne un conflit possible, un club sans programme laisse la fille libre", () => {
+    const g = girl("h", { club: "ULS", year: 2016 });
+    const k = teamKey("ULS", 2016, ETE);
+    const w = (x: object) => readWeeks({ [k]: { days: DAYS.map(() => null), note: "", ...x } });
+    const taken = DAYS.map((_, i) => (i === slab().day ? "pratique" : null));
+    expect([girlState(g, slab(), w({ days: taken }), ETE), girlState(g, slab(), w({ days: taken, guess: true }), ETE), girlState(g, slab(), w({ off: true, guess: true }), ETE)]).toEqual(["conflit", "selon", "libre"]);
+  });
   it("un club à la même heure = conflit, le même jour ailleurs = serré, soirs inconnus jamais devinés", () => {
     const g = girl("a");
     expect(girlState(g, slab(), weeks, ETE)).toBe("conflit");

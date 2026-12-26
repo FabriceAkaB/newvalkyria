@@ -33,8 +33,7 @@ export function MarketBoard({ market, view, shields }: { market: Market; view: M
   return (
     <div className="mk">
       <header>
-        <p className="mda-eyebrow">Lancement, marché potentiel</p>
-        <h1 className="mda-h1">{view.total} filles de U9 à U12 jouent dans les Laurentides</h1>
+        <h2 className="mda-h1">{view.total} filles de U9 à U12 jouent dans les clubs des Laurentides</h2>
         <p className="mda-lead">{view.enrolled} sont déjà inscrites chez nous, soit {pct(view.enrolled, view.total)} %. Chaque fille compte une seule fois. Équipes régionales seulement : les filles du soccer local s&apos;ajoutent à ce nombre.</p>
       </header>
 

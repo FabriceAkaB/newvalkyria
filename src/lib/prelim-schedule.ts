@@ -1,6 +1,6 @@
 import { cityByName, kmBetween, type Point } from "@/lib/club-map-core";
 import { minutesOf } from "@/lib/launch-schedule";
-import { NO_CLUB, teamKey, type ClubGirl, type SeasonRef, type TeamWeek, type Tier } from "@/lib/player-clubs";
+import { isKnown, NO_CLUB, teamKey, type ClubGirl, type SeasonRef, type TeamWeek, type Tier } from "@/lib/player-clubs";
 
 /** Horaire préliminaire (JP, 26 déc. 2026) : une semaine type, nos plages en face des soirs de chaque club, et des
  *  propositions calculées d'après les conflits, la distance et les votes des parents. Un conflit n'empêche pas une plage
@@ -106,13 +106,13 @@ export interface Slab {
 }
 
 export type GirlState = "libre" | "serre" | "selon" | "conflit" | "inconnu";
-/** « selon » = à la même heure, mais seulement une partie de son équipe s'entraîne ce soir-là. « serre » = son club l'a le même jour, à une autre heure. Un soir pris sans heure notée compte comme un conflit. */
+/** « selon » = conflit possible : à la même heure, mais une partie de l'équipe seulement, ou un soir pas confirmé. « serre » = son club l'a le même jour, à une autre heure. Un soir pris sans heure notée compte comme un conflit. */
 export function girlState(g: ClubGirl, slab: Pick<Slab, "day" | "start" | "end">, weeks: Record<string, TeamWeek>, ref: SeasonRef): GirlState {
   if (g.club === NO_CLUB) return "libre";
   const w = g.club ? weeks[teamKey(g.club, g.year, ref)] : undefined;
-  if (!w || !w.days.some(Boolean)) return "inconnu";
+  if (!isKnown(w)) return "inconnu";
   if (!w.days[slab.day]) return "libre";
-  const hit: GirlState = w.days[slab.day] === "partie" ? "selon" : "conflit";
+  const hit: GirlState = w.guess || w.days[slab.day] === "partie" ? "selon" : "conflit";
   const h = w.hours[slab.day];
   if (!h) return hit;
   const [a, b, c, d] = [minutesOf(slab.start)!, minutesOf(slab.end)!, minutesOf(h.start)!, minutesOf(h.end)!];

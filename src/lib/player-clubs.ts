@@ -66,7 +66,13 @@ export interface TeamWeek {
   /** Les heures du même jour, quand on les connaît. */
   hours: ({ start: string; end: string } | null)[];
   note: string;
+  /** Pas confirmé par le club : un conflit devient « possible ». */
+  guess?: boolean;
+  /** Le club n'a pas de programme pour ces filles cette saison : elles sont libres. */
+  off?: boolean;
 }
+/** Ses soirs sont connus, ou il n'en a pas. */
+export const isKnown = (w: TeamWeek | undefined): w is TeamWeek => !!w && (w.off === true || w.days.some(Boolean));
 export const EMPTY_WEEK: TeamWeek = { days: DAYS.map(() => null), hours: DAYS.map(() => null), note: "" };
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** Les soirs vont avec la catégorie, pas avec les filles : l'an prochain, les 2016 auront l'horaire des U11. */
@@ -91,7 +97,8 @@ export function readWeeks(raw: unknown): Record<string, TeamWeek> {
       return days[i] && TEST(h?.start) && TEST(h?.end) && h.end > h.start ? { start: String(h.start), end: String(h.end) } : null;
     });
     const note = typeof w?.note === "string" ? w.note.trim().slice(0, 200) : "";
-    if (days.some(Boolean) || note) out[k] = { days, hours, note };
+    const off = w?.off === true && !days.some(Boolean);
+    if (days.some(Boolean) || note || off) out[k] = { days, hours, note, ...(w?.guess === true ? { guess: true } : {}), ...(off ? { off } : {}) };
   }
   return out;
 }
@@ -164,7 +171,7 @@ export function freeByDay(girls: ClubGirl[], weeks: Record<string, TeamWeek>, re
     for (const g of girls) {
       const w = g.club ? weeks[teamKey(g.club, g.year, ref)] : undefined;
       if (g.club === NO_CLUB) n.free += 1;
-      else if (!w || !w.days.some(Boolean)) n.unknown += 1;
+      else if (!isKnown(w)) n.unknown += 1;
       else n[w.days[i] ? "busy" : "free"] += 1;
     }
     return { day, ...n };
