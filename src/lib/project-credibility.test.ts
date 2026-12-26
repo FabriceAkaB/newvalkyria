@@ -5,11 +5,13 @@ import { byCredibility, cityIn, levelOf, provenOf, whyOf } from "@/lib/project-c
 const p = (name: string, capacity: number, sure: number, probable: number, proven = false) => ({ name, capacity, sure, probable, proven });
 
 describe("crédibilité d'un projet", () => {
-  it("un « peut-être » ne fait jamais passer un projet devant un projet déjà fait", () => {
+  it("un « peut-être » compte pour la moitié, et un projet déjà fait avec assez de filles passe devant", () => {
     const list = [p("Clinique", 120, 0, 67), p("Nouvelle ville", 40, 14, 8), p("Camp", 480, 0, 38), p("Académie", 40, 20, 12, true), p("Montréal", 40, 0, 0), p("Rosemère", 40, 11, 10, true), p("Solo", 5, 0, 1, true)];
-    expect(byCredibility(list).map((x) => x.name)).toEqual(["Académie", "Rosemère", "Nouvelle ville", "Solo", "Clinique", "Camp", "Montréal"]);
-    expect(list.map(levelOf)).toEqual(["pari", "confirmer", "pari", "solide", "pari", "solide", "confirmer"]);
+    expect(byCredibility(list).map((x) => x.name)).toEqual(["Académie", "Rosemère", "Nouvelle ville", "Clinique", "Solo", "Camp", "Montréal"]);
+    expect(list.map(levelOf)).toEqual(["confirmer", "confirmer", "pari", "solide", "pari", "solide", "confirmer"]);
     expect(whyOf(list[0])).toBe("Jamais fait chez nous, aucune fille sûre, seulement 67 peut-être");
+    // Le mot de JP : un programme de base est solide, même dans une ville jamais faite.
+    expect(levelOf({ ...p("Nouvelle ville", 40, 14, 8), base: true })).toBe("solide");
     expect(levelOf(p("Vide", 0, 3, 0, true))).toBe("confirmer");
   });
   it("devine ce qui a déjà été fait, et le mot de JP passe avant", () => {

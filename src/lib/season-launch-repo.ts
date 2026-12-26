@@ -15,7 +15,7 @@ import { withAttentions, withoutAttentions } from "@/lib/attentions";
 import { getAttentionBudget } from "@/lib/attentions-repo";
 import type { ChannelFact } from "@/lib/launch-channels";
 import { getExperiences } from "@/lib/customer-journey-repo";
-import { cityIn, provenOf } from "@/lib/project-credibility";
+import { BASE_KEY, cityIn, provenOf } from "@/lib/project-credibility";
 import { pairOf, seasonExperience, type AudienceExperience } from "@/lib/launch-experience";
 import { splitPay } from "@/lib/season-cash";
 import { payTruth, type PayTruth } from "@/lib/launch-budget";
@@ -41,6 +41,8 @@ export interface LaunchProjectView extends GateProject {
   included: boolean;
   /** Déjà fait chez nous : dit par JP, sinon deviné. */
   proven: boolean;
+  /** Programme de base, dit par JP : il ouvre. */
+  base: boolean;
   /** Projet en développement : ses chiffres sont dans `totalsDev`, pas dans le résultat sûr. */
   developing: boolean;
   /** Assez de chiffres pour une marge ; `provisional` = il manque encore un coût. */
@@ -299,6 +301,7 @@ export async function getLaunchView(wanted?: string | null, withClients = true, 
       when: whenOf(s.inputs),
       developing: s.inputs.developing,
       proven: provenOf({ name: s.name, location: s.inputs.location, format: s.inputs.format, checks: s.checks }, past),
+      base: s.checks[BASE_KEY] === true,
       ready: s.results.ready,
       provisional: s.results.provisional,
       coaches: [...new Set(s.inputs.coachLines.map((c) => c.name.trim()).filter(Boolean))],

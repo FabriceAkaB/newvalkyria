@@ -443,6 +443,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
             label: "Prochaine saison",
             views: [
               { href: "/admin/lancement/saison", label: "Prochaine saison" },
+              { href: "/admin/lancement/reservations", label: "Réservations" },
               { href: "/admin/lancement/saisons", label: "Plans de saison", adminOnly: true }
             ]
           },

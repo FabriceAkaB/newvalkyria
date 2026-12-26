@@ -5,7 +5,7 @@ import { listScenarios, torontoToday } from "@/lib/launch-scenarios-repo";
 import { demandOptions, guessDemand } from "@/lib/program-demand";
 import { getSeatSource } from "@/lib/program-demand-repo";
 import { getDemandOverview } from "@/lib/return-intents-repo";
-import { provenOf } from "@/lib/project-credibility";
+import { BASE_KEY, provenOf } from "@/lib/project-credibility";
 import { getDemandChoices, getPastCities } from "@/lib/season-launch-repo";
 import { DEFAULT_LAUNCH_SEASON } from "@/lib/season-launch";
 
@@ -25,7 +25,7 @@ export default async function SimulationPage({ searchParams }: { searchParams: P
   const season = sp.saison?.trim().slice(0, 40) || DEFAULT_LAUNCH_SEASON;
   const rows: SimRow[] = all
     .filter((s) => projectIsLive(s.inputs))
-    .map((s) => ({ id: s.id, name: s.name, season: s.inputs.season.trim(), camp: s.inputs.format === "camp", priceCents: s.inputs.priceCents, capacity: s.inputs.capacity, proven: provenOf({ name: s.name, location: s.inputs.location, format: s.inputs.format, checks: s.checks }, past ?? []), margin: s.results.ready ? s.results.margin70 : null, launched: s.results.ready && !s.inputs.developing && Boolean(s.inputs.season.trim()), link: choices[s.id] === undefined ? guessDemand({ name: s.name, location: s.inputs.location, days: s.inputs.days, format: s.inputs.format }, options) : choices[s.id] || null }));
+    .map((s) => ({ id: s.id, name: s.name, season: s.inputs.season.trim(), camp: s.inputs.format === "camp", priceCents: s.inputs.priceCents, capacity: s.inputs.capacity, proven: provenOf({ name: s.name, location: s.inputs.location, format: s.inputs.format, checks: s.checks }, past ?? []), base: s.checks[BASE_KEY] === true, margin: s.results.ready ? s.results.margin70 : null, launched: s.results.ready && !s.inputs.developing && Boolean(s.inputs.season.trim()), link: choices[s.id] === undefined ? guessDemand({ name: s.name, location: s.inputs.location, days: s.inputs.days, format: s.inputs.format }, options) : choices[s.id] || null }));
   return (
     <div className="admin-content">
       <div className="admin-section mda">

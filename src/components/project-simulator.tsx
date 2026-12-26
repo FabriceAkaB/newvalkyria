@@ -23,6 +23,7 @@ export interface SimRow {
   margin: number | null;
   launched: boolean;
   proven: boolean;
+  base: boolean;
   /** Réponses des parents reliées à ce programme. */
   link: string | null;
 }

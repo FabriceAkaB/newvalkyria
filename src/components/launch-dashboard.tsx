@@ -385,7 +385,7 @@ function Offers({ demandLabel, offers, lines, season, rate, busy, error, onCount
           <Plus size={16} aria-hidden /> Simuler un projet
         </Link>
       </div>
-      <p className="mda-muted" style={{ margin: "0 0 10px" }}>Solide : déjà fait chez nous et au moins le quart des places déjà sûres. Pari : ni l&apos;un ni l&apos;autre. Un « peut-être » ne compte pas comme une preuve.</p>
+      <p className="mda-muted" style={{ margin: "0 0 10px" }}>Solide : un programme de base, ou déjà fait chez nous avec assez de filles. Pari : il ouvre seulement quand c&apos;est prêt. Un « peut-être » compte pour la moitié.</p>
       {error ? <p role="alert" style={{ color: "var(--adm-bad)" }}>{error}</p> : null}
       {list.length ? (
         <>
