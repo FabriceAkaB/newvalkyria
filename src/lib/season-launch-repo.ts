@@ -15,6 +15,7 @@ import { withAttentions, withoutAttentions } from "@/lib/attentions";
 import { getAttentionBudget } from "@/lib/attentions-repo";
 import type { ChannelFact } from "@/lib/launch-channels";
 import { getExperiences } from "@/lib/customer-journey-repo";
+import { cityIn, provenOf } from "@/lib/project-credibility";
 import { pairOf, seasonExperience, type AudienceExperience } from "@/lib/launch-experience";
 import { splitPay } from "@/lib/season-cash";
 import { payTruth, type PayTruth } from "@/lib/launch-budget";
@@ -38,6 +39,8 @@ export interface LaunchProjectView extends GateProject {
   when: string;
   coaches: string[];
   included: boolean;
+  /** Déjà fait chez nous : dit par JP, sinon deviné. */
+  proven: boolean;
   /** Projet en développement : ses chiffres sont dans `totalsDev`, pas dans le résultat sûr. */
   developing: boolean;
   /** Assez de chiffres pour une marge ; `provisional` = il manque encore un coût. */
@@ -216,6 +219,12 @@ async function channelFacts(seasonId: string | null): Promise<ChannelFact[]> {
   return [...(all.data as any[]).filter((r) => r.season_id === seasonId), ...(dated.data as any[])].map((r) => ({ source: r.acquisition_source ?? null, detail: r.acquisition_detail ?? null, returning: before.has(key(r)) }));
 }
 
+/** Les villes où l'académie a déjà loué un terrain ou un gymnase. */
+export async function getPastCities(): Promise<string[]> {
+  const { data, error } = await db().from("venue_rentals").select("venue, address");
+  if (error) throw new Error(error.message);
+  return [...new Set((data as any[]).flatMap((r) => cityIn(`${r.venue} ${r.address ?? ""}`) ?? []))];
+}
 const weeksOf = (list: LaunchScenario[]) => Object.fromEntries(list.map((s) => [s.id, s.inputs.weeksPerChild]));
 
 /** `withClients` : lit aussi chaque commentaire et chaque famille ; inutile pour un résumé d'argent. */
@@ -264,6 +273,7 @@ export async function getLaunchView(wanted?: string | null, withClients = true, 
   // Un programme Académie dans la saison : les filles de l'avancé y comptent, et plus dans les groupes de l'été.
   const split = totals.lines.some((l) => l.live && links.get(l.id) === ADVANCED);
 
+  const past = await getPastCities();
   const projects: LaunchProjectView[] = list.map((s) => {
     const l = totals.lines.find((x) => x.id === s.id)!;
     const chosen = data.demand[s.id];
@@ -288,6 +298,7 @@ export async function getLaunchView(wanted?: string | null, withClients = true, 
       location: s.inputs.location,
       when: whenOf(s.inputs),
       developing: s.inputs.developing,
+      proven: provenOf({ name: s.name, location: s.inputs.location, format: s.inputs.format, checks: s.checks }, past),
       ready: s.results.ready,
       provisional: s.results.provisional,
       coaches: [...new Set(s.inputs.coachLines.map((c) => c.name.trim()).filter(Boolean))],

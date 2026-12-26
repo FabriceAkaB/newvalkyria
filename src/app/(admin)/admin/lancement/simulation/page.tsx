@@ -5,7 +5,8 @@ import { listScenarios, torontoToday } from "@/lib/launch-scenarios-repo";
 import { demandOptions, guessDemand } from "@/lib/program-demand";
 import { getSeatSource } from "@/lib/program-demand-repo";
 import { getDemandOverview } from "@/lib/return-intents-repo";
-import { getDemandChoices } from "@/lib/season-launch-repo";
+import { provenOf } from "@/lib/project-credibility";
+import { getDemandChoices, getPastCities } from "@/lib/season-launch-repo";
 import { DEFAULT_LAUNCH_SEASON } from "@/lib/season-launch";
 
 export const metadata = { title: "Simulation de projet — Admin", robots: "noindex" };
@@ -17,14 +18,14 @@ export default async function SimulationPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const today = torontoToday();
   const missing = (what: string) => (e: unknown) => (console.error(what, e), null);
-  const [all, demand, chosen] = await Promise.all([listScenarios(500, today), getDemandOverview().then(getSeatSource).catch(missing("demande des programmes")), getDemandChoices().catch(missing("sondages reliés"))]);
+  const [all, demand, chosen, past] = await Promise.all([listScenarios(500, today), getDemandOverview().then(getSeatSource).catch(missing("demande des programmes")), getDemandChoices().catch(missing("sondages reliés")), getPastCities().catch(missing("villes déjà louées"))]);
   const choices = chosen ?? {};
   const options = demand ? demandOptions(demand) : [];
   const scenario = all.find((s) => s.id === sp.scenario) ?? null;
   const season = sp.saison?.trim().slice(0, 40) || DEFAULT_LAUNCH_SEASON;
   const rows: SimRow[] = all
     .filter((s) => projectIsLive(s.inputs))
-    .map((s) => ({ id: s.id, name: s.name, season: s.inputs.season.trim(), camp: s.inputs.format === "camp", priceCents: s.inputs.priceCents, capacity: s.inputs.capacity, margin: s.results.ready ? s.results.margin70 : null, launched: s.results.ready && !s.inputs.developing && Boolean(s.inputs.season.trim()), link: choices[s.id] === undefined ? guessDemand({ name: s.name, location: s.inputs.location, days: s.inputs.days, format: s.inputs.format }, options) : choices[s.id] || null }));
+    .map((s) => ({ id: s.id, name: s.name, season: s.inputs.season.trim(), camp: s.inputs.format === "camp", priceCents: s.inputs.priceCents, capacity: s.inputs.capacity, proven: provenOf({ name: s.name, location: s.inputs.location, format: s.inputs.format, checks: s.checks }, past ?? []), margin: s.results.ready ? s.results.margin70 : null, launched: s.results.ready && !s.inputs.developing && Boolean(s.inputs.season.trim()), link: choices[s.id] === undefined ? guessDemand({ name: s.name, location: s.inputs.location, days: s.inputs.days, format: s.inputs.format }, options) : choices[s.id] || null }));
   return (
     <div className="admin-content">
       <div className="admin-section mda">

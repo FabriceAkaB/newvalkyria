@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
+import { bestProposal } from "@/lib/prelim-schedule";
 import { DAYS, NO_CLUB, readWeeks, seasonRef, teamKey, type ClubGirl } from "@/lib/player-clubs";
-import { buildGroups, cleanSlabs, fieldNeeds, girlState, programFor, propose, readSchedules, splitDays, SUN, totalsOf, viewSlab, voteFor, zoneOf, type Slab } from "@/lib/prelim-schedule";
+import { buildGroups, placesOf, cleanSlabs, fieldNeeds, girlState, programFor, propose, readSchedules, splitDays, SUN, totalsOf, viewSlab, voteFor, zoneOf, type Slab } from "@/lib/prelim-schedule";
 
 const girl = (name: string, over: Partial<ClubGirl> = {}): ClubGirl => ({ playerId: name, name, year: 2016, city: "Boisbriand", club: "FC Révolution", groups: [], ...over });
 const slab = (over: Partial<Slab> = {}): Slab => ({ id: "s", group: "g", label: "G", day: 0, start: "18:00", end: "19:25", place: "Rosemère", ...over });
@@ -9,6 +10,23 @@ const ETE = seasonRef("Été 2027");
 const weeks = readWeeks({ [teamKey("FC Révolution", 2016, ETE)]: { days: ["pratique", "pratique", null, null, null, "match", null], hours: [{ start: "18:00", end: "19:15" }, null] }, [teamKey("FC Boréal", 2016, ETE)]: { days: [null, null, "pratique"], hours: [null, null, { start: "17:00", end: "18:15" }] } });
 
 describe("horaire préliminaire", () => {
+  it("Révolution le mardi, jeudi et vendredi : une fille du club n'est libre que les autres soirs", () => {
+    const h = { start: "18:00", end: "19:25" };
+    const w = readWeeks({ [teamKey("FC Révolution", 2017, ETE)]: { days: [null, "pratique", null, "pratique", "pratique", "match", null], hours: [null, h, null, h, h, null, null] }, [teamKey("FC Révolution", 2016, ETE)]: { days: [null, "pratique", null, "pratique", "pratique", "match", null], hours: [null, { start: "19:25", end: "20:55" }, null, h, h, null, null] } });
+    const at = (year: number, start: string, end: string) => [0, 1, 2, 3, 4, 5, 6].map((day) => girlState(girl("r", { year }), slab({ day, start, end }), w, ETE));
+    expect(at(2017, "18:00", "19:25")).toEqual(["libre", "conflit", "libre", "conflit", "conflit", "selon", "libre"]);
+    // Le temps de la route : finir à 19 h 25 ailleurs et commencer à 19 h 25 ici reste un conflit.
+    expect(at(2016, "19:25", "20:55")).toEqual(["libre", "conflit", "libre", "conflit", "conflit", "selon", "libre"]);
+    expect(at(2017, "20:00", "21:00")[1]).toBe("serre");
+  });
+  it("places voulues et maximum de chaque lieu, et ce qu'il manque", () => {
+    const groups = buildGroups([girl("a"), girl("b", { year: 2014 })], ETE);
+    const views = [slab({ id: "1", group: "Rosemère-petites" }), slab({ id: "2", group: "Rosemère-grandes", start: "19:25", end: "20:55" })].map((x) => viewSlab(x, groups, {}, ETE));
+    const programs = [{ id: "p", name: "Pré-académie (Rosemère)", capacity: 60 }];
+    expect(placesOf(views, programs, {})[0]).toMatchObject({ place: "Rosemère", girls: 2, want: 60, wantGuessed: true, max: 20, maxGuessed: true, room: 40, moreSlabs: 1, full: [] });
+    expect(placesOf(views, programs, { Rosemère: { want: 30, max: 24 } })[0]).toMatchObject({ want: 30, wantGuessed: false, max: 24, room: 48, moreSlabs: 0 });
+    expect(readSchedules({ places: { Rosemère: { want: 40, max: "x" } } }).places).toEqual({ Rosemère: { want: 40, max: null } });
+  });
   it("une hypothèse donne un conflit possible, un club sans programme laisse la fille libre", () => {
     const g = girl("h", { club: "ULS", year: 2016 });
     const k = teamKey("ULS", 2016, ETE);
@@ -69,11 +87,11 @@ describe("horaire préliminaire", () => {
     }
     expect(viewSlab(slab({ group: "Rosemère-grandes-1" }), groups, weeks, ETE)).toMatchObject({ count: 17 });
   });
-  it("propose trois horaires complets, un seul lieu par jour, en évitant les conflits", () => {
+  it("propose des horaires complets, un seul lieu par jour, en évitant les conflits", () => {
     const all = [...Array.from({ length: 6 }, (_, i) => girl(`r${i}`)), ...Array.from({ length: 4 }, (_, i) => girl(`b${i}`, { club: "FC Boréal", city: "Prévost" })), girl("e", { groups: ["Lundi 2016-2017 AV"] })];
     const groups = buildGroups(all, ETE);
     const list = propose(groups, weeks, ETE);
-    expect(list.map((p) => p.id)).toEqual(["semaine", "elite-dimanche", "lieu-dimanche"]);
+    expect(list.map((p) => p.id)).toEqual(["semaine", "elite-dimanche", "elite-samedi", "lieu-dimanche"]);
     for (const p of list) {
       expect(p.slabs).toHaveLength(6);
       expect(splitDays(p.slabs)).toEqual([]);
@@ -81,6 +99,8 @@ describe("horaire préliminaire", () => {
       expect([t.girls, t.conflit]).toEqual([all.length, 0]);
     }
     expect(list[0].slabs.every((s) => s.day < 5)).toBe(true);
+    expect(list[2].slabs.filter((s) => s.group.startsWith("elite")).map((s) => [s.day, s.start])).toEqual([[5, "18:00"], [5, "19:25"]]);
+    expect(list.map((p) => p.id)).toContain(bestProposal(list, groups, weeks, ETE)!.id);
     expect(list[1].slabs.filter((s) => s.group.startsWith("elite")).every((s) => s.day === SUN)).toBe(true);
   });
   it("dit quel terrain réserver, de la première à la dernière plage", () => {

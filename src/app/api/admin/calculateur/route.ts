@@ -5,6 +5,7 @@ import { getCurrentAdminRole } from "@/lib/admin-auth";
 import { jsonError } from "@/lib/http";
 import { calculatorInputsSchema, centsSchema } from "@/lib/launch-inputs-schema";
 import { PLAN_CHECK_KEYS } from "@/lib/launch-plan";
+import { PROVEN_KEY } from "@/lib/project-credibility";
 import { decideProject, deleteProject, linkProject, retainVersion, saveProject, setPlanCheck, setProjectActuals } from "@/lib/launch-project-repo";
 import { ScenarioConflictError, saveSeasonSettings } from "@/lib/launch-scenarios-repo";
 
@@ -34,7 +35,7 @@ const schema = z.discriminatedUnion("action", [
       .object({ signups: z.number().int().min(0).max(100_000).nullable(), revenueCents: cents.nullable(), costCents: cents.nullable(), lesson: z.string().max(600) })
       .nullable()
   }),
-  z.object({ action: z.literal("check"), id, key: z.enum(PLAN_CHECK_KEYS as [string, ...string[]]), done: z.boolean() }),
+  z.object({ action: z.literal("check"), id, key: z.enum([PROVEN_KEY, ...PLAN_CHECK_KEYS]), done: z.boolean() }),
   z.object({ action: z.literal("link"), id, projectKey: z.string().min(2).max(60).nullable() }),
   z.object({ action: z.literal("retain"), id }),
   z.object({

@@ -4,11 +4,13 @@ import { ArrowLeft, Check, CircleAlert, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { LevelPill } from "@/components/credibility-pill";
+import { byCredibility } from "@/lib/project-credibility";
 import { ProgramSeats } from "@/components/program-seats";
 import { safeFetch } from "@/lib/admin-post";
 import { EMPTY_INPUTS, PROGRAM_TITLES, computeLaunch, dollars, joinWords, marginLabel, normalizeInputs, roundMargin, TARGET_MARGIN } from "@/lib/launch-calculator";
 import type { LaunchScenario } from "@/lib/launch-scenarios-repo";
-import { ADVANCED, demandOptions, guessDemand, seatsFor, type SeatSource } from "@/lib/program-demand";
+import { NO_SEATS, ADVANCED, demandOptions, guessDemand, seatsFor, type SeatSource } from "@/lib/program-demand";
 import { FILL_ROWS, formOf, hiddenCosts, inputsOf, officerVerdict, type SimForm } from "@/lib/project-simulator";
 
 export interface SimRow {
@@ -20,6 +22,7 @@ export interface SimRow {
   capacity: number;
   margin: number | null;
   launched: boolean;
+  proven: boolean;
   /** Réponses des parents reliées à ce programme. */
   link: string | null;
 }
@@ -80,6 +83,12 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone,
   const chosen = saved ? choices[saved.id] : undefined;
   const link = chosen === undefined ? guessDemand({ name: f.name, location: base.location, days: base.days, format: f.format }, options) : chosen || null;
   const split = link === ADVANCED || rows.some((x) => x.season === f.season && x.link === ADVANCED && x.id !== saved?.id);
+
+  // Du plus crédible au plus risqué (JP, 26 déc. 2026) : déjà fait chez nous, puis les filles sûres ; jamais les « peut-être ».
+  const ranked = useMemo(() => byCredibility(rows.map((x) => {
+    const s = demand ? seatsFor(demand, x.link, rows.some((y) => y.season === x.season && y.link === ADVANCED)) : NO_SEATS;
+    return { ...x, sure: s.sure.length, probable: s.probable.length };
+  })), [rows, demand]);
 
   // Une page quittée avec des chiffres pas enregistrés : le navigateur demande d'abord.
   useEffect(() => {
@@ -286,13 +295,13 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone,
         </aside>
       </div>
 
-      <List title="Dans le lancement" rows={rows.filter((x) => x.launched)} current={saved?.id} empty="Aucun programme dans un lancement." />
-      <List title="Mes simulations" rows={rows.filter((x) => !x.launched)} current={saved?.id} empty="Aucune simulation gardée." />
+      <List title="Dans le lancement" rows={ranked.filter((x) => x.launched)} current={saved?.id} empty="Aucun programme dans un lancement." />
+      <List title="Mes simulations" rows={ranked.filter((x) => !x.launched)} current={saved?.id} empty="Aucune simulation gardée." />
     </div>
   );
 }
 
-function List({ title, rows, current, empty }: { title: string; rows: SimRow[]; current?: string; empty: string }) {
+function List({ title, rows, current, empty }: { title: string; rows: (SimRow & { sure: number; probable: number })[]; current?: string; empty: string }) {
   return (
     <section>
       <h2 className="mda-h2">{title}</h2>
@@ -307,6 +316,7 @@ function List({ title, rows, current, empty }: { title: string; rows: SimRow[]; 
                   {x.season || "Sans saison"}
                   {x.capacity ? `, ${x.capacity} places` : ""}
                 </small>
+                <LevelPill p={x} />
               </span>
               <b>{x.priceCents ? `${dollars(x.priceCents)}${x.camp ? " / sem." : ""}` : "Prix à fixer"}</b>
               <em data-ok={x.margin === null ? undefined : roundMargin(x.margin) >= TARGET_MARGIN}>{x.margin === null ? "à compléter" : `${marginLabel(x.margin)} de marge`}</em>

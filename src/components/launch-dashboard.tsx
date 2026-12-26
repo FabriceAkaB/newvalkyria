@@ -4,7 +4,8 @@ import { ArrowRight, Check, ChevronRight, BookOpen, CalendarDays, FileText, Plus
 import Link from "next/link";
 
 import { ChannelIcon } from "@/components/channel-icon";
-import { bySurety } from "@/lib/program-demand";
+import { byCredibility } from "@/lib/project-credibility";
+import { LevelPill } from "@/components/credibility-pill";
 import { ProgramSeats } from "@/components/program-seats";
 import { LineChart } from "@/components/line-chart";
 import { CHAPTER_GROUPS, CHAPTER_STATE, CHAPTERS, type ChapterKey, type ChapterState, type PayTruth } from "@/lib/launch-budget";
@@ -251,7 +252,7 @@ export function LaunchDashboard(p: DashboardProps) {
           <small>
             sur qui compter, pour {places} places. Sondages : {p.sure} sûres, {p.probable} peut-être.
           </small>
-          {bySurety(p.projects).map((x) => {
+          {byCredibility(p.projects).map((x) => {
             const b = seatBar(x.capacity, x.sure, x.probable);
             return (
               <div key={x.id} className="ld-row">
@@ -375,15 +376,16 @@ export function LaunchDashboard(p: DashboardProps) {
 
 /** Les programmes offerts, leur prix à l'unité et leur marge ; on simule un projet d'ici et on y revient (JP, 24 déc. 2026). */
 function Offers({ demandLabel, offers, lines, season, rate, busy, error, onCount }: DashboardProps & { rate: number }) {
-  const list = bySurety(offers);
+  const list = byCredibility(offers);
   return (
     <section id="offres">
       <div className="ld-bar">
-        <h2>Tes programmes, du plus sûr au moins sûr</h2>
+        <h2>Tes programmes, du plus crédible au plus risqué</h2>
         <Link className="admin-btn-primary ld-report" href={`/admin/lancement/simulation?saison=${encodeURIComponent(season)}`}>
           <Plus size={16} aria-hidden /> Simuler un projet
         </Link>
       </div>
+      <p className="mda-muted" style={{ margin: "0 0 10px" }}>Solide : déjà fait chez nous et au moins le quart des places déjà sûres. Pari : ni l&apos;un ni l&apos;autre. Un « peut-être » ne compte pas comme une preuve.</p>
       {error ? <p role="alert" style={{ color: "var(--adm-bad)" }}>{error}</p> : null}
       {list.length ? (
         <>
@@ -395,6 +397,7 @@ function Offers({ demandLabel, offers, lines, season, rate, busy, error, onCount
                 <li key={x.id}>
                   <div className="ld-offer">
                     <Link href={`/admin/lancement/simulation?scenario=${x.id}`}>{x.name}</Link>
+                    <LevelPill p={x} />
                     <small>
                       {x.capacity ? `${x.capacity} places` : "Places à choisir"}
                       {x.sessions ? `, ${x.sessions} ${camp ? "jours" : "séances"}` : ""}
@@ -451,6 +454,8 @@ function DuoCard({ a, b, current }: { a: SeasonCard; b: SeasonCard; current: str
     <section>
       <div className="ld-bar">
         <h2>L&apos;année : tes deux saisons</h2>
+        <Link className="admin-btn-ghost ld-report" href="/admin/lancement/annee">Les deux simulations</Link>
+        <Link className="admin-btn-ghost ld-report" href="/admin/lancement/terrains">Contrats de terrain</Link>
       </div>
       <div className="ld-frame ld-duo">
         {list.map((s) => (

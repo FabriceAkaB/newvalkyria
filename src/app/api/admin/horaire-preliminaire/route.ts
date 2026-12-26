@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getCurrentAdminRole, isAdminRequest } from "@/lib/admin-auth";
 import { jsonError } from "@/lib/http";
 import { SEASON_CHOICES } from "@/lib/launch-calculator";
-import { applyToPrograms, chooseVersion, deleteVersion, saveVersion, setGirlTier } from "@/lib/prelim-schedule-repo";
+import { applyToPrograms, chooseVersion, deleteVersion, savePlace, saveVersion, setGirlTier } from "@/lib/prelim-schedule-repo";
 
 /** Horaire préliminaire d'une saison (JP et la gérante) : garder, choisir, effacer une version ; la mettre dans les programmes = JP. */
 export async function POST(request: Request) {
@@ -14,6 +14,7 @@ export async function POST(request: Request) {
   try {
     if (b.action === "save") return NextResponse.json({ ok: true, ...(await saveVersion(season, b)) });
     if (b.action === "tier" && typeof b.playerId === "string") return await setGirlTier(b.playerId, b.tier ?? null), NextResponse.json({ ok: true });
+    if (b.action === "place" && typeof b.place === "string") return NextResponse.json({ ok: true, schedules: await savePlace(season, b.place, b.setting) });
     if (b.action === "choose") return NextResponse.json({ ok: true, schedules: await chooseVersion(season, typeof b.id === "string" ? b.id : null) });
     if (b.action === "delete" && typeof b.id === "string") return NextResponse.json({ ok: true, schedules: await deleteVersion(season, b.id) });
     if (b.action === "apply" && (await getCurrentAdminRole()) !== "admin") return jsonError("Seul JP met l'horaire dans les programmes.", 403);

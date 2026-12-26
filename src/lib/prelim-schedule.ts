@@ -9,6 +9,7 @@ import { isKnown, NO_CLUB, teamKey, type ClubGirl, type SeasonRef, type TeamWeek
 /** Deux blocs par soir, et la journée du dimanche (le soir reste possible, pas recommandé). Jours : 0 = lundi. */
 export const EVENING = [{ start: "18:00", end: "19:25" }, { start: "19:25", end: "20:55" }];
 export const SUNDAY = [{ start: "09:00", end: "10:25" }, { start: "10:25", end: "11:55" }];
+export const SAT = 5;
 export const SUN = 6;
 /** 10 filles de chaque côté du terrain, jamais plus. */
 export const MAX_GIRLS = 20;
@@ -106,7 +107,7 @@ export interface Slab {
 }
 
 export type GirlState = "libre" | "serre" | "selon" | "conflit" | "inconnu";
-/** « selon » = conflit possible : à la même heure, mais une partie de l'équipe seulement, ou un soir pas confirmé. « serre » = son club l'a le même jour, à une autre heure. Un soir pris sans heure notée compte comme un conflit. */
+/** « selon » = conflit possible : à la même heure, mais une partie de l'équipe seulement, ou un soir pas confirmé. « serre » = son club l'a le même jour, à une autre heure. Une pratique sans heure notée compte comme un conflit, un match sans heure comme un conflit possible. */
 export function girlState(g: ClubGirl, slab: Pick<Slab, "day" | "start" | "end">, weeks: Record<string, TeamWeek>, ref: SeasonRef): GirlState {
   if (g.club === NO_CLUB) return "libre";
   const w = g.club ? weeks[teamKey(g.club, g.year, ref)] : undefined;
@@ -114,7 +115,8 @@ export function girlState(g: ClubGirl, slab: Pick<Slab, "day" | "start" | "end">
   if (!w.days[slab.day]) return "libre";
   const hit: GirlState = w.guess || w.days[slab.day] === "partie" ? "selon" : "conflit";
   const h = w.hours[slab.day];
-  if (!h) return hit;
+  // Un match sans heure peut être le matin : conflit possible, jamais sûr.
+  if (!h) return w.days[slab.day] === "match" ? "selon" : hit;
   const [a, b, c, d] = [minutesOf(slab.start)!, minutesOf(slab.end)!, minutesOf(h.start)!, minutesOf(h.end)!];
   return a < d + TRAVEL_MIN && c < b + TRAVEL_MIN ? hit : "serre";
 }
@@ -213,6 +215,7 @@ export function propose(groups: Group[], weeks: Record<string, TeamWeek>, ref: S
   return [
     { id: "semaine", name: "Tout en semaine", why: "Des soirs seulement, la fin de semaine reste libre pour les matchs de club et la famille.", slabs: best({ elite: WEEK, [main]: WEEK, [second]: WEEK }) },
     { id: "elite-dimanche", name: "Élite le dimanche matin", why: "L'élite a sa matinée, loin des soirs de club ; un soir de moins en semaine.", slabs: best({ elite: [SUN], [main]: WEEK, [second]: WEEK }) },
+    { id: "elite-samedi", name: "Élite le samedi soir", why: "L'élite s'entraîne après les matchs de club du samedi (idée de JP) ; les autres en semaine.", slabs: best({ elite: [SAT], [main]: WEEK, [second]: WEEK }) },
     { id: "lieu-dimanche", name: `${main} le dimanche matin`, why: `${ref.kind === "ete" ? "Comme l'été passé" : "La matinée du dimanche"} à ${main} ; l'élite et ${second} en semaine.`, slabs: best({ elite: WEEK, [main]: [SUN], [second]: WEEK }) }
   ];
 }
@@ -232,6 +235,50 @@ export const totalsOf = (views: SlabView[]): Totals =>
     (t, v) => ({ girls: t.girls + v.count, libre: t.libre + v.girls.libre.length, serre: t.serre + v.girls.serre.length, selon: t.selon + v.girls.selon.length, conflit: t.conflit + v.girls.conflit.length, inconnu: t.inconnu + v.girls.inconnu.length, oui: t.oui + v.votes.oui, non: t.non + v.votes.non }),
     { girls: 0, libre: 0, serre: 0, selon: 0, conflit: 0, inconnu: 0, oui: 0, non: 0 }
   );
+
+/** La proposition avec le moins de conflits, un sûr comptant double d'un possible ; à égalité, la plus voulue par les parents. */
+export function bestProposal(list: Proposal[], groups: Group[], weeks: Record<string, TeamWeek>, ref: SeasonRef): Proposal | undefined {
+  return list.map((p) => ({ p, t: totalsOf(p.slabs.map((x) => viewSlab(x, groups, weeks, ref))) })).sort((a, b) => a.t.conflit * 2 + a.t.selon - (b.t.conflit * 2 + b.t.selon) || b.t.oui - b.t.non - (a.t.oui - a.t.non))[0]?.p;
+}
+
+/** Ce que JP a écrit pour un lieu ; null = pas encore, on montre alors un point de départ. */
+export interface PlaceSetting {
+  /** Places qu'on veut offrir à ce lieu, toutes plages comprises. */
+  want: number | null;
+  /** Filles que le terrain peut accueillir en même temps. */
+  max: number | null;
+}
+export interface PlaceView {
+  place: string;
+  slabs: number;
+  /** Filles déjà placées dans ses plages, chacune une fois. */
+  girls: number;
+  want: number;
+  wantGuessed: boolean;
+  /** En même temps. */
+  max: number;
+  maxGuessed: boolean;
+  /** Dans la semaine : une fille par plage, `max` par plage. */
+  room: number;
+  /** Ce qu'il manque pour offrir les places voulues : plages de plus, au même maximum. */
+  moreSlabs: number;
+  /** Plages plus pleines que le terrain. */
+  full: string[];
+}
+/** Places voulues et maximum de chaque lieu (JP, 26 déc. 2026). Sans chiffre de JP : les places des programmes du lancement donnés là, et 20
+ *  filles en même temps (10 de chaque côté), toujours dits « à confirmer ». */
+export function placesOf(views: SlabView[], programs: { id: string; name: string; capacity: number }[], settings: Record<string, PlaceSetting>): PlaceView[] {
+  return [...new Set(views.map((v) => v.slab.place))].map((place) => {
+    const mine = views.filter((v) => v.slab.place === place);
+    const s = settings[place] ?? { want: null, max: null };
+    const girls = new Set(mine.flatMap((v) => Object.values(v.girls).flat().map((g) => g.playerId))).size;
+    const ids = [...new Set(mine.flatMap((v) => programFor(v.slab, programs) ?? []))];
+    const want = s.want ?? ids.reduce((n, id) => n + programs.find((p) => p.id === id)!.capacity, 0);
+    const max = s.max ?? MAX_GIRLS;
+    const room = max * mine.length;
+    return { place, slabs: mine.length, girls, want, wantGuessed: s.want === null, max, maxGuessed: s.max === null, room, moreSlabs: max ? Math.max(0, Math.ceil((want - room) / max)) : 0, full: mine.filter((v) => v.count > max).map((v) => v.slab.id) };
+  });
+}
 
 export interface FieldNeed {
   key: string;
@@ -283,11 +330,15 @@ export interface SeasonSchedules {
   versions: Version[];
   /** L'horaire retenu par JP. */
   chosen: string | null;
+  /** Places voulues et maximum, par lieu, pour toute la saison. */
+  places: Record<string, PlaceSetting>;
 }
 export function readSchedules(raw: unknown): SeasonSchedules {
   const v = (raw && typeof raw === "object" ? raw : {}) as any;
   const versions: Version[] = (Array.isArray(v.versions) ? v.versions : []).flatMap((x: any) => (typeof x?.id === "string" && x.id ? [{ id: x.id.slice(0, 60), name: String(x.name ?? "").trim().slice(0, 60) || "Mon horaire", slabs: cleanSlabs(x.slabs), updatedAt: String(x.updatedAt ?? "") }] : []));
-  return { versions, chosen: versions.some((x) => x.id === v.chosen) ? v.chosen : null };
+  const whole = (n: unknown) => (Number.isInteger(n) && (n as number) > 0 && (n as number) <= 1000 ? (n as number) : null);
+  const places = Object.fromEntries(Object.entries((v.places && typeof v.places === "object" ? v.places : {}) as Record<string, any>).slice(0, 30).map(([k, p]) => [k.slice(0, 60), { want: whole(p?.want), max: whole(p?.max) }]));
+  return { versions, chosen: versions.some((x) => x.id === v.chosen) ? v.chosen : null, places };
 }
 
 /** Quel programme du lancement reçoit une plage : l'Académie pour l'élite, la Pré-académie du même lieu pour les autres. */

@@ -116,7 +116,17 @@ export async function chooseVersion(season: string, id: string | null): Promise<
 
 export async function deleteVersion(season: string, id: string): Promise<SeasonSchedules> {
   const all = readSchedules(await setting(keyOf(season)));
-  const schedules = { versions: all.versions.filter((v) => v.id !== id), chosen: all.chosen === id ? null : all.chosen };
+  const schedules = { ...all, versions: all.versions.filter((v) => v.id !== id), chosen: all.chosen === id ? null : all.chosen };
+  await store(keyOf(season), schedules);
+  return schedules;
+}
+
+/** Places voulues et maximum d'un lieu ; un champ vide revient au point de départ. */
+export async function savePlace(season: string, place: string, raw: unknown): Promise<SeasonSchedules> {
+  const name = place.trim().slice(0, 60);
+  if (!name) throw new Error("Lieu inconnu.");
+  const all = readSchedules(await setting(keyOf(season)));
+  const schedules = readSchedules({ ...all, places: { ...all.places, [name]: raw } });
   await store(keyOf(season), schedules);
   return schedules;
 }

@@ -16,7 +16,8 @@ import { FamilyPayments, GroupBoard, KeyDates, PayrollAccount, SalaryChapter, SA
 import { AdminAttentions, type AttentionsView } from "@/components/admin-attentions";
 import { ChannelBoard, CHANNELS_CSS, EmployeeReferrals } from "@/components/launch-channels";
 import { DASHBOARD_CSS, LaunchDashboard } from "@/components/launch-dashboard";
-import { bySurety } from "@/lib/program-demand";
+import { byCredibility } from "@/lib/project-credibility";
+import { LevelPill } from "@/components/credibility-pill";
 import { ProgramSeats } from "@/components/program-seats";
 import { ExperienceChapter } from "@/components/launch-experience";
 import { channelRows, programMargin } from "@/lib/launch-channels";
@@ -459,7 +460,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
           onShared={(sharedPractices) => up({ sharedPractices })}
         />
         <ul className="sl-projects">
-          {bySurety(view.projects).map((p) => {
+          {byCredibility(view.projects).map((p) => {
             return (
               <li key={p.id} data-off={(!p.included && !p.developing) || undefined}>
                 <div className="sl-ph">
@@ -468,6 +469,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
                     <small>{[p.location || "Lieu à choisir", p.when, p.coaches.length ? p.coaches.join(", ") : "Coachs à choisir"].filter(Boolean).join(" · ")}</small>
                   </div>
                   <div className="sl-amt">
+                    <LevelPill p={p} bare />
                     <b>{p.priceCents ? `${dollars(p.priceCents)}${p.format === "camp" ? " / sem." : ""}` : "Prix à fixer"}</b>
                     {p.developing ? <span className="mda-pill">En développement</span> : null}
                     <span className="mda-pill" data-tone={VERDICT_TONE[p.verdict]}>{VERDICT_LABEL[p.verdict]}</span>
