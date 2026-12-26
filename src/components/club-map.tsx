@@ -13,7 +13,7 @@ import { safeFetch } from "@/lib/admin-post";
 import { forgetKept, useKept } from "@/lib/kept-draft";
 import { CityInput } from "@/components/city-input";
 import { ClubInfoFields, ClubInfoForm, saveClubInfo } from "@/components/club-info-form";
-import { filterYears, GIRLS_LEVELS, girlsLabel, initials, isFederation, isFiltered, MAP_GROUPS, mapIndex, NO_FILTER, type GirlsLevel, type MapClub, type MapFilter, type MapGroup } from "@/lib/club-map-core";
+import { filterYears, GIRLS_LEVELS, girlsLabel, initials, isFiltered, MAP_GROUPS, mapIndex, NO_FILTER, type GirlsLevel, type MapClub, type MapFilter, type MapGroup } from "@/lib/club-map-core";
 
 /** Carte des clubs (JP, 18 déc. 2026) : la carte à gauche, l'index à droite (recherche, groupes à ouvrir, œil pour
  *  cacher, filtres par genre, année et calibre, filles ou pas). Un club sans place se situe par sa ville ou en touchant la carte. */
@@ -55,7 +55,7 @@ export function ClubMap({ clubs, focus }: { clubs: MapClub[]; focus: string | nu
   const [f, setF] = useState<MapFilter>(NO_FILTER);
   const filtering = isFiltered(f);
   const [open, setOpen] = useState<Set<string>>(new Set(["nous", "joue", "a-placer"]));
-  const [hidden, setHidden] = useState<Set<string>>(new Set(["federation"]));
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(() => (clubs.some((c) => c.id === focus) ? focus : null));
   const [placing, setPlacing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -150,7 +150,7 @@ export function ClubMap({ clubs, focus }: { clubs: MapClub[]; focus: string | nu
     setSelected(c.id);
     setMsg(null);
     if (c.at) {
-      setHidden((h) => new Set([...h].filter((x) => x !== c.id && (x !== c.group || c.group === "federation"))));
+      setHidden((h) => new Set([...h].filter((x) => x !== c.id && x !== c.group)));
       map.current?.flyTo([c.at.lat, c.at.lng], Math.max(map.current.getZoom(), 11), { duration: 0.6 });
     }
   };
@@ -197,7 +197,7 @@ export function ClubMap({ clubs, focus }: { clubs: MapClub[]; focus: string | nu
       <header style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", alignItems: "end" }}>
         <div style={{ minWidth: 0 }}>
           <h1 className="mda-h1" style={{ margin: 0 }}>Qui est où ?</h1>
-          <p className="mda-lead" style={{ margin: "4px 0 0" }}>Nous, les académies privées et les 14 clubs des Laurentides, notre terrain de jeu. Les autres clubs de la fédération sont cachés : ouvre leur œil pour les voir.</p>
+          <p className="mda-lead" style={{ margin: "4px 0 0" }}>Nous et les académies privées.</p>
         </div>
         <button type="button" className="admin-btn-primary" onClick={() => setAdding((a) => !a)} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Plus size={16} aria-hidden /> Ajouter un club</button>
       </header>
@@ -208,7 +208,7 @@ export function ClubMap({ clubs, focus }: { clubs: MapClub[]; focus: string | nu
           onCancel={() => { setAdding(false); forgetKept("carte-club"); }}
           onAdd={(d) =>
             run(async () => {
-              const r = d.kind === "partenaire" ? await post(PARTNERS, { action: "create", orgName: d.name, city: d.city }) : await post(OPPONENTS, { action: "club_add", orgName: d.name, city: d.city, ...(d.kind === "federation" ? { kind: "federation" } : { status: "discussion" }) });
+              const r = d.kind === "partenaire" ? await post(PARTNERS, { action: "create", orgName: d.name, city: d.city }) : await post(OPPONENTS, { action: "club_add", orgName: d.name, city: d.city, status: "discussion" });
               if (d.girls || d.info.trim()) await saveClubInfo(r.key, d.girls, d.info);
               setAdding(false);
               forgetKept("carte-club");
@@ -305,12 +305,6 @@ function ClubCard({ c, busy, run, onClose, onPlace, onAdded }: { c: MapClub; bus
       ) : null}
       {c.info ? <p style={{ ...small, color: "var(--adm-text)", whiteSpace: "pre-line" }}>{c.info}</p> : null}
       {c.lastNote ? <p style={small}><strong style={{ color: "var(--adm-text)" }}>Dernier échange</strong> {c.lastNote}</p> : null}
-      {isFederation(c.group) ? (
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" className="admin-btn-primary" disabled={busy} onClick={() => add("partenaire")}>Partenaire potentiel</button>
-          <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => add("adversaire")}>Adversaire</button>
-        </div>
-      ) : null}
       {c.key ? (
         <>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -318,7 +312,7 @@ function ClubCard({ c, busy, run, onClose, onPlace, onAdded }: { c: MapClub; bus
             {!moving ? <button type="button" className="admin-btn-ghost" onClick={() => setMoving(true)}>Changer sa place</button> : null}
             <button type="button" className="admin-btn-ghost" onClick={() => setEditing(editing === "info" ? null : "info")}>{c.girls || c.info ? "Modifier les infos" : "Noter une info"}</button>
             <button type="button" className="admin-btn-ghost" onClick={() => setEditing(editing === "team" ? null : "team")}>Ajouter une catégorie</button>
-            {!c.hasPartner && c.group !== "ferme" && !isFederation(c.group) ? <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => add("partenaire")}>Partenaire potentiel</button> : null}
+            {!c.hasPartner && c.group !== "ferme" ? <button type="button" className="admin-btn-ghost" disabled={busy} onClick={() => add("partenaire")}>Partenaire potentiel</button> : null}
             <label className="admin-btn-ghost" style={{ cursor: "pointer" }}>
               {c.logo ? "Changer le logo" : "Ajouter le logo"}
               <input
@@ -386,7 +380,7 @@ function TeamQuickForm({ busy, onAdd, onCancel }: { busy: boolean; onAdd: (t: { 
   );
 }
 
-type AddKind = "adversaire" | "partenaire" | "federation";
+type AddKind = "adversaire" | "partenaire";
 
 function AddClub({ busy, onAdd, onCancel }: { busy: boolean; onAdd: (d: { name: string; city: string; kind: AddKind; girls: GirlsLevel | null; info: string }) => void; onCancel: () => void }) {
   const [d, setD] = useKept<{ name: string; city: string; kind: AddKind; girls: GirlsLevel | null; info: string }>("carte-club", { name: "", city: "", kind: "adversaire", girls: null, info: "" });
@@ -400,7 +394,6 @@ function AddClub({ busy, onAdd, onCancel }: { busy: boolean; onAdd: (d: { name: 
         <select className="admin-input" value={d.kind} onChange={(e) => setD({ ...d, kind: e.target.value as AddKind })}>
           <option value="adversaire">Adversaire</option>
           <option value="partenaire">Partenaire potentiel</option>
-          <option value="federation">Club de la fédération</option>
         </select>
       </label>
       <ClubInfoFields girls={d.girls} info={d.info} onChange={(m) => setD({ ...d, ...m })} />
