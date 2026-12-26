@@ -33,9 +33,15 @@ export const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"
 export interface TeamWeek {
   /** Une case par jour, du lundi au dimanche ; null = libre. */
   days: (DayUse | null)[];
+  /** Les heures du même jour, quand on les connaît. */
+  hours: ({ start: string; end: string } | null)[];
   note: string;
 }
+export const EMPTY_WEEK: TeamWeek = { days: DAYS.map(() => null), hours: DAYS.map(() => null), note: "" };
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const teamKey = (club: string, year: number | null) => `${club}|${year ?? "?"}`;
+
+const TEST = (t: unknown) => typeof t === "string" && TIME.test(t);
 
 export function readWeeks(raw: unknown): Record<string, TeamWeek> {
   let v: unknown = raw;
@@ -49,8 +55,12 @@ export function readWeeks(raw: unknown): Record<string, TeamWeek> {
   const out: Record<string, TeamWeek> = {};
   for (const [k, w] of Object.entries((v && typeof v === "object" ? v : {}) as Record<string, any>)) {
     const days = DAYS.map((_, i) => (w?.days?.[i] === "pratique" || w?.days?.[i] === "match" ? (w.days[i] as DayUse) : null));
+    const hours = DAYS.map((_, i) => {
+      const h = w?.hours?.[i];
+      return days[i] && TEST(h?.start) && TEST(h?.end) && h.end > h.start ? { start: String(h.start), end: String(h.end) } : null;
+    });
     const note = typeof w?.note === "string" ? w.note.trim().slice(0, 200) : "";
-    if (days.some(Boolean) || note) out[k] = { days, note };
+    if (days.some(Boolean) || note) out[k] = { days, hours, note };
   }
   return out;
 }
@@ -63,6 +73,8 @@ export interface ClubGirl {
   club: string | null;
   /** Ses équipes chez nous, d'après MonClubSportif. */
   groups: string[];
+  /** Plages d'été choisies par ses parents dans le sondage ; absent = pas de réponse. */
+  votes?: string[];
 }
 export interface ClubTeam {
   key: string;

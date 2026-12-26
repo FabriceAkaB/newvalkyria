@@ -2,11 +2,10 @@
 
 import { useRef, useState } from "react";
 
+import { ClubWeekEditor } from "@/components/club-week-editor";
 import { postJson } from "@/lib/admin-post";
-import { CLUBS, DAYS, freeByDay, groupByClub, NO_CLUB, type ClubGirl, type ClubTeam, type DayUse, type TeamWeek } from "@/lib/player-clubs";
+import { CLUBS, EMPTY_WEEK as EMPTY, freeByDay, groupByClub, NO_CLUB, type ClubGirl, type ClubTeam, type TeamWeek } from "@/lib/player-clubs";
 
-const EMPTY: TeamWeek = { days: DAYS.map(() => null), note: "" };
-const NEXT: Record<string, DayUse | null> = { libre: "pratique", pratique: "match", match: null };
 const s = (n: number) => (n > 1 ? "s" : "");
 
 /** D'où viennent nos filles : qui joue où, et quels soirs son club la prend. */
@@ -73,18 +72,7 @@ export function PlayerClubs({ firstGirls, firstWeeks }: { firstGirls: ClubGirl[]
       <div key={t.key} style={{ display: "grid", gap: 8, paddingTop: 14, gridTemplateColumns: "minmax(0, 1fr)" }}>
         <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 600, color: "var(--adm-text)" }}>{t.year ? `Nées en ${t.year}` : "Année à compléter"} : {t.girls.length} fille{s(t.girls.length)}</h3>
         {club !== NO_CLUB ? (
-          <div role="group" aria-label={`Soirs de ${club} ${t.year ?? ""}`} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(84px, 1fr))", gap: 6 }}>
-            {DAYS.map((d, i) => {
-              const use = w.days[i];
-              return (
-                <button key={d} type="button" aria-label={`${d} : ${use ?? "libre"}`} onClick={() => saveWeek(t.key, { ...w, days: w.days.map((x, n) => (n === i ? NEXT[x ?? "libre"] : x)) })}
-                  style={{ minHeight: 48, borderRadius: 8, border: `1px solid ${use ? "var(--adm-accent)" : "var(--adm-line)"}`, background: use ? "var(--adm-accent-soft)" : "var(--adm-surface)", color: "var(--adm-text)", cursor: "pointer", fontSize: "0.85rem", lineHeight: 1.25 }}>
-                  {d}
-                  <strong style={{ display: "block", color: use ? "var(--adm-accent)" : "var(--adm-text-3)", fontWeight: use ? 600 : 400 }}>{use === "pratique" ? "Pratique" : use === "match" ? "Match" : "—"}</strong>
-                </button>
-              );
-            })}
-          </div>
+          <ClubWeekEditor label={`Soirs de ${club} ${t.year ?? ""}`} week={w} onSave={(week) => saveWeek(t.key, week)} />
         ) : null}
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>{t.girls.map(row)}</ul>
       </div>
