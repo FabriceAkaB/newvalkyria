@@ -54,11 +54,16 @@ export interface ProgramPlay {
   seats: number;
   sheet: number;
   girls: number;
+  /** À ramener, puis places qui restent pour de nouvelles familles si elles reviennent toutes. */
+  potential: number;
+  open: number;
 }
 export interface PlayTotals {
   slabs: number;
   seats: number;
   girls: number;
+  potential: number;
+  open: number;
   /** Filles de trop dans une plage. */
   over: number;
   conflicts: number;
@@ -73,6 +78,7 @@ export interface PlayTotals {
 export function playTotals(views: SlabView[], programs: PlayProgram[], places: Record<string, PlaceSetting>, ref: SeasonRef): PlayTotals {
   const rows = views.map((v) => ({ v, max: maxFor(v.slab, places), program: programs.find((p) => p.id === programFor(v.slab, programs)) ?? null }));
   const sum = (f: (r: (typeof rows)[number]) => number, l = rows) => l.reduce((n, r) => n + f(r), 0);
+  const open = (r: (typeof rows)[number]) => Math.max(0, r.max - r.v.count - r.v.potential.length);
   const priced = rows.filter((r) => r.program?.money?.priceCents);
   const cost = (r: (typeof rows)[number]) => {
     const m = r.program!.money!;
@@ -82,13 +88,15 @@ export function playTotals(views: SlabView[], programs: PlayProgram[], places: R
     slabs: rows.length,
     seats: sum((r) => r.max),
     girls: sum((r) => r.v.count),
+    potential: sum((r) => r.v.potential.length),
+    open: sum(open),
     over: sum((r) => Math.max(0, r.v.count - r.max)),
     conflicts: sum((r) => r.v.girls.conflit.length),
     maybe: sum((r) => r.v.girls.selon.length),
     hours: fieldNeeds(views, ref).reduce((n, f) => n + f.hours, 0),
     programs: programs.flatMap((p) => {
       const mine = rows.filter((r) => r.program?.id === p.id);
-      return mine.length ? [{ id: p.id, name: p.name, slabs: mine.length, seats: sum((r) => r.max, mine), sheet: p.capacity, girls: sum((r) => r.v.count, mine) }] : [];
+      return mine.length ? [{ id: p.id, name: p.name, slabs: mine.length, seats: sum((r) => r.max, mine), sheet: p.capacity, girls: sum((r) => r.v.count, mine), potential: sum((r) => r.v.potential.length, mine), open: sum(open, mine) }] : [];
     }),
     money: priced.length ? { fullCents: sum((r) => r.max * r.program!.money!.priceCents, priced), nowCents: sum((r) => Math.min(r.max, r.v.count) * r.program!.money!.priceCents, priced), costCents: sum(cost, priced), unpriced: rows.length - priced.length } : null
   };

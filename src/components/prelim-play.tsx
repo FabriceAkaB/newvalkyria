@@ -19,6 +19,9 @@ export function PrelimPlay({ views, places, before, after, forgotten, dirty, bus
   const nights = [...new Set(views.map((v) => eveningKey(v.slab)))].map((key) => views.filter((v) => eveningKey(v.slab) === key));
   const rows: [string, string, string, string][] = [
     ["Places offertes", String(before.seats), String(after.seats), gap(after.seats - before.seats)],
+    ["Filles attendues", String(before.girls), String(after.girls), gap(after.girls - before.girls)],
+    ["À ramener (Potentiel)", String(before.potential), String(after.potential), gap(after.potential - before.potential)],
+    ["Places pour de nouvelles familles", String(before.open), String(after.open), gap(after.open - before.open)],
     ["Plages", String(before.slabs), String(after.slabs), gap(after.slabs - before.slabs)],
     ["Terrain par semaine", `${before.hours.toLocaleString("fr-CA", { maximumFractionDigits: 1 })} h`, `${after.hours.toLocaleString("fr-CA", { maximumFractionDigits: 1 })} h`, gap(after.hours - before.hours, (n) => `${n.toLocaleString("fr-CA", { maximumFractionDigits: 1 })} h`)],
     ["Filles en conflit", String(before.conflicts), String(after.conflicts), gap(after.conflicts - before.conflicts)],
@@ -79,7 +82,7 @@ export function PrelimPlay({ views, places, before, after, forgotten, dirty, bus
         <ul className="ps-progs">
           {after.programs.map((p) => {
             const old = before.programs.find((x) => x.id === p.id)?.seats ?? 0;
-            return <li key={p.id}><strong>{p.name}</strong> : {p.girls} fille{s(p.girls)} sur {p.seats} places{old !== p.seats ? ` (avant, ${old})` : ""}. {p.seats === p.sheet ? "Pareil dans sa fiche." : `Sa fiche en vend ${p.sheet}.`}</li>;
+            return <li key={p.id}><strong>{p.name}</strong> : {p.girls} attendue{s(p.girls)} et {p.potential} à ramener, sur {p.seats} places{old !== p.seats ? ` (avant, ${old})` : ""}. Reste {p.open} place{s(p.open)} pour de nouvelles familles. {p.seats === p.sheet ? "Pareil dans sa fiche." : `Sa fiche en vend ${p.sheet}.`}</li>;
           })}
         </ul>
       ) : null}

@@ -15,7 +15,7 @@ import { timeLabel } from "@/lib/launch-schedule";
 import { newId } from "@/lib/new-id";
 import { DAYS, EMPTY_WEEK, groupByClub, LAURENTIDES, isKnown, LINK_LABEL, NO_CLUB, seasonRef, teamKey, categoryOf, TIER_LABEL, USE_LABEL, yearSeasons, type ClubGirl, type TeamWeek, type Tier } from "@/lib/player-clubs";
 import { freeSlab, playTotals, shiftNight } from "@/lib/prelim-play";
-import { bestProposal, buildGroups, eveningKey, maxFor, type PlaceSetting, EVENING, placesOf, programFill, fieldNeeds, isPotential, isSemi, keysOf, loneSlabs, maybeSemi, MAX_GIRLS, PLACES_OF, programFor, propose, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
+import { bestProposal, buildGroups, eveningKey, maxFor, type PlaceSetting, EVENING, placesOf, programFill, fieldNeeds, isPotential, isSemi, keysOf, loneSlabs, maybeSemi, MAX_GIRLS, PLACES_OF, programFor, propose, girlState, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
 import type { PrelimBoard } from "@/lib/prelim-schedule-repo";
 
 const STATES: { key: GirlState; label: string; color: string }[] = [
@@ -167,11 +167,17 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
     await send({ action: "apply" }, `C'est dans tes programmes : ${names.join(", ")}.`);
   }
 
-  const bar = (v: SlabView) => (
-    <span className="ps-bar" role="img" aria-label={STATES.map((x) => `${v.girls[x.key].length} ${x.label.toLowerCase()}`).join(", ")}>
-      {STATES.map((x) => (v.girls[x.key].length ? <i key={x.key} style={{ width: `${(v.girls[x.key].length / v.count) * 100}%`, background: x.color }} /> : null))}
-    </span>
-  );
+  /** Attendues, puis à ramener, puis les places qui restent ; la barre s'allonge quand la plage déborde. */
+  const bar = (v: SlabView) => {
+    const [max, back] = [maxOf(v.slab), v.potential.length];
+    const all = Math.max(max, v.count + back, 1);
+    return (
+      <span className="ps-bar ps-seats" role="img" aria-label={`${v.count} attendues, ${back} à ramener, ${max} places`}>
+        <i style={{ width: `${(v.count / all) * 100}%`, background: "var(--adm-accent)" }} />
+        <i className="ps-back" style={{ width: `${(back / all) * 100}%` }} />
+      </span>
+    );
+  };
   const weekGrid = (week: number | null) => (
     <div className="ps-week" key={week ?? 0}>
       {DAYS.map((d, i) => {
@@ -183,9 +189,12 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
               <button key={v.slab.id} type="button" className="ps-slab" data-elite={v.slab.group.startsWith("elite") ? "" : undefined} aria-expanded={open === v.slab.id} onClick={() => setOpen(open === v.slab.id ? null : v.slab.id)}>
                 <b>{span(v.slab.start, v.slab.end)}</b>
                 <span><strong>{v.slab.label}</strong></span>
-                <span>{v.slab.place}{v.count ? ` · ${v.count} fille${s(v.count)} sur ${maxOf(v.slab)}` : `, jusqu'à ${maxOf(v.slab)} places`}{v.count > v.enrolled ? `, dont ${v.enrolled} inscrite${s(v.enrolled)}` : ""}</span>
-                {v.potential.length ? <span className="ps-soft">+ {v.potential.length} à ramener</span> : null}
-                {week === null && v.count ? bar(v) : null}
+                <span>{v.slab.place}</span>
+                {v.count ? <span><strong>{v.count}</strong> attendue{s(v.count)}</span> : null}
+                {v.potential.length ? <span className="ps-return"><strong>+ {v.potential.length}</strong> à ramener</span> : null}
+                {week === null ? bar(v) : null}
+                <span className="ps-soft">{(() => { const left = maxOf(v.slab) - v.count - v.potential.length; return left > 0 ? `${left} place${s(left)} à remplir sur ${maxOf(v.slab)}` : left === 0 ? `Plein : ${maxOf(v.slab)} places` : `${-left} de trop si toutes reviennent`; })()}</span>
+                {v.girls.conflit.length ? <span style={{ color: "var(--adm-bad)" }}>{v.girls.conflit.length} en conflit</span> : null}
               </button>
             ))}
           </div>
@@ -235,7 +244,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
         <p className="mda-lead">
           {view === "clubs"
             ? `Quand nos filles sont prises par leur club, ${summer ? "l'été" : "l'hiver"}. Il sert à bâtir notre horaire. Connu pour ${knownGirls} de nos ${girls.length} filles, inscrites ou déjà passées chez nous.`
-            : `Nos plages seulement : une semaine type pour ${counted} filles : nos ${enrolled} inscrites${counted > enrolled ? ` et ${counted - enrolled} autre${s(counted - enrolled)} qui ${counted - enrolled > 1 ? "ont" : "a"} répondu` : ""}. ${potential.length} autres sont dans Potentiel : pas de réponse, donc pas comptées. Les conflits se calculent avec le calendrier des clubs, connu pour ${knownCounted} d'entre elles.`}
+            : `Nos plages seulement : une semaine type pour ${counted} filles : nos ${enrolled} inscrites${counted > enrolled ? ` et ${counted - enrolled} autre${s(counted - enrolled)} qui ${counted - enrolled > 1 ? "ont" : "a"} répondu` : ""}. ${potential.length} autres ont rempli un formulaire, sont venues à l'essai ou sont des anciennes : elles sont dans leur plage, marquées « à ramener ». Les conflits se calculent avec le calendrier des clubs, connu pour ${knownCounted} d'entre elles.`}
         </p>
         <nav className="ps-row ps-noprint" aria-label="Saison" style={{ marginTop: 12 }}>
           {yearSeasons(ref).map((x) => <Link key={x} className={x === board.season ? "admin-btn-primary" : "admin-btn-ghost"} aria-current={x === board.season ? "page" : undefined} href={`/admin/lancement/horaire?saison=${encodeURIComponent(x)}${view === "clubs" ? "&vue=clubs" : ""}`}>{x}</Link>)}
@@ -267,6 +276,10 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
             <button type="button" className="admin-btn-ghost" aria-pressed={month} onClick={() => setMonth(!month)}>{month ? "Voir la semaine" : "Voir un mois type"}</button>
             <button type="button" className="admin-btn-ghost" onClick={add}><Plus size={16} aria-hidden /> Plage</button>
           </div>
+        </div>
+        <div className="ps-row ps-soft" aria-hidden>
+          <span><i className="ps-dot" style={{ background: "var(--adm-accent)" }} />Attendues : {total.girls}</span>
+          <span><i className="ps-dot ps-back" />À ramener : {views.reduce((n, v) => n + v.potential.length, 0)}</span>
         </div>
         <div className="ps-row ps-soft" aria-hidden>
           {STATES.filter((x) => total[x.key]).map((x) => <span key={x.key}><i className="ps-dot" style={{ background: x.color }} />{x.label} : {total[x.key]}</span>)}
@@ -305,19 +318,18 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
             </div>
             {sel.slab.end <= sel.slab.start ? <p role="alert" style={{ color: "var(--adm-bad)" }}>La fin vient avant le début : cette plage ne sera pas gardée.</p> : null}
             <div className="ps-states">
-              {STATES.filter((x) => sel.girls[x.key].length).map((x) => (
+              {STATES.map((x) => ({ ...x, sure: sel.girls[x.key], back: sel.potential.filter((g) => girlState(g, sel.slab, weeks, ref) === x.key) })).filter((x) => x.sure.length + x.back.length).map((x) => (
                 <div key={x.key}>
-                  <strong><i className="ps-dot" style={{ background: x.color }} />{x.label} ({sel.girls[x.key].length})</strong>
-                  <ul>{[...sel.girls[x.key]].sort((a, b) => a.name.localeCompare(b.name, "fr")).map((g) => (
+                  <strong><i className="ps-dot" style={{ background: x.color }} />{x.label} ({x.sure.length}{x.back.length ? ` + ${x.back.length} à ramener` : ""})</strong>
+                  <ul>{[...x.sure, ...x.back].sort((a, b) => Number(isPotential(a)) - Number(isPotential(b)) || a.name.localeCompare(b.name, "fr")).map((g) => (
                     <li key={g.playerId}>
-                      {g.name} <span className="ps-soft">{g.club === NO_CLUB ? "aucun club" : `${g.club ?? "club à noter"} ${g.year ?? ""}`}{g.link ? `, ${LINK_LABEL[g.link]}` : ""}{g.link && g.p1 ? ", P1 à essayer" : ""}{maybeSemi(g) ? ", 2013 ou 2014 à vérifier" : ""}</span>
+                      {isPotential(g) ? <span className="ps-tag">À ramener</span> : null}{g.name} <span className="ps-soft">{g.club === NO_CLUB ? "aucun club" : `${g.club ?? "club à noter"} ${g.year ?? ""}`}{g.link ? `, ${LINK_LABEL[g.link]}` : ""}{g.link && g.p1 ? ", P1 à essayer" : ""}{maybeSemi(g) ? ", 2013 ou 2014 à vérifier" : ""}</span>
                       <select className="ps-move ps-noprint" aria-label={`Groupe de ${g.name}`} value={tierOf(g)} disabled={busy} onChange={(e) => move(g, e.target.value as Tier)}>{(Object.keys(TIER_LABEL) as Tier[]).map((k) => <option key={k} value={k}>{TIER_LABEL[k]}</option>)}</select>
                     </li>
                   ))}</ul>
                 </div>
               ))}
             </div>
-            {sel.potential.length ? <p className="ps-soft"><strong>Potentiel, pas comptées ({sel.potential.length})</strong> : {sel.potential.map((g) => g.name).sort((a, b) => a.localeCompare(b, "fr")).join(", ")}. <a href="#potentiel">Voir la section</a></p> : null}
             <div className="ps-noprint"><button type="button" className="admin-btn-ghost" onClick={() => { setEdited(slabs.filter((x) => x.id !== sel.slab.id)); setOpen(null); }}>Enlever cette plage</button></div>
           </div>
         ) : <p className="ps-soft ps-noprint">Touche une plage pour voir ses filles, son heure et son lieu.</p>}
@@ -364,7 +376,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
         <section className="mda-card" id="potentiel" style={{ scrollMarginTop: 80 }}>
           <h2 className="mda-h2">Potentiel</h2>
           <p style={{ margin: "4px 0" }}><b className="ps-num">{potential.length}</b> filles qu&apos;on peut ramener.</p>
-          <p className="ps-soft" style={{ marginBottom: 12 }}>Elles nous connaissent, mais personne n&apos;a dit qu&apos;elles seraient là. Elles ne comptent ni dans les groupes, ni dans les conflits. Entre parenthèses : où chacune irait. <Link href="/admin/relances/carnet">Trouver leurs parents</Link></p>
+          <p className="ps-soft" style={{ marginBottom: 12 }}>Elles nous connaissent, mais personne n&apos;a dit qu&apos;elles seraient là. Chacune est montrée dans sa plage, à part des filles attendues. C&apos;est à elles que la promo parle en premier. <Link href="/admin/relances/carnet">Trouver leurs parents</Link></p>
           <div className="ps-states">
             {POTENTIAL.map(([link, label]) => {
               const mine = potential.filter((g) => g.link === link).sort((a, b) => a.name.localeCompare(b.name, "fr"));

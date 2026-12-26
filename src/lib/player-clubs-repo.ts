@@ -77,12 +77,14 @@ export async function setTeamWeek(key: string, week: unknown): Promise<Record<st
  *  jamais payés et les filles à suivre, une seule fois chacune. Jamais un garçon. Club et niveau : seulement ce que la famille a écrit. */
 export async function getEveryGirl(seasonId: string | null): Promise<(ClubGirl & { emails: string[] })[]> {
   const { getClientBook } = await import("@/lib/client-book-repo");
-  const [enrolled, book, regs, leads, players] = await Promise.all([
+  const [enrolled, book, regs, leads, players, loose] = await Promise.all([
     seasonId ? getClubGirls(seasonId) : [],
     getClientBook(),
     rows(db().from("registrations").select("player_id, player_first_name, player_last_name, parent_email, category_id, player_level, season_id, status").neq("season_id", "demo").limit(5000)),
     rows(db().from("leads").select("email, goal, player_age").limit(5000)),
-    rows(db().from("players").select("first_name, last_name, home_club").not("home_club", "is", null).limit(5000))
+    rows(db().from("players").select("first_name, last_name, home_club").not("home_club", "is", null).limit(5000)),
+    // Filles à suivre sans courriel de parent : le carnet, rangé par courriel, ne peut pas les porter.
+    rows(db().from("trial_prospects").select("id, first_name, last_name, birth_year, origin, status").is("parent_email", null).limit(2000))
   ]);
   const low = (s: unknown) => String(s ?? "").trim().toLowerCase();
   const out: (ClubGirl & { emails: string[] })[] = enrolled.map((g) => ({ ...g, emails: [...new Set(regs.filter((r) => r.player_id === g.playerId && r.season_id === seasonId).map((r) => low(r.parent_email)))] }));
@@ -116,6 +118,13 @@ export async function getEveryGirl(seasonId: string | null): Promise<(ClubGirl &
       p1: mine.some((f) => /\bP ?1\b/i.test(`${f.club} ${f.level}`)),
       emails: [k.email]
     });
+  }
+  for (const p of loose.filter((x) => !["inscrite", "pas-interessee"].includes(x.status))) {
+    const club = clubName(p.origin);
+    const known = club && KNOWN.has(club) ? club : null;
+    const name = `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || `Nom à noter${p.birth_year ? `, ${p.birth_year}` : ""}`;
+    if ((p.first_name || p.last_name) && out.some((g) => sameGirl({ name: g.name }, { name }))) continue;
+    out.push({ playerId: `prospect:${p.id}`, name, year: birthYearOf(String(p.birth_year ?? ""), new Date().getFullYear()), groups: [], city: null, club: known, link: "contact", p1: false, emails: [] });
   }
   return out;
 }

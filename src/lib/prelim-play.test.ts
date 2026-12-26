@@ -45,6 +45,8 @@ describe("jouer avec les places", () => {
     const before = playTotals(see(slabs), programs, {}, ETE);
     const after = playTotals(see(freeSlab("c", see(slabs), max24).slabs), programs, max24, ETE);
     expect([before.seats, before.girls, after.seats, after.girls, after.over]).toEqual([80, 49, 68, 49, 0]);
+    // 24 places, 14 attendues et 4 à ramener : 6 à remplir par de nouvelles familles.
+    expect([before.potential, after.potential, before.open, after.open]).toEqual([4, 4, 4 + 13 + 9 + 1, 8 + 6 + 1]);
     expect(before.hours - after.hours).toBeCloseTo(85 / 60);
     expect(after.programs.map((p) => [p.id, p.seats, p.sheet, p.girls])).toEqual([["sj", 48, 40, 30], ["ac", 20, 40, 19]]);
     expect([before.money!.fullCents, after.money!.fullCents, after.money!.nowCents, after.money!.unpriced]).toEqual([60 * 67_500, 48 * 67_500, 30 * 67_500, 1]);
