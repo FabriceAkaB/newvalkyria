@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { playerKey } from "@/lib/acquisition-core";
 import { ageOn, dobOf, isBirthday } from "@/lib/birthday-messages";
 import { torontoDay } from "@/lib/birthday-messages-repo";
-import { addDays, cakeOrderEmail, chosenPractice, coachBirthdayEmail, currentBirthday, daysBetween, longDay, normalizeChoice, normalizeParty, NOTICE_LEAD_DAYS, ORDER_LEAD_DAYS, partyNoticeEmail, partyOptions, TEAM_NOTICE_DAYS, teamNoticeEmail, teamNoticeTo, type PartyChoice, type PartyPerson, type PartyPractice, type PartySettings } from "@/lib/birthday-party";
+import { addDays, birthdayChecks, cakeOrderEmail, chosenPractice, coachBirthdayEmail, currentBirthday, daysBetween, FAMILY_START, firstDay, longDay, normalizeChoice, normalizeParty, NOTICE_LEAD_DAYS, ORDER_LEAD_DAYS, partyNoticeEmail, partyOptions, TEAM_NOTICE_DAYS, teamNoticeEmail, teamNoticeTo, type BirthdayCheck, type PartyChoice, type PartyPerson, type PartyPractice, type PartySettings } from "@/lib/birthday-party";
 import { CLUB_ID } from "@/lib/club";
 import { loadRosterSources, rosterForActivity } from "@/lib/coach-portal-repo";
 import { girlName } from "@/lib/practice-survey-results-core";
@@ -146,6 +146,21 @@ export async function markParty(id: string, patch: { cakeOrdered?: boolean; cele
   if (error) throw new Error(error.message);
 }
 
+/** Vérification : les bonnes fêtes et les avis aux parents qui auraient dû partir. */
+export async function getBirthdayChecks(now = new Date()): Promise<BirthdayCheck[]> {
+  const today = torontoDay(now);
+  const hour = Number(now.toLocaleString("en-US", { timeZone: "America/Toronto", hour: "numeric", hour12: false })) % 24;
+  const [{ data, error }, settings] = await Promise.all([db().from("birthday_messages").select("first_name, last_name, dob, paused, last_sent_year, last_error").eq("club_id", CLUB_ID).limit(20000), getPartySettings()]);
+  if (error) throw new Error(error.message);
+  const messages = ((data ?? []) as any[]).flatMap((r) => {
+    const dob = dobOf(r.dob);
+    return dob ? [{ name: girlName(r.first_name, r.last_name), dob, paused: r.paused === true, sentYear: r.last_sent_year ?? null, error: r.last_error ?? null }] : [];
+  });
+  const parties = settings.parentNotice ? await getParties({ today }) : [];
+  const notices = parties.flatMap((p) => (p.kind === "fille" && p.party && p.parentEmail ? [{ name: p.name, birthday: p.birthday, first: firstDay(p.birthday, p.party.date, today), sent: p.noticeSent || Boolean(p.choice) }] : []));
+  return birthdayChecks(messages, notices, today, hour);
+}
+
 const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
 
 /** La page du parent : la fête de sa fille, par son lien personnel. */
@@ -244,7 +259,8 @@ export async function runBirthdayParties(now = new Date()): Promise<{ coaches: n
     else await db().from("coaches").update({ birthday_sent_year: null }).eq("id", c.id);
   }
 
-  if (hour !== 9) return out;
+  // Dès 9 h, et repris chaque heure si un passage a manqué : chaque envoi est noté, donc jamais deux fois.
+  if (hour < 9) return out;
   const settings = await getPartySettings();
   if (!settings.cakeOn && !settings.parentNotice) return out;
   const upcoming = (await getParties({ today, horizon: NOTICE_LEAD_DAYS + 7 })).filter((p) => p.kind === "fille" && p.party && p.party.date > today);
@@ -271,8 +287,8 @@ export async function runBirthdayParties(now = new Date()): Promise<{ coaches: n
 
   if (settings.parentNotice) {
     for (const p of upcoming) {
-      if (p.noticeSent || p.choice || !p.parentEmail) continue;
-      const first = p.birthday > today && p.birthday < p.party!.date ? p.birthday : p.party!.date;
+      if (p.birthday < FAMILY_START || p.noticeSent || p.choice || !p.parentEmail) continue;
+      const first = firstDay(p.birthday, p.party!.date, today);
       if (daysBetween(today, first) > NOTICE_LEAD_DAYS) continue;
       const token = p.token ?? crypto.randomBytes(18).toString("base64url");
       if (!p.token) {

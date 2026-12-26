@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aroundLabel, cakeOrderEmail, chosenPractice, currentBirthday, normalizeChoice, normalizeParty, partyNoticeEmail, partyOptions, partyPractice, splitPeople, whenLabel, type PartyPerson } from "@/lib/birthday-party";
+import { aroundLabel, birthdayChecks, cakeOrderEmail, chosenPractice, currentBirthday, normalizeChoice, normalizeParty, partyNoticeEmail, partyOptions, partyPractice, splitPeople, whenLabel, type PartyPerson } from "@/lib/birthday-party";
 
 const p = (id: string, date: string) => ({ id, date, start: "18:00", label: "G" });
 
@@ -25,6 +25,14 @@ describe("fêter un anniversaire à la pratique", () => {
     expect(chosenPractice("2027-01-13", list, choice(null))).toBeNull();
     expect(normalizeChoice({ year: 2026, answer: "aucune" }, 2027)).toBeNull();
     expect([aroundLabel("2027-01-13", "2027-01-13"), aroundLabel("2027-01-13", "2027-01-12"), aroundLabel("2027-01-13", "2027-01-15")]).toEqual(["Le jour même de sa fête", "1 jour avant sa fête", "2 jours après sa fête"]);
+  });
+  it("signale ce qui n'est pas parti, à partir des fêtes de janvier", () => {
+    const m = (name: string, dob: string, sentYear: number | null, paused = false) => ({ name, dob, paused, sentYear, error: null });
+    const list = [m("dec", "2016-12-28", null), m("oubli", "2016-01-08", null), m("ok", "2016-01-08", 2027), m("pause", "2016-01-08", null, true), m("jour", "2016-01-10", null), m("loin", "2016-01-20", null)];
+    expect(birthdayChecks(list, [], "2027-01-10", 9).map((c) => c.name)).toEqual(["oubli"]);
+    expect(birthdayChecks(list, [], "2027-01-10", 12).map((c) => c.name)).toEqual(["oubli", "jour"]);
+    const n = (name: string, birthday: string, first: string, sent: boolean) => ({ name, birthday, first, sent });
+    expect(birthdayChecks([], [n("tard", "2027-01-13", "2027-01-13", false), n("fait", "2027-01-13", "2027-01-13", true), n("tot", "2027-01-17", "2027-01-17", false), n("dec", "2026-12-22", "2027-01-12", false)], "2027-01-10", 9).map((c) => c.name)).toEqual(["tard"]);
   });
   it("garde une fête passée tant qu'elle n'a pas été soulignée", () => {
     expect(currentBirthday("2016-12-25", "2027-01-02", () => true)).toBe("2026-12-25");

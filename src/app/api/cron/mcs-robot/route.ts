@@ -28,6 +28,11 @@ export async function GET(request: Request) {
   const emails = await sendDueEmails().catch((e) => ({ sent: 0, failed: 0, error: e instanceof Error ? e.message : "erreur" }));
   // Puis les publications MonClubSportif programmées (ex. un sondage, un lien personnel par famille).
   const mcsPosts = await sendDueMcsPosts().catch((e) => ({ posted: 0, failed: 0, error: e instanceof Error ? e.message : "erreur" }));
+  // Avant le robot MonClubSportif (JP, 26 déc. 2026) : en fin de tâche, la limite de 5 minutes coupait les bonnes fêtes.
+  // Anniversaires des filles : à 7 h les messages sont créés ou refaits, de 8 h à 20 h les fêtes du jour partent au parent.
+  const birthdays = await import("@/lib/birthday-messages-repo").then((m) => m.runBirthdays()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
+  // Éducateurs fêtés le jour même ; gâteaux commandés et parents prévenus 7 jours avant, si JP l'a activé (JP, 20 déc. 2026).
+  const parties = await import("@/lib/birthday-party-repo").then((m) => m.runBirthdayParties()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
   // Relances des sondages : 2, 5 et 7 jours après l'envoi, aux familles qui n'ont pas répondu (le jour seulement).
   // Invitations de match aux clubs : relances à 24 h, 2 et 4 jours, au 5e jour la plage passe au club suivant (JP, 8 déc. 2026).
   const matchInvites = await import("@/lib/match-invites-repo").then((m) => m.runMatchInvites()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
@@ -63,10 +68,6 @@ export async function GET(request: Request) {
   // 18 h : le résumé du jour aux parents (nouvelle vidéo de progression, bulletin remis, championne), un par famille.
   const hourNow = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/Toronto" }));
   const parentNews = hourNow === 18 ? await import("@/lib/parent-notifications-repo").then((m) => m.runParentNotifications()).then((r) => ({ sent: r.sent, errors: r.errors.length })).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" })) : null;
-  // Anniversaires des filles : à 7 h les messages sont créés ou refaits, de 8 h à 20 h les fêtes du jour partent au parent.
-  const birthdays = await import("@/lib/birthday-messages-repo").then((m) => m.runBirthdays()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
-  // Éducateurs fêtés le jour même ; gâteaux commandés et parents prévenus 7 jours avant, si JP l'a activé (JP, 20 déc. 2026).
-  const parties = await import("@/lib/birthday-party-repo").then((m) => m.runBirthdayParties()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
   // Merci automatique au gestionnaire d'un terrain, le lendemain de la fin du contrat (JP, 20 déc. 2026).
   const courtesy = await import("@/lib/courtesy-repo").then((m) => m.runCourtesy()).catch((e) => ({ error: e instanceof Error ? e.message : "erreur" }));
   // Le message de la semaine aux parents : la fonction n'envoie que le jour et à l'heure réglés, une fois par semaine,

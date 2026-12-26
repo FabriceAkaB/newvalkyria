@@ -44,7 +44,7 @@ export function PartySettingsForm({ settings }: { settings: PartySettings }) {
     <form onSubmit={save} style={{ display: "grid", gap: 14 }}>
       <label style={check}>
         <input type="checkbox" checked={s.parentNotice} onChange={(e) => setS({ ...s, parentNotice: e.target.checked })} style={{ marginTop: 4 }} />
-        <span>Prévenir le parent 10 jours avant : il confirme le jour, en choisit un autre (avant ou après) et signale une allergie</span>
+        <span>Prévenir le parent 7 jours avant : il confirme le jour, en choisit un autre (avant ou après) et signale une allergie</span>
       </label>
       <label style={check}>
         <input type="checkbox" checked={s.cakeOn} onChange={(e) => setS({ ...s, cakeOn: e.target.checked, autoOrder: e.target.checked && s.autoOrder })} style={{ marginTop: 4 }} />

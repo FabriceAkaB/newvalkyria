@@ -407,6 +407,28 @@ export async function getTodayActions(role: AdminRole): Promise<TodaySection[]> 
     }
   });
 
+  // ── Courriels de fête : tout est-il parti ? (JP, 26 déc. 2026) ──
+  blocks.push(async (sections) => {
+    const { getBirthdayChecks } = await import("@/lib/birthday-party-repo");
+    const { longDay } = await import("@/lib/birthday-party");
+    const missing = await getBirthdayChecks().catch(() => null);
+    if (missing && !missing.length) return;
+    const href = "/admin/communications/anniversaires";
+    sections.push(
+      section({
+        key: "anniversaires-verification",
+        title: "Courriels d'anniversaire pas partis",
+        level: "orange",
+        emptyText: "Tous les courriels d'anniversaire sont partis.",
+        href,
+        hrefLabel: "Anniversaires",
+        items: missing
+          ? missing.map((m) => ({ title: m.name, detail: `${m.what === "avis" ? "Le parent n'a pas encore été prévenu de la fête à la pratique" : "La bonne fête n'est pas partie"}. Sa fête : ${longDay(m.birthday)}.${m.error ? ` Raison : ${m.error}` : ""}`, href }))
+          : [{ title: "Vérification impossible en ce moment", detail: "La lecture des anniversaires a échoué. Rouvrir la page dans quelques minutes.", href }]
+      })
+    );
+  });
+
   // ── Anniversaires : qui on fête aujourd'hui et cette semaine (JP, 20 déc. 2026) ──
   blocks.push(async (sections) => {
     {

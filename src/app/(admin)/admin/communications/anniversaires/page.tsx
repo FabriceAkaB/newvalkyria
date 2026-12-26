@@ -4,8 +4,8 @@ import { BirthdayCard } from "@/components/admin-birthday-card";
 import { CoachBirthdayField, PartyChecks, PartySettingsForm } from "@/components/admin-birthday-party";
 import { requireAdmin } from "@/lib/admin-auth";
 import { collectGirls, getBirthdayOverview, torontoDay } from "@/lib/birthday-messages-repo";
-import { whenLabel } from "@/lib/birthday-party";
-import { getParties, getPartySettings, listCoachBirthdays } from "@/lib/birthday-party-repo";
+import { FAMILY_START, longDay, whenLabel } from "@/lib/birthday-party";
+import { getBirthdayChecks, getParties, getPartySettings, listCoachBirthdays } from "@/lib/birthday-party-repo";
 
 export const metadata = { title: "Anniversaires — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ const stat = (label: string, value: number) => (
 export default async function BirthdaysPage() {
   await requireAdmin({ roles: ["admin", "gerante"] });
   const today = torontoDay();
-  const [o, { missingDob }, parties, party, coaches] = await Promise.all([getBirthdayOverview(today), collectGirls(today), getParties({ today, horizon: 30 }), getPartySettings(), listCoachBirthdays()]);
+  const [o, { missingDob }, parties, party, coaches, checks] = await Promise.all([getBirthdayOverview(today), collectGirls(today), getParties({ today, horizon: 30 }), getPartySettings(), listCoachBirthdays(), getBirthdayChecks()]);
   const cakesYear = o.byRelation.membre;
   const in30 = new Date(Date.parse(`${today}T12:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
   const soon = o.list.filter((r) => r.next <= in30);
@@ -53,6 +53,18 @@ export default async function BirthdaysPage() {
           {stat("Anciennes et autres", o.byRelation.ancienne + o.byRelation.contact)}
           {stat("Personnalisés avec ses données", o.personalized)}
         </div>
+
+        <section className="mda-card" style={{ marginTop: 16 }} aria-labelledby="verif">
+          <h2 id="verif" className="mda-h" style={{ marginTop: 0, color: checks.length ? "var(--adm-bad)" : undefined }}>
+            {checks.length ? `${checks.length} courriel${checks.length > 1 ? "s" : ""} pas parti${checks.length > 1 ? "s" : ""}` : today < FAMILY_START ? "Vérification : elle commence avec les fêtes de janvier" : "Vérification : tout est parti"}
+          </h2>
+          {checks.map((c) => (
+            <p key={`${c.what}-${c.name}-${c.birthday}`} style={{ margin: "6px 0 0" }}>
+              <strong>{c.name}</strong>, {longDay(c.birthday)} : {c.what === "avis" ? "le parent n'a pas été prévenu de la fête à la pratique" : "la bonne fête n'est pas partie"}{c.error ? ` (${c.error})` : ""}
+            </p>
+          ))}
+          <p className="mda-muted" style={{ marginBottom: 0 }}>Revue à chaque ouverture, et montrée dans Aujourd&apos;hui dès qu&apos;un courriel manque.</p>
+        </section>
 
         <h2 className="mda-h" style={{ marginTop: 28 }}>À fêter en vrai, dans les 30 prochains jours</h2>
         <p className="mda-muted" style={{ marginTop: 0 }}>Chaque fille inscrite est fêtée à la pratique la plus proche de sa fête. La borne et le portail des coachs le rappellent, avec un message qui surgit 3 jours avant. Le parent prévenu peut choisir un autre jour, avant ou après, et signaler une allergie.</p>

@@ -76,10 +76,42 @@ export function currentBirthday(dob: string, today: string, hasPartyAfter: (birt
   return nextBirthday(dob, today);
 }
 
-/** L'avis au parent part 10 jours avant, pour qu'une pratique d'avant sa fête reste possible. */
-export const NOTICE_LEAD_DAYS = 10;
+/** L'avis au parent part une semaine avant : le temps de répondre, et une pratique d'avant sa fête reste possible (JP, 26 déc. 2026). */
+export const NOTICE_LEAD_DAYS = 7;
 /** On prépare la fête au moins 2 jours d'avance : une pratique plus proche n'est plus offerte au choix. */
 export const CHOICE_LEAD_DAYS = 2;
+
+/** On commence avec les fêtes de janvier (JP, 26 déc. 2026) : rien n'est écrit aux familles, ni signalé, pour une fête d'avant. */
+export const FAMILY_START = "2027-01-01";
+
+export interface BirthdayCheck {
+  name: string;
+  birthday: string;
+  what: "bonne-fete" | "avis";
+  error: string | null;
+}
+
+/** Ce qui aurait dû partir et n'est pas parti (JP, 26 déc. 2026 : « quelque chose qui vérifie que tout soit parti »).
+ *  Bonne fête : dès midi le jour même, puis 14 jours. Avis au parent : 2 jours de retard ou plus, tant que la fête n'est pas passée. */
+export function birthdayChecks(
+  messages: { name: string; dob: string; paused: boolean; sentYear: number | null; error: string | null }[],
+  notices: { name: string; birthday: string; first: string; sent: boolean }[],
+  today: string,
+  hour: number
+): BirthdayCheck[] {
+  const out: BirthdayCheck[] = [];
+  for (const m of messages) {
+    if (m.paused) continue;
+    const b = nextBirthday(m.dob, addDays(today, -14));
+    if (b < FAMILY_START || b > today || (b === today && hour < 12) || m.sentYear === Number(b.slice(0, 4))) continue;
+    out.push({ name: m.name, birthday: b, what: "bonne-fete", error: m.error });
+  }
+  for (const n of notices) if (!n.sent && n.birthday >= FAMILY_START && n.first > today && daysBetween(today, n.first) <= NOTICE_LEAD_DAYS - 2) out.push({ name: n.name, birthday: n.birthday, what: "avis", error: null });
+  return out.sort((a, b) => a.birthday.localeCompare(b.birthday) || a.name.localeCompare(b.name, "fr"));
+}
+
+/** Le jour qui compte pour prévenir : sa fête, ou la pratique si elle vient avant (ou si la fête est déjà passée). */
+export const firstDay = (birthday: string, partyDate: string, today: string) => (birthday > today && birthday < partyDate ? birthday : partyDate);
 
 /** La réponse du parent pour une année : une pratique précise, ou « pas devant le groupe ». */
 export interface PartyChoice {
