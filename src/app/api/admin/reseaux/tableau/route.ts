@@ -6,6 +6,7 @@ import { logAudit } from "@/lib/audit-repo";
 import { jsonError } from "@/lib/http";
 import { addFollowers, addPost, deletePost } from "@/lib/marketing-posts";
 import { saveBrand } from "@/lib/personal-brand-repo";
+import { approveProfile, saveProfileText } from "@/lib/social-profiles-repo";
 import { applyWinner, linkGroup, linkPost, saveReferenceUsernames, setManualStats, syncConnectionTasks, syncPersoTask, syncSocial } from "@/lib/social-board-repo";
 import { disconnect, saveAppKeys } from "@/lib/social-connect";
 import { isScope, type SocialScope } from "@/lib/social-scope";
@@ -53,9 +54,12 @@ const schema = z.discriminatedUnion("action", [
     stats: stats.nullable()
   }),
   z.object({ action: z.literal("post-stats"), postId: z.number().int().positive(), stats: stats.extend({ followers_gained: count }) }),
-  z.object({ action: z.literal("post-delete"), postId: z.number().int().positive() })
+  z.object({ action: z.literal("post-delete"), postId: z.number().int().positive() }),
+  // Nos pages : JP approuve le profil d'un réseau, exactement tel qu'il l'a vu (`key`), ou change un texte.
+  z.object({ action: z.literal("profile-approve"), network, key: z.string().min(1).max(4000), approved: z.boolean() }),
+  z.object({ action: z.literal("profile-text"), network: network.nullable(), text: z.string().trim().min(2).max(1000) })
 ]);
-const JP_ACTIONS = ["brand", "followers", "post-add", "post-stats", "post-delete"];
+const JP_ACTIONS = ["brand", "followers", "post-add", "post-stats", "post-delete", "profile-approve", "profile-text"];
 
 /** Tableau de bord du contenu : actualiser maintenant, relier une publication au calendrier, inscrire le crochet
  *  gagnant dans les reprises, comptes de référence (admin et gérante) ; clés des apps et débranchement (admin). */
@@ -96,6 +100,12 @@ export async function POST(request: Request) {
         break;
       case "brand":
         return NextResponse.json({ ok: true, brand: await saveBrand(body.patch) });
+      case "profile-approve":
+        await approveProfile(body.network, body.key, body.approved);
+        break;
+      case "profile-text":
+        await saveProfileText(body.network, body.text);
+        break;
       case "followers":
         await addFollowers(body.entries, body.day, "perso");
         break;

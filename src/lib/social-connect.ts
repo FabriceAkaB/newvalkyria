@@ -1,6 +1,7 @@
 import { decryptSecret, encryptSecret } from "@/lib/mail-config";
 import type { PostFormat } from "@/lib/marketing-posts-core";
 import { connectionOf, type AccountReading, type ConnectionId, type ImportedPost, type ReferencePost } from "@/lib/social-board-core";
+import type { LiveProfile } from "@/lib/social-profiles";
 import { scopeId, type SocialScope } from "@/lib/social-scope";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -714,4 +715,43 @@ export async function sendInboxReply(item: { kind: "commentaire" | "message"; ex
   }
   if (!c.pageId || !item.authorId) throw new Error("Destinataire du message introuvable.");
   await call(`${GRAPH}/${c.pageId}/messages`, form({ recipient: JSON.stringify({ id: item.authorId }), message: JSON.stringify({ text }), messaging_type: "RESPONSE", access_token: c.token }));
+}
+
+/** Ce que chaque réseau montre en ce moment (page « Nos pages ») : lecture seule. Un champ que le réseau ne donne pas
+ *  avec nos permissions (la bio chez TikTok, par exemple) reste vide. */
+export async function readLiveProfiles(id: ConnectionId, scope: SocialScope = "academie"): Promise<Partial<Record<"instagram" | "facebook" | "youtube" | "tiktok", LiveProfile>>> {
+  const c = await getConnection(id, scope);
+  if (!c?.token) return {};
+  const text = (x: unknown) => (typeof x === "string" && x.trim() ? x : null);
+  if (id === "youtube") {
+    const h = { headers: { Authorization: `Bearer ${await freshToken("youtube", c, scope)}` } };
+    const ch = (await call(`https://www.googleapis.com/youtube/v3/channels?part=snippet,brandingSettings&mine=true`, h))?.items?.[0];
+    if (!ch) return {};
+    const banner = text(ch.brandingSettings?.image?.bannerExternalUrl);
+    return {
+      youtube: {
+        name: text(ch.snippet?.title),
+        handle: text(ch.snippet?.customUrl)?.replace(/^@/, "") ?? null,
+        bio: String(ch.snippet?.description ?? ""),
+        link: null,
+        photo: text(ch.snippet?.thumbnails?.medium?.url) ?? text(ch.snippet?.thumbnails?.default?.url),
+        banner: banner ? `${banner}=w1060-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj` : null
+      }
+    };
+  }
+  if (id === "tiktok") {
+    const auth = { Authorization: `Bearer ${await freshToken("tiktok", c, scope)}` };
+    const u = (await call(`https://open.tiktokapis.com/v2/user/info/?fields=display_name,avatar_url`, { headers: auth }))?.data?.user;
+    return u ? { tiktok: { name: text(u.display_name), handle: null, bio: null, link: null, photo: text(u.avatar_url), banner: null } } : {};
+  }
+  const out: Awaited<ReturnType<typeof readLiveProfiles>> = {};
+  if (c.pageId) {
+    const p = await call(`${GRAPH}/${c.pageId}?${qs({ fields: "name,username,about,website,picture.type(large),cover", access_token: c.token })}`);
+    out.facebook = { name: text(p?.name), handle: text(p?.username), bio: String(p?.about ?? ""), link: text(p?.website), photo: text(p?.picture?.data?.url), banner: text(p?.cover?.source) };
+  }
+  if (c.igUserId) {
+    const g = await call(`${GRAPH}/${c.igUserId}?${qs({ fields: "name,username,biography,website,profile_picture_url", access_token: c.token })}`);
+    out.instagram = { name: text(g?.name), handle: text(g?.username), bio: String(g?.biography ?? ""), link: text(g?.website), photo: text(g?.profile_picture_url), banner: null };
+  }
+  return out;
 }
