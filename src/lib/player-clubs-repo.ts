@@ -1,11 +1,12 @@
 import { birthYearOf, categoryYears } from "@/lib/birth-years";
 import { CLUB_ID } from "@/lib/club";
-import { clubName, readWeeks, type ClubGirl, type TeamWeek } from "@/lib/player-clubs";
+import { clubName, CLUBS, NO_CLUB, readWeeks, sameGirl, type ClubGirl, type TeamWeek } from "@/lib/player-clubs";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Club de chaque inscrite (`players.home_club`) et soirs des équipes de club (`app_settings` « horaires_clubs »). */
 
 const KEY = "horaires_clubs";
+const KNOWN = new Set<string>([...CLUBS, NO_CLUB]);
 const db = () => getSupabaseAdminClient() as any;
 const wordsOf = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
 
@@ -70,4 +71,51 @@ export async function setTeamWeek(key: string, week: unknown): Promise<Record<st
   const { error } = await db().from("app_settings").upsert({ club_id: CLUB_ID, key: KEY, value: JSON.stringify(weeks), updated_at: new Date().toISOString() }, { onConflict: "club_id,key" });
   if (error) throw new Error(error.message);
   return weeks;
+}
+
+/** Toutes les filles qui ont touché à l'académie (JP, 26 déc. 2026) : les inscrites, puis les anciennes, les essais, les formulaires
+ *  jamais payés et les filles à suivre, une seule fois chacune. Jamais un garçon. Club et niveau : seulement ce que la famille a écrit. */
+export async function getEveryGirl(seasonId: string | null): Promise<(ClubGirl & { emails: string[] })[]> {
+  const { getClientBook } = await import("@/lib/client-book-repo");
+  const [enrolled, book, regs, leads, players] = await Promise.all([
+    seasonId ? getClubGirls(seasonId) : [],
+    getClientBook(),
+    rows(db().from("registrations").select("player_id, player_first_name, player_last_name, parent_email, category_id, player_level, season_id, status").neq("season_id", "demo").limit(5000)),
+    rows(db().from("leads").select("email, goal, player_age").limit(5000)),
+    rows(db().from("players").select("first_name, last_name, home_club").not("home_club", "is", null).limit(5000))
+  ]);
+  const low = (s: unknown) => String(s ?? "").trim().toLowerCase();
+  const out: (ClubGirl & { emails: string[] })[] = enrolled.map((g) => ({ ...g, emails: [...new Set(regs.filter((r) => r.player_id === g.playerId && r.season_id === seasonId).map((r) => low(r.parent_email)))] }));
+  // Ce que la famille a écrit dans ses formulaires : club, niveau, catégorie de deux ans.
+  const facts = [
+    ...leads.map((l) => ({ email: low(l.email), name: String(l.goal ?? "").match(/Joueuse:\s*([^·]+)/)?.[1]?.trim() ?? "", club: String(l.goal ?? "").match(/Club:\s*([^·]+)/)?.[1]?.trim() ?? "", level: "", age: String(l.player_age ?? "") })),
+    ...regs.map((r) => ({ email: low(r.parent_email), name: `${r.player_first_name ?? ""} ${r.player_last_name ?? ""}`.trim(), club: "", level: String(r.player_level ?? ""), age: String(r.category_id ?? "") }))
+  ].filter((f) => f.name);
+  const kids = book.flatMap((f) => f.children.filter((c) => c.gender === "fille").map((c) => ({ ...c, email: f.email, city: f.city })));
+  for (const k of kids) {
+    const me = { name: k.name, email: k.email };
+    const known = out.find((g) => [...g.emails, undefined].some((email) => sameGirl({ name: g.name, email }, me)));
+    if (known) {
+      if (!known.emails.includes(k.email)) known.emails.push(k.email);
+      known.city ??= k.city || null;
+      known.year ??= known.link ? k.year : null;
+      continue;
+    }
+    const mine = facts.filter((f) => sameGirl(f, me));
+    const span = mine.map((f) => categoryYears(f.age)).find((y) => y.length) ?? [];
+    const club = players.find((p) => sameGirl({ name: `${p.first_name} ${p.last_name}` }, { name: k.name }))?.home_club ?? mine.map((f) => clubName(f.club)).find((c) => c && KNOWN.has(c)) ?? null;
+    out.push({
+      playerId: `carnet:${k.key}`,
+      name: k.name,
+      // Catégorie de deux ans (« 2014-2013 ») : l'année reste inconnue, le groupe d'âge non.
+      year: span.length > 1 ? null : birthYearOf(String(k.year ?? ""), new Date().getFullYear()),
+      groups: span.length > 1 ? [span.join("-")] : [],
+      city: k.city || null,
+      club,
+      link: k.status === "inscrite" ? "ancienne" : k.status,
+      p1: mine.some((f) => /\bP ?1\b/i.test(`${f.club} ${f.level}`)),
+      emails: [k.email]
+    });
+  }
+  return out;
 }

@@ -106,6 +106,31 @@ export interface ClubGirl {
   groups: string[];
   /** Plages d'été choisies par ses parents dans le sondage ; absent = pas de réponse. */
   votes?: string[];
+  /** Son lien avec nous ; absent = inscrite cette saison. */
+  link?: "ancienne" | "essai" | "contact";
+  /** Joue au plus haut niveau (P1) dans son club : à essayer avec l'élite. */
+  p1?: boolean;
+  /** Groupe choisi par JP ou Christine : il passe avant le calcul. */
+  tier?: Tier;
+}
+export type Tier = "elite-petites" | "elite-grandes" | "petites" | "grandes";
+export const TIER_LABEL: Record<Tier, string> = { "elite-petites": "Élite 2016-2017", "elite-grandes": "Élite 2014-2015", petites: "Groupe 2016 et après", grandes: "Groupe 2015 et avant" };
+/** Les clubs de Soccer Laurentides (liste officielle, lue le 26 déc. 2026), notre terrain de jeu : pour le calendrier des clubs seulement. */
+export const LAURENTIDES = ["FC Boréal", "FC Révolution", "Saint-Jérôme", "Mirabel", "AS Blainville", "CS Titans", "FC LORO", "Satellites de Sainte-Anne-des-Plaines", "CS Sainte-Thérèse", "CS Sainte-Sophie", "CS Lachute", "FC Morin-Heights", "CF Mont-Tremblant", "CS Mont-Laurier"];
+export const LINK_LABEL = { ancienne: "déjà venue", essai: "essai", contact: "formulaire ou contact" } as const;
+
+/** Même fille écrite deux façons (« Clara Untel », « Clara-Rose Untel ») : même prénom (3 lettres et plus) et même nom de famille,
+ *  ou même famille et même début de prénom. Deux sœurs ne se confondent jamais. */
+export function sameGirl(a: { name: string; email?: string }, b: { name: string; email?: string }): boolean {
+  const [x, y] = [plain(a.name).split(" "), plain(b.name).split(" ")];
+  if (!x[0] || !y[0]) return false;
+  if (x.join("") === y.join("")) return true;
+  // Nom écrit à l'envers ou en partie : deux mots communs, dont le prénom de l'une des deux (jamais deux sœurs au même nom).
+  const shared = x.filter((w) => w.length > 2 && y.includes(w));
+  if (shared.length >= 2 && (shared.includes(x[0]) || shared.includes(y[0]))) return true;
+  const n = Math.min(x[0].length, y[0].length, 5);
+  if (n < 3 || x[0].slice(0, n) !== y[0].slice(0, n)) return false;
+  return Boolean(a.email && a.email === b.email) || x.slice(1).some((w) => w.length > 2 && y.slice(1).includes(w));
 }
 export interface ClubTeam {
   key: string;

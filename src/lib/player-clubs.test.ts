@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clubName, freeByDay, groupByClub, NO_CLUB, readWeeks, seasonRef, teamKey, yearSeasons, type ClubGirl } from "@/lib/player-clubs";
+import { clubName, freeByDay, groupByClub, NO_CLUB, readWeeks, sameGirl, seasonRef, teamKey, yearSeasons, type ClubGirl } from "@/lib/player-clubs";
 
 const girl = (name: string, club: string | null, year: number | null = 2016): ClubGirl => ({ playerId: name, name, year, city: null, club, groups: [] });
 
@@ -19,6 +19,11 @@ describe("club de chaque joueuse", () => {
   });
   it("prépare l'été et l'hiver qui le suit ensemble", () => {
     expect([yearSeasons(seasonRef("Été 2027")), yearSeasons(seasonRef("Hiver 2027-2028")), yearSeasons(seasonRef("Été 2028"))]).toEqual([["Été 2027", "Hiver 2027-2028"], ["Été 2027", "Hiver 2027-2028"], ["Été 2028", "Hiver 2028-2029"]]);
+  });
+  it("reconnaît la même fille écrite autrement, jamais deux sœurs", () => {
+    const same = (a: string, b: string, email?: string) => sameGirl({ name: a, email }, { name: b, email });
+    expect([same("Mia Tremblay", "mia tremblay"), same("Untel Clara", "Clara Untel"), same("Marie Clara Untel Exemple", "Clara Untel"), same("Clara Untel", "Clàra U", "x@y.z")]).toEqual([true, true, true, true]);
+    expect([same("Mia-Rose Untel Exemple", "Clara Untel Exemple", "x@y.z"), same("Mia Untel", "Mia Exemple"), same("Clara Exemple", "Clara Modèle")]).toEqual([false, false, false]);
   });
   it("range par club puis par année, « Aucun » à la fin, et garde celles sans club à part", () => {
     const r = groupByClub([girl("a", "FC Boréal", 2017), girl("b", "FC Boréal", 2015), girl("c", NO_CLUB), girl("d", NO_CLUB), girl("e", NO_CLUB), girl("f", null)], HIVER);

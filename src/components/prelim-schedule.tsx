@@ -12,8 +12,8 @@ import { postJson, safeFetch } from "@/lib/admin-post";
 import { initials } from "@/lib/club-map-core";
 import { timeLabel } from "@/lib/launch-schedule";
 import { newId } from "@/lib/new-id";
-import { DAYS, EMPTY_WEEK, groupByClub, NO_CLUB, seasonRef, USE_LABEL, yearSeasons, type ClubGirl, type TeamWeek } from "@/lib/player-clubs";
-import { buildGroups, EVENING, fieldNeeds, MAX_GIRLS, PLACES_OF, programFor, propose, splitDays, SUN, SUNDAY, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
+import { DAYS, EMPTY_WEEK, groupByClub, LAURENTIDES, LINK_LABEL, NO_CLUB, seasonRef, teamKey, categoryOf, TIER_LABEL, USE_LABEL, yearSeasons, type ClubGirl, type TeamWeek, type Tier } from "@/lib/player-clubs";
+import { buildGroups, EVENING, fieldNeeds, MAX_GIRLS, PLACES_OF, programFor, propose, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
 import type { PrelimBoard } from "@/lib/prelim-schedule-repo";
 
 const STATES: { key: GirlState; label: string; color: string }[] = [
@@ -45,7 +45,9 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
   const ref = useMemo(() => seasonRef(board.season), [board.season]);
   const PLACES = PLACES_OF[ref.kind];
   const summer = ref.kind === "ete";
-  const groups = useMemo(() => buildGroups(board.girls, ref), [board.girls, ref]);
+  const [girls, setGirls] = useState<ClubGirl[]>(board.girls);
+  const enrolled = girls.filter((g) => !g.link).length;
+  const groups = useMemo(() => buildGroups(girls, ref), [girls, ref]);
   const proposals = useMemo(() => propose(groups, weeks, ref), [groups, weeks, ref]);
   const [current, setCurrent] = useState<string>(board.schedules.chosen ?? board.schedules.versions[0]?.id ?? "semaine");
   /** Changements pas encore gardés ; null = la proposition ou la version telle quelle. */
@@ -64,7 +66,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
   const total = totalsOf(views);
   const fields = fieldNeeds(views, ref);
   const split = splitDays(slabs);
-  const { clubs } = useMemo(() => groupByClub(board.girls, ref), [board.girls, ref]);
+  const { clubs } = useMemo(() => groupByClub(girls, ref), [girls, ref]);
   const teams = useMemo(() => clubs.filter((c) => c.club !== NO_CLUB).flatMap((c) => c.teams.map((t) => ({ ...t, club: c.club }))).sort((a, b) => b.girls.length - a.girls.length), [clubs]);
   const known = teams.filter((t) => weeks[t.key]?.days.some(Boolean));
   const knownGirls = known.reduce((n, t) => n + t.girls.length, 0);
@@ -114,6 +116,11 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
       setStatus({ ok: false, text: e instanceof Error ? e.message : "Pas enregistré." });
     }
   }
+  async function move(g: ClubGirl, tier: Tier) {
+    const before = girls;
+    setGirls(girls.map((x) => (x.playerId === g.playerId ? { ...x, tier } : x)));
+    if (!(await send({ action: "tier", playerId: g.playerId, tier }, `${g.name} : ${TIER_LABEL[tier]}. Tout est recalculé.`))) setGirls(before);
+  }
   async function apply() {
     const chosen = schedules.versions.find((v) => v.id === schedules.chosen);
     if (!chosen) return;
@@ -139,7 +146,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
               <button key={v.slab.id} type="button" className="ps-slab" data-elite={v.slab.group.startsWith("elite") ? "" : undefined} aria-expanded={open === v.slab.id} onClick={() => setOpen(open === v.slab.id ? null : v.slab.id)}>
                 <b>{span(v.slab.start, v.slab.end)}</b>
                 <span><strong>{v.slab.label}</strong></span>
-                <span>{v.slab.place}{v.count ? ` · ${v.count} fille${s(v.count)}` : ""}</span>
+                <span>{v.slab.place}{v.count ? ` · ${v.count} fille${s(v.count)}` : ""}{v.count > v.enrolled ? `, dont ${v.enrolled} inscrite${s(v.enrolled)}` : ""}</span>
                 {week === null && v.count ? bar(v) : null}
               </button>
             ))}
@@ -175,6 +182,8 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
       })}
     </div>
   );
+  // Les autres clubs des Laurentides, sans fille à nous pour l'instant : on peut quand même noter leurs soirs.
+  const others = LAURENTIDES.filter((c) => !teams.some((t) => t.club === c)).flatMap((c) => [2016, 2015].map((year) => ({ key: teamKey(c, year, ref), year, category: categoryOf(year, ref), girls: [] as ClubGirl[], club: c })));
   const missing = teams.filter((t) => !weeks[t.key]?.days.some(Boolean));
 
   const sel = views.find((v) => v.slab.id === open) ?? null;
@@ -185,8 +194,8 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
         <h1 className="mda-h1">{view === "clubs" ? `Calendrier des clubs, ${summer ? "l'été" : "l'hiver"}` : "Horaire préliminaire"}</h1>
         <p className="mda-lead">
           {view === "clubs"
-            ? `Quand nos filles sont prises par leur club, ${summer ? "l'été" : "l'hiver"}. Il sert à bâtir notre horaire. Connu pour ${knownGirls} de nos ${board.girls.length} filles.`
-            : `Nos plages seulement : une semaine type, bâtie sur nos ${board.girls.length} filles d'aujourd'hui. Les conflits se calculent avec le calendrier des clubs, connu pour ${knownGirls} d'entre elles.`}
+            ? `Quand nos filles sont prises par leur club, ${summer ? "l'été" : "l'hiver"}. Il sert à bâtir notre horaire. Connu pour ${knownGirls} de nos ${girls.length} filles, inscrites ou déjà passées chez nous.`
+            : `Nos plages seulement : une semaine type pour ${girls.length} filles : nos ${enrolled} inscrites et ${girls.length - enrolled} autres passées par l'académie (anciennes, essais, formulaires). Les conflits se calculent avec le calendrier des clubs, connu pour ${knownGirls} d'entre elles.`}
         </p>
         <nav className="ps-row ps-noprint" aria-label="Saison" style={{ marginTop: 12 }}>
           {yearSeasons(ref).map((x) => <Link key={x} className={x === board.season ? "admin-btn-primary" : "admin-btn-ghost"} aria-current={x === board.season ? "page" : undefined} href={`/admin/lancement/horaire?saison=${encodeURIComponent(x)}${view === "clubs" ? "&vue=clubs" : ""}`}>{x}</Link>)}
@@ -257,7 +266,12 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
               {STATES.filter((x) => sel.girls[x.key].length).map((x) => (
                 <div key={x.key}>
                   <strong><i className="ps-dot" style={{ background: x.color }} />{x.label} ({sel.girls[x.key].length})</strong>
-                  <ul>{[...sel.girls[x.key]].sort((a, b) => a.name.localeCompare(b.name, "fr")).map((g) => <li key={g.playerId}>{g.name} <span className="ps-soft">{g.club === NO_CLUB ? "aucun club" : `${g.club ?? "club à noter"} ${g.year ?? ""}`}</span></li>)}</ul>
+                  <ul>{[...sel.girls[x.key]].sort((a, b) => a.name.localeCompare(b.name, "fr")).map((g) => (
+                    <li key={g.playerId}>
+                      {g.name} <span className="ps-soft">{g.club === NO_CLUB ? "aucun club" : `${g.club ?? "club à noter"} ${g.year ?? ""}`}{g.link ? `, ${LINK_LABEL[g.link]}` : ""}{g.link && g.p1 ? ", P1 à essayer" : ""}</span>
+                      <select className="ps-move ps-noprint" aria-label={`Groupe de ${g.name}`} value={tierOf(g)} disabled={busy} onChange={(e) => move(g, e.target.value as Tier)}>{(Object.keys(TIER_LABEL) as Tier[]).map((k) => <option key={k} value={k}>{TIER_LABEL[k]}</option>)}</select>
+                    </li>
+                  ))}</ul>
                 </div>
               ))}
             </div>
@@ -315,7 +329,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
         <h2 className="mda-h2">Changer ou ajouter les soirs d&apos;un club</h2>
         <p className="ps-soft" style={{ margin: "4px 0 10px" }}>Les équipes où on a le plus de filles d&apos;abord. Touche un jour : pratique, puis selon le niveau, puis match, puis libre. Sans heure, toute la soirée est prise. <Link href="/admin/saison">Changer le club d&apos;une fille</Link> : Saison en cours, Clubs des filles.</p>
         <div className="ps-teams">
-          {teams.map((t) => {
+          {[...teams, ...others].map((t) => {
             const w = weeks[t.key];
             const done = w?.days.some(Boolean);
             return (

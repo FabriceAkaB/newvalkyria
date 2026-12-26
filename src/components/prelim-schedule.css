@@ -48,3 +48,4 @@
   .ps-table td { border: 0; padding: 1px 0; }
 }
 @media print { .ps-noprint { display: none !important; } .ps-week, .mda-card { break-inside: avoid; } }
+.ps-move { display: block; font: inherit; font-size: 0.85rem; min-height: 36px; margin: 2px 0 8px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--adm-line); background: var(--adm-surface); color: var(--adm-text-2); max-width: 100%; }

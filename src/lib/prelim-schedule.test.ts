@@ -48,6 +48,20 @@ describe("horaire préliminaire", () => {
     const g = girl("a", { votes: ["Le lundi à Rosemère, de 18 h à 20 h 55"] });
     expect([voteFor(g, slab()), voteFor(g, slab({ day: SUN, start: "09:00" })), voteFor(g, slab({ day: SUN })), voteFor(g, slab({ day: 2 })), voteFor(girl("b"), slab())]).toEqual(["oui", "non", null, null, null]);
   });
+  it("compte toutes les filles : pas plus de 20 par groupe, une soirée de plus au besoin, une P1 essaie l'élite", () => {
+    const all = [...Array.from({ length: 34 }, (_, i) => girl(`g${i}`, { year: 2015 - (i % 2), link: i > 10 ? "ancienne" : undefined })), girl("p1", { year: 2015, link: "contact", p1: true }), girl("choisie", { tier: "elite-petites" }), girl("sans ville", { city: null, club: "FC Boréal" })];
+    const groups = buildGroups(all, ETE);
+    expect(groups.every((x) => x.girls.length <= 20)).toBe(true);
+    expect(groups.filter((x) => x.key.startsWith("Rosemère-grandes")).map((x) => [x.label, x.girls.length])).toEqual([["Rosemère, groupe 1 (2015)", 17], ["Rosemère, groupe 2 (2014)", 17]]);
+    expect(groups.filter((x) => x.elite).map((x) => x.girls.map((y) => y.name))).toEqual([["choisie"], ["p1"]]);
+    expect(groups.find((x) => x.key === "Saint-Jérôme-petites")!.girls.map((x) => x.name)).toEqual(["sans ville"]);
+    for (const p of propose(groups, weeks, ETE)) {
+      expect(p.slabs.map((x) => x.group).sort()).toEqual(groups.map((x) => x.key).sort());
+      expect(splitDays(p.slabs)).toEqual([]);
+      expect(new Set(p.slabs.map((x) => `${x.day}${x.start}`)).size).toBe(p.slabs.length);
+    }
+    expect(viewSlab(slab({ group: "Rosemère-grandes-1" }), groups, weeks, ETE)).toMatchObject({ count: 17 });
+  });
   it("propose trois horaires complets, un seul lieu par jour, en évitant les conflits", () => {
     const all = [...Array.from({ length: 6 }, (_, i) => girl(`r${i}`)), ...Array.from({ length: 4 }, (_, i) => girl(`b${i}`, { club: "FC Boréal", city: "Prévost" })), girl("e", { groups: ["Lundi 2016-2017 AV"] })];
     const groups = buildGroups(all, ETE);

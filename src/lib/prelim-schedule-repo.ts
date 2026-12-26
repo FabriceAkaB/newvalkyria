@@ -5,8 +5,8 @@ import { getLogoFinder } from "@/lib/club-logos";
 import { projectIsLive } from "@/lib/launch-calculator";
 import { listScenarios, patchScenario } from "@/lib/launch-scenarios-repo";
 import { minutesOf } from "@/lib/launch-schedule";
-import { CLUBS, type ClubGirl, type TeamWeek } from "@/lib/player-clubs";
-import { getClubGirls, getClubWeeks } from "@/lib/player-clubs-repo";
+import { clubName, CLUBS, TIER_LABEL, type ClubGirl, type TeamWeek, type Tier } from "@/lib/player-clubs";
+import { getClubWeeks, getEveryGirl } from "@/lib/player-clubs-repo";
 import { cleanSlabs, programFor, readSchedules, type SeasonSchedules, type Slab, type Version } from "@/lib/prelim-schedule";
 import { getActiveSeasonId } from "@/lib/season-admin-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -17,6 +17,8 @@ import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 const db = () => getSupabaseAdminClient() as any;
 const keyOf = (season: string) => `horaire_preliminaire:${season}`;
 const SHIELDS = "ecussons_clubs";
+/** Groupe (ou club) choisi à la main pour une fille ; il passe avant le calcul, et il vaut pour toutes les saisons. */
+const PICKS = "horaire_rangement_filles";
 
 async function setting(key: string): Promise<unknown> {
   const { data, error } = await db().from("app_settings").select("value").eq("club_id", CLUB_ID).eq("key", key).maybeSingle();
@@ -74,17 +76,14 @@ export interface PrelimBoard {
 
 export async function getPrelimBoard(season: string): Promise<PrelimBoard> {
   const seasonId = await getActiveSeasonId();
-  const [girls, weeks, scenarios, schedules, votes, regs] = await Promise.all([
-    seasonId ? getClubGirls(seasonId) : [],
-    getClubWeeks(),
-    listScenarios(),
-    setting(keyOf(season)),
-    votesByEmail(),
-    seasonId ? db().from("registrations").select("player_id, parent_email").eq("season_id", seasonId).eq("status", "paid").limit(5000) : { data: [] }
-  ]);
-  const mail = new Map<string, string>(((regs.data ?? []) as any[]).map((r) => [r.player_id, String(r.parent_email ?? "").trim().toLowerCase()]));
-  const withVotes = girls.map((g) => ({ ...g, votes: votes.get(mail.get(g.playerId) ?? "") }));
-  const clubs = [...new Set([...CLUBS, ...girls.flatMap((g) => (g.club ? [g.club] : []))])];
+  const [girls, weeks, scenarios, schedules, votes, picks] = await Promise.all([getEveryGirl(seasonId), getClubWeeks(), listScenarios(), setting(keyOf(season)), votesByEmail(), setting(PICKS)]);
+  const chosen = (picks && typeof picks === "object" ? picks : {}) as Record<string, { tier?: Tier; club?: string }>;
+  // Les courriels servent à relier les votes ; ils ne partent jamais au navigateur.
+  const withVotes: ClubGirl[] = girls.map(({ emails, ...g }) => {
+    const p = chosen[g.playerId];
+    return { ...g, votes: emails.map((e) => votes.get(e)).find(Boolean), club: g.club ?? clubName(p?.club), ...(p?.tier && p.tier in TIER_LABEL ? { tier: p.tier } : {}) };
+  });
+  const clubs = [...new Set([...CLUBS, ...withVotes.flatMap((g) => (g.club ? [g.club] : []))])];
   return {
     season,
     girls: withVotes,
@@ -139,4 +138,16 @@ export async function applyToPrograms(season: string): Promise<{ name: string; s
   }
   if (!done.length) throw new Error("Aucun programme du lancement ne correspond à cet horaire.");
   return done;
+}
+
+/** Change une fille de groupe ; `null` = revenir au calcul. */
+export async function setGirlTier(playerId: string, tier: unknown): Promise<void> {
+  if (!/^[\w:-]{1,120}$/.test(playerId) || (tier !== null && !(typeof tier === "string" && tier in TIER_LABEL))) throw new Error("Groupe inconnu.");
+  const raw = await setting(PICKS);
+  const all = { ...((raw && typeof raw === "object" ? raw : {}) as Record<string, { tier?: string; club?: string }>) };
+  const { tier: _old, ...rest } = all[playerId] ?? {};
+  if (tier) all[playerId] = { ...rest, tier: tier as string };
+  else if (rest.club) all[playerId] = rest;
+  else delete all[playerId];
+  await store(PICKS, all);
 }
