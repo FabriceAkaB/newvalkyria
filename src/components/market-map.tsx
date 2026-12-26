@@ -93,7 +93,7 @@ export function MarketMap({ cities, unplaced, care }: { cities: CityMarket[]; un
   return (
     <section className="mm" aria-label="Carte du marché potentiel">
       <header>
-        <p className="mda-eyebrow">La population, qu&apos;elles jouent au soccer ou pas</p>
+        <p className="mda-eyebrow">Carte 2 : toutes les filles de cet âge, qu&apos;elles jouent ou pas</p>
         <h1 className="mda-h1">Environ {nb(view.girls)} filles de 8 à 14 ans vivent {where}</h1>
         <p className="mda-lead">{view.enrolled} {view.enrolled > 1 ? "sont inscrites" : "est inscrite"} chez nous cette saison. Dans {view.empty.length} de ces {view.list.length} villes, on n&apos;a encore personne.</p>
       </header>

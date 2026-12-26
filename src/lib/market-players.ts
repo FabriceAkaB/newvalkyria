@@ -33,7 +33,7 @@ export const PLAYER_CLUBS: PlayerClub[] = [
   lau("Mirabel", 1229, "Mirabel", "Mirabel"), lau("FC LORO", 876, "Lorraine", "FC LORO"), lau("Bois-des-Filion", 829, "Bois-des-Filion", "CS Titans"), lau("Sainte-Anne-des-Plaines", 652, "Sainte-Anne-des-Plaines", "Satellites de Sainte-Anne-des-Plaines"),
   lau("Sainte-Thérèse", 514, "Sainte-Thérèse", "CS Sainte-Thérèse"), lau("Lachute", 488, "Lachute", "CS Lachute"), lau("Mont-Laurier", 461, "Mont-Laurier", "CS Mont-Laurier"), lau("Sainte-Sophie", 453, "Sainte-Sophie", "CS Sainte-Sophie"),
   lau("Mont-Tremblant", 419, "Mont-Tremblant", "CF Mont-Tremblant"), lau("Morin-Heights", 311, "Morin-Heights", "FC Morin-Heights"),
-  { name: "Laval, les deux clubs", region: "Laval", girls: 1763, members: 6339, at: "Laval", care: ["AS Laval", "FC Laval"], source: "laval" },
+  { name: "Laval", region: "Laval", girls: 1763, members: 6339, at: "Laval", care: ["AS Laval", "FC Laval"], source: "laval" },
   { name: "Union Lanaudière Sud", region: "Lanaudière Sud", girls: 1544, members: 5403, at: "Repentigny", care: ["ULS"], source: "uls" },
   { name: "Longueuil", region: "Longueuil", girls: 535, members: 2409, at: "Longueuil", care: [], source: "longueuil" },
   mtl("CSRDP", 614, "Rivière-des-Prairies", ["CSRDP"]), mtl("CSMC", 439, null), mtl("Notre-Dame-de-Grâce", 403, "Notre-Dame-de-Grâce"), mtl("Hochelaga-Maisonneuve", 278, "Mercier-Hochelaga-Maisonneuve"), mtl("Braves d'Ahuntsic", 233, "Ahuntsic-Cartierville"),
@@ -61,9 +61,10 @@ export interface ClubRow extends PlayerClub {
   range: Range;
   note: number | null;
 }
+/** Deux clubs comptés ensemble (Laval) : la moyenne, pour ne pas cacher le plus faible. */
 const noteOf = (names: string[], care: ClubCare[]) => {
   const l = care.filter((c) => names.includes(c.club) && c.note !== null).map((c) => c.note!);
-  return l.length ? Math.max(...l) : null;
+  return l.length ? Math.round((l.reduce((n, x) => n + x, 0) / l.length) * 10) / 10 : null;
 };
 export function playerRows(care: ClubCare[]): ClubRow[] {
   return PLAYER_CLUBS.map((c) => ({ ...c, range: girlsOf(c), note: noteOf(c.care, care) })).sort((a, b) => b.range[1] - a.range[1]);
@@ -112,4 +113,70 @@ export function playerMarkets(cities: CityMarket[], care: ClubCare[]): PlayerMar
     const level: MarketLevel = expected[0] >= FULL ? "ouvrir" : expected[0] >= HALF ? "tester" : "attendre";
     return { region, range, published: clubs.every((c) => c.girls !== null), enrolled: cities.filter(REGION_OF[region]).reduce((n, c) => n + c.enrolled, 0), expected, level, note: weight ? Math.round((noted.reduce((n, c) => n + c.note! * c.range[1], 0) / weight) * 10) / 10 : null, clubs };
   }).sort((a, b) => b.expected[0] - a.expected[0]);
+}
+
+/** Part des U8 à U14 parmi toutes les joueuses : le seul rapport qui publie les filles par âge (Soccer Estrie, 2024, page 21) en compte
+ *  974 sur 2 198. Appliquée aux autres régions, c'est une estimation, toujours dite. */
+export const AGE_SHARE = 974 / 2198;
+export const AGE_SOURCE = { label: "Soccer Estrie, rapport annuel 2024 (page 21)", url: "https://soccer-estrie.qc.ca/download/rapport-annuel/RapportAnnuel_2024.pdf" };
+export const youngOf = ([a, b]: Range): Range => [Math.round((a * AGE_SHARE) / 10) * 10, Math.round((b * AGE_SHARE) / 10) * 10];
+
+/** Les quatre signes qu'on croise, et leur poids sur 100. L'encadrement pèse le plus : c'est ce que JP cherche. */
+export const WEIGHTS = { encadrement: 40, joueuses: 35, place: 15, filles: 10 } as const;
+export type Sign = keyof typeof WEIGHTS;
+export const SIGN_LABEL: Record<Sign, string> = { encadrement: "Encadrement faible", joueuses: "Joueuses déjà là", place: "Place qui reste pour nous", filles: "Filles du même âge" };
+/** Priorité : assez haut ET pas bien servi. Un gros marché déjà bien encadré, ou un club pas encore noté, n'est jamais dit « priorité ». */
+export type Call = "priorite" | "verifier" | "bien-servi" | "plus-tard";
+export const CALLS: Call[] = ["priorite", "verifier", "bien-servi", "plus-tard"];
+export const CUT = 45;
+export interface Priority {
+  name: string;
+  region: string;
+  at: CityMarket;
+  players: Range;
+  note: number | null;
+  /** Filles de 8 à 14 ans dans ses villes, qu'elles jouent ou pas. */
+  girls: number;
+  enrolled: number;
+  parts: Record<Sign, number>;
+  score: number;
+  /** À 15 km ou moins d'un de nos terrains, sans traverser vers l'île ni la Rive-Sud. */
+  served: boolean;
+  call: Call;
+}
+const plainName = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Croise les vrais chiffres de chaque club : combien jouent, comment elles sont encadrées, combien sont déjà chez nous, combien de filles
+ *  vivent là. Un club pas noté compte comme 5 sur 10, et on le dit. Un club sans place sur la carte n'est pas classé. */
+export function triangulate(cities: CityMarket[], care: ClubCare[]): Priority[] {
+  const { pace } = ourPace(cities);
+  const full = FULL / ((pace[0] + pace[1]) / 2 || 1);
+  return playerRows(care).flatMap((c) => {
+    const at = c.at ? cities.find((x) => x.name === c.at) : undefined;
+    if (!at) return [];
+    const served = new Set([at.name, ...care.filter((x) => c.care.includes(x.club)).flatMap((x) => x.cities)].map(plainName));
+    const zone = cities.filter((x) => served.has(plainName(x.name)));
+    const girls = zone.reduce((n, x) => n + x.girls, 0);
+    const enrolled = zone.reduce((n, x) => n + x.enrolled, 0);
+    const mid = (c.range[0] + c.range[1]) / 2;
+    const cap = (x: number) => Math.max(0, Math.min(1, x));
+    const parts: Record<Sign, number> = {
+      encadrement: ((10 - (c.note ?? 5)) / 10) * WEIGHTS.encadrement,
+      // Plein = assez de joueuses pour remplir 40 places au rythme d'ici.
+      joueuses: cap(mid / full) * WEIGHTS.joueuses,
+      // 5 % des joueuses déjà chez nous : on a fait le tour.
+      place: cap(1 - (mid ? enrolled / mid : 0) / 0.05) * WEIGHTS.place,
+      filles: cap(girls / 10000) * WEIGHTS.filles
+    };
+    const score = Math.round(Object.values(parts).reduce((n, x) => n + x, 0));
+    const call: Call = score < CUT ? "plus-tard" : c.note === null ? "verifier" : c.note >= 7 ? "bien-servi" : "priorite";
+    return [{ name: c.name, region: c.region, at, players: c.range, note: c.note, girls, enrolled, parts, score, served: at.region !== "mtl" && at.region !== "mtg" && Math.min(at.km, ...zone.map((x) => x.km)) <= 15, call }];
+  }).sort((a, b) => CALLS.indexOf(a.call) - CALLS.indexOf(b.call) || b.score - a.score || b.players[1] - a.players[1]);
+}
+/** Des filles mal encadrées d'après JP, mais aucun nombre de joueuses publié : un signe à vérifier, pas un classement. */
+export function toCheck(cities: CityMarket[], care: ClubCare[]): { club: string; note: number; girls: number }[] {
+  const counted = new Set(PLAYER_CLUBS.flatMap((c) => c.care));
+  return care.filter((c) => c.note !== null && c.note <= 4 && !counted.has(c.club) && c.cities.length).map((c) => {
+    const names = new Set(c.cities.map(plainName));
+    return { club: c.club, note: c.note!, girls: cities.filter((x) => names.has(plainName(x.name))).reduce((n, x) => n + x.girls, 0) };
+  }).sort((a, b) => b.girls * (10 - b.note) - a.girls * (10 - a.note));
 }

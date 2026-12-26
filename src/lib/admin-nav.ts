@@ -461,8 +461,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
         description: "Combien de filles jouent déjà au soccer autour de nous, où elles sont mal encadrées, et où une succursale pourrait se remplir.",
         tabs: [
           { href: "/admin/lancement/marche", label: "Les joueuses" },
-          { href: "/admin/lancement/marche/a-chercher", label: "Marchés à aller chercher" },
-          { href: "/admin/lancement/marche/toutes", label: "Toutes les filles" }
+          { href: "/admin/lancement/marche/toutes", label: "Toutes les filles de cet âge" },
+          { href: "/admin/lancement/marche/a-chercher", label: "Marchés à aller chercher" }
         ]
       },
       {
