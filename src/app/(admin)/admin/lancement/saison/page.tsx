@@ -5,10 +5,13 @@ import { BonusPlanBody } from "@/components/bonus-plan-body";
 import { LaunchTrip } from "@/components/launch-trip";
 import { LaunchFiles } from "@/components/launch-files";
 import { SeasonLaunch } from "@/components/season-launch";
+import { YearNav } from "@/components/year-nav";
 import { getAttentionsView } from "@/lib/attentions-repo";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getBonusBoard, getBonusPlan } from "@/lib/coach-bonus-repo";
 import { getFunding } from "@/lib/follow-ups-repo";
+import { launchYears } from "@/lib/pay-by-year";
+import { partOf } from "@/lib/season-title";
 import { getSponsorCare } from "@/lib/sponsor-care-repo";
 import { getSatisfaction } from "@/lib/launch-glance-repo";
 import { getLaunchFiles } from "@/lib/launch-files-repo";
@@ -42,6 +45,8 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
   const opening = books && method ? books.filter((b) => b.state === "prepare").map((b) => ({ id: b.id, name: b.name, gate: gateOf(b, method) })) : null;
   const cost = travel ? computeTrip(travel.plan) : null;
   const card: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, minHeight: 48, cursor: "pointer" };
+  const here = partOf(view.season);
+  const years = launchYears(view.today);
   const opens = day(view.data.opensOn);
   const days = view.data.opensOn ? Math.round((Date.parse(view.data.opensOn) - Date.parse(view.today)) / 86_400_000) : null;
   return (
@@ -53,13 +58,16 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
           </p>
           <h1 className="mda-h1">Lancement {view.season}</h1>
           <p className="mda-lead">Ce que la saison rapporte, ce que tu te paies, et chaque section à remplir.</p>
-          <nav aria-label="Saisons" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-            {view.seasons.map((s) => (
-              <Link key={s} href={`/admin/lancement/saison?saison=${encodeURIComponent(s)}`} aria-current={s === view.season ? "page" : undefined} className={s === view.season ? "admin-btn-primary" : "admin-btn-ghost"} style={{ minHeight: 40, display: "inline-flex", alignItems: "center" }}>
-                {s}
-              </Link>
-            ))}
-          </nav>
+          {/* L'année d'abord, puis ses saisons (JP, 27 déc. 2026) ; une autre période garde les boutons simples. */}
+          {here && years.includes(here.year) ? <YearNav year={here.year} years={years} active={here.part} detail /> : (
+            <nav aria-label="Saisons" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+              {view.seasons.map((s) => (
+                <Link key={s} href={`/admin/lancement/saison?saison=${encodeURIComponent(s)}`} aria-current={s === view.season ? "page" : undefined} className={s === view.season ? "admin-btn-primary" : "admin-btn-ghost"} style={{ minHeight: 40, display: "inline-flex", alignItems: "center" }}>
+                  {s}
+                </Link>
+              ))}
+            </nav>
+          )}
         </header>
         {/* La priorité de la saison (JP, 24 déc. 2026) : ouvrir des lieux, et garder la trace de comment on l'a fait. */}
         <Link href="/admin/methode-lieux" className="mda-card" style={{ ...card, margin: 0, color: "var(--adm-text)", textDecoration: "none" }}>

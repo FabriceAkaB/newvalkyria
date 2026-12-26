@@ -437,7 +437,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         key: "lancement-annee",
         label: "Année par année",
         icon: "calendar",
-        description: "Choisis une année : ses deux saisons en simulation, leur résumé, puis ta paie du 1er janvier au 31 décembre.",
+        description: "Choisis une année, puis l'été ou l'automne : les budgets additionnés, les programmes, et ta paie du 1er janvier au 31 décembre.",
         tabs: [{ href: "/admin/lancement/annee", label: "Année par année", adminOnly: true }]
       },
       {

@@ -15,3 +15,4 @@
 .sy-help summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--adm-accent); } .sy-help > * + * { margin-top: 10px; }
 .sy-years { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); } .sy .sy-year { display: grid; gap: 14px; align-content: start; color: var(--adm-text); text-decoration: none; margin: 0; } .sy .sy-year:hover { border-color: var(--adm-accent); } .sy-year dt { display: grid; gap: 0; align-items: start; color: var(--adm-text); } .sy-year dt small { color: var(--adm-text-2); } .sy-year .sy-pay { border-top: 1px solid var(--adm-line); padding-top: 10px; font-size: 1.1rem; } .sy-year .sy-pay small { font-size: 0.8125rem; } .sy-open { color: var(--adm-accent); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .sy-key dd { white-space: nowrap; }
+.sy .sy-year h2 { font-size: 1.35rem; font-weight: 700; }

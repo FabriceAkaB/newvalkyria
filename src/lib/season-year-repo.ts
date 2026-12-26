@@ -2,14 +2,18 @@ import "server-only";
 
 import { CLUB_ID } from "@/lib/club";
 import { buildNeeds, cleanRecord, isHeld, progress, readRecords, type ContractRecord, type FieldProgram, type Need, type PastRental } from "@/lib/field-contracts";
+import { projectIsLive } from "@/lib/launch-calculator";
 import { pairOf } from "@/lib/launch-experience";
+import { listScenarios } from "@/lib/launch-scenarios-repo";
 import { seasonRef } from "@/lib/player-clubs";
 import { bestProposal, buildGroups, fieldNeeds, isPotential, isSemi, propose, viewSlab, type FieldNeed } from "@/lib/prelim-schedule";
 import { getPrelimBoard } from "@/lib/prelim-schedule-repo";
+import { budgetProgram, type BudgetProgram } from "@/lib/program-budget";
 import { byCredibility, levelOf } from "@/lib/project-credibility";
 import { seasonTitle } from "@/lib/season-title";
+import { seasonOf } from "@/lib/season-budget";
 import { DEFAULT_LAUNCH_SEASON } from "@/lib/season-launch";
-import { getLaunchView, type LaunchProjectView } from "@/lib/season-launch-repo";
+import { getLaunchView, type LaunchProjectView, type LaunchView } from "@/lib/season-launch-repo";
 import { usualDates } from "@/lib/salary-18";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -30,6 +34,11 @@ export interface YearSeason {
   records: Record<string, ContractRecord>;
   /** Filles à ramener : déjà venues ou à l'essai, sans réponse au sondage ; null = pas lu. */
   potential: { ancienne: number; essai: number } | null;
+  /** Les budgets écrits dans chaque fiche, puis les achats de toute la saison (trousse, ballons, livraison…). */
+  budget: BudgetProgram[];
+  bulk: { key: string; label: string; cents: number | null; missing: number }[];
+  /** Trousse d'une fille, livraison comprise. */
+  kitCents: number;
 }
 
 async function readAll(): Promise<Record<string, Record<string, ContractRecord>>> {
@@ -61,14 +70,24 @@ async function rentalsOf(season: string): Promise<PastRental[]> {
 
 const asProgram = (p: LaunchProjectView): FieldProgram => ({ id: p.id, name: p.name, location: p.location, camp: p.format === "camp", level: levelOf(p), when: p.when, capacity: p.capacity, hours: p.field.hours, cents: p.field.cents });
 
-/** Les deux saisons de la même année, chacune avec ses programmes classés et ses terrains à aller chercher. */
-export async function getSeasonYear(season = DEFAULT_LAUNCH_SEASON): Promise<YearSeason[]> {
-  const all = await readAll();
-  return Promise.all([season, pairOf(season)!].map(async (s) => {
+/** Les saisons rangées dans une partie de l'année : « Automne 2027 » va avec l'hiver 2027-2028. */
+const labelsOf = (s: string) => [s, ...(/^Hiver/.test(s) ? [s.replace(/^Hiver (20\d\d)-.*/, "Automne $1")] : [])];
+
+/** Achats de la saison : chaque ligne de matériel à part (ballons, cônes…), le reste par poste ; terrain et coachs viennent des fiches. */
+function bulkOf(view: LaunchView): YearSeason["bulk"] {
+  const equipment = view.data.equipment.map((x) => ({ key: `eq:${x.id}`, label: x.label, cents: x.cents, missing: x.cents === null ? 1 : 0 }));
+  const posts = view.money.posts.filter((p) => !["terrain", "coachs", "autres", "materiel"].includes(p.key)).map((p) => ({ key: p.key, label: p.label, cents: p.cents || (p.missing.length ? null : 0), missing: p.missing.length }));
+  return [...equipment, ...posts].filter((x) => x.cents !== 0);
+}
+
+/** Les deux saisons de la même année (ou une seule), chacune avec ses programmes classés et ses terrains à aller chercher. */
+export async function getSeasonYear(season = DEFAULT_LAUNCH_SEASON, alone = false): Promise<YearSeason[]> {
+  const [all, scenarios] = await Promise.all([readAll(), listScenarios(200)]);
+  return Promise.all((alone ? [season] : [season, pairOf(season)!]).map(async (s) => {
     const [view, { slots, schedule, potential }, rentals] = await Promise.all([getLaunchView(s, false), slotsOf(s).catch((e) => (console.error("horaire préliminaire", e), { slots: [], schedule: null, potential: null })), rentalsOf(s)]);
     const projects = byCredibility(view.projects.filter((p) => p.live));
     const { needs, shared } = buildNeeds(projects.map(asProgram), slots, rentals);
-    return { season: s, title: seasonTitle(s), opensOn: view.data.opensOn ?? usualDates(s).opensOn, opensGuessed: !view.data.opensOn, projects, needs, shared, schedule, records: all[s] ?? {}, potential };
+    return { season: s, title: seasonTitle(s), opensOn: view.data.opensOn ?? usualDates(s).opensOn, opensGuessed: !view.data.opensOn, projects, needs, shared, schedule, records: all[s] ?? {}, potential, budget: scenarios.filter((x) => labelsOf(s).includes(seasonOf(x.inputs)) && projectIsLive(x.inputs)).map(budgetProgram), bulk: bulkOf(view), kitCents: view.money.kitCents };
   }));
 }
 

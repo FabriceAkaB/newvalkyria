@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { ProgramBudget } from "@/components/program-budget";
 import { LevelPill } from "@/components/credibility-pill";
 import { postJson } from "@/lib/admin-post";
 import { isHeld, progress } from "@/lib/field-contracts";
@@ -13,6 +14,7 @@ import { expectedOf } from "@/lib/launch-reservations";
 import { dollars } from "@/lib/launch-calculator";
 import { LEVELS, levelOf, ORDER, PROVEN_KEY, cityIn, type Level } from "@/lib/project-credibility";
 import { plain } from "@/lib/season-launch";
+import { PARTS, partOf, partTitle } from "@/lib/season-title";
 import type { YearSeason } from "@/lib/season-year-repo";
 
 type P = YearSeason["projects"][number];
@@ -20,7 +22,7 @@ const at70 = (p: P) => Math.floor(p.capacity * 0.7) * p.priceCents;
 const TONE: Record<Level, string> = { solide: "var(--adm-good)", confirmer: "var(--adm-warn)", pari: "var(--adm-bad)" };
 const sum = (l: P[], f: (p: P) => number) => l.reduce((t, p) => t + f(p), 0);
 
-function Season({ y, contracts }: { y: YearSeason; contracts: boolean }) {
+export function Season({ y, contracts }: { y: YearSeason; contracts: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -90,23 +92,61 @@ function Season({ y, contracts }: { y: YearSeason; contracts: boolean }) {
   );
 }
 
-/** Une année du lancement : ses deux saisons, puis leur résumé et la paie de l'année (JP, 26 déc. 2026). */
-export function SeasonYear({ seasons, year, years, children }: { seasons: YearSeason[]; year: number; years: number[]; children?: React.ReactNode }) {
+const Help = () => (
+  <details className="sy-help">
+    <summary>Comment lire ces chiffres</summary>
+    <ul className="sy-legend">{ORDER.map((l) => <li key={l}><span className="mda-pill" data-tone={LEVELS[l].tone}>{LEVELS[l].label}</span> {LEVELS[l].text}</li>)}</ul>
+    <p className="mda-muted">Un « peut-être » compte pour la moitié. Dans la carte d&apos;une saison, les montants sont avant les coûts et les taxes. Une même fille peut être sûre dans deux programmes. Les paris ouvrent seulement quand c&apos;est prêt : <Link href="/admin/lancement/reservations">suivre les réservations</Link>.</p>
+  </details>
+);
+
+/** Une année du lancement : ses deux saisons à ouvrir, leurs budgets, leur résumé et la paie de l'année (JP, 26 et 27 déc. 2026). */
+export function SeasonYear({ seasons, year, nav, children }: { seasons: YearSeason[]; year: number; nav: React.ReactNode; children?: React.ReactNode }) {
   return (
     <div className="sy">
       <header>
         <p className="mda-eyebrow"><Link href="/admin/lancement/annee">Année par année</Link></p>
         <h1 className="mda-h1">Année {year}</h1>
-        <p className="mda-lead">Tes deux saisons, leur résumé, puis ce que tu peux te payer du 1er janvier au 31 décembre.</p>
-        <nav className="sy-row" aria-label="Années" style={{ marginTop: 12 }}>{years.map((y) => <Link key={y} href={`/admin/lancement/annee/${y}`} className={y === year ? "admin-btn-primary" : "admin-btn-ghost"} aria-current={y === year ? "page" : undefined}>{y}</Link>)}<a className="admin-btn-ghost" href="#paie">Aller à ma paie</a></nav>
+        <p className="mda-lead">Ouvre une saison pour la travailler. Ici, tu vois les deux ensemble, puis ta paie de janvier à décembre.</p>
+        {nav}
       </header>
-      <div className="sy-two">{seasons.map((y) => <Season key={y.season} y={y} contracts={year === years[0]} />)}</div>
-      <details className="sy-help">
-        <summary>Comment lire ces chiffres</summary>
-        <ul className="sy-legend">{ORDER.map((l) => <li key={l}><span className="mda-pill" data-tone={LEVELS[l].tone}>{LEVELS[l].label}</span> {LEVELS[l].text}</li>)}</ul>
-        <p className="mda-muted">Un « peut-être » compte pour la moitié. Dans les cartes des saisons, les montants sont avant les coûts et les taxes. Une même fille peut être sûre dans deux programmes. Les paris ouvrent seulement quand c&apos;est prêt : <Link href="/admin/lancement/reservations">suivre les réservations</Link>.</p>
-      </details>
+      <div className="sy-two">
+        {seasons.map((y) => {
+          const at = partOf(y.season)!;
+          return (
+            <Link key={y.season} href={`/admin/lancement/annee/${at.year}/${at.part}`} className="mda-card sy-year">
+              <h2 style={{ margin: 0 }}>{partTitle(at.part, at.year)}</h2>
+              <span><strong className="sy-big">{y.budget.length}</strong> programme{y.budget.length > 1 ? "s" : ""}, {dollars(sum(y.projects, at70))} de ventes à 70 % des places</span>
+              <span className="mda-muted">{y.budget.map((p) => p.name).join(", ") || "Rien encore : simule le premier programme."}</span>
+              <span className="sy-open">Ouvrir {partTitle(at.part, at.year)}</span>
+            </Link>
+          );
+        })}
+      </div>
       {children}
+    </div>
+  );
+}
+
+/** Une saison dans son année : ses budgets additionnés, puis ses programmes. */
+export function SeasonInYear({ y, contracts, nav }: { y: YearSeason; contracts: boolean; nav: React.ReactNode }) {
+  const at = partOf(y.season)!;
+  return (
+    <div className="sy">
+      <header>
+        <p className="mda-eyebrow"><Link href="/admin/lancement/annee">Année par année</Link></p>
+        <h1 className="mda-h1">{partTitle(at.part, at.year)}</h1>
+        <p className="mda-lead">{at.part === "automne" ? "De l'automne à la fin de l'hiver. " : ""}Tes budgets additionnés, puis chaque programme.</p>
+        {nav}
+        <div className="sy-row" style={{ marginTop: 14 }}>
+          <Link className="admin-btn-primary" href={`/admin/lancement/simulation?saison=${encodeURIComponent(y.season)}`}>Simuler un programme</Link>
+          <Link className="admin-btn-ghost" href={`/admin/lancement/saison?saison=${encodeURIComponent(y.season)}`}>Lancement complet</Link>
+          <Link className="admin-btn-ghost" href={`/admin/lancement/horaire?saison=${encodeURIComponent(y.season)}`}>Horaire</Link>
+        </div>
+      </header>
+      <ProgramBudget season={y.season} title={partTitle(at.part, at.year)} list={y.budget} bulk={y.bulk} kitCents={y.kitCents} />
+      <Season y={y} contracts={contracts} />
+      <Help />
     </div>
   );
 }
@@ -126,19 +166,22 @@ export function YearList({ cards }: { cards: YearCard[] }) {
     <div className="sy">
       <header>
         <h1 className="mda-h1">Année par année</h1>
-        <p className="mda-lead">Choisis une année : ses deux saisons, leur résumé, et ta paie de janvier à décembre.</p>
+        <p className="mda-lead">Choisis une année, puis l&apos;été ou l&apos;automne.</p>
       </header>
       <div className="sy-years">
         {cards.map((c) => (
-          <Link key={c.year} href={`/admin/lancement/annee/${c.year}`} className="mda-card sy-year">
+          <div key={c.year} className="mda-card sy-year">
             <strong className="sy-big">{c.year}</strong>
             <dl className="sy-key">
               {c.seasons.map((s) => <div key={s.title}><dt>{s.title}<small>{s.programs ? `${s.programs} programme${s.programs > 1 ? "s" : ""}` : "à monter"}{s.estimated ? ", estimation" : ""}</small></dt><dd style={s.leftCents !== null && s.leftCents < 0 ? { color: "var(--adm-bad)" } : undefined}>{s.leftCents === null ? "—" : dollars(s.leftCents)}</dd></div>)}
               <div className="sy-pay"><dt>Ta paie, nette<small>{c.auto ? "le plus possible" : `sur ${dollars(c.wantNet)} voulus`}</small></dt><dd>{dollars(c.canNet)}</dd></div>
               {c.withSimsNet !== null ? <div><dt>Avec les projets en simulation</dt><dd>{dollars(c.withSimsNet)}</dd></div> : null}
             </dl>
-            <span className="sy-open">Ouvrir {c.year}</span>
-          </Link>
+            <div className="sy-pick">
+              <Link className="admin-btn-primary" href={`/admin/lancement/annee/${c.year}`}>Résumé et ma paie</Link>
+              {PARTS.map((p) => <Link key={p} className="admin-btn-ghost" href={`/admin/lancement/annee/${c.year}/${p}`}>{partTitle(p, c.year)}</Link>)}
+            </div>
+          </div>
         ))}
       </div>
       <p className="mda-muted">À 70 % des places, avec les programmes qui comptent déjà dans la saison. À côté de chaque saison : ce qu&apos;elle laisse avant ta paie. Une saison pas encore montée est estimée d&apos;après la même saison, un an plus tôt.</p>
