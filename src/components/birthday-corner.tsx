@@ -25,6 +25,7 @@ function Line({ p, today }: { p: PartyPerson; today: string }) {
             ? `. À souligner à la pratique de ${hm(p.party.start)}, ${p.party.label}.`
             : `. À souligner à la pratique : ${whenLabel(p.party.date, today)}, ${hm(p.party.start)}.`
           : "."}
+        {p.confirmed && p.party ? " Jour choisi par la famille." : ""}
       </span>
     </li>
   );

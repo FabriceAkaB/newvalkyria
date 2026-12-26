@@ -1,11 +1,14 @@
+import crypto from "node:crypto";
+
 import { playerKey } from "@/lib/acquisition-core";
 import { ageOn, dobOf, isBirthday } from "@/lib/birthday-messages";
 import { torontoDay } from "@/lib/birthday-messages-repo";
-import { addDays, cakeOrderEmail, coachBirthdayEmail, currentBirthday, daysBetween, normalizeParty, ORDER_LEAD_DAYS, partyNoticeEmail, partyPractice, TEAM_NOTICE_DAYS, teamNoticeEmail, teamNoticeTo, type PartyPerson, type PartyPractice, type PartySettings } from "@/lib/birthday-party";
+import { addDays, cakeOrderEmail, chosenPractice, coachBirthdayEmail, currentBirthday, daysBetween, longDay, normalizeChoice, normalizeParty, NOTICE_LEAD_DAYS, ORDER_LEAD_DAYS, partyNoticeEmail, partyOptions, TEAM_NOTICE_DAYS, teamNoticeEmail, teamNoticeTo, type PartyChoice, type PartyPerson, type PartyPractice, type PartySettings } from "@/lib/birthday-party";
 import { CLUB_ID } from "@/lib/club";
 import { loadRosterSources, rosterForActivity } from "@/lib/coach-portal-repo";
 import { girlName } from "@/lib/practice-survey-results-core";
 import { OWNER_NOTIFY_EMAIL } from "@/lib/email";
+import { env } from "@/lib/env";
 import { CHRISTINE_EMAIL } from "@/lib/inbox-agent";
 import { getResendClient } from "@/lib/resend";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -43,6 +46,10 @@ export interface Party extends PartyPerson {
   cakeOrdered: boolean;
   noticeSent: boolean;
   celebrated: boolean;
+  /** Réponse du parent pour cette fête, et les pratiques qu'on lui offre. */
+  choice: PartyChoice | null;
+  options: PartyPractice[];
+  token: string | null;
 }
 
 const isDemo = (c: { first_name: string; last_name: string }) => /démo|demo/i.test(`${c.first_name} ${c.last_name}`);
@@ -52,7 +59,7 @@ export async function getParties(opts: { today?: string; horizon?: number } = {}
   const today = opts.today ?? torontoDay();
   const horizon = opts.horizon ?? 14;
   const [{ data: rows, error }, { data: coaches, error: e2 }, { data: acts, error: e3 }, sources] = await Promise.all([
-    db().from("birthday_messages").select("id, player_key, first_name, last_name, dob, parent_email, parent_name, cake_year, notice_year, celebrated_year").eq("club_id", CLUB_ID).eq("relation", "membre"),
+    db().from("birthday_messages").select("id, player_key, first_name, last_name, dob, parent_email, parent_name, cake_year, notice_year, celebrated_year, party_token, party_choice").eq("club_id", CLUB_ID).eq("relation", "membre"),
     db().from("coaches").select("id, first_name, last_name, birthday").eq("status", "active").not("birthday", "is", null),
     db()
       .from("coach_activities")
@@ -84,10 +91,11 @@ export async function getParties(opts: { today?: string; horizon?: number } = {}
     const dob = dobOf(r.dob);
     if (!dob) continue;
     const practices = practicesOf.get(String(r.player_key)) ?? [];
-    const birthday = currentBirthday(dob, today, (b) => (partyPractice(b, practices)?.date ?? "") >= today && r.celebrated_year !== Number(b.slice(0, 4)));
+    const birthday = currentBirthday(dob, today, (b) => (chosenPractice(b, practices, normalizeChoice(r.party_choice, Number(b.slice(0, 4))))?.date ?? "") >= today && r.celebrated_year !== Number(b.slice(0, 4)));
     if (birthday > until) continue;
     const year = Number(birthday.slice(0, 4));
     const age = ageOn(dob, birthday);
+    const choice = normalizeChoice(r.party_choice, year);
     out.push({
       id: String(r.id),
       key: `fille:${r.player_key}`,
@@ -95,7 +103,11 @@ export async function getParties(opts: { today?: string; horizon?: number } = {}
       name: girlName(r.first_name, r.last_name),
       firstName: String(r.first_name).trim(),
       birthday,
-      party: partyPractice(birthday, practices),
+      party: chosenPractice(birthday, practices, choice),
+      confirmed: Boolean(choice),
+      choice,
+      options: partyOptions(birthday, practices, today),
+      token: r.party_token ?? null,
       ageOnDay: age >= 3 && age <= 20 ? age : null,
       parentEmail: r.parent_email ?? null,
       parentName: r.parent_name ?? null,
@@ -108,7 +120,7 @@ export async function getParties(opts: { today?: string; horizon?: number } = {}
     if (isDemo(c) || !/^\d{2}-\d{2}$/.test(String(c.birthday))) continue;
     const birthday = currentBirthday(`2000-${c.birthday}`, today, () => false);
     if (birthday > until) continue;
-    out.push({ id: c.id, key: `coach:${c.id}`, kind: "coach", name: `Coach ${String(c.first_name).trim()}`, firstName: String(c.first_name).trim(), birthday, party: null, ageOnDay: null, parentEmail: null, parentName: null, cakeOrdered: false, noticeSent: false, celebrated: false });
+    out.push({ id: c.id, key: `coach:${c.id}`, kind: "coach", name: `Coach ${String(c.first_name).trim()}`, firstName: String(c.first_name).trim(), birthday, party: null, ageOnDay: null, parentEmail: null, parentName: null, cakeOrdered: false, noticeSent: false, celebrated: false, choice: null, options: [], token: null });
   }
   return out.sort((a, b) => a.birthday.localeCompare(b.birthday) || a.name.localeCompare(b.name, "fr"));
 }
@@ -119,7 +131,7 @@ export async function getPartyBoard(opts: { today?: string; horizon?: number; ex
   const parties = await getParties({ today, horizon: opts.horizon });
   return {
     today,
-    people: parties.filter((p) => p.key !== `coach:${opts.excludeCoachId}` && !(p.celebrated && p.birthday < today)).map(({ key, kind, name, birthday, party }) => ({ key, kind, name, birthday, party }))
+    people: parties.filter((p) => p.key !== `coach:${opts.excludeCoachId}` && p.choice?.answer !== "aucune" && !(p.celebrated && p.birthday < today)).map(({ key, kind, name, birthday, party, confirmed }) => ({ key, kind, name, birthday, party, confirmed }))
   };
 }
 
@@ -132,6 +144,38 @@ export async function markParty(id: string, patch: { cakeOrdered?: boolean; cele
   if (typeof patch.celebrated === "boolean") update.celebrated_year = patch.celebrated ? year : null;
   const { error } = await db().from("birthday_messages").update(update).eq("id", id);
   if (error) throw new Error(error.message);
+}
+
+const TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
+
+/** La page du parent : la fête de sa fille, par son lien personnel. */
+export async function getPartyByToken(token: string, today = torontoDay()): Promise<Party | null> {
+  if (!TOKEN.test(token)) return null;
+  return (await getParties({ today, horizon: 60 })).find((p) => p.token === token) ?? null;
+}
+
+/** Le parent choisit la pratique, ou préfère qu'elle ne soit pas fêtée devant le groupe. Modifiable jusqu'à 2 jours avant.
+ *  Une allergie, ou une date changée quand le gâteau est commandé = une tâche. */
+export async function savePartyChoice(token: string, input: { practiceId: string | null; note: string }, today = torontoDay()): Promise<{ ok: true } | { ok: false; error: string }> {
+  const p = await getPartyByToken(token, today);
+  if (!p) return { ok: false, error: "Ce lien n'est plus valide." };
+  if (p.celebrated) return { ok: false, error: "Sa fête a déjà été soulignée." };
+  if (p.party && p.party.date <= today) return { ok: false, error: "C'est aujourd'hui : écrivez-nous plutôt à info@newvalkyria.com." };
+  const picked = input.practiceId === null ? null : (p.options.find((o) => o.id === input.practiceId) ?? (p.party?.id === input.practiceId ? p.party : null));
+  if (input.practiceId !== null && !picked) return { ok: false, error: "Cette pratique n'est plus offerte. Rechargez la page." };
+  const year = Number(p.birthday.slice(0, 4));
+  const choice = normalizeChoice({ year, answer: picked ? "pratique" : "aucune", practiceId: picked?.id ?? null, note: input.note, at: new Date().toISOString() }, year)!;
+  const { error } = await db().from("birthday_messages").update({ party_choice: choice }).eq("id", p.id);
+  if (error) return { ok: false, error: "Votre réponse n'a pas pu être enregistrée. Réessayez dans un instant." };
+  const moved = p.cakeOrdered && picked?.id !== p.party?.id;
+  if (choice.note || moved) {
+    await syncRefTask(`fete-reponse:${p.id}:${year}`, {
+      title: `Anniversaire de ${p.name} : ${moved ? "date changée, le gâteau est déjà commandé" : "le parent a laissé un mot"}`,
+      details: [picked ? `On la fête le ${longDay(picked.date)}, ${picked.start} (${picked.label}).` : "La famille préfère ne pas la fêter devant le groupe.", choice.note ? `Mot du parent : ${choice.note}` : "", "Voir Communications › Anniversaires."].filter(Boolean).join("\n"),
+      due: today
+    }).catch((e) => console.error("fête, tâche", e instanceof Error ? e.message : e));
+  }
+  return { ok: true };
 }
 
 export async function listCoachBirthdays(): Promise<{ id: string; name: string; birthday: string | null }[]> {
@@ -203,19 +247,22 @@ export async function runBirthdayParties(now = new Date()): Promise<{ coaches: n
   if (hour !== 9) return out;
   const settings = await getPartySettings();
   if (!settings.cakeOn && !settings.parentNotice) return out;
-  const parties = (await getParties({ today, horizon: ORDER_LEAD_DAYS + 7 })).filter((p) => p.kind === "fille" && p.party && p.party.date > today && daysBetween(today, p.party.date) <= ORDER_LEAD_DAYS);
-
-  const cakes = settings.cakeOn ? parties.filter((p) => !p.cakeOrdered) : [];
-  if (cakes.length && settings.autoOrder) {
-    if (await send(settings.supplierEmail, cakeOrderEmail(settings, cakes.map((p) => ({ firstName: p.firstName, age: p.ageOnDay, on: p.party!.date }))))) {
-      for (const p of cakes) await db().from("birthday_messages").update({ cake_year: Number(p.birthday.slice(0, 4)) }).eq("id", p.id);
-      out.cakes = cakes.length;
+  const upcoming = (await getParties({ today, horizon: NOTICE_LEAD_DAYS + 7 })).filter((p) => p.kind === "fille" && p.party && p.party.date > today);
+  const allCakes = settings.cakeOn ? upcoming.filter((p) => !p.cakeOrdered && daysBetween(today, p.party!.date) <= ORDER_LEAD_DAYS) : [];
+  // Un mot du parent (allergie) : jamais commandé tout seul, une personne lit d'abord.
+  const auto = settings.autoOrder ? allCakes.filter((p) => !p.choice?.note) : [];
+  const cakes = allCakes.filter((p) => !auto.includes(p));
+  if (auto.length) {
+    if (await send(settings.supplierEmail, cakeOrderEmail(settings, auto.map((p) => ({ firstName: p.firstName, age: p.ageOnDay, on: p.party!.date }))))) {
+      for (const p of auto) await db().from("birthday_messages").update({ cake_year: Number(p.birthday.slice(0, 4)) }).eq("id", p.id);
+      out.cakes = auto.length;
     }
-  } else if (cakes.length) {
+  }
+  if (cakes.length) {
     const first = cakes.map((p) => p.party!.date).sort()[0];
     await syncRefTask(`gateaux:${first}`, {
       title: `Commander ${cakes.length} gâteau${cakes.length > 1 ? "x" : ""} d'anniversaire`,
-      details: [...cakes.map((p) => `${p.firstName}${p.ageOnDay ? `, ${p.ageOnDay} ans` : ""} : pratique du ${p.party!.date} (${p.party!.label})`), "Une fois commandé, cochez « Gâteau commandé » dans Communications › Anniversaires."].join("\n"),
+      details: [...cakes.map((p) => `${p.firstName}${p.ageOnDay ? `, ${p.ageOnDay} ans` : ""} : pratique du ${p.party!.date} (${p.party!.label})${p.choice?.note ? ` · mot du parent : ${p.choice.note}` : ""}`), "Une fois commandé, cochez « Gâteau commandé » dans Communications › Anniversaires."].join("\n"),
       due: today,
       skipIfDone: true
     });
@@ -223,9 +270,16 @@ export async function runBirthdayParties(now = new Date()): Promise<{ coaches: n
   }
 
   if (settings.parentNotice) {
-    for (const p of parties) {
-      if (p.noticeSent || !p.parentEmail) continue;
-      const ok = await send(p.parentEmail, partyNoticeEmail({ parentName: p.parentName, firstName: p.firstName, party: p.party!, cake: settings.cakeOn }));
+    for (const p of upcoming) {
+      if (p.noticeSent || p.choice || !p.parentEmail) continue;
+      const first = p.birthday > today && p.birthday < p.party!.date ? p.birthday : p.party!.date;
+      if (daysBetween(today, first) > NOTICE_LEAD_DAYS) continue;
+      const token = p.token ?? crypto.randomBytes(18).toString("base64url");
+      if (!p.token) {
+        const { error } = await db().from("birthday_messages").update({ party_token: token }).eq("id", p.id);
+        if (error) continue;
+      }
+      const ok = await send(p.parentEmail, partyNoticeEmail({ parentName: p.parentName, firstName: p.firstName, party: p.party!, cake: settings.cakeOn, link: `${env.publicSiteUrl}/fete/${token}` }));
       if (!ok) continue;
       await db().from("birthday_messages").update({ notice_year: Number(p.birthday.slice(0, 4)) }).eq("id", p.id);
       out.notices += 1;

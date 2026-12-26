@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cakeOrderEmail, currentBirthday, normalizeParty, partyNoticeEmail, partyPractice, splitPeople, whenLabel, type PartyPerson } from "@/lib/birthday-party";
+import { aroundLabel, cakeOrderEmail, chosenPractice, currentBirthday, normalizeChoice, normalizeParty, partyNoticeEmail, partyOptions, partyPractice, splitPeople, whenLabel, type PartyPerson } from "@/lib/birthday-party";
 
 const p = (id: string, date: string) => ({ id, date, start: "18:00", label: "G" });
 
@@ -13,6 +13,18 @@ describe("fêter un anniversaire à la pratique", () => {
   it("pendant le congé des Fêtes, c'est la première pratique du retour", () => {
     expect(partyPractice("2026-12-25", [p("a", "2026-12-10"), p("b", "2027-01-04"), p("c", "2027-01-06")])?.id).toBe("b");
     expect(partyPractice("2026-12-25", [p("b", "2027-02-20")])).toBeNull();
+  });
+  it("le parent choisit avant, le jour même ou après ; une pratique annulée revient à la plus proche", () => {
+    const list = [p("tot", "2027-01-09"), p("jour", "2027-01-13"), p("apres", "2027-01-18"), p("loin", "2027-02-10")];
+    expect(partyOptions("2027-01-13", list, "2027-01-03").map((x) => x.id)).toEqual(["tot", "jour", "apres"]);
+    expect(partyOptions("2027-01-13", list, "2027-01-08").map((x) => x.id)).toEqual(["jour", "apres"]);
+    expect(partyOptions("2026-12-25", list, "2026-12-26").map((x) => x.id)).toEqual(["tot", "jour", "apres"]);
+    const choice = (practiceId: string | null) => normalizeChoice({ year: 2027, answer: practiceId ? "pratique" : "aucune", practiceId }, 2027);
+    expect(chosenPractice("2027-01-13", list, choice("tot"))?.id).toBe("tot");
+    expect(chosenPractice("2027-01-13", list, choice("annulee"))?.id).toBe("jour");
+    expect(chosenPractice("2027-01-13", list, choice(null))).toBeNull();
+    expect(normalizeChoice({ year: 2026, answer: "aucune" }, 2027)).toBeNull();
+    expect([aroundLabel("2027-01-13", "2027-01-13"), aroundLabel("2027-01-13", "2027-01-12"), aroundLabel("2027-01-13", "2027-01-15")]).toEqual(["Le jour même de sa fête", "1 jour avant sa fête", "2 jours après sa fête"]);
   });
   it("garde une fête passée tant qu'elle n'a pas été soulignée", () => {
     expect(currentBirthday("2016-12-25", "2027-01-02", () => true)).toBe("2026-12-25");
@@ -34,7 +46,7 @@ describe("fêter un anniversaire à la pratique", () => {
   it("écrit la commande avec le prénom seulement, et demande les allergies au parent", () => {
     const s = normalizeParty({ kinds: { "01": "flocon de neige" } });
     expect(cakeOrderEmail(s, [{ firstName: "Léa", age: 9, on: "2027-01-05" }]).text).toContain("Léa, 9 ans : pour le mardi 5 janvier (flocon de neige)");
-    expect(partyNoticeEmail({ parentName: "Marie Roy", firstName: "Léa", party: p("a", "2027-01-05"), cake: true }).text).toMatch(/Marie[\s\S]*allergie/);
-    expect(partyNoticeEmail({ parentName: null, firstName: "Léa", party: p("a", "2027-01-05"), cake: false }).text).not.toMatch(/gâteau/);
+    expect(partyNoticeEmail({ parentName: "Marie Roy", firstName: "Léa", party: p("a", "2027-01-05"), cake: true, link: "https://x/fete/t" }).text).toMatch(/Marie[\s\S]*allergie/);
+    expect(partyNoticeEmail({ parentName: null, firstName: "Léa", party: p("a", "2027-01-05"), cake: false, link: "https://x/fete/t" }).text).not.toMatch(/gâteau/);
   });
 });

@@ -37,6 +37,7 @@ export const HIDDEN_PAGES: HiddenPageDef[] = [
   { key: "sondage", group: "famille", title: "Sondage", who: "Chaque famille, avec son propre lien.", file: `${C}/sondage/[token]`, empty: "Aucun sondage déjà ouvert." },
   { key: "invitation", group: "famille", title: "Invitation à l'avancé", who: "Une famille de l'intermédiaire quand une place se libère.", file: `${C}/invitation/[token]`, empty: "Aucune invitation envoyée." },
   { key: "remise", group: "famille", title: "Récupérer une commande", who: "Une famille qui a acheté à la boutique.", file: `${C}/remise/[token]`, empty: "Aucune commande avec un lien." },
+  { key: "fete", group: "famille", title: "Choisir le jour de sa fête", who: "Le parent dont la fille a bientôt sa fête : avant, le jour même ou après.", file: `${C}/fete/[token]`, empty: "Aucun avis d'anniversaire envoyé." },
   { key: "photo", group: "famille", title: "Envoyer une photo", who: "Une famille dont la fille n'a pas de photo.", file: `${C}/photo/[token]`, empty: "Aucun lien photo créé." },
   { key: "lab", group: "famille", title: "Valkyria Lab", who: "Les familles abonnées aux routines à la maison.", file: `${C}/lab/[token]`, path: "/lab/apercu" },
   { key: "entrevue", group: "famille", title: "Choisir l'heure d'une entrevue", who: "Une famille invitée à une entrevue filmée.", file: `${C}/entrevue/[token]`, empty: "Aucune invitation à une entrevue." },

@@ -55,7 +55,7 @@ export default async function BirthdaysPage() {
         </div>
 
         <h2 className="mda-h" style={{ marginTop: 28 }}>À fêter en vrai, dans les 30 prochains jours</h2>
-        <p className="mda-muted" style={{ marginTop: 0 }}>Chaque fille inscrite est fêtée à la pratique la plus proche de sa fête. La borne et le portail des coachs le rappellent, avec un message qui surgit 3 jours avant.</p>
+        <p className="mda-muted" style={{ marginTop: 0 }}>Chaque fille inscrite est fêtée à la pratique la plus proche de sa fête. La borne et le portail des coachs le rappellent, avec un message qui surgit 3 jours avant. Le parent prévenu peut choisir un autre jour, avant ou après, et signaler une allergie.</p>
         {parties.length ? (
           <ul className="mda-card" style={{ listStyle: "none", margin: 0 }}>
             {parties.map((p, i) => (
@@ -63,8 +63,9 @@ export default async function BirthdaysPage() {
                 <span style={{ minWidth: 0 }}>
                   <strong>{p.name}</strong>{p.ageOnDay ? `, ${p.ageOnDay} ans` : ""} : {whenLabel(p.birthday, today)}
                   <span className="mda-muted" style={{ display: "block", fontSize: "0.85rem" }}>
-                    {p.party ? `À souligner ${whenLabel(p.party.date, today)}, ${p.party.start.replace(":", " h ")} (${p.party.label})` : p.kind === "coach" ? "Le mot de l'académie part le matin de sa fête" : "Aucune pratique prévue près de sa fête : le message suffit"}
-                    {p.noticeSent ? " · parent prévenu" : ""}
+                    {p.party ? `À souligner ${whenLabel(p.party.date, today)}, ${p.party.start.replace(":", " h ")} (${p.party.label})` : p.kind === "coach" ? "Le mot de l'académie part le matin de sa fête" : p.choice?.answer === "aucune" ? "La famille préfère ne pas la fêter devant le groupe" : "Aucune pratique prévue près de sa fête : le message suffit"}
+                    {p.choice ? " · choisi par la famille" : p.noticeSent ? " · parent prévenu, sans réponse" : ""}
+                    {p.choice?.note ? <span style={{ display: "block", color: "var(--adm-text)" }}>Mot du parent : {p.choice.note}</span> : null}
                   </span>
                 </span>
                 {p.kind === "fille" ? <PartyChecks id={p.id} cakeOn={party.cakeOn} cakeOrdered={p.cakeOrdered} celebrated={p.celebrated} /> : null}

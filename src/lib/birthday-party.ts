@@ -76,6 +76,52 @@ export function currentBirthday(dob: string, today: string, hasPartyAfter: (birt
   return nextBirthday(dob, today);
 }
 
+/** L'avis au parent part 10 jours avant, pour qu'une pratique d'avant sa fête reste possible. */
+export const NOTICE_LEAD_DAYS = 10;
+/** On prépare la fête au moins 2 jours d'avance : une pratique plus proche n'est plus offerte au choix. */
+export const CHOICE_LEAD_DAYS = 2;
+
+/** La réponse du parent pour une année : une pratique précise, ou « pas devant le groupe ». */
+export interface PartyChoice {
+  year: number;
+  answer: "pratique" | "aucune";
+  practiceId: string | null;
+  /** Allergie ou mot du parent. */
+  note: string;
+  at: string;
+}
+
+export function normalizeChoice(raw: unknown, year: number): PartyChoice | null {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  if (r.year !== year || (r.answer !== "pratique" && r.answer !== "aucune")) return null;
+  const practiceId = typeof r.practiceId === "string" && r.practiceId ? r.practiceId : null;
+  if (r.answer === "pratique" && !practiceId) return null;
+  return { year, answer: r.answer, practiceId: r.answer === "pratique" ? practiceId : null, note: text(r.note, 300), at: text(r.at, 40) };
+}
+
+/** La pratique où on la fête : celle que le parent a choisie, sinon la plus proche. Une pratique choisie puis annulée
+ *  revient à la plus proche ; « pas devant le groupe » = aucune. */
+export function chosenPractice(birthday: string, practices: PartyPractice[], choice: PartyChoice | null): PartyPractice | null {
+  if (choice?.answer === "aucune") return null;
+  return practices.find((p) => p.id === choice?.practiceId) ?? partyPractice(birthday, practices);
+}
+
+/** Les pratiques offertes au parent : à 10 jours près de sa fête, sinon les premières au retour du congé. */
+export function partyOptions(birthday: string, practices: PartyPractice[], today: string): PartyPractice[] {
+  const open = practices.filter((p) => p.date >= PARTY_START && daysBetween(today, p.date) >= CHOICE_LEAD_DAYS).sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
+  const near = open.filter((p) => Math.abs(daysBetween(birthday, p.date)) <= 10);
+  const list = near.length ? near : open.filter((p) => daysBetween(birthday, p.date) > 0 && daysBetween(birthday, p.date) <= 28);
+  return list.sort((a, b) => Math.abs(daysBetween(birthday, a.date)) - Math.abs(daysBetween(birthday, b.date))).slice(0, 5).sort((a, b) => `${a.date} ${a.start}`.localeCompare(`${b.date} ${b.start}`));
+}
+
+/** « Le jour de sa fête », « 2 jours avant sa fête », « 3 jours après sa fête ». */
+export function aroundLabel(birthday: string, date: string): string {
+  const d = daysBetween(birthday, date);
+  if (d === 0) return "Le jour même de sa fête";
+  const n = Math.abs(d);
+  return `${n} jour${n > 1 ? "s" : ""} ${d < 0 ? "avant" : "après"} sa fête`;
+}
+
 export interface PartyPerson {
   key: string;
   kind: "fille" | "coach";
@@ -84,6 +130,8 @@ export interface PartyPerson {
   /** Jour de la fête (cette année ou la prochaine). */
   birthday: string;
   party: PartyPractice | null;
+  /** La famille a répondu pour cette fête. */
+  confirmed?: boolean;
 }
 
 /** « C'est aujourd'hui », « Dans 3 jours », « Demain », « C'était jeudi ». */
@@ -104,10 +152,10 @@ export function splitPeople(people: PartyPerson[], today: string): { now: PartyP
   return { now, soon, popup: [...now, ...soon.filter((p) => daysBetween(today, next(p)) <= POPUP_DAYS)] };
 }
 
-const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+export const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const wrap = (paras: string[]) => ({
-  html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1d1730;line-height:1.6;max-width:620px">${paras.map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("")}</div>`,
+  html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1d1730;line-height:1.6;max-width:620px">${paras.map((p) => `<p>${esc(p).replace(/\n/g, "<br>").replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}">${u}</a>`)}</p>`).join("")}</div>`,
   text: paras.join("\n\n")
 });
 
@@ -129,15 +177,16 @@ export function cakeOrderEmail(s: PartySettings, girls: { firstName: string; age
 }
 
 /** Le mot au parent : sa fille sera fêtée à la pratique. */
-export function partyNoticeEmail(input: { parentName: string | null; firstName: string; party: PartyPractice; cake: boolean }): { subject: string; html: string; text: string } {
+export function partyNoticeEmail(input: { parentName: string | null; firstName: string; party: PartyPractice; cake: boolean; link: string }): { subject: string; html: string; text: string } {
   const [h, m] = input.party.start.split(":");
   return {
     subject: `L'anniversaire de ${input.firstName} sera souligné à la pratique`,
     ...wrap([
       `Bonjour${input.parentName ? ` ${input.parentName.trim().split(/\s+/)[0]}` : ""},`,
       `L'anniversaire de ${input.firstName} approche ! Toute l'équipe va le souligner avec elle à la pratique du ${longDay(input.party.date)}, à ${Number(h)} h ${m}.`,
-      ...(input.cake ? ["Il y aura un petit gâteau. Si elle a une allergie ou s'il y a un aliment à éviter, répondez simplement à ce courriel et on s'adapte."] : []),
-      "Si elle ne peut pas être là ce soir-là, dites-le-nous : on la fêtera à une autre pratique. Et si vous préférez garder la surprise, on ne dit rien !"
+      `Est-ce que ça vous convient ? Vous pouvez choisir un autre jour, avant ou après sa fête, en un clic :\n${input.link}`,
+      ...(input.cake ? ["Il y aura un petit gâteau. Si elle a une allergie ou s'il y a un aliment à éviter, dites-le-nous sur la même page et on s'adapte."] : []),
+      "Sans réponse de votre part, on la fête à cette pratique. Et si vous voulez lui garder la surprise, on ne dit rien !"
     ])
   };
 }

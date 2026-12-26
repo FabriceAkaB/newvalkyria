@@ -50,6 +50,10 @@ const EXAMPLES: Record<string, () => Promise<string | null>> = {
     const t = await first(db().from("shop_orders").select("pickup_token").not("pickup_token", "is", null).neq("status", "cancelled").order("created_at", { ascending: false }).limit(1), "pickup_token");
     return t && `/remise/${t}`;
   },
+  fete: async () => {
+    const t = await first(db().from("birthday_messages").select("party_token").not("party_token", "is", null).order("updated_at", { ascending: false }).limit(1), "party_token");
+    return t && `/fete/${t}`;
+  },
   photo: async () => {
     const t = await first(latest("players", "photo_token"), "photo_token");
     return t && `/photo/${t}`;
