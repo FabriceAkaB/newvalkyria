@@ -6,19 +6,25 @@ import { useEffect, useMemo, useState } from "react";
 
 import { LevelPill } from "@/components/credibility-pill";
 import { byCredibility } from "@/lib/project-credibility";
+import { SeasonWeekBoard } from "@/components/season-week";
 import { ProgramSeats } from "@/components/program-seats";
 import { safeFetch } from "@/lib/admin-post";
-import { EMPTY_INPUTS, PROGRAM_TITLES, computeLaunch, dollars, joinWords, marginLabel, normalizeInputs, roundMargin, TARGET_MARGIN } from "@/lib/launch-calculator";
+import { EMPTY_INPUTS, PROGRAM_TITLES, computeLaunch, dollars, joinWords, marginLabel, MAX_MONTHS, normalizeInputs, roundMargin, TARGET_MARGIN } from "@/lib/launch-calculator";
 import type { LaunchScenario } from "@/lib/launch-scenarios-repo";
 import { NO_SEATS, ADVANCED, demandOptions, guessDemand, seatsFor, type SeatSource } from "@/lib/program-demand";
-import { FILL_ROWS, formOf, hiddenCosts, inputsOf, officerVerdict, type SimForm } from "@/lib/project-simulator";
+import { DAY_SHORT, hoursLabelOf } from "@/lib/launch-schedule";
+import { doubleKit, EMPTY_ITEM, FILL_ROWS, formOf, hiddenCosts, inputsOf, mergeKits, officerVerdict, perGirl, switchFormat, type SimForm, type SimFormat, type SimItem } from "@/lib/project-simulator";
+import type { WeekFields } from "@/lib/season-week";
 
 export interface SimRow {
   id: string;
   name: string;
   season: string;
   camp: boolean;
+  /** Prix d'un mois quand `months` > 0. */
   priceCents: number;
+  months: number;
+  week: WeekFields;
   capacity: number;
   margin: number | null;
   launched: boolean;
@@ -62,7 +68,7 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone,
   const router = useRouter();
   const [saved, setSaved] = useState(scenario);
   const base = useMemo(() => saved?.inputs ?? normalizeInputs({ ...EMPTY_INPUTS, season }), [saved, season]);
-  const [first] = useState<SimForm>(() => (scenario ? formOf(scenario.name, scenario.inputs) : { ...formOf("", base), coaches: [{ name: "", hourlyCents: 0, hours: null }] }));
+  const [first] = useState<SimForm>(() => (scenario ? formOf(scenario.name, scenario.inputs) : { ...formOf("", base), coaches: [{ name: "", hourlyCents: 0, hours: null }], items: [EMPTY_ITEM] }));
   const [f, setF] = useState(first);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -73,10 +79,23 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone,
     setMsg(null);
   };
 
+  /** Un geste qui change plusieurs champs d'un coup : les cases se relisent. */
+  const [rev, setRev] = useState(0);
+  const jump = (next: SimForm) => {
+    up(next);
+    setRev((n) => n + 1);
+  };
+
   const inputs = useMemo(() => inputsOf(f, base, true), [f, base]);
   const r = useMemo(() => computeLaunch(inputs, today), [inputs, today]);
-  const v = officerVerdict(r);
+  const monthly = f.format === "mensuel";
+  const v = officerVerdict(r, monthly ? Math.max(1, f.months) : 0);
   const camp = f.format === "camp";
+  const kit = perGirl(f.items, base.weeksPerChild);
+  const twice = doubleKit(f.items);
+  const setItem = (n: number, p: Partial<SimItem>) => up({ items: f.items.map((x, i) => (i === n ? { ...x, ...p } : x)) });
+  const hours = inputs.sessions * inputs.hoursPerSession;
+  const fixedHours = f.fieldHours !== null || f.coaches.some((c) => c.hours !== null);
   const launched = Boolean(saved && !saved.inputs.developing && saved.inputs.season);
   const already = hiddenCosts(inputs);
   // Le nom suffit pour trouver les réponses des parents : « Académie », « Rosemère », « Roses »…
@@ -90,6 +109,13 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone,
     const s = demand ? seatsFor(demand, x.link, rows.some((y) => y.season === x.season && y.link === ADVANCED)) : NO_SEATS;
     return { ...x, sure: s.sure.length, probable: s.probable.length };
   })), [rows, demand]);
+
+  // La fiche ouverte se voit au calendrier avec les changements pas encore enregistrés.
+  const week = useMemo(() => {
+    const mine = { id: saved?.id ?? "nouvelle", name: f.name.trim() || "Nouvelle simulation", launched, inputs };
+    const others = rows.filter((x) => x.season === f.season && x.id !== saved?.id).map((x) => ({ id: x.id, name: x.name, launched: x.launched, inputs: x.week }));
+    return saved || f.days.length ? [...others, mine] : others;
+  }, [rows, saved, f.season, f.name, f.days.length, inputs, launched]);
 
   // Une page quittée avec des chiffres pas enregistrés : le navigateur demande d'abord.
   useEffect(() => {
@@ -172,24 +198,53 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone,
             </label>
             <label className="ps-field">
               <span>Type</span>
-              <select className="admin-input" value={f.format} onChange={(e) => up({ format: e.target.value as SimForm["format"] })}>
+              <select className="admin-input" value={f.format} onChange={(e) => jump(switchFormat(f, e.target.value as SimFormat))}>
                 <option value="program">Programme</option>
                 <option value="camp">Camp à la semaine</option>
+                <option value="mensuel">Au mois</option>
               </select>
             </label>
           </div>
-          <div className="ps-grid">
-            <Num label={camp ? "Prix d'une semaine" : "Prix pour une joueuse"} money unit="$" value={f.priceCents} onChange={(priceCents) => up({ priceCents })} />
-            {camp ? <Num key="pw" label="Enfants par semaine" whole value={f.perWeek} onChange={(perWeek) => up({ perWeek })} /> : <Num key="pl" label="Nombre de joueuses" whole value={f.players} onChange={(players) => up({ players })} />}
-            {camp ? <Num key="w" label="Nombre de semaines" whole value={f.weeks} onChange={(weeks) => up({ weeks })} /> : <Num key="s" label="Nombre de séances" whole value={f.sessions} onChange={(sessions) => up({ sessions })} />}
+          <div className="ps-grid" key={`base${rev}`}>
+            <Num label={camp ? "Prix d'une semaine" : monthly ? "Prix par mois" : "Prix pour une joueuse"} money unit="$" value={f.priceCents} onChange={(priceCents) => up({ priceCents })} />
+            {camp ? <Num key="pw" label="Places par semaine" whole value={f.perWeek} onChange={(perWeek) => up({ perWeek })} /> : <Num key="pl" label={monthly ? "Places (abonnées en même temps)" : "Nombre de joueuses"} whole value={f.players} onChange={(players) => up({ players })} />}
+            {camp ? <Num key="w" label="Nombre de semaines" whole value={f.weeks} onChange={(weeks) => up({ weeks })} /> : monthly ? <Num key="m" label="Nombre de mois" whole value={f.months} onChange={(months) => up({ months: Math.min(MAX_MONTHS, months) })} /> : <Num key="s" label="Nombre de séances" whole value={f.sessions} onChange={(sessions) => up({ sessions })} />}
+            {camp ? <Num key="d" label="Jours par semaine" whole value={f.daysPerWeek} onChange={(n) => up({ daysPerWeek: Math.min(7, n) })} /> : null}
+            {monthly ? <Num key="pm" label="Séances par mois" value={f.perMonth} onChange={(perMonth) => up({ perMonth })} /> : null}
             <Num label={camp ? "Heures par jour" : "Durée d'une séance"} unit="h" value={f.hours} onChange={(hours) => up({ hours })} />
           </div>
+          {camp ? (
+            <div className="ps-chips" role="group" aria-label="Durée d'une journée">
+              {[["Demi-journée, 3 h", 3], ["Intensif, 4 h", 4], ["Journée, 7 h", 7]].map(([label, h]) => <button key={h} type="button" aria-pressed={f.hours === h} onClick={() => jump({ ...f, hours: h as number })}>{label}</button>)}
+            </div>
+          ) : null}
+          {hours > 0 && inputs.capacity > 0 ? (
+            <p className="ps-sum">
+              {camp ? <><b>{inputs.capacity}</b> places en tout ({f.weeks} semaines de {f.perWeek}). </> : monthly ? <><b>{dollars(inputs.priceCents)}</b> par joueuse en {inputs.months} mois, {inputs.sessions} séances. </> : null}
+              <b>{hoursLabelOf(inputs.fieldHours ?? hours)}</b> de terrain{f.jpLed ? <>, <b>{hoursLabelOf(hours)}</b> pour JP</> : f.coaches.length ? <>, <b>{hoursLabelOf(f.coaches.reduce((n, c) => n + (c.hours ?? hours), 0))}</b> de coachs à payer</> : null}.
+            </p>
+          ) : null}
 
-          <h2>Ce que ça coûte</h2>
-          <div className="ps-coaches">
+          <h2 id="horaire" style={{ scrollMarginTop: 80 }}>Quand et où</h2>
+          <div className="ps-chips" role="group" aria-label="Jours de la semaine">
+            {DAY_SHORT.map((d, i) => <button key={d} type="button" aria-pressed={f.days.includes(i + 1)} onClick={() => up({ days: f.days.includes(i + 1) ? f.days.filter((x) => x !== i + 1) : [...f.days, i + 1].sort((a, b) => a - b) })}>{d}</button>)}
+          </div>
+          <div className="ps-grid">
+            <label className="ps-field"><span>Début</span><input type="time" className="admin-input" value={f.startTime ?? ""} onChange={(e) => up({ startTime: e.target.value || null })} /></label>
+            <label className="ps-field"><span>Fin</span><input type="time" className="admin-input" value={f.endTime ?? ""} onChange={(e) => up({ endTime: e.target.value || null })} /></label>
+          </div>
+          <label className="ps-field"><span>Lieu</span><input className="admin-input" value={f.location} maxLength={120} placeholder="Ex. Rosemère" onChange={(e) => up({ location: e.target.value })} /></label>
+          {f.startTime && f.endTime && f.endTime <= f.startTime ? <p role="alert" className="ps-hint">La fin vient avant le début.</p> : null}
+
+          <h2>Qui encadre</h2>
+          <label className="ps-switch">
+            <input type="checkbox" role="switch" checked={f.jpLed} onChange={(e) => jump({ ...f, jpLed: e.target.checked, coaches: e.target.checked ? [] : [{ name: "", hourlyCents: 0, hours: null }] })} />
+            <span><strong>Encadré par la direction</strong><small>JP le donne lui-même : 0 $ de l&apos;heure d&apos;éducateur externe.</small></span>
+          </label>
+          {f.jpLed ? <p className="ps-sum">Éducateurs externes : <b>0 $</b>.{hours > 0 ? <> Tes heures sur le terrain : <b>{hoursLabelOf(hours)}</b>.</> : null}</p> : <div className="ps-coaches">
             {f.coaches.map((c, i) => (
               // La position identifie la ligne : la liste se remonte quand sa longueur change.
-              <div key={`${f.coaches.length}:${i}`}>
+              <div key={`${f.coaches.length}:${i}:${rev}`}>
                 <label className="ps-field">
                   <span>Coach {i + 1}</span>
                   <input className="admin-input" value={c.name} maxLength={80} placeholder="Nom (facultatif)" onChange={(e) => coach(i, { name: e.target.value })} />
@@ -205,10 +260,30 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone,
                 <Plus size={16} aria-hidden /> Ajouter un coach
               </button>
             ) : null}
+          </div>}
+          {fixedHours ? (
+            <p className="ps-sum">
+              Heures écrites à la main dans la fiche : {[f.fieldHours !== null ? `terrain ${hoursLabelOf(f.fieldHours)}` : "", ...f.coaches.flatMap((c, i) => (c.hours !== null ? [`${c.name || `coach ${i + 1}`} ${hoursLabelOf(c.hours)}`] : []))].filter(Boolean).join(", ")}. Changer les séances ne les change pas. <button type="button" className="ps-link" onClick={() => jump({ ...f, fieldHours: null, coaches: f.coaches.map((c) => ({ ...c, hours: null })) })}>Suivre les séances</button>
+            </p>
+          ) : null}
+
+          <h2>Ce que chaque joueuse reçoit</h2>
+          <div className="ps-coaches">
+            {f.items.map((x, i) => (
+              <div key={`${f.items.length}:${i}:${rev}`}>
+                <label className="ps-field"><span>Article{x.for === "nouvelle" ? ", nouvelles seulement" : x.for === "groupe" ? ", pour le groupe" : x.for === "enfant" ? ", une fois par enfant" : ""}</span><input className="admin-input" value={x.label} maxLength={60} onChange={(e) => setItem(i, { label: e.target.value })} /></label>
+                <Num label="Coût" money unit="$" value={x.costCents ?? 0} onChange={(costCents) => setItem(i, { costCents })} />
+                <button type="button" className="ps-x" aria-label={`Retirer ${x.label || "cet article"}`} onClick={() => up({ items: f.items.filter((_, j) => j !== i) })}><X size={16} aria-hidden /></button>
+              </div>
+            ))}
+            <button type="button" className="admin-btn-ghost ps-btn" onClick={() => up({ items: [...f.items, f.items.length ? { label: "", for: "inscrite", costCents: null } : EMPTY_ITEM] })}><Plus size={16} aria-hidden /> Ajouter un article</button>
           </div>
+          <p className="ps-sum">Total : <b>{(kit.each / 100).toLocaleString("fr-CA", { maximumFractionDigits: 2 })} $</b> {camp ? "par inscription" : "par joueuse"}{kit.newcomer ? `, et ${dollars(kit.newcomer)} de plus pour une nouvelle${base.newShare ? ` (comptés pour ${Math.round(base.newShare * 100)} % des inscrites)` : " (pas compté : la part de nouvelles est à 0 % dans la fiche complète)"}` : ""}{kit.group ? `, et ${dollars(kit.group)} pour le groupe` : ""}. Chaque ligne compte une seule fois.</p>
+          {twice ? <p className="ps-sum" data-warn="">Deux lignes ressemblent à la même trousse : {twice.map((x) => `${x.label} ${dollars(x.costCents ?? 0)}`).join(" et ")}. Les deux sont comptées. <button type="button" className="ps-link" onClick={() => jump({ ...f, items: mergeKits(f.items) })}>En faire une seule, au même total</button></p> : null}
+
+          <h2>Les autres coûts</h2>
           <div className="ps-grid">
             {base.fieldMode === "contract" ? null : <Num label="Terrain" money unit="$ / h" value={f.fieldHourlyCents} onChange={(fieldHourlyCents) => up({ fieldHourlyCents })} />}
-            <Num label={camp ? "Trousse, par inscription" : "Trousse, par joueuse"} money unit="$" value={f.kitCents} onChange={(kitCents) => up({ kitCents })} />
             <Num label="Publicité" money unit="$" value={f.marketingCents} onChange={(marketingCents) => up({ marketingCents })} />
             <Num label="Matériel" money unit="$" value={f.equipmentCents} onChange={(equipmentCents) => up({ equipmentCents })} />
             <Num label="Assurance" money unit="$" value={f.insuranceCents} onChange={(insuranceCents) => up({ insuranceCents })} />
@@ -296,6 +371,8 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone,
         </aside>
       </div>
 
+      <SeasonWeekBoard season={f.season} programs={week} current={saved?.id ?? null} />
+
       <List title="Dans le lancement" rows={ranked.filter((x) => x.launched)} current={saved?.id} empty="Aucun programme dans un lancement." />
       <List title={`Mes simulations, ${f.season || "sans saison"}`} rows={ranked.filter((x) => !x.launched && x.season === f.season)} current={saved?.id} empty="Aucune simulation gardée pour cette saison." />
       <List title="Mes autres simulations" rows={ranked.filter((x) => !x.launched && x.season !== f.season)} current={saved?.id} empty="Aucune autre simulation." />
@@ -320,7 +397,7 @@ function List({ title, rows, current, empty }: { title: string; rows: (SimRow & 
                 </small>
                 <LevelPill p={x} />
               </span>
-              <b>{x.priceCents ? `${dollars(x.priceCents)}${x.camp ? " / sem." : ""}` : "Prix à fixer"}</b>
+              <b>{x.priceCents ? `${dollars(x.priceCents)}${x.camp ? " / sem." : x.months ? " / mois" : ""}` : "Prix à fixer"}</b>
               <em data-ok={x.margin === null ? undefined : roundMargin(x.margin) >= TARGET_MARGIN}>{x.margin === null ? "à compléter" : `${marginLabel(x.margin)} de marge`}</em>
             </li>
           ))}
@@ -350,6 +427,16 @@ const CSS = `
 .admin-shell .ps-coaches { display: grid; gap: 10px; justify-items: start; }
 .admin-shell .ps-coaches > div { display: grid; width: 100%; gap: 10px; grid-template-columns: minmax(0, 1fr) 130px 44px; align-items: end; }
 .admin-shell .ps-x { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--adm-text-3); cursor: pointer; }
+.admin-shell .ps-sum { margin: 0; font-size: 0.92rem; color: var(--adm-text-2); }
+.admin-shell .ps-sum b { color: var(--adm-text); font-variant-numeric: tabular-nums; }
+.admin-shell .ps-sum[data-warn] { padding: 10px 12px; border: 1px solid var(--adm-warn); border-radius: 10px; color: var(--adm-text); }
+.admin-shell .ps-link { min-height: 32px; padding: 0; border: 0; background: none; color: var(--adm-accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.admin-shell .ps-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-shell .ps-chips button { min-height: 44px; min-width: 48px; padding: 0 12px; border-radius: 22px; border: 1px solid var(--adm-line); background: var(--adm-surface); color: var(--adm-text); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.admin-shell .ps-chips button[aria-pressed="true"] { border-color: var(--adm-accent); background: var(--adm-accent-soft); font-weight: 600; }
+.admin-shell .ps-switch { display: flex; gap: 12px; align-items: center; min-height: 44px; cursor: pointer; }
+.admin-shell .ps-switch input { width: 22px; height: 22px; flex: none; accent-color: var(--adm-accent); }
+.admin-shell .ps-switch span { display: grid; } .admin-shell .ps-switch strong { font-weight: 600; color: var(--adm-text); } .admin-shell .ps-switch small { font-size: 0.85rem; color: var(--adm-text-2); }
 .admin-shell .ps-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .admin-shell .ps-hint { margin: 0; font-size: 0.82rem; color: var(--adm-text-3); }
 .admin-shell .ps-answer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; position: sticky; top: 16px; color: var(--adm-text-2); }

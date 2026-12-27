@@ -31,6 +31,7 @@ import {
   SEASON_CHOICES,
   STRIPE_FIXED_CENTS,
   STRIPE_PERCENT,
+  monthlyCents,
   VERDICT_LABEL,
   VERDICT_TONE,
   WAGE_SUBSIDY_SHARE,
@@ -153,7 +154,7 @@ interface Form {
 }
 
 /** Ce que la fiche garde sans le montrer dans le formulaire : la version, la décision et le bilan (actions à part). */
-type Kept = Pick<LaunchInputs, "variantOf" | "developing" | "decision" | "actuals">;
+type Kept = Pick<LaunchInputs, "variantOf" | "developing" | "decision" | "actuals" | "months" | "jpLed">;
 
 function toInputs(f: Form, kept: Kept): LaunchInputs {
   // Un « 0 » tapé dans un coût vaut une confirmation : ce coût n'est plus « à remplir ».
@@ -440,7 +441,7 @@ export function LaunchProject({
   const [active, setActive] = useState(FICHE_STEPS[0].anchor);
 
   const kept: Kept = useMemo(
-    () => ({ variantOf: saved?.inputs.variantOf ?? null, developing: saved?.inputs.developing ?? true, decision: saved?.inputs.decision ?? null, actuals: saved?.inputs.actuals ?? null }),
+    () => ({ variantOf: saved?.inputs.variantOf ?? null, developing: saved?.inputs.developing ?? true, decision: saved?.inputs.decision ?? null, actuals: saved?.inputs.actuals ?? null, months: saved?.inputs.months ?? 0, jpLed: saved?.inputs.jpLed ?? false }),
     [saved]
   );
   const inputs = useMemo(() => toInputs(form, kept), [form, kept]);
@@ -1613,7 +1614,7 @@ export function LaunchProject({
                 value={form.price}
                 onChange={set("price")}
                 placeholder="0"
-                hint={inputs.priceCents ? `Avant taxes. Avec TPS et TVQ, la famille paie ${money2(Math.round(inputs.priceCents * (1 + SALES_TAX_RATE)))}` : inputs.fundingLines.some((x) => x.status !== "refuse" && x.per !== "nature") ? "0 $ si un organisme paie tout (étape 5)" : "Avant taxes, ce que l’académie garde"}
+                hint={inputs.priceCents ? `${inputs.months ? `Le total : ${money2(monthlyCents(inputs))} par mois pendant ${inputs.months} mois. ` : ""}Avant taxes. Avec TPS et TVQ, la famille paie ${money2(Math.round(inputs.priceCents * (1 + SALES_TAX_RATE)))}` : inputs.fundingLines.some((x) => x.status !== "refuse" && x.per !== "nature") ? "0 $ si un organisme paie tout (étape 5)" : "Avant taxes, ce que l’académie garde"}
               />
               {form.format === "camp" ? (
                 <Field label="Places par semaine" value={form.perWeek} onChange={set("perWeek")} placeholder="0" inputMode="numeric" hint={inputs.capacity ? `= ${inputs.capacity} inscriptions-semaines en tout` : "Maximum d’enfants chaque semaine"} />

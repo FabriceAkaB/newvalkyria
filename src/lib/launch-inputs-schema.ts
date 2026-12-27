@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { FUNDING_ID, MAX_CONTINGENCY, MAX_COST_LINES, MAX_FUNDING_LINES, MAX_INCLUDED_ITEMS, MAX_SKIP_DATES, isIsoDate } from "@/lib/launch-calculator";
+import { FUNDING_ID, MAX_CONTINGENCY, MAX_COST_LINES, MAX_FUNDING_LINES, MAX_INCLUDED_ITEMS, MAX_MONTHS, MAX_SKIP_DATES, isIsoDate } from "@/lib/launch-calculator";
 
 /** Entrées de la fiche d'un projet, telles que la route les accepte (api/admin/calculateur). À part de la route pour
  *  être testé : `normalizeInputs` doit toujours passer ce schéma sans rien perdre (launch-inputs-schema.test.ts). */
@@ -16,6 +16,8 @@ const inputs = z.object({
   variantOf: z.string().uuid().nullable().optional(),
   developing: z.boolean().optional(),
   priceCents: cents,
+  months: z.number().int().min(0).max(MAX_MONTHS).optional(),
+  jpLed: z.boolean().optional(),
   capacity: z.number().int().min(0).max(10_000),
   sessions: z.number().int().min(0).max(1_000),
   hoursPerSession: z.number().min(0).max(24),

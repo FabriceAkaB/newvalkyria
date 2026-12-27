@@ -45,6 +45,10 @@
 export const SALES_TAX_RATE = 0.14975;
 export const STRIPE_PERCENT = 0.029;
 export const STRIPE_FIXED_CENTS = 30;
+/** Abonnement au mois : deux ans au plus. */
+export const MAX_MONTHS = 24;
+/** Ce que la famille paie chaque mois ; le prix du programme quand il n'est pas au mois. */
+export const monthlyCents = (i: { priceCents: number; months: number }) => (i.months > 0 ? Math.round(i.priceCents / i.months) : i.priceCents);
 export const TARGET_MARGIN = 0.5;
 export const RISK_MARGIN = 0.35;
 export const PESSIMISTIC_FILL = 0.7;
@@ -269,8 +273,13 @@ export interface LaunchInputs {
   weeks: number;
   perWeek: number;
   daysPerWeek: number;
-  /** Prix payé par la famille pour le programme (camp : pour une semaine), en cents. */
+  /** Prix payé par la famille pour le programme (camp : pour une semaine), en cents. Au mois : le total de tous les mois. */
   priceCents: number;
+  /** Abonnement au mois (JP, 27 déc. 2026) : nombre de mois ; 0 = pas au mois. Le prix d'un mois = `priceCents` ÷ `months`, donc tous
+   *  les autres écrans, qui lisent le total, restent justes. */
+  months: number;
+  /** Donné par JP lui-même : aucun éducateur externe à payer (0 $), et ses heures se voient au calendrier du simulateur. */
+  jpLed: boolean;
   /** Nombre de places (N). */
   capacity: number;
   /** Nombre de séances du programme. */
@@ -354,6 +363,8 @@ export const EMPTY_INPUTS: LaunchInputs = {
   perWeek: 0,
   daysPerWeek: 5,
   priceCents: 0,
+  months: 0,
+  jpLed: false,
   capacity: 0,
   sessions: 0,
   hoursPerSession: 0,
@@ -666,6 +677,8 @@ export function normalizeInputs(raw: (Partial<LaunchInputs> & LegacyLaunchInputs
     perWeek,
     daysPerWeek,
     priceCents: cents(r.priceCents),
+    months: camp ? 0 : Math.min(MAX_MONTHS, Math.floor(nonNeg(r.months))),
+    jpLed: r.jpLed === true,
     capacity: camp ? weeks * perWeek : Math.floor(nonNeg(r.capacity)),
     sessions: camp ? Math.round(weeks * daysPerWeek) : Math.floor(nonNeg(r.sessions)),
     hoursPerSession: nonNeg(r.hoursPerSession),
@@ -943,7 +956,7 @@ function computeCore(i: LaunchInputs, today?: string): LaunchResults {
 
   // Sans aucun coût saisi (terrain, éducateurs, kit…), tout programme serait GO : on attend au moins un coût,
   // ou une vraie réponse « rien à payer » pour le terrain et pour les éducateurs (ex. un partenaire fournit tout).
-  const answered = (k: CostKey) => i.zeroOk.includes(k) || funded.covered.has(k);
+  const answered = (k: CostKey) => i.zeroOk.includes(k) || funded.covered.has(k) || (k === "coaches" && i.jpLed);
   const costsEntered = F > 0 || inc.perSignup + inc.otherPerSignup + welcomeAvgCents > 0 || (answered("field") && answered("coaches"));
   // Un organisme peut tout payer : le prix aux familles peut être 0 $ dès qu'une ligne de financement existe.
   const someoneElsePays = i.fundingLines.some((f) => f.status !== "refuse" && f.per !== "nature");
@@ -953,7 +966,7 @@ function computeCore(i: LaunchInputs, today?: string): LaunchResults {
   // Vide n'est pas 0 $ : ce qui manque encore rend le verdict provisoire.
   const lineCents = (k: CostKey) => base.find((l) => l.key === k)?.cents ?? 0;
   const gaps: GapKey[] = [];
-  for (const k of ["field", "coaches", "insurance", "marketing"] as const) if (lineCents(k) <= 0 && !i.zeroOk.includes(k) && !funded.covered.has(k)) gaps.push(k);
+  for (const k of ["field", "coaches", "insurance", "marketing"] as const) if (lineCents(k) <= 0 && !answered(k)) gaps.push(k);
   if (!i.location.trim()) gaps.push("location");
   if (!(i.jpHours > 0)) gaps.push("jpHours");
   // Financement espéré (estimation) : fixe + par inscrite × 70 % des places + coûts fournis en nature. Deux demandes
