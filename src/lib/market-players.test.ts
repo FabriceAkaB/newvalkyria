@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { readCare } from "@/lib/club-care";
 import { cityMarket } from "@/lib/market-map";
-import { acrossOf, ageShape, countedOf, DRAFT_ZONES, draftMarkets, middle, ourPace, pairsOf, PLAYER_CLUBS, playerMarkets, playerRows, publishedShare, readReport, REGION_OF, SOURCES, toCheck, triangulate, UNKNOWN_REGIONS, WEIGHTS } from "@/lib/market-players";
+import { acrossOf, ageShape, countedOf, middle, ourPace, pairsOf, playRate, PLAYER_CLUBS, playerMarkets, playerRows, publishedShare, readReport, REGION_OF, SOURCES, toCheck, triangulate, WEIGHTS } from "@/lib/market-players";
 
 // Des nombres inventés pour l'essai : le vrai relevé vit en base, jamais dans le dépôt public.
 const club = (name: string, region: string, at: string, total: number | null, by: Record<string, number>, more = {}) => ({ name, region, at, care: [name], official: null, total, by, ...more });
@@ -132,11 +132,11 @@ describe("les filles qui jouent déjà", () => {
     expect(toCheck(rows, cities, care).map((x) => x.club)).toEqual(["Club sans chiffre"]);
     expect(triangulate(rows, cities, care).some((x) => x.name === "Club sans chiffre")).toBe(false);
   });
-  it("l'ébauche : chaque ville existe et ne compte qu'une fois, et reste sous le nombre de filles qui y vivent", () => {
-    const all = DRAFT_ZONES.flatMap((z) => z.cities);
-    expect(new Set(all).size).toBe(all.length);
-    expect(all.filter((n) => !cities.some((c) => c.name === n))).toEqual([]);
-    expect(UNKNOWN_REGIONS.length).toBeGreaterThan(0);
-    for (const d of draftMarkets(report, playerRows(report, cities, []), cities)) expect(d.players[0] < d.players[1] && d.players[1] < d.girls, d.region).toBe(true);
+  it("la part qui joue reste une part, et chaque territoire dit à quelle distance il est", () => {
+    const [a, b] = playRate(report, cities);
+    expect(a > 0 && a <= b && b < 1).toBe(true);
+    const m = playerMarkets(playerRows(report, cities, []), cities);
+    expect(m.find((x) => x.region === "Laurentides")!.km).toBeLessThan(5);
+    expect(m.find((x) => x.region === "Rive-Sud")!.km).toBeGreaterThan(15);
   });
 });

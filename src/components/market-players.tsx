@@ -10,7 +10,7 @@ import { BubbleMap, type Bubble } from "@/components/bubble-map";
 import { ClubCareList } from "@/components/club-care-list";
 import { LEVELS, levelOf, type ClubCare, type Level } from "@/lib/club-care";
 import type { CityMarket } from "@/lib/market-map";
-import { draftMarkets, ourPace, PAIRS, playRate, playerMarkets, playerRows, SIGN_LABEL, SOURCES, toCheck, triangulate, UNKNOWN_REGIONS, WEIGHTS, type Call, type ClubRow, type How, type MarketLevel, type PlayerReport, type Range, type Sign, type SourceId } from "@/lib/market-players";
+import { ourPace, PAIRS, playerMarkets, playerRows, SIGN_LABEL, SOURCES, toCheck, triangulate, UNKNOWN_CLUBS, WEIGHTS, type Call, type ClubRow, type How, type MarketLevel, type PlayerReport, type Range, type Sign, type SourceId } from "@/lib/market-players";
 
 const nb = (n: number) => n.toLocaleString("fr-CA");
 const span = ([a, b]: Range) => (a === b ? nb(a) : `entre ${nb(a)} et ${nb(b)}`);
@@ -55,7 +55,7 @@ function Sources({ report }: { report: PlayerReport }) {
     </div>
   );
 }
-const ZONE: Record<string, string> = { Montréal: "Montréal, centre et est", Bourassa: "Montréal-Nord, Saint-Léonard et Anjou", "Lac-Saint-Louis": "Ouest de Montréal (Lac-Saint-Louis)" };
+const ZONE: Record<string, string> = { Montréal: "Montréal, centre et est", Bourassa: "Montréal-Nord, Saint-Léonard et Anjou", "Lac-Saint-Louis": "Ouest de Montréal (Lac-Saint-Louis)", "Vaudreuil-Soulanges": "Vaudreuil et l'île Perrot", "Sud-Ouest": "Châteauguay et Valleyfield" };
 /** Deux clubs dans la même ville : un petit décalage, pour voir les deux bulles. */
 function apart(list: Bubble[]): Bubble[] {
   const seen = new Map<string, number>();
@@ -63,7 +63,7 @@ function apart(list: Bubble[]): Bubble[] {
     const k = `${b.lat},${b.lng}`;
     const n = seen.get(k) ?? 0;
     seen.set(k, n + 1);
-    return n ? { ...b, lng: b.lng - 0.07 * n } : b;
+    return n ? { ...b, lng: b.lng + 0.03 * n } : b;
   });
 }
 
@@ -115,7 +115,7 @@ export function PlayersBoard({ report, cities, care: first }: { report: PlayerRe
               <button type="button" aria-pressed={zone === m.region} onClick={() => { setZone(zone === m.region ? null : m.region); setPicked(null); }}>
                 <span className="mm-zone-top"><strong>{ZONE[m.region] ?? m.region}</strong><b>{between(m.range.map((n) => Math.round(n / 10) * 10) as Range)}<small>{m.counted === m.range[0] && m.range[0] === m.range[1] ? "comptées" : `estimé, ${nb(m.counted)} comptées`}</small></b></span>
                 {m.counted ? <span className="mm-zone-ages">{PAIRS.map((p, i) => <span key={p.id}>{p.born}<b>{m.pairs[i] ? nb(m.pairs[i]) : "—"}</b></span>)}</span> : null}
-                <span className="mda-muted">{m.clubs.filter((c) => c.counted !== null).length} club{m.clubs.filter((c) => c.counted !== null).length > 1 ? "s" : ""} sur {m.clubs.length} compté{m.clubs.filter((c) => c.counted !== null).length > 1 ? "s" : ""}{m.girls ? `, jouent : ${one((m.range[0] / m.girls) * 100)} à ${one((m.range[1] / m.girls) * 100)} %` : ""}, {m.enrolled ? `${m.enrolled} chez nous` : "personne chez nous"}</span>
+                <span className="mda-muted">{m.clubs.filter((c) => c.counted !== null).length} club{m.clubs.filter((c) => c.counted !== null).length > 1 ? "s" : ""} sur {m.clubs.length} compté{m.clubs.filter((c) => c.counted !== null).length > 1 ? "s" : ""}{m.girls ? `, jouent : ${one((m.range[0] / m.girls) * 100)} à ${one((m.range[1] / m.girls) * 100)} %` : ""}, {m.enrolled ? `${m.enrolled} chez nous` : "personne chez nous"}{m.km ? `, à ${m.km} km de nos terrains` : ""}</span>
               </button>
             </li>
           ))}
@@ -127,7 +127,7 @@ export function PlayersBoard({ report, cities, care: first }: { report: PlayerRe
         {zone ? <button type="button" className="mm-chip" aria-pressed onClick={() => setZone(null)}>{ZONE[zone] ?? zone}, voir tout</button> : null}
       </div>
       <p className="mm-legend">{(Object.keys(LEVELS) as Level[]).map((l) => <span key={l}><i style={{ background: LEVELS[l].color }} /> {LEVELS[l].label}</span>)}</p>
-      <BubbleMap bubbles={bubbles} picked={picked} onPick={setPicked} label="Carte des clubs et de leurs joueuses" />
+      <BubbleMap bubbles={bubbles} picked={picked} onPick={setPicked} fit={zone} label="Carte des clubs et de leurs joueuses" />
       <div className="mda-card">
         <h2 className="mda-h2">Club par club{zone ? ` : ${ZONE[zone] ?? zone}` : ""}</h2>
         <p className="mda-sub">Touche un club pour voir ses années de naissance.</p>
@@ -143,7 +143,7 @@ export function PlayersBoard({ report, cities, care: first }: { report: PlayerRe
             </li>
           ))}
         </ol>
-        <p className="mda-muted" style={{ marginTop: 12 }}>Pas encore dans le relevé : {UNKNOWN_REGIONS.join(", ")}. <Link href="/admin/lancement/marche/a-chercher#ebauche">Voir l&apos;estimation</Link></p>
+        <p className="mda-muted" style={{ marginTop: 12 }}>Clubs pas encore reçus : {UNKNOWN_CLUBS.join(", ")}.</p>
       </div>
       <ClubCareList care={care} cities={cities} onCare={setCare} />
       <Sources report={report} />
@@ -174,8 +174,6 @@ export function PlayerMarkets({ report, cities, care }: { report: PlayerReport; 
   const pace = ourPace(clubs, cities);
   const list = useMemo(() => triangulate(clubs, cities, care), [clubs, cities, care]);
   const check = useMemo(() => toCheck(clubs, cities, care), [clubs, cities, care]);
-  const drafts = useMemo(() => draftMarkets(report, clubs, cities), [report, clubs, cities]);
-  const rate = playRate(report, cities);
   const areas = useMemo(() => playerMarkets(clubs, cities).filter((m) => m.region !== "Laurentides"), [clubs, cities]);
   const bubbles = useMemo(() => apart(list.map((p, n) => ({ id: p.name, lat: p.at.lat, lng: p.at.lng, size: (p.score * p.score) / 5, color: CALL[p.call].color, label: `${n + 1}. ${p.name} : ${p.score} sur 100` }))), [list]);
   const rows = all ? list : list.slice(0, 8);
@@ -222,20 +220,7 @@ export function PlayerMarkets({ report, cities, care }: { report: PlayerReport; 
             </li>
           ))}
         </ul>
-        <p style={{ marginTop: 12 }}>C&apos;est un signe, pas une promesse : ici, les familles nous connaissent déjà. Aucun lieu n&apos;ouvre sans assez de réservations. <Link href="/admin/methode-lieux">Commencer un livre de lancement</Link>.</p>
-      </div>
-      <div className="mda-card" id="ebauche">
-        <h2 className="mda-h2">Estimation : les régions pas encore comptées</h2>
-        <p className="mda-sub">Une estimation, à ne pas prendre comme un compte. Dans les Laurentides, à Laval, dans Lanaudière Sud et dans l&apos;ouest de Montréal, il y a {one(rate[0] * 100)} à {one(rate[1] * 100)} joueuses pour 100 filles de 8 à 14 ans. On applique cette part aux filles qui vivent ici.</p>
-        <ul className="mm-check">
-          {drafts.map((d) => (
-            <li key={d.region}>
-              <strong>{d.region}</strong> <span className="mda-pill" data-tone={LEVEL[d.level].tone}>{LEVEL[d.level].label}</span>
-              <span>Environ {nb(d.players[0])} à {nb(d.players[1])} joueuses de 8 à 14 ans. Au rythme d&apos;ici : {d.expected[0]} à {d.expected[1]} inscrites.</span>
-            </li>
-          ))}
-        </ul>
-        <p style={{ marginTop: 12 }}>La vraie preuve avant de dépenser : une petite pub et une liste d&apos;attente. On ouvre à 16 filles, pas avant.</p>
+        <p style={{ marginTop: 12 }}>C&apos;est un signe, pas une promesse : ici, les familles nous connaissent déjà. La vraie preuve avant de dépenser : une petite pub et une liste d&apos;attente. Aucun lieu n&apos;ouvre sans assez de réservations. <Link href="/admin/methode-lieux">Commencer un livre de lancement</Link>.</p>
       </div>
       <Sources report={report} />
     </section>

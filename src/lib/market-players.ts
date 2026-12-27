@@ -36,12 +36,12 @@ export const PLAYER_CLUBS: PlayerClub[] = [
   lau("Mont-Tremblant", 419, "Mont-Tremblant", "CF Mont-Tremblant"), lau("Morin-Heights", 311, "Morin-Heights", "FC Morin-Heights"),
   { name: "Laval", region: "Laval", girls: 1763, members: 6339, at: "Laval", care: ["AS Laval", "FC Laval"], source: "laval" },
   { name: "Union Lanaudière Sud", region: "Lanaudière Sud", girls: 1544, members: 5403, at: "Repentigny", care: ["ULS"], source: "uls" },
-  { name: "Longueuil", region: "Longueuil", girls: 535, members: 2409, at: "Longueuil", care: ["CS Longueuil"], source: "longueuil" },
+  { name: "Longueuil", region: "Rive-Sud", girls: 535, members: 2409, at: "Longueuil", care: ["CS Longueuil"], source: "longueuil" },
   mtl("CSRDP", 614, "Rivière-des-Prairies", ["CSRDP"]), mtl("CS Montréal Centre", 439, "Rosemont-La Petite-Patrie", ["CS Montréal Centre"]), mtl("Notre-Dame-de-Grâce", 403, "Notre-Dame-de-Grâce", ["AS Notre-Dame-de-Grâce"]), mtl("Hochelaga-Maisonneuve", 278, "Mercier-Hochelaga-Maisonneuve", ["CS Mercier-Hochelaga-Maisonneuve"]), mtl("Braves d'Ahuntsic", 233, "Ahuntsic-Cartierville", ["Braves d'Ahuntsic"]),
   mtl("Panellinios", 159, "Villeray-Saint-Michel-Parc-Extension", ["Panellinios St-Michel FC"]), mtl("Pointe-aux-Trembles", 99, "Pointe-aux-Trembles", ["AS Pointe-aux-Trembles"]), mtl("Sud-Ouest de Montréal", 51, "Le Sud-Ouest", ["CS du Sud-Ouest de Montréal"]), mtl("Fédération sportive Salaberry", 45, null, ["Fédération sportive Salaberry"])
 ];
-/** Rien de compté club par club : l'ébauche plus bas. */
-export const UNKNOWN_REGIONS = ["la Rive-Sud", "Vaudreuil et l'île Perrot", "le reste de la Montérégie"];
+/** Les derniers clubs de la liste de 89, pas encore reçus. */
+export const UNKNOWN_CLUBS = ["Soulanges", "Beauharnois", "Mercier", "Howick et Sainte-Martine", "Ormstown", "Saint-Stanislas", "Kahnawake"];
 
 export type Range = [number, number];
 /** Un club du relevé. `by` : filles par catégorie de 2027 (« U10 ») ou par groupe de deux âges (« U10-U11 »). `total` : filles différentes. */
@@ -218,6 +218,8 @@ export interface PlayerMarket {
   girls: number;
   /** Nos inscrites qui y vivent aujourd'hui. */
   enrolled: number;
+  /** Du plus proche de nos terrains à son club le plus proche. */
+  km: number | null;
   /** Inscrites attendues, au même rythme que dans les Laurentides. */
   expected: Range;
   level: MarketLevel;
@@ -227,6 +229,10 @@ export interface PlayerMarket {
 }
 const BOURASSA = ["Montréal-Nord", "Saint-Léonard", "Anjou"];
 const WEST = ["Saint-Laurent", "Mont-Royal", "Outremont", "LaSalle", "Lachine", "Verdun", "Westmount", "Dorval", "Pointe-Claire", "Kirkland-Beaconsfield", "Pierrefonds-Roxboro", "Dollard-Des Ormeaux", "L'Île-Bizard", "Sainte-Anne-de-Bellevue", "Saint-Lazare", "Hudson"];
+const VAUDREUIL = ["Vaudreuil-Dorion", "Pincourt", "Notre-Dame-de-l'Île-Perrot", "L'Île-Perrot", "Vaudreuil-sur-le-Lac", "Terrasse-Vaudreuil", "Pointe-des-Cascades", "Les Cèdres", "Saint-Zotique", "Coteau-du-Lac", "Les Coteaux", "Rigaud"];
+const SHORE = ["Longueuil", "Brossard", "Boucherville", "Saint-Bruno-de-Montarville", "Sainte-Julie", "Saint-Lambert", "Candiac", "La Prairie", "Saint-Constant", "Sainte-Catherine", "Delson", "Saint-Philippe", "Varennes", "Saint-Amable", "Saint-Jean-sur-Richelieu"];
+const RICHELIEU = ["Chambly", "Carignan", "Beloeil", "Mont-Saint-Hilaire", "McMasterville", "Otterburn Park", "Saint-Basile-le-Grand", "Marieville", "Richelieu", "Saint-Mathias-sur-Richelieu", "Saint-Hyacinthe", "Granby", "Bromont", "Shefford", "Waterloo", "Cowansville", "Farnham", "Lac-Brome", "Dunham", "Saint-Alphonse-de-Granby", "Acton Vale", "Sorel-Tracy", "Contrecoeur"];
+const SOUTHWEST = ["Châteauguay", "Mercier", "Salaberry-de-Valleyfield", "Beauharnois", "Sainte-Martine", "Ormstown"];
 const SOUTH = ["Terrebonne", "Mascouche", "Repentigny", "Charlemagne"];
 export const REGION_OF: Record<string, (c: CityMarket) => boolean> = {
   Laurentides: (c) => c.region === "lau",
@@ -236,7 +242,10 @@ export const REGION_OF: Record<string, (c: CityMarket) => boolean> = {
   "Lac-Saint-Louis": (c) => WEST.includes(c.name),
   "Lanaudière Sud": (c) => SOUTH.includes(c.name),
   "Lanaudière Nord": (c) => c.region === "lan" && !SOUTH.includes(c.name),
-  Longueuil: (c) => c.name === "Longueuil"
+  "Rive-Sud": (c) => SHORE.includes(c.name),
+  "Richelieu-Yamaska": (c) => RICHELIEU.includes(c.name),
+  "Vaudreuil-Soulanges": (c) => VAUDREUIL.includes(c.name),
+  "Sud-Ouest": (c) => SOUTHWEST.includes(c.name)
 };
 /** Notre part chez nous, dans les Laurentides : nos inscrites sur les filles qui y jouent. La plus prudente d'abord. */
 export function ourPace(rows: ClubRow[], cities: CityMarket[]): { enrolled: number; players: Range; pace: Range } {
@@ -249,13 +258,14 @@ export function playerMarkets(rows: ClubRow[], cities: CityMarket[]): PlayerMark
   return [...new Set(rows.map((c) => c.region))].map((region) => {
     const clubs = rows.filter((c) => c.region === region);
     const zone = cities.filter(REGION_OF[region] ?? (() => false));
+    const near = clubs.flatMap((c) => cities.find((x) => x.name === c.at)?.km ?? []);
     const range = add(clubs.map((c) => c.range));
     const expected: Range = [Math.round(range[0] * pace[0]), Math.round(range[1] * pace[1])];
     const noted = clubs.filter((c) => c.note !== null);
     const weight = noted.reduce((n, c) => n + c.range[1], 0);
     // Le niveau suit le bas de la fourchette : on ne promet jamais sur le meilleur cas.
     const level: MarketLevel = expected[0] >= FULL ? "ouvrir" : expected[0] >= HALF ? "tester" : "attendre";
-    return { region, range, counted: clubs.reduce((n, c) => n + (c.counted ?? 0), 0), pairs: PAIRS.map((_, i) => clubs.reduce((n, c) => n + c.pairs[i], 0)), girls: zone.reduce((n, c) => n + c.girls, 0), enrolled: zone.reduce((n, c) => n + c.enrolled, 0), expected, level, note: weight ? Math.round((noted.reduce((n, c) => n + c.note! * c.range[1], 0) / weight) * 10) / 10 : null, clubs };
+    return { region, range, counted: clubs.reduce((n, c) => n + (c.counted ?? 0), 0), pairs: PAIRS.map((_, i) => clubs.reduce((n, c) => n + c.pairs[i], 0)), girls: zone.reduce((n, c) => n + c.girls, 0), enrolled: zone.reduce((n, c) => n + c.enrolled, 0), km: near.length ? Math.min(...near) : null, expected, level, note: weight ? Math.round((noted.reduce((n, c) => n + c.note! * c.range[1], 0) / weight) * 10) / 10 : null, clubs };
   }).sort((a, b) => b.expected[0] - a.expected[0]);
 }
 
@@ -320,14 +330,8 @@ export function toCheck(rows: ClubRow[], cities: CityMarket[], care: ClubCare[])
   }).sort((a, b) => b.girls * (10 - b.note) - a.girls * (10 - a.note));
 }
 
-/** Régions sans aucun chiffre publié : une ébauche (JP, 26 déc. 2026 : « à deux ou trois joueuses près, juste une ébauche »). Les villes sont
- *  notre découpage, pas le territoire officiel des associations. */
-export const DRAFT_ZONES: { region: string; cities: string[] }[] = [
-  { region: "Rive-Sud, de Varennes à Saint-Constant", cities: ["Longueuil", "Brossard", "Boucherville", "Saint-Bruno-de-Montarville", "Saint-Lambert", "La Prairie", "Candiac", "Saint-Constant", "Sainte-Catherine", "Delson", "Sainte-Julie", "Varennes"] },
-  { region: "Vaudreuil et l'île Perrot", cities: ["Vaudreuil-Dorion", "Pincourt", "Notre-Dame-de-l'Île-Perrot", "L'Île-Perrot", "Les Cèdres", "Saint-Zotique"] }
-];
 /** Joueuses de 8 à 14 ans pour 100 filles de cet âge, dans les régions comptées au complet. */
-const RATE_REGIONS = ["Laurentides", "Laval", "Lanaudière Sud", "Lac-Saint-Louis"];
+const RATE_REGIONS = ["Laurentides", "Laval", "Lanaudière Sud", "Lac-Saint-Louis", "Rive-Sud"];
 export function playRate(r: PlayerReport, cities: CityMarket[]): Range {
   const shape = ageShape(r);
   const l = RATE_REGIONS.flatMap((region) => {
@@ -335,23 +339,5 @@ export function playRate(r: PlayerReport, cities: CityMarket[]): Range {
     const players = add(r.clubs.filter((c) => c.region === region).flatMap((c) => { const x = fromReport(c, shape); return x ? [x.range] : []; }));
     return girls && players[0] ? [[players[0] / girls, players[1] / girls]] : [];
   });
-  return l.length ? [Math.min(...l.map((x) => x[0])), Math.max(...l.map((x) => x[1]))] : [0, 0];
-}
-export interface DraftMarket {
-  region: string;
-  girls: number;
-  players: Range;
-  expected: Range;
-  level: MarketLevel;
-}
-export function draftMarkets(r: PlayerReport, rows: ClubRow[], cities: CityMarket[]): DraftMarket[] {
-  const [lo, hi] = playRate(r, cities);
-  const { pace } = ourPace(rows, cities);
-  return DRAFT_ZONES.map((z) => {
-    const girls = cities.filter((c) => z.cities.includes(c.name)).reduce((n, c) => n + c.girls, 0);
-    const players: Range = [Math.round((girls * lo) / 10) * 10, Math.round((girls * hi) / 10) * 10];
-    const expected: Range = [Math.round(players[0] * pace[0]), Math.round(players[1] * pace[1])];
-    const level: MarketLevel = expected[0] >= FULL ? "ouvrir" : expected[0] >= HALF ? "tester" : "attendre";
-    return { region: z.region, girls, players, expected, level };
-  }).sort((a, b) => b.players[0] - a.players[0]);
+  return [middle(l.map((x) => x[0]))[0], middle(l.map((x) => x[1]))[1]];
 }

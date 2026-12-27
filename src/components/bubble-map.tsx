@@ -17,7 +17,7 @@ export interface Bubble {
   color: string;
 }
 /** Des bulles sur la carte, et nos terrains. La taille suit le nombre ; toucher une bulle la choisit. */
-export function BubbleMap({ bubbles, picked, onPick, label }: { bubbles: Bubble[]; picked: string | null; onPick: (id: string) => void; label: string }) {
+export function BubbleMap({ bubbles, picked, onPick, label, fit = null }: { bubbles: Bubble[]; picked: string | null; onPick: (id: string) => void; label: string; /** Le territoire choisi : la carte s'y rend. */ fit?: string | null }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const layer = useRef<LayerGroup | null>(null);
@@ -35,9 +35,6 @@ export function BubbleMap({ bubbles, picked, onPick, label }: { bubbles: Bubble[
       leaflet.current = L;
       const m = L.map(box.current, { scrollWheelZoom: false }).setView([45.68, -73.75], 9);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 14, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(m);
-      // Les clubs très au nord ne doivent pas écraser le reste de la carte.
-      const near = bubbles.filter((b) => b.lat < 46.1);
-      if (near.length) m.fitBounds(near.map((b) => [b.lat, b.lng] as [number, number]), { padding: [30, 30] });
       layer.current = L.layerGroup().addTo(m);
       map.current = m;
       setReady(true);
@@ -49,8 +46,16 @@ export function BubbleMap({ bubbles, picked, onPick, label }: { bubbles: Bubble[
       setReady(false);
     };
     // La carte se crée une seule fois ; les bulles se redessinent dans l'effet suivant.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
+  useEffect(() => {
+    if (!ready) return;
+    // Sans territoire choisi, les clubs très loin au nord ou à l'est ne doivent pas écraser le reste de la carte.
+    const near = fit ? bubbles : bubbles.filter((b) => b.lat < 46.1 && b.lng < -73.2);
+    if (near.length) map.current?.fitBounds(near.map((b) => [b.lat, b.lng] as [number, number]), { padding: [40, 40], maxZoom: 11 });
+    // Seulement quand on change de territoire : toucher une bulle ne déplace pas la carte.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, fit]);
   useEffect(() => {
     const L = leaflet.current;
     if (!ready || !L || !layer.current) return;
