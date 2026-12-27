@@ -67,7 +67,7 @@
 .pm-table table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .pm-table :is(th, td) { padding: 9px 12px; text-align: left; font-weight: 400; vertical-align: top; border-bottom: 1px solid var(--adm-line); border-right: 1px solid var(--adm-line); }
 .pm-table :is(th, td):last-child { border-right: 0; } .pm-table > table > :last-child > tr:last-child > * { border-bottom: 0; }
-.pm-table thead th { font-weight: 600; white-space: normal; vertical-align: bottom; min-width: 78px; } .pm-table tbody th { min-width: 170px; }
+.pm-table thead th { font-weight: 600; white-space: normal; vertical-align: bottom; min-width: 78px; } .pm-table thead th.num { white-space: normal; } .pm-table tbody th { min-width: 170px; }
 .pm-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pm-table tfoot > tr > * { font-weight: 600; background: var(--adm-surface-2); }
 .pm-open { display: flex; gap: 8px; align-items: flex-start; min-height: 44px; width: 100%; margin: -9px 0; padding: 10px 0; border: 0; background: none; font: inherit; color: var(--adm-text); text-align: left; cursor: pointer; }
