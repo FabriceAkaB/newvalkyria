@@ -297,7 +297,8 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone,
       </div>
 
       <List title="Dans le lancement" rows={ranked.filter((x) => x.launched)} current={saved?.id} empty="Aucun programme dans un lancement." />
-      <List title="Mes simulations" rows={ranked.filter((x) => !x.launched)} current={saved?.id} empty="Aucune simulation gardée." />
+      <List title={`Mes simulations, ${f.season || "sans saison"}`} rows={ranked.filter((x) => !x.launched && x.season === f.season)} current={saved?.id} empty="Aucune simulation gardée pour cette saison." />
+      <List title="Mes autres simulations" rows={ranked.filter((x) => !x.launched && x.season !== f.season)} current={saved?.id} empty="Aucune autre simulation." />
     </div>
   );
 }

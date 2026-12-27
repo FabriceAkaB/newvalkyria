@@ -14,6 +14,7 @@ import { initials } from "@/lib/club-map-core";
 import { timeLabel } from "@/lib/launch-schedule";
 import { newId } from "@/lib/new-id";
 import { DAYS, EMPTY_WEEK, groupByClub, LAURENTIDES, isKnown, LINK_LABEL, NO_CLUB, seasonRef, teamKey, categoryOf, TIER_LABEL, USE_LABEL, yearSeasons, type ClubGirl, type TeamWeek, type Tier } from "@/lib/player-clubs";
+import { FUTSAL_TEAM, futsalTeams, GROUP_GOAL, HOLIDAYS, weekendDays } from "@/lib/futsal-days";
 import { freeSlab, playTotals, shiftNight } from "@/lib/prelim-play";
 import { bestProposal, buildGroups, eveningKey, maxFor, type PlaceSetting, EVENING, placesOf, programFill, fieldNeeds, isPotential, isSemi, keysOf, loneSlabs, maybeSemi, MAX_GIRLS, PLACES_OF, programFor, propose, girlState, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
 import type { PrelimBoard } from "@/lib/prelim-schedule-repo";
@@ -190,10 +191,11 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
                 <b>{span(v.slab.start, v.slab.end)}</b>
                 <span><strong>{v.slab.label}</strong></span>
                 <span>{v.slab.place}</span>
+                {v.slab.alterne ? <span><strong>{week === null ? "Une semaine sur deux : pratique, puis match de futsal" : week % 2 ? "Pratique de plus" : "Match de futsal"}</strong></span> : null}
                 {v.count ? <span><strong>{v.count}</strong> attendue{s(v.count)}</span> : null}
                 {v.potential.length ? <span className="ps-return"><strong>+ {v.potential.length}</strong> à ramener</span> : null}
-                {week === null ? bar(v) : null}
-                <span className="ps-soft">{(() => { const left = maxOf(v.slab) - v.count - v.potential.length; return left > 0 ? `${left} place${s(left)} à remplir sur ${maxOf(v.slab)}` : left === 0 ? `Plein : ${maxOf(v.slab)} places` : `${-left} de trop si toutes reviennent`; })()}</span>
+                {week === null && !v.slab.alterne ? bar(v) : null}
+                <span className="ps-soft">{v.slab.alterne ? "Les mêmes filles que leur plage de semaine" : (() => { const left = maxOf(v.slab) - v.count - v.potential.length; return left > 0 ? `${left} place${s(left)} à remplir sur ${maxOf(v.slab)}` : left === 0 ? `Plein : ${maxOf(v.slab)} places` : `${-left} de trop si toutes reviennent`; })()}</span>
                 {v.girls.conflit.length ? <span style={{ color: "var(--adm-bad)" }}>{v.girls.conflit.length} en conflit</span> : null}
               </button>
             ))}
@@ -279,7 +281,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
         </div>
         <div className="ps-row ps-soft" aria-hidden>
           <span><i className="ps-dot" style={{ background: "var(--adm-accent)" }} />Attendues : {total.girls}</span>
-          <span><i className="ps-dot ps-back" />À ramener : {views.reduce((n, v) => n + v.potential.length, 0)}</span>
+          <span><i className="ps-dot ps-back" />À ramener : {views.reduce((n, v) => n + (v.slab.alterne ? 0 : v.potential.length), 0)}</span>
         </div>
         <div className="ps-row ps-soft" aria-hidden>
           {STATES.filter((x) => total[x.key]).map((x) => <span key={x.key}><i className="ps-dot" style={{ background: x.color }} />{x.label} : {total[x.key]}</span>)}
@@ -313,6 +315,12 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
               </label>
               <label>Début<input type="time" className="admin-input" value={sel.slab.start} onChange={(e) => e.target.value && patch(sel.slab.id, { start: e.target.value })} /></label>
               <label>Fin<input type="time" className="admin-input" value={sel.slab.end} onChange={(e) => e.target.value && patch(sel.slab.id, { end: e.target.value })} /></label>
+              <label>Rythme
+                <select className="admin-input" value={sel.slab.alterne ? "alterne" : ""} onChange={(e) => patch(sel.slab.id, { alterne: e.target.value ? true : undefined })}>
+                  <option value="">Chaque semaine, une pratique</option>
+                  <option value="alterne">Une semaine sur deux : pratique, puis match de futsal</option>
+                </select>
+              </label>
               <label>Ville du terrain<input className="admin-input" list="ps-places" value={sel.slab.place} maxLength={60} onChange={(e) => patch(sel.slab.id, { place: e.target.value })} /></label>
               <datalist id="ps-places">{[...PLACES.map((p) => p.name), "Montréal", "Laval", "Saint-Eustache", "Prévost", "Terrebonne"].map((p) => <option key={p} value={p} />)}</datalist>
             </div>
@@ -363,6 +371,44 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
           <p className="ps-soft">{fill.pooled ? "Ces programmes se donnent dans les mêmes plages : les filles sont comptées une fois pour l'ensemble." : "Le pâle : des filles déjà passées chez nous, surtout du Potentiel."} Les camps sont à part. <Link href="/admin/relances/prospects">Voir qui appeler</Link></p>
         </section>
       ) : null}
+
+      {summer ? null : (() => {
+        const eliteViews = views.filter((v) => v.slab.alterne);
+        const elite = groups.filter((g) => g.elite).reverse();
+        const day = eliteViews[0]?.slab.day;
+        const days = day === 5 || day === 6 ? weekendDays(board.season, day) : [];
+        const matches = days.filter((d) => d.kind === "match");
+        const long = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+        return (
+          <section className="mda-card" id="elite" style={{ scrollMarginTop: 80, display: "grid", gap: 14, gridTemplateColumns: "minmax(0, 1fr)" }}>
+            <div>
+              <h2 className="mda-h2">Le programme élite</h2>
+              <p className="ps-soft">Chaque groupe a une pratique par semaine, une pratique de plus aux 2 semaines, et des matchs amicaux de futsal à 5 contre 5, à dates fixes.</p>
+            </div>
+            <div className="ps-places">
+              {elite.map((g) => {
+                const sure = g.girls.filter((x) => !isPotential(x)).length;
+                return (
+                  <div key={g.key}>
+                    <h3>{g.label}</h3>
+                    <p><b className="ps-num">{sure}</b> sur {GROUP_GOAL}</p>
+                    <span className="ps-bar" style={{ height: 12 }} role="img" aria-label={`${sure} filles sur ${GROUP_GOAL}`}><i style={{ width: `${Math.min(100, (sure / GROUP_GOAL) * 100)}%`, background: "var(--adm-accent)" }} /></span>
+                    <p className="ps-soft">{sure >= GROUP_GOAL ? "Plein." : `${GROUP_GOAL - sure} à trouver.`} Une fois plein : {futsalTeams(GROUP_GOAL)} équipes de futsal de {FUTSAL_TEAM}.</p>
+                  </div>
+                );
+              })}
+            </div>
+            {matches.length ? <>
+              <div>
+                <h3 style={{ fontSize: "1rem", fontWeight: 600 }}>{matches.length} journées de match, {DAYS[day!].toLowerCase()} {span(eliteViews.map((v) => v.slab.start).sort()[0], eliteViews.map((v) => v.slab.end).sort().at(-1)!)}</h3>
+                <p className="ps-soft">Les {days.length - matches.length} autres {DAYS[day!].toLowerCase()}s sont la pratique de plus. Sans {HOLIDAYS.map((h) => `le ${h.label}`).join(" ni ").replace("le relâche", "la relâche")}. Dates à confirmer avec le gymnase et les équipes invitées.</p>
+              </div>
+              <ol className="ps-dates">{matches.map((d) => <li key={d.date}>{long(d.date)}</li>)}</ol>
+              <p className="ps-soft">Dans une plage de 1 h 25 : 4 matchs de 18 minutes. Nos deux équipes du groupe reçoivent une ou deux équipes invitées, donc chaque fille joue beaucoup, même si une équipe annule.</p>
+            </> : <p style={{ color: "var(--adm-warn)" }}>Aucune plage en alternance la fin de semaine : les dates de match ne peuvent pas être proposées.</p>}
+          </section>
+        );
+      })()}
 
       {semi.length ? (
         <section className="mda-card" id="semi-prive" style={{ scrollMarginTop: 80 }}>

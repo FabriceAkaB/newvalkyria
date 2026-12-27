@@ -95,10 +95,16 @@ export const tierOf = (g: ClubGirl): Tier => {
   return e ? `elite-${e}` : older(g) ? "grandes" : "petites";
 };
 
-/** L'élite s'entraîne ensemble, en deux groupes d'âge ; les autres d'après le lieu le plus proche et l'âge, 20 au plus par groupe. */
+/** L'élite de l'hiver : un groupe par année de naissance (JP, 27 déc. 2026). */
+export const WINTER_ELITE = [
+  { key: "elite-2017", label: "Élite 2017 et après", has: (y: number) => y >= 2017 },
+  { key: "elite-2016", label: "Élite 2016", has: (y: number) => y === 2016 },
+  { key: "elite-2015", label: "Élite 2015", has: (y: number) => y <= 2015 }
+];
+/** L'élite s'entraîne ensemble, en deux groupes d'âge l'été et trois l'hiver ; les autres d'après le lieu le plus proche et l'âge, 20 au plus par groupe. */
 export function buildGroups(all: ClubGirl[], ref: SeasonRef): Group[] {
   const girls = all.filter((g) => !isSemi(g));
-  const out: Group[] = [
+  const out: Group[] = ref.kind === "hiver" ? WINTER_ELITE.map((e) => ({ key: e.key, label: e.label, elite: true, zone: null, girls: girls.filter((g) => eliteOf(g) && e.has(yearNear(g))) })) : [
     { key: "elite-petites", label: "Élite 2016-2017", elite: true, zone: null, girls: girls.filter((g) => eliteOf(g) === "petites") },
     { key: "elite-grandes", label: "Élite 2014-2015", elite: true, zone: null, girls: girls.filter((g) => eliteOf(g) === "grandes") }
   ];
@@ -121,6 +127,8 @@ export interface Slab {
   start: string;
   end: string;
   place: string;
+  /** Une semaine sur deux une pratique de plus, l'autre un match de futsal. Ses filles ont déjà leur plage : jamais comptées deux fois. */
+  alterne?: true;
 }
 
 /** Ligue des Laurentides : à 16 h, tous les matchs d'enfants sont finis (JP, 26 déc. 2026). Avec la route, une fille est libre dès
@@ -215,7 +223,51 @@ function evening(keys: string[], groups: Group[], day: number, place: string): S
 /** Jours où JP n'ouvre pas un lieu (0 = lundi) : le mercredi à Rosemère (26 déc. 2026). Jamais proposés. */
 export const CLOSED: Record<string, number[]> = { Rosemère: [2] };
 
+/** Trois plages de suite la fin de semaine, des plus jeunes aux plus grandes. */
+export const WEEKEND = { [SAT]: [{ start: "12:00", end: "13:25" }, { start: "13:25", end: "14:50" }, { start: "14:50", end: "16:15" }], [SUN]: [...SUNDAY, { start: "11:55", end: "13:20" }] } as Record<number, { start: string; end: string }[]>;
+/** L'hiver (JP, 27 déc. 2026) : trois groupes élite, une pratique par semaine chacun, et la fin de semaine en alternance. Chaque soirée a ses
+ *  deux blocs : un bloc sans groupe est ouvert aux nouvelles familles, jamais un lieu ouvert pour une seule plage. */
+function proposeWinter(groups: Group[], weeks: Record<string, TeamWeek>, ref: SeasonRef): Proposal[] {
+  const [main, second] = PLACES_OF.hiver.map((p) => p.name);
+  const at = (place: string) => ["petites", "grandes"].flatMap((t) => groups.filter((g) => g.key.startsWith(`${place}-${t}`) && g.girls.length).map((g) => g.key));
+  const pairs = (keys: string[]) => Array.from({ length: Math.ceil(keys.length / 2) }, (_, i) => (keys[i * 2 + 1] ? [keys[i * 2], keys[i * 2 + 1]] : ["", keys[i * 2]]));
+  const [first = "", ...rest] = at(main);
+  const nights = [
+    { keys: ["elite-2017", "elite-2016"], place: main },
+    { keys: [first, "elite-2015"], place: main },
+    ...pairs(rest).map((keys) => ({ keys, place: main })),
+    ...pairs(at(second)).map((keys) => ({ keys, place: second }))
+  ];
+  const slabsOf = (n: (typeof nights)[number], day: number): Slab[] => n.keys.map((k, i) => ({ id: `${k || "nouvelles"}-${day}`, group: k, label: k ? groups.find((g) => g.key === k)?.label ?? k : "Nouvelles familles", day, ...EVENING[i], place: n.place }));
+  const week = (days: number[]): Slab[] => {
+    let win: { slabs: Slab[]; cost: number } | null = null;
+    const walk = (i: number, used: number[], slabs: Slab[], sum: number) => {
+      if (i === nights.length) {
+        if (!win || sum < win.cost - 1e-9) win = { slabs, cost: sum };
+        return;
+      }
+      for (const day of days) {
+        if (used.includes(day)) continue;
+        const add = slabsOf(nights[i], day);
+        walk(i + 1, [...used, day], [...slabs, ...add], sum + add.reduce((n, x) => n + cost(viewSlab(x, groups, weeks, ref)), 0));
+      }
+    };
+    walk(0, [], [], 0);
+    return (win as { slabs: Slab[] } | null)?.slabs ?? [];
+  };
+  const evenings = week([0, 1, 2, 3, 4]);
+  // Plus de soirées que de jours de semaine : les dernières restent à placer à la main, l'écran nomme les groupes sans plage.
+  const base = evenings.length ? evenings : nights.slice(0, 5).flatMap((n, day) => slabsOf(n, day));
+  const weekend = (day: number): Slab[] => WINTER_ELITE.map((e, i) => ({ id: `${e.key}-${day}`, group: e.key, label: e.label, day, ...WEEKEND[day][i], place: main, alterne: true }));
+  const order = (l: Slab[]) => [...l].sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
+  return [
+    { id: "hiver-samedi", name: "3 groupes élite, samedi après-midi", why: "Une pratique par semaine. Le samedi : une pratique de plus, puis un match de futsal, une semaine sur deux.", slabs: order([...base, ...weekend(SAT)]) },
+    { id: "hiver-dimanche", name: "3 groupes élite, dimanche", why: "Le même plan, avec la pratique de plus et les matchs le dimanche.", slabs: order([...base, ...weekend(SUN)]) }
+  ];
+}
+
 export function propose(groups: Group[], weeks: Record<string, TeamWeek>, ref: SeasonRef): Proposal[] {
+  if (ref.kind === "hiver") return proposeWinter(groups, weeks, ref);
   const PLACES = PLACES_OF[ref.kind];
   const [main, second] = PLACES.map((p) => p.name);
   const WEEK = [0, 1, 2, 3, 4];
@@ -273,7 +325,7 @@ export interface Totals {
 }
 export const totalsOf = (views: SlabView[]): Totals =>
   views.reduce(
-    (t, v) => ({ girls: t.girls + v.count, libre: t.libre + v.girls.libre.length, serre: t.serre + v.girls.serre.length, selon: t.selon + v.girls.selon.length, conflit: t.conflit + v.girls.conflit.length, inconnu: t.inconnu + v.girls.inconnu.length, oui: t.oui + v.votes.oui, non: t.non + v.votes.non }),
+    (t, v) => ({ girls: t.girls + (v.slab.alterne ? 0 : v.count), libre: t.libre + v.girls.libre.length, serre: t.serre + v.girls.serre.length, selon: t.selon + v.girls.selon.length, conflit: t.conflit + v.girls.conflit.length, inconnu: t.inconnu + v.girls.inconnu.length, oui: t.oui + v.votes.oui, non: t.non + v.votes.non }),
     { girls: 0, libre: 0, serre: 0, selon: 0, conflit: 0, inconnu: 0, oui: 0, non: 0 }
   );
 
@@ -320,7 +372,7 @@ export function placesOf(views: SlabView[], programs: { id: string; name: string
     const ids = [...new Set(mine.flatMap((v) => programFor(v.slab, programs) ?? []))];
     const want = s.want ?? ids.reduce((n, id) => n + programs.find((p) => p.id === id)!.capacity, 0);
     const max = s.max ?? MAX_GIRLS;
-    const room = mine.reduce((n, v) => n + maxFor(v.slab, settings), 0);
+    const room = mine.reduce((n, v) => n + (v.slab.alterne ? 0 : maxFor(v.slab, settings)), 0);
     return { place, slabs: mine.length, girls, want, wantGuessed: s.want === null, max, maxGuessed: mine.some((v) => s.max === null && !settings[eveningKey(v.slab)]?.max), room, moreSlabs: max ? Math.max(0, Math.ceil((want - room) / max)) : 0, full: mine.filter((v) => v.count > maxFor(v.slab, settings)).map((v) => v.slab.id) };
   });
 }
@@ -403,7 +455,7 @@ export function cleanSlabs(raw: unknown): Slab[] {
     if (!Number.isInteger(day) || day < 0 || day > 6 || !TIME.test(r?.start) || !TIME.test(r?.end) || r.end <= r.start) return [];
     const text = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
     const also = (Array.isArray(r.also) ? r.also : []).map((x: unknown) => text(x, 60)).filter(Boolean).slice(0, 8);
-    return [{ id: text(r.id, 60) || `p-${day}-${r.start}`, group: text(r.group, 60), ...(also.length ? { also } : {}), label: text(r.label, 80) || "Plage", day, start: r.start, end: r.end, place: text(r.place, 60) || "Lieu à choisir" }];
+    return [{ id: text(r.id, 60) || `p-${day}-${r.start}`, group: text(r.group, 60), ...(also.length ? { also } : {}), ...(r.alterne === true ? { alterne: true as const } : {}), label: text(r.label, 80) || "Plage", day, start: r.start, end: r.end, place: text(r.place, 60) || "Lieu à choisir" }];
   });
 }
 

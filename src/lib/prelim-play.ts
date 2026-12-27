@@ -23,9 +23,9 @@ export function freeSlab(id: string, views: SlabView[], places: Record<string, P
   const rest = views.filter((v) => v.slab.id !== id);
   if (!gone) return { slabs: rest.map((v) => v.slab), to: null, moved: 0 };
   const groups = [gone.slab.group, ...(gone.slab.also ?? [])].filter(Boolean);
-  if (!groups.length) return { slabs: rest.map((v) => v.slab), to: null, moved: 0 };
+  if (!groups.length || gone.slab.alterne) return { slabs: rest.map((v) => v.slab), to: null, moved: 0 };
   const fit = rest
-    .filter((v) => v.slab.place === gone.slab.place && v.slab.group && isElite(v.slab) === isElite(gone.slab))
+    .filter((v) => v.slab.place === gone.slab.place && v.slab.group && !v.slab.alterne && isElite(v.slab) === isElite(gone.slab))
     .map((v) => ({ v, left: maxFor(v.slab, places) - v.count - gone.count, same: ageOf(v.slab.group) === ageOf(gone.slab.group) }))
     .filter((x) => x.left >= 0)
     .sort((a, b) => Number(b.same) - Number(a.same) || b.left - a.left)[0];
@@ -76,7 +76,8 @@ export interface PlayTotals {
   money: { fullCents: number; nowCents: number; costCents: number; unpriced: number } | null;
 }
 export function playTotals(views: SlabView[], programs: PlayProgram[], places: Record<string, PlaceSetting>, ref: SeasonRef): PlayTotals {
-  const rows = views.map((v) => ({ v, max: maxFor(v.slab, places), program: programs.find((p) => p.id === programFor(v.slab, programs)) ?? null }));
+  // La plage en alternance reçoit des filles déjà placées ailleurs : elle coûte des heures, elle n'ajoute ni places ni ventes.
+  const rows = views.map((v) => ({ v, max: v.slab.alterne ? 0 : maxFor(v.slab, places), program: programs.find((p) => p.id === programFor(v.slab, programs)) ?? null }));
   const sum = (f: (r: (typeof rows)[number]) => number, l = rows) => l.reduce((n, r) => n + f(r), 0);
   const open = (r: (typeof rows)[number]) => Math.max(0, r.max - r.v.count - r.v.potential.length);
   const priced = rows.filter((r) => r.program?.money?.priceCents);
@@ -87,16 +88,16 @@ export function playTotals(views: SlabView[], programs: PlayProgram[], places: R
   return {
     slabs: rows.length,
     seats: sum((r) => r.max),
-    girls: sum((r) => r.v.count),
-    potential: sum((r) => r.v.potential.length),
+    girls: sum((r) => (r.v.slab.alterne ? 0 : r.v.count)),
+    potential: sum((r) => (r.v.slab.alterne ? 0 : r.v.potential.length)),
     open: sum(open),
-    over: sum((r) => Math.max(0, r.v.count - r.max)),
+    over: sum((r) => (r.v.slab.alterne ? 0 : Math.max(0, r.v.count - r.max))),
     conflicts: sum((r) => r.v.girls.conflit.length),
     maybe: sum((r) => r.v.girls.selon.length),
     hours: fieldNeeds(views, ref).reduce((n, f) => n + f.hours, 0),
     programs: programs.flatMap((p) => {
       const mine = rows.filter((r) => r.program?.id === p.id);
-      return mine.length ? [{ id: p.id, name: p.name, slabs: mine.length, seats: sum((r) => r.max, mine), sheet: p.capacity, girls: sum((r) => r.v.count, mine), potential: sum((r) => r.v.potential.length, mine), open: sum(open, mine) }] : [];
+      return mine.length ? [{ id: p.id, name: p.name, slabs: mine.length, seats: sum((r) => r.max, mine), sheet: p.capacity, girls: sum((r) => (r.v.slab.alterne ? 0 : r.v.count), mine), potential: sum((r) => (r.v.slab.alterne ? 0 : r.v.potential.length), mine), open: sum(open, mine) }] : [];
     }),
     money: priced.length ? { fullCents: sum((r) => r.max * r.program!.money!.priceCents, priced), nowCents: sum((r) => Math.min(r.max, r.v.count) * r.program!.money!.priceCents, priced), costCents: sum(cost, priced), unpriced: rows.length - priced.length } : null
   };

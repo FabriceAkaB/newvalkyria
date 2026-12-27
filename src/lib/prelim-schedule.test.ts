@@ -73,6 +73,27 @@ describe("horaire préliminaire", () => {
     expect([...new Set(list[0].slabs.map((x) => x.place))].sort()).toEqual(["Prévost", "Sainte-Thérèse"]);
     expect(totalsOf(list[0].slabs.map((x) => viewSlab(x, groups, {}, hiver)))).toMatchObject({ girls: 2, oui: 0, non: 0 });
   });
+  it("l'hiver : trois groupes élite par année, une pratique par semaine et une plage en alternance, sans compter une fille deux fois", () => {
+    const hiver = seasonRef("Hiver 2027-2028");
+    const av = (n: string, year: number) => girl(n, { year, groups: ["Lundi 2016-2017 AV"] });
+    const all = [av("a", 2018), av("b", 2017), av("c", 2016), av("d", 2015), av("e", 2014), av("semi", 2013), girl("p", { year: 2016 }), girl("q", { year: 2015, city: "Prévost" })];
+    const groups = buildGroups(all, hiver);
+    expect(groups.filter((g) => g.elite).map((g) => [g.key, g.girls.map((x) => x.name).join("")])).toEqual([["elite-2017", "ab"], ["elite-2016", "c"], ["elite-2015", "de"]]);
+    for (const p of propose(groups, {}, hiver)) {
+      for (const k of ["elite-2017", "elite-2016", "elite-2015"]) {
+        const mine = p.slabs.filter((x) => x.group === k);
+        expect(mine.map((x) => Boolean(x.alterne)).sort(), `${p.id} ${k}`).toEqual([false, true]);
+        expect(mine.find((x) => x.alterne)!.day).toBeGreaterThan(4);
+      }
+      expect(splitDays(p.slabs)).toEqual([]);
+      expect(loneSlabs(p.slabs)).toEqual([]);
+      expect(new Set(p.slabs.map((x) => x.id)).size).toBe(p.slabs.length);
+      expect(totalsOf(p.slabs.map((x) => viewSlab(x, groups, {}, hiver))).girls).toBe(7);
+      expect(cleanSlabs(p.slabs)).toEqual(p.slabs);
+    }
+    // L'été garde ses deux groupes.
+    expect(buildGroups(all, ETE).filter((g) => g.elite).map((g) => g.key)).toEqual(["elite-petites", "elite-grandes"]);
+  });
   it("garde l'élite ensemble et range les autres au lieu le plus proche, par âge", () => {
     expect([zoneOf(girl("a", { city: "Prevost" }), ETE), zoneOf(girl("b", { city: "St jerome " }), ETE), zoneOf(girl("c", { city: "Laval" }), ETE), zoneOf(girl("d", { city: null }), ETE)]).toEqual(["Saint-Jérôme", "Saint-Jérôme", "Rosemère", "Rosemère"]);
     const all = [girl("e1", { groups: ["Lundi 2016-2017 AV"] }), girl("e2", { groups: ["Équipe 2015 AV", "Mercredi 2014-2015 AV"] }), girl("p"), girl("g", { year: 2014 }), girl("n", { year: null })];

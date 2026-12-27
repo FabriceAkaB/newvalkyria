@@ -22,6 +22,11 @@ describe("les budgets additionnés", () => {
     expect(of("materiel")).toMatchObject({ cents: 10_000, parts: [{ id: "b" }] });
     expect(a.name).toBe("Programme (a)");
   });
+  it("une trousse de saison à moitié chiffrée ne cache pas celle, plus chère, de la fiche", () => {
+    const own = make("t", { includedItems: [{ for: "inscrite", label: "Trousse", costCents: 11_700, optionShare: 0, optionPriceCents: null }] as LaunchInputs["includedItems"] });
+    expect(marginOf(own, 0.7, 2_400).leftCents).toBe(marginOf(own, 0.7, 11_700).leftCents);
+    expect(marginOf(own, 0.7, 15_000).leftCents).toBeLessThan(marginOf(own, 0.7, 2_400).leftCents);
+  });
   it("un coût pas écrit reste à remplir, jamais zéro ; zéro confirmé compte pour zéro", () => {
     const empty = make("c", { fieldHourlyCents: 0, coachLines: [] });
     expect([empty.field, empty.coaches, marginOf(empty, 0.7, 0).margin]).toEqual([null, null, null]);

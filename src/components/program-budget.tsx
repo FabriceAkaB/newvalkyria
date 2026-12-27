@@ -57,7 +57,7 @@ export function ProgramBudget({ season, title, list, bulk, kitCents }: { season:
           </div>
           <div>
             <h3>Programme par programme</h3>
-            <p className="mda-muted">Tes règles : 50 % de bénéfice après les charges, et 1 coach pour 6 filles (élite : 3 pour 20){kitCents ? `, trousse de ${dollars(kitCents)} par fille comprise pour les programmes du soir` : ""}. Décoche un programme pour l&apos;enlever de l&apos;addition.</p>
+            <p className="mda-muted">Tes règles : 50 % de bénéfice après les charges, et 1 coach pour 6 filles (élite : 3 pour 20){kitCents ? `, trousse comprise pour les programmes du soir (${dollars(kitCents)} par fille, ou le montant de la fiche s'il est plus haut)` : ""}. Décoche un programme pour l&apos;enlever de l&apos;addition.</p>
             <ul className="pg-list">
               {shown.map((p) => {
                 const m = margins.get(p.id)!;

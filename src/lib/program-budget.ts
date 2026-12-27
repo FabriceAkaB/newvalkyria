@@ -98,7 +98,8 @@ export interface ProgramMargin {
 export function marginOf(p: BudgetProgram, fill: number, kitCents: number): ProgramMargin {
   const signups = signupsAt(p, fill);
   const salesCents = p.priceCents * signups;
-  const kit = p.kind === "soir" ? kitCents : 0;
+  // La trousse de la saison pas encore chiffrée au complet ne cache jamais un montant plus haut écrit dans la fiche.
+  const kit = p.kind === "soir" && kitCents ? Math.max(kitCents, p.perSignupCents) : 0;
   const cost = addBudgets([p], fill, kit ? ["inclus"] : []).reduce((n, r) => n + r.cents, 0) + kit * signups;
   const known = salesCents > 0 && p.field !== null && p.coaches !== null;
   const margin = known ? (salesCents - cost) / salesCents : null;
