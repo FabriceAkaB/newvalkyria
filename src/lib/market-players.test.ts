@@ -2,73 +2,111 @@ import { describe, expect, it } from "vitest";
 
 import { readCare } from "@/lib/club-care";
 import { cityMarket } from "@/lib/market-map";
-import { AGE_SHARE, DRAFT_ZONES, draftMarkets, girlsOf, playRate, ourPace, PLAYER_CLUBS, playerMarkets, playerRows, shareRange, SOURCES, toCheck, triangulate, WEIGHTS, youngOf } from "@/lib/market-players";
+import { ageShape, countedOf, DRAFT_ZONES, draftMarkets, ourPace, pairsOf, PLAYER_CLUBS, playerMarkets, playerRows, publishedShare, readReport, SOURCES, toCheck, triangulate, UNKNOWN_REGIONS, WEIGHTS } from "@/lib/market-players";
 
+// Des nombres inventés pour l'essai : le vrai relevé vit en base, jamais dans le dépôt public.
+const club = (name: string, region: string, at: string, total: number | null, by: Record<string, number>, more = {}) => ({ name, region, at, care: [name], official: null, total, by, ...more });
+const RAW = {
+  readOn: "2026-12-26",
+  title: "Essai",
+  clubs: [
+    club("Complet", "Laurentides", "Prévost", 200, { U5: 20, U7: 10, U8: 20, U9: 30, U10: 25, "U10-U11": 40, U12: 15, U13: 20, U14: 20 }),
+    club("Sans petites", "Laurentides", "Blainville", 120, { U10: 30, U11: 30, U12: 20, U13: 20, U14: 20 }),
+    club("Mirabel", "Laurentides", "Mirabel", 100, { U10: 50, U12: 50 }, { official: "Mirabel" }),
+    club("Muet", "Laurentides", "Sainte-Thérèse", null, {}, { official: "Sainte-Thérèse" }),
+    club("Inconnu", "Lanaudière Nord", "Saint-Roch-de-l'Achigan", null, {}),
+    club("Brut", "Lanaudière Nord", "Rawdon", 30, { U8: 5, U10: 20, U14: 5 }, { raw: true }),
+    club("AS Laval", "Laval", "Laval", 500, { U8: 60, U9: 60, "U10-U11": 150, "U12-U13": 150, U14: 80 }, { official: "Laval" }),
+    club("FC Laval", "Laval", "Laval", 100, { U10: 50, U13: 50 }, { official: "Laval" }),
+    club("ULS", "Lanaudière Sud", "Repentigny", 400, { "U10-U11": 170, "U12-U13": 160, U14: 70 }, { official: "Union Lanaudière Sud" })
+  ]
+};
+const report = readReport(JSON.stringify(RAW))!;
 const { cities } = cityMarket([...Array.from({ length: 40 }, () => ({ city: "Prévost", enrolled: true })), { city: "Laval", enrolled: true }, { city: "Repentigny", enrolled: true }]);
 
 describe("les filles qui jouent déjà", () => {
-  it("recopie les rapports sans se tromper : les totaux retombent", () => {
+  it("les rapports annuels sont bien recopiés : les totaux retombent", () => {
     const sum = (r: string, k: "girls" | "members") => PLAYER_CLUBS.filter((c) => c.region === r).reduce((n, c) => n + (c[k] ?? 0), 0);
     expect(sum("Laurentides", "members")).toBe(14850);
     expect(sum("Montréal", "girls")).toBe(2321);
-    expect(sum("Laval", "girls")).toBe(761 + 1002);
-    expect(sum("Lanaudière Sud", "girls")).toBe(336 + 307 + 296 + 215 + 71 + 278 + 19 + 22);
-    expect(sum("Longueuil", "girls")).toBe(53 + 65 + 25 + 46 + 150 + 196);
     for (const c of PLAYER_CLUBS) expect(SOURCES[c.source].url).toMatch(/^https:/);
   });
-  it("un chiffre publié est exact, un chiffre manquant donne une fourchette d'après nos voisins", () => {
-    expect(shareRange().map((x) => Math.round(x * 100))).toEqual([24, 29]);
-    expect(girlsOf(PLAYER_CLUBS.find((c) => c.name === "CSRDP")!)).toEqual([614, 614]);
-    const [a, b] = girlsOf(PLAYER_CLUBS.find((c) => c.name === "Mirabel")!);
-    expect([a, b]).toEqual([290, 350]);
+  it("lit le relevé, et refuse ce qui n'en est pas un", () => {
+    expect(report.clubs).toHaveLength(9);
+    for (const bad of [null, "pas du json", {}, { readOn: "2026-12-26", clubs: [] }, { readOn: "hier", clubs: RAW.clubs }]) expect(readReport(bad)).toBeNull();
+    expect(readReport({ ...RAW, clubs: [{ name: "X", region: "Y", total: -4, by: { U9: "12", U99999: 3, U10: 7 } }] })!.clubs[0]).toMatchObject({ total: null, by: { U10: 7 } });
+  });
+  it("compte les 8 à 14 ans : sans les plus petites, et un groupe de deux âges reste entier", () => {
+    expect(countedOf(report.clubs[0])).toBe(170);
+    expect(pairsOf(report.clubs[0])).toEqual([50, 65, 35, 20]);
+  });
+  it("un club compté au complet reste exact ; un âge manquant s'estime d'après les autres, jamais sous le compte", () => {
+    const rows = playerRows(report, cities, []);
+    const get = (n: string) => rows.find((r) => r.name === n)!;
+    expect(get("Complet")).toMatchObject({ how: "compte", range: [170, 170] });
+    expect(ageShape(report).small).toEqual([0.4, 0.5]);
+    // 100 filles de U10 à U13 et 20 en U14 : il manque 40 à 50 petites.
+    expect(get("Sans petites")).toMatchObject({ how: "ages", counted: 120, range: [160, 170] });
+    expect(get("Brut").how).toBe("ages");
+    for (const r of rows) if (r.counted !== null) expect(r.range[0], r.name).toBeGreaterThanOrEqual(r.counted);
+  });
+  it("un club sans compte suit ses inscriptions publiées, sinon les filles de sa ville, et n'est jamais dit compté", () => {
+    const rows = playerRows(report, cities, []);
+    const quiet = rows.find((r) => r.name === "Muet")!;
+    const share = publishedShare(report, "members");
+    expect(quiet).toMatchObject({ how: "membres", counted: null });
+    expect(quiet.range[0]).toBe(Math.round((514 * share[0]) / 5) * 5);
+    expect(rows.find((r) => r.name === "Inconnu")!.how).toBe("population");
+    expect(rows.find((r) => r.name === "Longueuil")!.how).toBe("membres");
+    expect(new Set(rows.map((r) => r.name)).size).toBe(rows.length);
+    // Laval et Mirabel sont déjà dans le relevé : pas une deuxième fois.
+    expect(rows.filter((r) => r.region === "Laval")).toHaveLength(2);
+    expect(rows.filter((r) => r.name === "Mirabel")).toHaveLength(1);
   });
   it("attend ailleurs le même rythme que chez nous, et reste prudent", () => {
-    const p = ourPace(cities);
+    const rows = playerRows(report, cities, readCare([{ club: "FC Laval", note: 3 }, { club: "AS Laval", note: 7 }]));
+    const p = ourPace(rows, cities);
     expect(p.enrolled).toBe(40);
-    const m = playerMarkets(cities, readCare([{ club: "FC Laval", note: 3 }, { club: "AS Laval", note: 7 }]));
-    const laval = m.find((x) => x.region === "Laval")!;
-    expect([laval.enrolled, laval.published, laval.note]).toEqual([1, true, 5]);
-    expect(laval.expected[0]).toBe(Math.round(1763 * p.pace[0]));
+    const laval = playerMarkets(rows, cities).find((x) => x.region === "Laval")!;
+    expect([laval.enrolled, laval.counted]).toEqual([1, 600]);
+    expect(laval.range[0]).toBeGreaterThan(600);
+    expect(laval.expected[0]).toBe(Math.round(laval.range[0] * p.pace[0]));
     expect(laval.expected[0]).toBeLessThanOrEqual(laval.expected[1]);
-    expect(m.find((x) => x.region === "Montréal")!.range).toEqual([2391, 2391]);
-    expect(m.find((x) => x.region === "Longueuil")!.level).toBe("attendre");
-    expect(playerRows([])[0].name).toBe("Laval");
-  });
-  it("les U8 à U14 : la part publiée, jamais plus que le total", () => {
-    expect(Math.round(AGE_SHARE * 100)).toBe(44);
-    expect(youngOf([1000, 2000])).toEqual([440, 890]);
   });
   it("croise les quatre signes : à nombre égal, le club mal encadré passe devant ; déjà bien servi par nous descend", () => {
     expect(Object.values(WEIGHTS).reduce((n, x) => n + x, 0)).toBe(100);
-    const get = (care: Parameters<typeof triangulate>[1], n: string) => triangulate(cities, care).find((x) => x.name === n)!;
-    const weak = readCare([{ club: "Mirabel", note: 2, cities: ["Mirabel"] }, { club: "FC Boréal", note: 2, cities: ["Prévost"] }]);
+    const all = (care: Parameters<typeof triangulate>[2]) => triangulate(playerRows(report, cities, care), cities, care);
+    const get = (care: Parameters<typeof triangulate>[2], n: string) => all(care).find((x) => x.name === n)!;
+    const weak = readCare([{ club: "Mirabel", note: 2, cities: ["Mirabel"] }, { club: "Complet", note: 2, cities: ["Prévost"] }]);
     const good = readCare([{ club: "Mirabel", note: 9, cities: ["Mirabel"] }]);
     expect(get(weak, "Mirabel").score).toBeGreaterThan(get([], "Mirabel").score);
     expect(get([], "Mirabel").score).toBeGreaterThan(get(good, "Mirabel").score);
-    expect(get(weak, "FC Boréal").parts.place).toBe(0);
-    for (const p of triangulate(cities, weak)) {
+    expect(get(weak, "Complet").parts.place).toBe(0);
+    for (const p of all(weak)) {
       expect(p.score, p.name).toBeGreaterThanOrEqual(0);
       expect(p.score, p.name).toBeLessThanOrEqual(100);
     }
-    expect([get([], "AS Blainville").served, get([], "CSRDP").served, get([], "Longueuil").served]).toEqual([true, false, false]);
+    expect([get([], "Sans petites").served, get([], "CSRDP").served, get([], "Longueuil").served]).toEqual([true, false, false]);
   });
   it("un gros marché bien servi ou pas noté n'est jamais « priorité »", () => {
-    const list = triangulate(cities, readCare([{ club: "ULS", note: 8, cities: ["Repentigny"] }, { club: "FC Laval", note: 3, cities: ["Laval"] }, { club: "AS Laval", note: 7, cities: ["Laval"] }]));
-    expect([list[0].name, list[0].call]).toEqual(["Laval", "priorite"]);
-    expect(["bien-servi", "plus-tard"]).toContain(list.find((x) => x.name === "Union Lanaudière Sud")!.call);
+    const care = readCare([{ club: "ULS", note: 8, cities: ["Repentigny"] }, { club: "FC Laval", note: 3, cities: ["Laval"] }, { club: "AS Laval", note: 7, cities: ["Laval"] }]);
+    const list = triangulate(playerRows(report, cities, care), cities, care);
+    expect([list[0].name, list[0].call]).toEqual(["FC Laval", "priorite"]);
+    expect(["bien-servi", "plus-tard"]).toContain(list.find((x) => x.name === "ULS")!.call);
     expect(list.filter((x) => x.call === "priorite").every((x) => x.note !== null && x.note < 7)).toBe(true);
     expect(list.filter((x) => x.note === null).every((x) => x.call === "verifier" || x.call === "plus-tard")).toBe(true);
   });
   it("un club mal noté sans joueuses publiées est à vérifier, jamais classé", () => {
     const care = readCare([{ club: "Club sans chiffre", note: 3, cities: ["Joliette"] }, { club: "Mirabel", note: 2, cities: ["Mirabel"] }]);
-    expect(toCheck(cities, care).map((x) => x.club)).toEqual(["Club sans chiffre"]);
-    expect(triangulate(cities, care).some((x) => x.name === "Club sans chiffre")).toBe(false);
+    const rows = playerRows(report, cities, care);
+    expect(toCheck(rows, cities, care).map((x) => x.club)).toEqual(["Club sans chiffre"]);
+    expect(triangulate(rows, cities, care).some((x) => x.name === "Club sans chiffre")).toBe(false);
   });
-  it("l'ébauche : chaque ville existe et ne compte qu'une fois, et la part vient de deux régions publiées", () => {
+  it("l'ébauche : chaque ville existe et ne compte qu'une fois, et reste sous le nombre de filles qui y vivent", () => {
     const all = DRAFT_ZONES.flatMap((z) => z.cities);
     expect(new Set(all).size).toBe(all.length);
     expect(all.filter((n) => !cities.some((c) => c.name === n))).toEqual([]);
-    expect(playRate(cities).map((x) => Math.round(x * 100))).toEqual([11, 15]);
-    for (const d of draftMarkets(cities)) expect(d.players[0] < d.players[1] && d.players[1] < d.girls, d.region).toBe(true);
+    expect(UNKNOWN_REGIONS.length).toBeGreaterThan(0);
+    for (const d of draftMarkets(report, playerRows(report, cities, []), cities)) expect(d.players[0] < d.players[1] && d.players[1] < d.girls, d.region).toBe(true);
   });
 });
