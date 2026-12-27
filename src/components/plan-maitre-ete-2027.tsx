@@ -1,1071 +1,374 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowUpRight, CheckCircle2, ExternalLink, MapPin, SlidersHorizontal } from "lucide-react";
-import { useMemo, useState } from "react";
-
-import {
-  CAMP_GRANT,
-  CHRISTMAS_BOXES,
-  computeProgram,
-  computeSector,
-  computeTotals,
-  fmtCAD,
-  fmtPct,
-  SCOPE_ORDER,
-  SECTOR_MODELS,
-  type CaptureKey,
-  type FillKey,
-  type FormatKey,
-  type ProgramDef,
-  type RadiusKey,
-  type RefKey,
-  type ScopeKey,
-  type SectorKey,
-} from "@/lib/plan-maitre-ete-2027";
-
 import "./plan-maitre-ete-2027.css";
 
-export interface TerrainSyncRow {
-  program: string;
-  rateLabel: string;
-  budgetLabel: string;
-  strategy: string;
-  statusLabel?: string;
-  statusTone?: "good" | "warn" | "neutral";
-}
+import Link from "next/link";
+import { AlertTriangle, ArrowRight, ChevronRight, Info } from "lucide-react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 
-export interface ExtraScenarioSummary {
-  id: string;
-  name: string;
-  price: number;
-  capacity: number;
-  margin70: number | null;
-  months: number;
-  jpLed: boolean;
-}
+import { coverYear, payOfYear } from "@/lib/pay-by-year";
+import { activeOf, type PayStore } from "@/lib/pay-store";
+import {
+  CAMP_GRANT, CHRISTMAS_BOXES, computeProgram, computeSector, computeTotals, fmtCAD, fmtPct, payHypothesis, programDetail, pageSalary, SCOPE_ORDER, SECTOR_MODELS,
+  type CaptureKey, type DetailLine, type FillKey, type FormatKey, type MarketClub, type ProgramDef, type RadiusKey, type RefKey, type ScopeKey, type SectorKey
+} from "@/lib/plan-maitre-ete-2027";
+import { computeSalary, type SalaryInput } from "@/lib/salary-season";
+import { seasonTitle } from "@/lib/season-title";
 
-interface Props {
+const YEAR = 2027;
+const TARGET = 0.5;
+const SCOPES: { value: ScopeKey; label: string }[] = [{ value: "core", label: "De base" }, { value: "clinics", label: "+ Cliniques" }, { value: "expansion", label: "+ LSL et Montréal" }, { value: "all", label: "Complet + Camp" }];
+const STRATEGY: Record<string, string> = {
+  "st-jerome": "Réserver 1 bloc avant le 1er février, garder une option sur le 2e",
+  rosemere: "À réserver avant le 1er février",
+  academie: "À réserver avant le 1er février",
+  vendredi: "Demander les disponibilités, signer après les préventes",
+  roses: "Réserver sans dépôt, signer quand le seuil est atteint",
+  lsl: "Ne rien signer avant le bilan des préventes du 17 avril",
+  montreal: "Ne rien signer avant le bilan des préventes du 17 avril",
+  camp: "Valider le tarif de la ville ou de l'école avant de signer"
+};
+const LINKS = [
+  ["/admin/lancement/simulation", "Simuler un programme"], ["/admin/lancement/saison", "Lancement complet"], ["/admin/lancement/horaire", "Horaire préliminaire"], ["/admin/lancement/terrains", "Contrats de terrain"],
+  ["/admin/lancement/marche", "Marché potentiel"], ["/admin/lancement/annee", "Année par année"], ["/admin/lancement/salaire", "Ma paie"]
+] as const;
+const NAV = ["Simulateur et synthèse", "Les programmes", "Tous les budgets par poste", "Mécanique 25 % + 25 %", "Où ouvrir et combien ça rapporte", "Terrains et réservations", "Bénéfice complet et ta paie", "Plan d'action"];
+
+const s = (n: number) => (n > 1 ? "s" : "");
+const monthName = (m: string, style: "long" | "short" = "long") => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("fr-CA", { month: style, timeZone: "UTC" });
+const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", timeZone: "UTC" });
+const fromCents = (c: number) => fmtCAD(c / 100);
+const toneOf = (margin: number) => (margin >= TARGET ? "good" : margin >= 0.4 ? "warn" : "bad");
+
+interface Money { label: string; amount: number | null }
+export interface PlanMaitreProps {
   programs: ProgramDef[];
-  extraScenarios: ExtraScenarioSummary[];
+  extraScenarios: { id: string; name: string; price: number; capacity: number; margin70: number | null; months: number; jpLed: boolean }[];
   syncedCount: number;
-  /** Charges connues de la saison, sans les pourcentages ; null = pas lu. */
-  fixedOverhead: number | null;
-  /** Part des ventes rendue aux familles (0,054 = 5,4 %). */
-  salesShare: number;
+  scenariosRead: boolean;
+  /** Charges du lancement ; `share` : une part des ventes ; `amount` null = pas de montant écrit ; la liste null = pas lue. */
+  charges: (Money & { note: string; share: number | null })[] | null;
   /** Ce que la dernière saison laisse à payer ; null = pas lu. */
-  pastCatchUp: number | null;
-  /** Charges encore sans montant dans le lancement. */
-  missingCharges: string[];
-  /** Valeur à vie moyenne, par enfant et par famille ; null = pas lue. */
+  catchUp: { total: number; lines: (Money & { detail: string; due: string | null; incoming: boolean })[] } | null;
   lifetime: { child: number; family: number } | null;
-  terrainRows: TerrainSyncRow[];
+  contracts: Record<string, { label: string; held: boolean; venue: string }>;
+  past: { id: string; name: string; hours: number; total: number }[];
+  clubs: MarketClub[];
+  salary: (SalaryInput & { store: PayStore }) | null;
 }
 
-function Segmented<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (v: T) => void;
-}) {
+const H = ({ n }: { n: number }) => <h2>{n}. {NAV[n - 1]}</h2>;
+function Tabs<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="pm-control">
-      <span className="pm-control-label">{label}</span>
-      <div className="pm-seg" role="group" aria-label={label}>
-        {options.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            aria-pressed={value === o.value}
-            onClick={() => onChange(o.value)}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
+    <div className="pm-card pm-tabs" role="group" aria-label={label}>
+      <span className="pm-tabs-label">{label}</span>
+      <div>{options.map((o) => <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}>{o.label}</button>)}</div>
     </div>
   );
 }
+function Switch({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  return <label className="pm-card pm-switch"><input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} /><i aria-hidden /><span>{children}</span></label>;
+}
+function Kpi({ value, label, sub, tone, href }: { value: string; label: string; sub: string; tone?: "good" | "warn" | "bad"; href: string }) {
+  return <a className="pm-kpi" href={href}><strong>{value}</strong><span>{label}</span><small data-tone={tone}>{sub}</small></a>;
+}
+function Note({ title, tone, children }: { title: string; tone?: "warn"; children: ReactNode }) {
+  const Icon = tone ? AlertTriangle : Info;
+  return <div className="pm-note" data-tone={tone}><Icon size={18} aria-hidden /><div><strong>{title}</strong><p>{children}</p></div></div>;
+}
+function Bars({ rows, show = fmtCAD }: { show?: (n: number) => string; rows: { id: string; label: string; value: number; meta: string }[] }) {
+  const max = Math.max(1, ...rows.map((r) => Math.abs(r.value)));
+  return (
+    <div className="pm-card pm-bars">
+      {rows.map((r) => (
+        <div key={r.id}>
+          <span>{r.label}</span>
+          <span className="pm-track" aria-hidden><i data-bad={r.value < 0 || undefined} style={{ width: `${(Math.abs(r.value) / max) * 100}%` }} /></span>
+          <span className="pm-bar-num"><b>{show(r.value)}</b><small>{r.meta}</small></span>
+        </div>
+      ))}
+    </div>
+  );
+}
+/** Un chiffre s'ouvre toujours sur ses lignes : le bouton est dans la première case, le détail juste dessous. */
+function OpenRow({ id, open, onToggle, name, sub, cells, span, children }: { id: string; open: boolean; onToggle: (id: string) => void; name: string; sub?: string; cells: ReactNode; span: number; children: ReactNode }) {
+  return (
+    <Fragment>
+      <tr>
+        <th scope="row"><button type="button" className="pm-open" aria-expanded={open} aria-controls={`pm-${id}`} onClick={() => onToggle(id)}><ChevronRight size={16} aria-hidden /><span>{name}{sub ? <small>{sub}</small> : null}</span></button></th>
+        {cells}
+      </tr>
+      {open ? <tr className="pm-detail" id={`pm-${id}`}><td colSpan={span}>{children}</td></tr> : null}
+    </Fragment>
+  );
+}
+function Lines({ lines, total }: { lines: { label: string; how?: string; amount: number | null }[]; total?: { label: string; amount: number } }) {
+  if (!lines.length) return <p className="pm-soft">Rien à montrer ici.</p>;
+  return (
+    <dl className="pm-lines">
+      {lines.map((l, i) => <div key={`${l.label}-${i}`}><dt>{l.label}{l.how ? <small>{l.how}</small> : null}</dt><dd>{l.amount === null ? "à remplir" : fmtCAD(l.amount)}</dd></div>)}
+      {total ? <div className="pm-lines-total"><dt>{total.label}</dt><dd>{fmtCAD(total.amount)}</dd></div> : null}
+    </dl>
+  );
+}
 
-export function PlanMaitreEte2027({
-  programs,
-  extraScenarios,
-  syncedCount,
-  fixedOverhead: overheadRead,
-  salesShare,
-  pastCatchUp: catchUpRead,
-  missingCharges,
-  lifetime,
-  terrainRows,
-}: Props) {
-  const pastCatchUp = catchUpRead ?? 0;
+/** L'accueil de « Lancer un projet » (JP, 27 déc. 2026) : ses programmes, ses budgets, ses terrains et sa paie, un seul calcul pour toute la page. */
+export function PlanMaitreEte2027({ programs, extraScenarios, syncedCount, scenariosRead, charges, catchUp, lifetime, contracts, past, clubs, salary }: PlanMaitreProps) {
   const [format, setFormat] = useState<FormatKey>("18x1.25");
   const [fillKey, setFillKey] = useState<FillKey>("85");
   const [refKey, setRefKey] = useState<RefKey>("30");
   const [scope, setScope] = useState<ScopeKey>("all");
-  const [withGrant, setWithGrant] = useState<boolean>(false);
-  const [pauseXmas, setPauseXmas] = useState<boolean>(true);
-
-  const [sectorKey, setSectorKey] = useState<SectorKey>("terrebonne");
-  const [radiusKey, setRadiusKey] = useState<RadiusKey>("20");
+  const [withGrant, setWithGrant] = useState(false);
+  const [pauseXmas, setPauseXmas] = useState(true);
+  const [sectorKey, setSectorKey] = useState<SectorKey>("laval");
+  const [radiusKey, setRadiusKey] = useState<RadiusKey>("15");
   const [captureKey, setCaptureKey] = useState<CaptureKey>("3.5");
+  const [open, setOpen] = useState<string[]>([]);
+  const toggle = (id: string) => setOpen((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  const is = (id: string) => open.includes(id);
 
-  const fillPct = Number(fillKey) / 100;
-  const refNewPct = Number(refKey) / 100;
-
-  const activeRows = useMemo(() => {
-    const maxIdx = SCOPE_ORDER.indexOf(scope);
-    return programs
-      .filter((p) => SCOPE_ORDER.indexOf(p.group) <= maxIdx)
-      .map((p) => computeProgram(p, format, fillPct, refNewPct, withGrant));
-  }, [programs, format, fillPct, refNewPct, scope, withGrant]);
-
-  const fixedOverhead = (overheadRead ?? 0) + activeRows.reduce((n, x) => n + x.netRev, 0) * salesShare;
-
-  const totals = useMemo(
-    () => computeTotals(activeRows, pauseXmas, withGrant, fixedOverhead, pastCatchUp),
-    [activeRows, pauseXmas, withGrant, fixedOverhead, pastCatchUp]
+  const fill = Number(fillKey) / 100;
+  const inScope = (k: ScopeKey) => programs.filter((p) => SCOPE_ORDER.indexOf(p.group) <= SCOPE_ORDER.indexOf(k));
+  const rows = useMemo(
+    () => programs.filter((p) => SCOPE_ORDER.indexOf(p.group) <= SCOPE_ORDER.indexOf(scope)).map((p) => computeProgram(p, format, fill, Number(refKey) / 100, withGrant)),
+    [programs, scope, format, fill, refKey, withGrant]
   );
+  const sales = rows.reduce((n, r) => n + r.netRev, 0);
+  const chargeLines = (charges ?? []).map((c) => ({ label: c.label, how: c.share ? `${fmtPct(c.share)} des ventes. ${c.note}` : c.note, amount: c.share ? c.share * sales : c.amount }));
+  const fixed = chargeLines.reduce((n, c) => n + (c.amount ?? 0), 0);
+  const blanks = chargeLines.filter((c) => c.amount === null).length;
+  const owed = catchUp?.total ?? 0;
+  const t = computeTotals(rows, pauseXmas, withGrant, fixed, owed);
+  const share = (n: number) => (t.netRev > 0 ? fmtPct(n / t.netRev) : "—");
+  const good = t.margin >= TARGET;
 
-  const sortedProfitBars = useMemo(() => {
-    const list = [...activeRows].sort((a, b) => b.profit - a.profit);
-    const max = Math.max(1, ...list.map((r) => Math.abs(r.profit)));
-    return list.map((r) => ({
-      id: r.def.id,
-      label: r.def.shortName,
-      value: Math.round(r.profit),
-      display: fmtCAD(r.profit),
-      pctWidth: Math.min(100, Math.round((Math.abs(r.profit) / max) * 100)),
-      meta: `${r.players}/${r.def.cap} pl · marge ${fmtPct(r.margin)}`,
-      bad: r.profit < 0,
-    }));
-  }, [activeRows]);
+  // Ta paie suit le budget de cette page ; `full` : la même, avec les achats du lancement complet (sa trousse à lui pour chaque fille).
+  const { fieldCost, coachCost, totalCost, xmas, netRev } = t;
+  const payOf = () => {
+    if (!salary) return null;
+    const plan = coverYear(salary, activeOf(salary.store).plan, YEAR);
+    const h = payHypothesis(programs, rows, fill);
+    const mine = pageSalary(salary, plan, { netRev, fieldCost, coachCost, otherCost: totalCost - fieldCost - coachCost + fixed + xmas });
+    return { pay: payOfYear(computeSalary(salary, mine.plan, mine.hypothesis), mine.plan, YEAR), full: payOfYear(computeSalary(salary, plan, h), plan, YEAR) };
+  };
+  const pays = payOf();
+  const pay = pays?.pay ?? null;
+  const first = pay?.months.find((m) => m.canCents > 0) ?? null;
+  const payTop = Math.max(1, ...(pay?.months.map((m) => Math.max(m.wantCents, m.canCents)) ?? []));
 
-  const marginCols = useMemo(() => {
-    const maxScale = Math.max(85, ...activeRows.map((r) => Math.ceil(r.margin * 100) + 5));
-    return {
-      maxScale,
-      refBottomPct: Math.min(95, (50 / maxScale) * 100),
-      items: activeRows.map((r) => {
-        const pct = Math.max(0, r.margin * 100);
-        return {
-          id: r.def.id,
-          label: r.def.shortName,
-          pct,
-          display: fmtPct(r.margin),
-          heightPct: Math.min(100, (pct / maxScale) * 100),
-          tone: r.margin >= 0.5 ? "good" : r.margin >= 0.4 ? "warn" : "bad",
-        };
-      }),
-    };
-  }, [activeRows]);
+  const each = (f: (r: (typeof rows)[number]) => number, how: (r: (typeof rows)[number]) => string): DetailLine[] => rows.map((r) => ({ label: r.def.name, how: how(r), amount: f(r) })).filter((l) => l.amount);
+  const posts: { id: string; label: string; meta: string; value: number; lines: { label: string; how?: string; amount: number | null }[]; note?: ReactNode }[] = [
+    { id: "coachs", label: "Éducateurs, charges comprises", meta: "16 % de charges et vacances", value: t.coachCost, lines: each((r) => r.coachCost, (r) => `${r.hours.toLocaleString("fr-CA")} h · ${r.def.coachesLabel}`) },
+    { id: "rattrapage", label: "Rattrapage de la dernière saison", meta: "Factures et paies à finir", value: owed, lines: (catchUp?.lines ?? []).map((l) => ({ label: l.label, how: [l.incoming ? "Argent à recevoir" : "", l.detail, l.due ? `pour le ${dayName(l.due)}` : ""].filter(Boolean).join(" · "), amount: l.amount === null ? null : l.incoming ? -Math.abs(l.amount) : l.amount })) },
+    { id: "fixes", label: "Frais fixes et remboursements", meta: blanks ? `${blanks} ligne${s(blanks)} sans montant` : "Toutes les lignes sont remplies", value: fixed, lines: chargeLines, note: <Link href="/admin/lancement/saison#charges">Remplir les montants</Link> },
+    { id: "terrains", label: "Terrains d'été", meta: "Heures × prix de chaque fiche", value: t.fieldCost, lines: each((r) => r.fieldCost, (r) => `${r.hours.toLocaleString("fr-CA")} h × ${r.def.fieldRate} $/h`) },
+    { id: "kits", label: "Trousses et chandails", meta: "Prix de chaque fiche", value: t.kitCost, lines: each((r) => r.kitCost, (r) => `${r.players} filles × ${fmtCAD(r.def.kit)}`) },
+    { id: "marketing", label: "Marketing, assurance et matériel", meta: "Prix de chaque fiche", value: t.mktAndOther, lines: each((r) => r.def.fixedOther + r.def.extraFixed, () => "D'après la fiche") },
+    { id: "stripe", label: "Frais de carte", meta: "2,9 % + 0,30 $", value: t.stripeCost, lines: each((r) => r.stripeCost, (r) => `${r.players} paiements`) },
+    { id: "noel", label: "Boîtes de Noël", meta: pauseXmas ? "En pause" : "100 × 100 $", value: t.xmas, lines: [{ label: pauseXmas ? "En pause : rien n'est compté" : "100 boîtes à 100 $", amount: t.xmas }] }
+  ];
+  const byCost = posts.filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
 
-  const budgetBars = useMemo(() => {
-    const items = [
-      { label: "Éducateurs (+16 % DAS)", value: Math.round(totals.coachCost), meta: "Plancher 25 $/h" },
-      { label: "Rattrapage saison passée", value: pastCatchUp, meta: "Dettes gyms & paies" },
-      { label: "Terrains (été)", value: Math.round(totals.fieldCost), meta: "25–50 $/h budgété" },
-      { label: "Frais fixes entreprise", value: fixedOverhead, meta: "Assur., comptable, remb." },
-      { label: "Kits & matériel", value: Math.round(totals.kitCost), meta: "Boîte Fuzhou + chandail" },
-      { label: "Marketing, assur. & Roses", value: Math.round(totals.mktAndOther), meta: "Acquisition & partenaires" },
-      { label: "Frais Stripe (2,9 %+0,30$)", value: Math.round(totals.stripeCost), meta: "Traitement cartes" },
-    ];
-    if (totals.xmas > 0) {
-      items.push({ label: "Boîtes de Noël", value: totals.xmas, meta: "100 × 100 $" });
-    }
-    const sorted = items.sort((a, b) => b.value - a.value);
-    const max = Math.max(1, ...sorted.map((i) => i.value));
-    return sorted.map((i, idx) => ({
-      ...i,
-      display: fmtCAD(i.value),
-      pctWidth: Math.min(100, Math.round((i.value / max) * 100)),
-      metaText: `${i.meta} · ${totals.netRev > 0 ? fmtPct(i.value / totals.netRev) : "0 %"} du CA`,
-      emphasis: idx === 0,
-    }));
-  }, [totals, fixedOverhead, pastCatchUp]);
+  const top = Math.max(0.8, ...rows.map((r) => r.margin));
+  const ticks = [0, top / 2, top];
+  const rose = programs.find((p) => p.id === "rosemere") ?? programs[0];
+  const duo = [["70 %, plein prix", 0.7, 0], ["85 %, 30 % d'amies référées", 0.85, 0.3], ["100 %, tout en duo", 1, 0.5]].map(([label, f, r]) => ({ label: label as string, row: computeProgram(rose, format, f as number, r as number, false) }));
+  // Une joueuse de plus quand le bloc est ouvert : sa trousse et ses frais de carte, rien d'autre.
+  const discount = rose.price * 0.25;
+  const extra = rose.kit + (rose.price - discount) * 0.029 + 0.3;
 
-  const rosemereCompare = useMemo(() => {
-    const rose = programs.find((p) => p.id === "rosemere") ?? programs[0];
-    return [
-      computeProgram(rose, format, 0.7, 0, false),
-      computeProgram(rose, format, 0.85, 0.3, false),
-      computeProgram(rose, format, 1.0, 0.5, false),
-    ];
-  }, [programs, format]);
-
-  const sectorCalc = useMemo(
-    () => computeSector(sectorKey, radiusKey, captureKey),
-    [sectorKey, radiusKey, captureKey]
-  );
-
-  const sectorPriorityRows = useMemo(() => {
-    return (Object.keys(SECTOR_MODELS) as SectorKey[])
-      .map((k) => {
-        const c = computeSector(k, radiusKey, captureKey);
-        return {
-          id: k,
-          label: c.model.label,
-          rate: c.model.fieldRateLabel,
-          clubs: c.activeRings.length,
-          pool: c.totalGirls,
-          recruits: c.expectedPlayers,
-          capacity: c.blocksSupported,
-        };
-      })
-      .sort((a, b) => b.recruits - a.recruits);
-  }, [radiusKey, captureKey]);
+  const sector = computeSector(sectorKey, radiusKey, captureKey, clubs);
+  const site = programs.find((p) => p.id === "lsl") ?? rose;
+  const sectors = (Object.keys(SECTOR_MODELS) as SectorKey[]).map((k) => {
+      const c = computeSector(k, radiusKey, captureKey, clubs);
+      const r = computeProgram(site, format, site.cap ? Math.min(1, c.expectedPlayers / site.cap) : 0, 0, false);
+      return { ...c, profit: r.profit, players: r.players };
+    }).sort((a, b) => b.expectedPlayers - a.expectedPlayers);
+  const held = rows.filter((r) => contracts[r.def.id]?.held).length;
+  const unread = [!scenariosRead && "tes fiches", !charges && "tes charges", !catchUp && "le rattrapage", !salary && "ta paie"].filter(Boolean).join(", ");
 
   return (
     <div className="pm">
-      <header className="pm-head">
-        <div>
-          <h1 className="mda-h1" style={{ margin: 0 }}>
-            Plan maître Été 2027 — New Valkyria
-          </h1>
-          <p className="mda-lead" style={{ margin: "6px 0 0" }}>
-            Tous les chiffres concordent avec tes fiches enregistrées dans le simulateur : ratio 1:8 (1:10 Élite), +16 % DAS, Stripe 2,9 % + 0,30 $, kits sans double comptage et marge cible ≥ 50 %.
-          </p>
-        </div>
-        <div className="pm-head-actions">
-          <span className="mda-pill" data-tone={syncedCount > 0 ? "good" : "neutral"}>
-            <CheckCircle2 size={14} aria-hidden style={{ marginRight: 4 }} />
-            {syncedCount > 0
-              ? `${syncedCount} fiche${syncedCount > 1 ? "s" : ""} synchronisée${syncedCount > 1 ? "s" : ""} depuis /admin/lancement`
-              : "Modèle de référence Été 2027"}
-          </span>
-          <Link href="/admin/lancement/simulation" className="admin-btn-primary">
-            <SlidersHorizontal size={15} aria-hidden />
-            Ouvrir le simulateur
-          </Link>
-          <Link href="/admin/lancement/terrains" className="admin-btn-ghost">
-            <MapPin size={15} aria-hidden />
-            Contrats de terrain
-          </Link>
-        </div>
+      <header>
+        <h1>Plan maître Été 2027</h1>
+        <p>Tes {programs.length} programmes d&apos;été sur une page : ce qui rentre, ce qui sort, et ce que tu peux te payer. {syncedCount} viennent directement de tes fiches. Touche un chiffre ou une ligne pour voir son détail.</p>
       </header>
+      {unread ? <Note title="Il manque des chiffres" tone="warn">On n&apos;a pas pu lire : {unread}. Les résultats plus bas sont donc trop hauts ou incomplets. Recharge la page.</Note> : null}
 
-      {overheadRead === null || catchUpRead === null ? (
-        <div className="pm-callout" data-tone="warn" role="alert">
-          <strong>Résultat incomplet</strong>
-          <p>Les charges ou le rattrapage de la dernière saison n&apos;ont pas pu être lus : le montant disponible pour ton salaire est trop haut. Recharge la page.</p>
-        </div>
-      ) : null}
-
-      <nav className="pm-toc" aria-label="Sections du plan maître">
-        <a href="#synthese">1. Synthèse &amp; simulateur</a>
-        <a href="#programmes">2. Programmes ({activeRows.length})</a>
-        <a href="#budgets">3. Budgets par poste</a>
-        <a href="#hormozi">4. Offre 25 % + 25 %</a>
-        <a href="#marche">5. Marché potentiel</a>
-        <a href="#terrains">6. Terrains &amp; réservations</a>
-        <a href="#bilan">7. Bénéfice &amp; plan d&apos;action</a>
+      <nav className="pm-card pm-nav" aria-label="Navigation rapide">
+        <div><p>Navigation rapide</p><ol>{NAV.map((l, i) => <li key={l}><a href={`#s${i + 1}`}>{i + 1}. {l}</a></li>)}</ol></div>
+        <div><p>Aller plus loin</p><ul>{LINKS.map(([href, l]) => <li key={href}><Link href={href}>{l}<ArrowRight size={14} aria-hidden /></Link></li>)}</ul></div>
       </nav>
 
-      {/* SECTION 1 */}
-      <section id="synthese" className="mda-card pm-section">
-        <div className="pm-section-head">
-          <h2 className="mda-h2">1. Simulateur &amp; synthèse financière Été 2027</h2>
-          <p className="pm-caption">
-            Ajuste le format, le remplissage, la part de parrainages 25 % + 25 % et le périmètre pour voir l&apos;impact en direct sur ta marge et le cash disponible pour ton salaire.
-          </p>
+      <section id="s1">
+        <H n={1} />
+        <div className="pm-two">
+          <Tabs label="Séances par saison" value={format} onChange={setFormat} options={[{ value: "18x1.25", label: "18 séances" }, { value: "16x1.25", label: "16 séances" }]} />
+          <Tabs label="Places remplies" value={fillKey} onChange={setFillKey} options={[{ value: "70", label: "70 %" }, { value: "85", label: "Objectif 85 %" }, { value: "100", label: "Complet 100 %" }]} />
+          <Tabs label="Nouvelles filles référées" value={refKey} onChange={setRefKey} options={(["20", "30", "40", "50"] as const).map((v) => ({ value: v, label: `${v} %` }))} />
+          <Tabs label="Programmes activés" value={scope} onChange={setScope} options={SCOPES.map((o) => ({ ...o, label: `${o.label} (${inScope(o.value).length})` }))} />
         </div>
-
-        <div className="pm-controls">
-          <Segmented
-            label="Format saison (Élite garde 1h25)"
-            value={format}
-            onChange={setFormat}
-            options={[
-              { value: "18x1.25", label: "18 × 1h15" },
-              { value: "16x1.25", label: "16 × 1h15" },
-            ]}
-          />
-          <Segmented
-            label="Remplissage"
-            value={fillKey}
-            onChange={setFillKey}
-            options={[
-              { value: "70", label: "70 %" },
-              { value: "85", label: "85 %" },
-              { value: "100", label: "100 %" },
-            ]}
-          />
-          <Segmented
-            label="Part parrainages 25 % + 25 %"
-            value={refKey}
-            onChange={setRefKey}
-            options={[
-              { value: "20", label: "20 %" },
-              { value: "30", label: "30 %" },
-              { value: "40", label: "40 %" },
-              { value: "50", label: "50 %" },
-            ]}
-          />
-          <Segmented
-            label="Périmètre activé"
-            value={scope}
-            onChange={setScope}
-            options={[
-              { value: "core", label: "Core" },
-              { value: "clinics", label: "+ Cliniques" },
-              { value: "expansion", label: "+ LSL & MTL" },
-              { value: "all", label: "Complet + Camp" },
-            ]}
-          />
+        <p className="pm-soft">Change le format, le remplissage, les parrainages ou les programmes : toute la page se recalcule, ta paie aussi. Rien n&apos;est enregistré.</p>
+        <div className="pm-two">
+          <Switch on={pauseXmas} onChange={setPauseXmas}>Mettre en pause les boîtes de Noël (économise {fmtCAD(CHRISTMAS_BOXES)})</Switch>
+          <Switch on={withGrant} onChange={setWithGrant}>Subvention du camp de {fmtCAD(CAMP_GRANT)} confirmée par écrit</Switch>
         </div>
-
-        <div className="pm-toggles">
-          <label className="pm-toggle">
-            <input
-              type="checkbox"
-              checked={pauseXmas}
-              onChange={(e) => setPauseXmas(e.target.checked)}
-            />
-            <span>Mettre en pause les boîtes de Noël ({fmtCAD(CHRISTMAS_BOXES)})</span>
-          </label>
-          <label className="pm-toggle">
-            <input
-              type="checkbox"
-              checked={withGrant}
-              onChange={(e) => setWithGrant(e.target.checked)}
-            />
-            <span>Subvention Camp de jour de {fmtCAD(CAMP_GRANT)} confirmée par écrit</span>
-          </label>
+        <div className="pm-kpis" aria-live="polite">
+          <Kpi href="#s2" value={fmtCAD(t.netRev)} label="Ventes, rabais enlevés" sub={`${t.players} / ${t.cap} places · rabais ${fmtCAD(-t.discounts)}`} />
+          <Kpi href="#s2" value={fmtCAD(t.contribution)} label="Reste des programmes" sub={`Après ${fmtCAD(t.totalCost)} de coûts directs`} tone={t.contribution > 0 ? "good" : "bad"} />
+          <Kpi href="#s2" value={fmtPct(t.margin)} label="Marge des programmes" sub={good ? "Ta cible de 50 % est atteinte" : "Sous ta cible de 50 %"} tone={toneOf(t.margin)} />
+          <Kpi href="#s7" value={fmtCAD(t.availableForSalary)} label="Disponible pour ta paie, brut" sub={`Après ${fmtCAD(t.seasonCharges)} de frais fixes et de rattrapage`} tone={t.availableForSalary > 0 ? "good" : "bad"} />
         </div>
-
-        <div className="pm-kpis">
-          <div className="pm-kpi">
-            <span className="pm-kpi-label">Revenus nets encaissés</span>
-            <span className="pm-kpi-val">{fmtCAD(totals.netRev)}</span>
-            <span className="pm-kpi-sub">
-              {totals.players} inscriptions / {totals.cap} places · rabais {fmtCAD(totals.discounts)}
-            </span>
-          </div>
-          <div className="pm-kpi">
-            <span className="pm-kpi-label">Contribution des programmes</span>
-            <span className="pm-kpi-val" data-tone={totals.contribution > 0 ? "good" : "bad"}>
-              {fmtCAD(totals.contribution)}
-            </span>
-            <span className="pm-kpi-sub">
-              Après terrains, éducateurs (+16 % DAS), kits et Stripe
-            </span>
-          </div>
-          <div className="pm-kpi">
-            <span className="pm-kpi-label">Marge réelle pondérée</span>
-            <span
-              className="pm-kpi-val"
-              data-tone={totals.margin >= 0.5 ? "good" : totals.margin >= 0.45 ? "warn" : "bad"}
-            >
-              {fmtPct(totals.margin)}
-            </span>
-            <span className="pm-kpi-sub">
-              {totals.margin >= 0.5 ? "Cible ≥ 50 % respectée" : "Sous la cible de 50 %"}
-            </span>
-          </div>
-          <div className="pm-kpi">
-            <span className="pm-kpi-label">Disponible pour salaire JP</span>
-            <span
-              className="pm-kpi-val"
-              data-tone={
-                totals.availableForSalary >= 40000
-                  ? "good"
-                  : totals.availableForSalary > 0
-                    ? "warn"
-                    : "bad"
-              }
-            >
-              {fmtCAD(totals.availableForSalary)}
-            </span>
-            <span className="pm-kpi-sub">
-              Après frais fixes et remboursements ({fmtCAD(fixedOverhead)}) + rattrapage ({fmtCAD(pastCatchUp)})
-              {totals.xmas > 0 ? ` + Noël (${fmtCAD(totals.xmas)})` : ""}
-            </span>
-          </div>
-        </div>
-
-        <div className="pm-grid-2">
-          <div className="pm-chart-card">
-            <div>
-              <h3 className="pm-chart-title">Profit net par programme</h3>
-              <p className="pm-chart-sub">Contribution après coûts directs (+16 % DAS, Stripe, kits)</p>
-            </div>
-            <div className="pm-bars">
-              {sortedProfitBars.map((b, i) => (
-                <div key={b.id} className="pm-bar-row">
-                  <div className="pm-bar-top">
-                    <span className="pm-bar-name">{b.label}</span>
-                    <span className="pm-bar-val">{b.display}</span>
-                  </div>
-                  <div className="pm-bar-track">
-                    <div
-                      className="pm-bar-fill"
-                      data-emphasis={i === 0 ? "true" : undefined}
-                      data-tone={b.bad ? "bad" : undefined}
-                      style={{ width: `${b.pctWidth}%` }}
-                    />
-                  </div>
-                  <span className="pm-bar-meta">{b.meta}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="pm-chart-card">
-            <div>
-              <h3 className="pm-chart-title">Marge réelle (%) par programme</h3>
-              <p className="pm-chart-sub">Ligne pointillée = plancher de 50 % exigé par le CFO</p>
-            </div>
-            <div className="pm-cols-wrap">
-              <div className="pm-cols">
-                <div
-                  className="pm-cols-ref"
-                  style={{ bottom: `calc(26px + (100% - 52px) * ${marginCols.refBottomPct / 100})` }}
-                  aria-hidden
-                >
-                  <span>Cible 50 %</span>
-                </div>
-                {marginCols.items.map((c) => (
-                  <div key={c.id} className="pm-col">
-                    <span className="pm-col-val">{c.display}</span>
-                    <div className="pm-col-bar-wrap">
-                      <div
-                        className="pm-col-bar"
-                        data-tone={c.tone}
-                        style={{ height: `${Math.max(4, c.heightPct)}%` }}
-                      />
-                    </div>
-                    <span className="pm-col-lbl" title={c.label}>
-                      {c.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 2 */}
-      <section id="programmes" className="mda-card pm-section">
-        <div className="pm-section-head">
-          <h2 className="mda-h2">2. Les programmes — chiffres réels synchronisés avec /admin/lancement</h2>
-          <p className="pm-caption">
-            Chaque modification dans le simulateur se répercute ici automatiquement. Clique sur un programme synchronisé pour ouvrir sa fiche.
-          </p>
-        </div>
-
-        <div className="pm-table-wrap">
-          <table className="pm-table">
-            <thead>
-              <tr>
-                <th>Programme</th>
-                <th>Format &amp; blocs</th>
-                <th>Éducateurs &amp; ratio</th>
-                <th className="num">Prix / Kit</th>
-                <th className="num">Places</th>
-                <th className="num">Revenu net</th>
-                <th className="num">Coûts (+16 % DAS)</th>
-                <th className="num">Profit net</th>
-                <th className="num">Marge</th>
-              </tr>
-            </thead>
-            <tbody>
-              {activeRows.map((r) => (
-                <tr key={r.def.id}>
-                  <td>
-                    {r.def.scenarioId ? (
-                      <Link
-                        href={`/admin/lancement/simulation?scenario=${encodeURIComponent(r.def.scenarioId)}`}
-                        className="pm-prog-link"
-                      >
-                        {r.def.name}
-                        <ArrowUpRight size={13} aria-hidden />
-                      </Link>
-                    ) : (
-                      <strong>{r.def.name}</strong>
-                    )}
-                    <span className="pm-sub">{r.def.lancementNote}</span>
-                  </td>
-                  <td>
-                    <strong>{r.sessionsLabel}</strong>
-                    <span className="pm-sub">{r.def.formatNote}</span>
-                  </td>
-                  <td>{r.def.coachesLabel}</td>
-                  <td className="num">
-                    {fmtCAD(r.def.price)}
-                    <span className="pm-sub">Kit {fmtCAD(r.def.kit)}</span>
-                  </td>
-                  <td className="num">
-                    {r.players} / {r.def.cap}
-                  </td>
-                  <td className="num">{fmtCAD(r.netRev)}</td>
-                  <td className="num">{fmtCAD(r.totalCost)}</td>
-                  <td className="num">
-                    <span className={r.profit >= 0 ? "pm-tone-good" : "pm-tone-bad"}>
-                      {fmtCAD(r.profit)}
-                    </span>
-                  </td>
-                  <td className="num">
-                    <span
-                      className="mda-pill"
-                      data-tone={r.margin >= 0.5 ? "good" : r.margin >= 0.4 ? "warn" : "bad"}
-                    >
-                      {fmtPct(r.margin)}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={4}>Total ({activeRows.length} programmes activés)</td>
-                <td className="num">
-                  {totals.players} / {totals.cap}
-                </td>
-                <td className="num">{fmtCAD(totals.netRev)}</td>
-                <td className="num">{fmtCAD(totals.totalCost)}</td>
-                <td className="num">{fmtCAD(totals.contribution)}</td>
-                <td className="num">{fmtPct(totals.margin)}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-
-        {extraScenarios.length > 0 ? (
-          <div className="pm-callout">
-            <strong>Autres fiches Été 2027 actives dans ton simulateur ({extraScenarios.length})</strong>
-            <p>
-              {extraScenarios.map((ex, idx) => (
-                <span key={ex.id}>
-                  {idx > 0 ? " · " : ""}
-                  <Link
-                    href={`/admin/lancement/simulation?scenario=${encodeURIComponent(ex.id)}`}
-                    className="pm-prog-link"
-                  >
-                    {ex.name}
-                  </Link>{" "}
-                  ({fmtCAD(ex.price)}
-                  {ex.months > 0 ? ` / ${ex.months} mois` : ""}, {ex.capacity} pl
-                  {ex.jpLed ? ", donné par JP" : ""}
-                  {ex.margin70 !== null ? `, marge 70 % : ${fmtPct(ex.margin70)}` : ""})
-                </span>
-              ))}
-            </p>
+        {pay ? (
+          <div className="pm-kpis pm-pay">
+            <Kpi href="#ta-paie" value={fromCents(pay.can.net)} label={`Ta paie possible en ${YEAR}, net`} sub={`${fromCents(pay.can.brut)} avant impôts`} tone={pay.can.net > 0 ? "good" : "bad"} />
+            <Kpi href="#ta-paie" value={pay.auto ? "Le plus possible" : fromCents(pay.want.net)} label={`Ce que tu veux en ${YEAR}, net`} sub={pay.auto ? "Aucun montant écrit pour certains mois" : `${fromCents(pay.want.brut)} avant impôts`} />
+            <Kpi href="#ta-paie" value={pay.auto ? "—" : fromCents(pay.missingNet)} label="Il manque, net" sub={pay.auto ? "Écris un montant dans Ma paie" : pay.missingNet > 100 ? "Pour te payer tout ton plan" : "Ton plan passe au complet"} tone={pay.auto ? undefined : pay.missingNet > 100 ? "warn" : "good"} />
+            <Kpi href="#ta-paie" value={first ? monthName(first.month) : "Pas encore"} label="Première paie possible" sub={first ? `${fromCents(first.canCents)} net ce mois-là` : "L'argent ne suffit pas en 2027"} tone={first ? "good" : "bad"} />
           </div>
         ) : null}
-
-        <div className="pm-callout">
-          <strong>Les 3 ajustements au plus fort levier sur la marge</strong>
-          <p>
-            1) <strong>Camp de jour 3 h/j (9h–12h) à 249 $</strong> au lieu de 10 h/j à 250 $ : fait passer la marge réelle de 5,2 % à plus de 50 % même sans subvention (garde PM en option payante). 2) <strong>Clinique du vendredi 8 × 1h15 à 279 $</strong> (229 $ membre) au lieu de 8 × 2h à 249 $ : redresse la marge de 32,5 % à ≥ 50 %. 3) <strong>Boîte postale simple Fuzhou Shuanglin</strong> + uniforme neuf réservé aux nouvelles : +6 801 $ sauvés sur les boîtes et +5 229 $ sur les kits.
-          </p>
+        <div className="pm-two">
+          <Bars rows={[...rows].sort((a, b) => b.profit - a.profit).map((r) => ({ id: r.def.id, label: r.def.shortName, value: r.profit, meta: `${fmtPct(r.margin)} · ${r.players}/${r.def.cap}` }))} />
+          <figure className="pm-card pm-chart">
+            <figcaption>Marge de chaque programme. Trait pointillé : ta cible de 50 %.</figcaption>
+            <div className="pm-plot">
+              {ticks.map((v) => <span key={v} className="pm-tick" style={{ bottom: `${(v / top) * 100}%` }}><small>{Math.round(v * 100)} %</small></span>)}
+              <span className="pm-tick pm-target" style={{ bottom: `${(TARGET / top) * 100}%` }}><small>Cible 50 %</small></span>
+              {rows.map((r) => <span key={r.def.id} className="pm-col" title={`${r.def.name} : ${fmtPct(r.margin)}`}><b>{Math.round(r.margin * 100)} %</b><i data-tone={toneOf(r.margin)} style={{ height: `${(Math.max(0, r.margin) / top) * 100}%` }} /></span>)}
+            </div>
+            <div className="pm-names" aria-hidden>{rows.map((r) => <span key={r.def.id}>{r.def.shortName}</span>)}</div>
+          </figure>
         </div>
       </section>
 
-      {/* SECTION 3 */}
-      <section id="budgets" className="mda-card pm-section">
-        <div className="pm-section-head">
-          <h2 className="mda-h2">3. Tous les budgets détaillés par poste</h2>
-          <p className="pm-caption">
-            Où va chaque dollar encaissé : paie éducateurs (+16 % DAS), terrains, kits, marketing, Stripe, frais fixes et rattrapage.
-          </p>
-        </div>
+      <section id="s2">
+        <H n={2} />
+        <p>Touche un programme pour voir son calcul, ligne par ligne.</p>
+        <div className="pm-table"><table>
+          <thead><tr><th scope="col">Programme</th><th scope="col">Format</th><th scope="col">Éducateurs</th><th scope="col" className="num">Prix / trousse</th><th scope="col" className="num">Places</th><th scope="col" className="num">Ventes</th><th scope="col" className="num">Coûts</th><th scope="col" className="num">Reste</th><th scope="col" className="num">Marge</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <OpenRow key={r.def.id} id={r.def.id} open={is(r.def.id)} onToggle={toggle} name={r.def.name.replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")")} span={9}
+                cells={<><td>{r.sessionsLabel}{r.def.kind === "season" ? ` · ${r.def.blocks} bloc${s(r.def.blocks)}` : ""}</td><td>{r.def.coachesLabel}</td><td className="num">{fmtCAD(r.def.price)} / {fmtCAD(r.def.kit)}</td><td className="num">{r.players} / {r.def.cap}</td><td className="num">{fmtCAD(r.netRev)}</td><td className="num">{fmtCAD(r.totalCost)}</td><td className="num"><b>{fmtCAD(r.profit)}</b></td><td className="num" data-tone={toneOf(r.margin)}>{fmtPct(r.margin)}</td></>}>
+                <Lines lines={programDetail(r, withGrant)} total={{ label: "Reste", amount: r.profit }} />
+                {r.def.scenarioId ? <p><Link href={`/admin/lancement/simulation?scenario=${encodeURIComponent(r.def.scenarioId)}`}>Changer ce programme dans le simulateur</Link></p> : <p className="pm-soft">Aucune fiche : ce sont des chiffres de départ.</p>}
+              </OpenRow>
+            ))}
+          </tbody>
+          <tfoot><tr><th scope="row">Total</th><td /><td /><td /><td className="num">{t.players} / {t.cap}</td><td className="num">{fmtCAD(t.netRev)}</td><td className="num">{fmtCAD(t.totalCost)}</td><td className="num">{fmtCAD(t.contribution)}</td><td className="num" data-tone={toneOf(t.margin)}>{fmtPct(t.margin)}</td></tr></tfoot>
+        </table></div>
+        {extraScenarios.length ? <p className="pm-soft">Pas comptés ici, mais dans ton simulateur : {extraScenarios.map((x, i) => <Fragment key={x.id}>{i ? ", " : ""}<Link href={`/admin/lancement/simulation?scenario=${encodeURIComponent(x.id)}`}>{x.name}</Link> ({fmtCAD(x.price)}, {x.capacity} places)</Fragment>)}.</p> : null}
+        <Note title="Les 3 corrections les plus rentables">1) Pré-académies et Élite en 2 blocs de suite : les mêmes éducateurs font deux groupes. 2) Roses en stage de 4 h par jour et camp en demi-journée de 3 h, avec la garde vendue en option. 3) Clinique du vendredi à 8 × 1 h 15 pour 279 $, au lieu de 8 × 2 h pour 249 $.</Note>
+      </section>
 
-        <div className="pm-grid-2">
-          <div className="pm-chart-card">
-            <h3 className="pm-chart-title">Répartition visuelle des sorties</h3>
-            <div className="pm-bars">
-              {budgetBars.map((b) => (
-                <div key={b.label} className="pm-bar-row">
-                  <div className="pm-bar-top">
-                    <span className="pm-bar-name">{b.label}</span>
-                    <span className="pm-bar-val">{b.display}</span>
-                  </div>
-                  <div className="pm-bar-track">
-                    <div
-                      className="pm-bar-fill"
-                      data-emphasis={b.emphasis ? "true" : undefined}
-                      style={{ width: `${b.pctWidth}%` }}
-                    />
-                  </div>
-                  <span className="pm-bar-meta">{b.metaText}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="pm-table-wrap">
-            <table className="pm-table">
-              <thead>
-                <tr>
-                  <th>Poste budgétaire</th>
-                  <th className="num">Montant</th>
-                  <th className="num">% du revenu net</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>Paie éducateurs (+16 % charges)</td>
-                  <td className="num">{fmtCAD(totals.coachCost)}</td>
-                  <td className="num">{fmtPct(totals.netRev > 0 ? totals.coachCost / totals.netRev : 0)}</td>
-                </tr>
-                <tr>
-                  <td>Location terrains d&apos;été</td>
-                  <td className="num">{fmtCAD(totals.fieldCost)}</td>
-                  <td className="num">{fmtPct(totals.netRev > 0 ? totals.fieldCost / totals.netRev : 0)}</td>
-                </tr>
-                <tr>
-                  <td>Kits, chandails &amp; boîtes (Fuzhou)</td>
-                  <td className="num">{fmtCAD(totals.kitCost)}</td>
-                  <td className="num">{fmtPct(totals.netRev > 0 ? totals.kitCost / totals.netRev : 0)}</td>
-                </tr>
-                <tr>
-                  <td>Marketing, assurances &amp; budget Roses</td>
-                  <td className="num">{fmtCAD(totals.mktAndOther)}</td>
-                  <td className="num">{fmtPct(totals.netRev > 0 ? totals.mktAndOther / totals.netRev : 0)}</td>
-                </tr>
-                <tr>
-                  <td>Frais de carte Stripe (2,9 % + 0,30 $)</td>
-                  <td className="num">{fmtCAD(totals.stripeCost)}</td>
-                  <td className="num">{fmtPct(totals.netRev > 0 ? totals.stripeCost / totals.netRev : 0)}</td>
-                </tr>
-                <tr>
-                  <td>Frais fixes et remboursements aux familles</td>
-                  <td className="num">{fmtCAD(fixedOverhead)}</td>
-                  <td className="num">{fmtPct(totals.netRev > 0 ? fixedOverhead / totals.netRev : 0)}</td>
-                </tr>
-                <tr>
-                  <td>Rattrapage dettes saison passée</td>
-                  <td className="num">{fmtCAD(pastCatchUp)}</td>
-                  <td className="num">{fmtPct(totals.netRev > 0 ? pastCatchUp / totals.netRev : 0)}</td>
-                </tr>
-                <tr>
-                  <td>Boîtes de Noël (100 × 100 $)</td>
-                  <td className="num">{totals.xmas > 0 ? fmtCAD(totals.xmas) : "0 $ (en pause)"}</td>
-                  <td className="num">{fmtPct(totals.netRev > 0 ? totals.xmas / totals.netRev : 0)}</td>
-                </tr>
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td>Bénéfice net disponible (salaire JP + réserve)</td>
-                  <td className="num">
-                    <span className={totals.availableForSalary > 0 ? "pm-tone-good" : "pm-tone-bad"}>
-                      {fmtCAD(totals.availableForSalary)}
-                    </span>
-                  </td>
-                  <td className="num">
-                    <span className={totals.availableForSalary > 0 ? "pm-tone-good" : "pm-tone-bad"}>
-                      {fmtPct(totals.netRev > 0 ? totals.availableForSalary / totals.netRev : 0)}
-                    </span>
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+      <section id="s3">
+        <H n={3} />
+        <p>Sur {fmtCAD(t.netRev)} de ventes, voici où va chaque dollar. Touche un poste pour l&apos;ouvrir.</p>
+        <div className="pm-two">
+          <Bars rows={byCost.map((p) => ({ id: p.id, label: p.label, value: p.value, meta: `${p.meta} · ${share(p.value)}` }))} />
+          <div className="pm-table"><table>
+            <thead><tr><th scope="col">Poste</th><th scope="col" className="num">Montant</th><th scope="col" className="num">Part des ventes</th></tr></thead>
+            <tbody>{posts.map((p) => <OpenRow key={p.id} id={`poste-${p.id}`} open={is(`poste-${p.id}`)} onToggle={toggle} name={p.label} span={3} cells={<><td className="num">{fmtCAD(p.value)}</td><td className="num">{share(p.value)}</td></>}><Lines lines={p.lines} total={p.lines.length > 1 ? { label: "Total", amount: p.value } : undefined} />{p.note ? <p>{p.note}</p> : null}</OpenRow>)}</tbody>
+            <tfoot>{withGrant && t.grantOffset ? <tr><th scope="row">Subvention du camp</th><td className="num">{fmtCAD(t.grantOffset)}</td><td /></tr> : null}<tr><th scope="row">Reste pour ta paie et la réserve</th><td className="num" data-tone={t.availableForSalary > 0 ? "good" : "bad"}>{fmtCAD(t.availableForSalary)}</td><td className="num">{share(t.availableForSalary)}</td></tr></tfoot>
+          </table></div>
         </div>
       </section>
 
-      {/* SECTION 4 */}
-      <section id="hormozi" className="mda-card pm-section">
-        <div className="pm-section-head">
-          <h2 className="mda-h2">4. Mécanique 25 % + 25 % &amp; Offre Grand Slam (Alex Hormozi)</h2>
-          <p className="pm-caption">
-            Une fois le bloc ouvert, une joueuse additionnelle ne coûte que ~65 $ en frais variables (kit 45 $ + Stripe 20 $). Même avec 337,50 $ de rabais combiné par duo, chaque nouvelle recrue génère +272 $ de profit net immédiat dès l&apos;été 1.{lifetime ? ` Valeur à vie mesurée : ${fmtCAD(lifetime.child)} par enfant, ${fmtCAD(lifetime.family)} par famille.` : ""}
-          </p>
-        </div>
-
-        <div className="pm-table-wrap">
-          <table className="pm-table">
-            <thead>
-              <tr>
-                <th>Scénario sur Rosemère ({rosemereCompare[0].def.cap} places)</th>
-                <th className="num">Filles inscrites</th>
-                <th className="num">Revenu net</th>
-                <th className="num">Coûts totaux</th>
-                <th className="num">Profit net</th>
-                <th className="num">Marge réelle</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                { label: "70 % plein prix (0 rabais)", row: rosemereCompare[0] },
-                { label: "85 % avec 30 % d'amies référées (60 % ont −25 %)", row: rosemereCompare[1] },
-                { label: "100 % en duo (100 % paient 506,25 $)", row: rosemereCompare[2] },
-              ].map((sc) => (
-                <tr key={sc.label}>
-                  <td><strong>{sc.label}</strong></td>
-                  <td className="num">{sc.row.players} / {sc.row.def.cap}</td>
-                  <td className="num">{fmtCAD(sc.row.netRev)}</td>
-                  <td className="num">{fmtCAD(sc.row.totalCost)}</td>
-                  <td className="num">
-                    <span className="pm-tone-good">{fmtCAD(sc.row.profit)}</span>
-                  </td>
-                  <td className="num">
-                    <span className="mda-pill" data-tone={sc.row.margin >= 0.5 ? "good" : "warn"}>
-                      {fmtPct(sc.row.margin)}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="pm-grid-2">
-          <div className="pm-list-card">
-            <h3>3 garde-fous du 25 % + 25 %</h3>
-            <ul>
-              <li>Valide uniquement pour une <strong>nouvelle joueuse</strong> (jamais inscrite) — jamais deux anciennes entre elles.</li>
-              <li><strong>Hors Académie Élite</strong> (ou plafonné à 20 % des places en Élite).</li>
-              <li>Max <strong>1 rabais de 25 %</strong> sur la facture d&apos;été par famille : toute 2e ou 3e amie référée donne un crédit sur la Clinique du vendredi ou l&apos;Hiver 2027-2028.</li>
-            </ul>
-          </div>
-          <div className="pm-list-card">
-            <h3>Value Stack Grand Slam (~0 $ de coût marginal)</h3>
-            <ul>
-              <li>Kit physique propre à 45–55 $ (boîte postale Fuzhou + chandail + bas) au lieu de 113 $ (+6 801 $ sauvés sur la boîte + 5 229 $ si uniforme neuf pour nouvelles seulement).</li>
-              <li>Vidéos &amp; rétroactions individuelles (+788 % de vues parents déjà prouvé).</li>
-              <li>Bilan technique mi-saison + fin de saison + rabais membre de 50 $ sur la Clinique du vendredi.</li>
-              <li>Garantie 2 séances satisfait ou remboursé pour convertir ton 70 % de nouvelles familles sans friction.</li>
-            </ul>
-          </div>
+      <section id="s4">
+        <H n={4} />
+        <p>Une fois le bloc ouvert, une joueuse de plus coûte environ {fmtCAD(extra)} (trousse et frais de carte). Un duo te coûte {fmtCAD(discount * 2)} de rabais : la nouvelle amie laisse quand même {fmtCAD(rose.price - discount * 2 - extra)} dès le premier été.{lifetime ? ` Ensuite, un enfant rapporte ${fmtCAD(lifetime.child)} en moyenne chez nous, et une famille ${fmtCAD(lifetime.family)}.` : ""}</p>
+        <div className="pm-table"><table>
+          <thead><tr><th scope="col">Rosemère, {rose.cap} places</th><th scope="col" className="num">Filles</th><th scope="col" className="num">Ventes</th><th scope="col" className="num">Coûts</th><th scope="col" className="num">Reste</th><th scope="col" className="num">Marge</th></tr></thead>
+          <tbody>{duo.map(({ label, row }, i) => <OpenRow key={label} id={`duo-${i}`} open={is(`duo-${i}`)} onToggle={toggle} name={label} span={6} cells={<><td className="num">{row.players} / {row.def.cap}</td><td className="num">{fmtCAD(row.netRev)}</td><td className="num">{fmtCAD(row.totalCost)}</td><td className="num"><b>{fmtCAD(row.profit)}</b></td><td className="num" data-tone={toneOf(row.margin)}>{fmtPct(row.margin)}</td></>}><Lines lines={programDetail(row)} total={{ label: "Reste", amount: row.profit }} /></OpenRow>)}</tbody>
+        </table></div>
+        <div className="pm-two">
+          <div className="pm-card pm-list"><h3>3 garde-fous du 25 % + 25 %</h3><ul><li>Seulement pour une nouvelle joueuse, jamais inscrite chez nous.</li><li>Pas pour l&apos;Académie Élite, ou au plus 20 % de ses places.</li><li>Un seul rabais de 25 % par famille sur l&apos;été ; la 2e amie donne un crédit pour la suite.</li></ul></div>
+          <div className="pm-card pm-list"><h3>Ce qui donne de la valeur sans coûter cher</h3><ul><li>Une trousse simple, à {fmtCAD(rose.kit)}.</li><li>Les vidéos et le retour personnel sur chaque fille.</li><li>Un bilan à la mi-saison et un à la fin.</li><li>Un prix de membre pour la clinique du vendredi.</li></ul></div>
         </div>
       </section>
 
-      {/* SECTION 5 */}
-      <section id="marche" className="mda-card pm-section">
-        <div className="pm-section-head">
-          <h2 className="mda-h2">5. Calculateur de marché potentiel (succursales &amp; rayon de déplacement)</h2>
-          <p className="pm-caption">
-            Modèle succursales des Laurentides : hors FC Boréal, on ne mise jamais sur un seul club. On ouvre une succursale proche et on va chercher quelques joueuses dans chaque club accessible selon la distance réelle parcourue par tes familles de groupe régulier.
-          </p>
-        </div>
-
-        <div className="pm-controls">
-          <Segmented
-            label="Secteur d'expansion"
-            value={sectorKey}
-            onChange={setSectorKey}
-            options={(Object.keys(SECTOR_MODELS) as SectorKey[]).map((k) => ({
-              value: k,
-              label: SECTOR_MODELS[k].shortLabel,
-            }))}
-          />
-          <Segmented
-            label="Rayon de déplacement (groupes réguliers)"
-            value={radiusKey}
-            onChange={setRadiusKey}
-            options={[
-              { value: "15", label: "15 min (~12 km)" },
-              { value: "20", label: "20 min (~18 km)" },
-              { value: "25", label: "25 min (~25 km)" },
-            ]}
-          />
-          <Segmented
-            label="Capture réaliste par club"
-            value={captureKey}
-            onChange={setCaptureKey}
-            options={[
-              { value: "2", label: "2 % (prudent)" },
-              { value: "3.5", label: "3,5 % (réaliste)" },
-              { value: "5", label: "5 % (fort)" },
-            ]}
-          />
-        </div>
-
-        <div className="pm-kpis">
-          <div className="pm-kpi">
-            <span className="pm-kpi-label">Bassin féminin accessible</span>
-            <span className="pm-kpi-val">{sectorCalc.totalGirls.toLocaleString("fr-CA")}</span>
-            <span className="pm-kpi-sub">
-              {sectorCalc.activeRings.length} clubs/zones dans {sectorCalc.maxMin} min ({sectorCalc.model.shortLabel})
-            </span>
+      <section id="s5">
+        <H n={5} />
+        <p>D&apos;après ton relevé des clubs : les filles de 8 à 14 ans qui jouent déjà, autour de l&apos;endroit où on ouvrirait. On prend toujours le chiffre le plus prudent.</p>
+        {clubs.length ? <>
+          <div className="pm-two">
+            <Tabs label="Où ouvrir" value={sectorKey} onChange={setSectorKey} options={(Object.keys(SECTOR_MODELS) as SectorKey[]).map((k) => ({ value: k, label: SECTOR_MODELS[k].shortLabel }))} />
+            <Tabs label="Distance des familles" value={radiusKey} onChange={setRadiusKey} options={(["10", "15", "25"] as const).map((v) => ({ value: v, label: `${v} km` }))} />
           </div>
-          <div className="pm-kpi">
-            <span className="pm-kpi-label">Recrues réalistes estimées</span>
-            <span className="pm-kpi-val" data-tone={sectorCalc.expectedPlayers >= 28 ? "good" : sectorCalc.expectedPlayers >= 16 ? "warn" : "bad"}>
-              {sectorCalc.expectedPlayers} filles
-            </span>
-            <span className="pm-kpi-sub">
-              À {captureKey.replace(".", ",")} % de capture par club
-            </span>
+          <Tabs label="Part des filles qui viendraient (hypothèse)" value={captureKey} onChange={setCaptureKey} options={[{ value: "2", label: "Prudent : 2 %" }, { value: "3.5", label: "Cible : 3,5 %" }, { value: "5", label: "Fort : 5 %" }]} />
+          <div className="pm-table"><table>
+            <thead><tr><th scope="col">Club près de {sector.model.shortLabel}</th><th scope="col" className="num">Distance</th><th scope="col" className="num">Filles 8 à 14 ans</th><th scope="col" className="num">Viendraient</th><th scope="col" className="num">Leur encadrement</th></tr></thead>
+            <tbody>{sector.rows.map((c) => <tr key={c.name}><th scope="row">{c.name}</th><td className="num">{c.km} km</td><td className="num">{c.girls.toLocaleString("fr-CA")}{c.counted ? "" : " (estimé)"}</td><td className="num">{c.recruits}</td><td className="num">{c.note === null ? "pas noté" : `${c.note.toLocaleString("fr-CA")} / 10`}</td></tr>)}{sector.rows.length ? null : <tr><td colSpan={5}>Aucun club à cette distance. Choisis une distance plus grande.</td></tr>}</tbody>
+            <tfoot><tr><th scope="row">Total</th><td /><td className="num">{sector.totalGirls.toLocaleString("fr-CA")}</td><td className="num">{sector.expectedPlayers}</td><td className="num">{sector.verdict}</td></tr></tfoot>
+          </table></div>
+          <Note title="Plusieurs clubs, jamais un seul">Si un endroit dépend d&apos;un seul club et qu&apos;il répond peu, le groupe ne se remplit pas. Il vaut mieux ouvrir entre 3 à 5 clubs et aller chercher quelques filles dans chacun.</Note>
+          <div className="pm-two">
+            <Bars show={(n) => `${n} filles`} rows={sectors.map((x) => ({ id: x.model.id, label: x.model.shortLabel, value: x.expectedPlayers, meta: `dans ${x.rows.length} club${s(x.rows.length)} · ${x.verdict.toLowerCase()}` }))} />
+            <div className="pm-card"><Note title="Piège des terrains à Laval et à Montréal" tone="warn">À Laval, un grand synthétique coûte 114 $/h après 18 h, contre 70 $/h avant 18 h et 32 $/h en naturel. À Montréal, un grand synthétique coûte 124 $/h, contre 62 $/h pour un petit. Vise les écoles, le petit terrain ou le naturel. Tarifs de 2026, à confirmer.</Note></div>
           </div>
-          <div className="pm-kpi">
-            <span className="pm-kpi-label">Moyenne par club</span>
-            <span className="pm-kpi-val">{sectorCalc.avgPerClub.toFixed(1).replace(".", ",")}</span>
-            <span className="pm-kpi-sub">Quelques joueuses par club, sans dépendre d&apos;un seul</span>
-          </div>
-          <div className="pm-kpi">
-            <span className="pm-kpi-label">Capacité supportée</span>
-            <span className="pm-kpi-val" style={{ fontSize: "1.15rem" }}>
-              {sectorCalc.blocksSupported}
-            </span>
-            <span className="pm-kpi-sub">Terrain : {sectorCalc.model.fieldRateLabel}</span>
-          </div>
-        </div>
-
-        <div className="pm-grid-2">
-          <div className="pm-table-wrap">
-            <table className="pm-table">
-              <thead>
-                <tr>
-                  <th>Club / Zone ({sectorCalc.model.shortLabel})</th>
-                  <th className="num">Trajet</th>
-                  <th className="num">Bassin</th>
-                  <th className="num">Recrues</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sectorCalc.activeRings.map((r) => (
-                  <tr key={r.clubOrZone}>
-                    <td>
-                      <strong>{r.clubOrZone}</strong>
-                      <span className="pm-sub">{r.note}</span>
-                    </td>
-                    <td className="num">≤ {r.driveMin} min</td>
-                    <td className="num">{r.girlsPool.toLocaleString("fr-CA")}</td>
-                    <td className="num"><strong>{r.recruits}</strong></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="pm-table-wrap">
-            <table className="pm-table">
-              <thead>
-                <tr>
-                  <th>Priorité par secteur (à {radiusKey} min · {captureKey.replace(".", ",")} %)</th>
-                  <th className="num">Bassin</th>
-                  <th className="num">Recrues</th>
-                  <th>Capacité</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sectorPriorityRows.map((row) => (
-                  <tr key={row.id}>
-                    <td>
-                      <strong>{row.label}</strong>
-                      <span className="pm-sub">{row.rate}</span>
-                    </td>
-                    <td className="num">{row.pool.toLocaleString("fr-CA")}</td>
-                    <td className="num"><strong>{row.recruits}</strong></td>
-                    <td>{row.capacity}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="pm-callout">
-          <strong>Ces bassins sont des hypothèses de départ</strong>
-          <p>
-            Ils ne viennent pas de ton relevé de joueuses. Pour choisir un lieu, fie-toi au{" "}
-            <Link href="/admin/lancement/marche">Marché potentiel</Link>, compté club par club.
-          </p>
-        </div>
-
-        <div className="pm-callout" data-tone="warn">
-          <strong>Piège tarifaire des terrains en expansion</strong>
-          <p>
-            Attention aux taux municipaux hors-soirs/grands synthétiques qui mangent la marge de 50 % : <strong>Laval après 18h à 114 $/h</strong> (préférer naturel 32 $/h ou créneau &lt;18h à 70 $/h) et <strong>Montréal grand synthétique à 124 $/h</strong> (cibler petit synthétique 62 $/h ou terrain école 42–50 $/h). Toujours signer après le seuil GO en pré-ventes (16 inscrites).
-          </p>
-        </div>
+          <div className="pm-table"><table>
+            <thead><tr><th scope="col">Endroit</th><th scope="col" className="num">Filles à {radiusKey} km</th><th scope="col" className="num">Viendraient</th><th scope="col">Terrain</th><th scope="col" className="num">Encadrement</th><th scope="col" className="num">Reste par été, 1 site</th><th scope="col">Verdict</th></tr></thead>
+            <tbody>{sectors.map((x, i) => <tr key={x.model.id}><th scope="row">{i + 1}. {x.model.label}</th><td className="num">{x.totalGirls.toLocaleString("fr-CA")}</td><td className="num">{x.expectedPlayers}</td><td>{x.model.fieldRateLabel}</td><td className="num">{x.note === null ? "pas noté" : `${(Math.round(x.note * 10) / 10).toLocaleString("fr-CA")} / 10`}</td><td className="num" data-tone={x.profit > 0 ? "good" : "bad"}>{fmtCAD(x.profit)}</td><td>{x.verdict}</td></tr>)}</tbody>
+          </table></div>
+          <p className="pm-soft">Le reste est pour un seul site de {site.cap} places, au plein prix, avec les coûts de ta fiche {site.shortName}. Un même club peut compter pour deux endroits. Les distances sont à vol d&apos;oiseau. <Link href="/admin/lancement/marche">Voir le relevé au complet</Link></p>
+        </> : <Note title="Ton relevé ne se lit pas" tone="warn">Recharge la page, ou ouvre Marché potentiel.</Note>}
       </section>
 
-      {/* SECTION 6 */}
-      <section id="terrains" className="mda-card pm-section">
-        <div className="pm-section-head">
-          <div className="pm-head">
-            <div>
-              <h2 className="mda-h2">6. Prix réels des terrains &amp; stratégie de réservation</h2>
-              <p className="pm-caption">
-                Verrouiller le Core avant le 1er février 2027 et garder zéro risque fixe sur l&apos;expansion jusqu&apos;au bilan pré-ventes du 17 avril.
-              </p>
-            </div>
-            <Link href="/admin/lancement/terrains" className="admin-btn-ghost">
-              Gérer les contrats
-              <ExternalLink size={14} aria-hidden />
-            </Link>
-          </div>
-        </div>
-
-        <div className="pm-table-wrap">
-          <table className="pm-table">
-            <thead>
-              <tr>
-                <th>Programme / Lieu</th>
-                <th>Taux horaire</th>
-                <th>Budget saison</th>
-                <th>Stratégie &amp; date limite</th>
-                <th>Suivi contrats</th>
-              </tr>
-            </thead>
-            <tbody>
-              {terrainRows.map((row) => (
-                <tr key={row.program}>
-                  <td><strong>{row.program}</strong></td>
-                  <td>{row.rateLabel}</td>
-                  <td>{row.budgetLabel}</td>
-                  <td>{row.strategy}</td>
-                  <td>
-                    {row.statusLabel ? (
-                      <span className="mda-pill" data-tone={row.statusTone ?? "neutral"}>
-                        {row.statusLabel}
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <section id="s6">
+        <H n={6} />
+        <div className="pm-table"><table>
+          <thead><tr><th scope="col">Programme</th><th scope="col" className="num">Prix à l&apos;heure</th><th scope="col" className="num">Budget de l&apos;été</th><th scope="col">Où on en est</th><th scope="col">Quoi faire</th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.def.id}><th scope="row">{r.def.shortName}</th><td className="num">{r.def.fieldContract !== undefined ? "Au contrat" : `${r.def.fieldRate} $/h`}</td><td className="num">{fmtCAD(r.fieldCost)} ({r.hours.toLocaleString("fr-CA")} h)</td><td data-tone={contracts[r.def.id]?.held ? "good" : "warn"}>{contracts[r.def.id]?.label ?? "Pas lu"}{contracts[r.def.id]?.venue ? ` : ${contracts[r.def.id].venue}` : ""}</td><td>{STRATEGY[r.def.id]}</td></tr>)}</tbody>
+          {past.length ? <tbody><OpenRow id="past" open={is("past")} onToggle={toggle} name="Tes contrats de la dernière saison" sub={`${past.length} contrat${s(past.length)} pour comparer`} span={5} cells={<td colSpan={4} />}><Lines lines={past.map((p) => ({ label: p.name, how: p.hours ? `${p.hours.toLocaleString("fr-CA")} h, donc ${fmtCAD(p.total / p.hours)} de l'heure` : "", amount: p.total }))} /></OpenRow></tbody> : null}
+        </table></div>
+        <p className="pm-soft">{held} programme{s(held)} sur {rows.length} {held > 1 ? "ont" : "a"} son terrain réservé. <Link href="/admin/lancement/terrains">Gérer les contrats</Link></p>
       </section>
 
-      {/* SECTION 7 */}
-      <section id="bilan" className="mda-card pm-section">
-        <div className="pm-section-head">
-          <h2 className="mda-h2">7. Bénéfice complet Été 2027 &amp; plan d&apos;action immédiat</h2>
-          <p className="pm-caption">
-            Du profit par programme jusqu&apos;au cash net disponible pour ton salaire et ta réserve.
-          </p>
-        </div>
+      <section id="s7">
+        <H n={7} />
+        <p>De ce que laissent les programmes jusqu&apos;à ce que tu peux te payer.</p>
+        <div className="pm-table pm-steps-table"><table>
+          <tbody>
+            <OpenRow id="b1" open={is("b1")} onToggle={toggle} name="Reste des programmes" sub={`${t.players} inscriptions sur ${t.cap} places`} span={2} cells={<td className="num">{fmtCAD(t.contribution)}</td>}><Lines lines={rows.map((r) => ({ label: r.def.name, how: `Marge de ${fmtPct(r.margin)}`, amount: r.profit }))} total={{ label: "Total", amount: t.contribution }} /></OpenRow>
+            {(["fixes", "rattrapage", "noel"] as const).map((id) => { const p = posts.find((x) => x.id === id)!; return <OpenRow key={id} id={`b-${id}`} open={is(`b-${id}`)} onToggle={toggle} name={p.label} sub={p.meta} span={2} cells={<td className="num">{fmtCAD(-p.value)}</td>}><Lines lines={p.lines} total={p.lines.length > 1 ? { label: "Total", amount: p.value } : undefined} />{p.note ? <p>{p.note}</p> : null}</OpenRow>; })}
+          </tbody>
+          <tfoot><tr><th scope="row">Disponible pour ta paie et la réserve, avant impôts</th><td className="num" data-tone={t.availableForSalary > 0 ? "good" : "bad"}>{fmtCAD(t.availableForSalary)}</td></tr></tfoot>
+        </table></div>
 
-        <div className="pm-rows">
-          <div className="pm-row">
-            <span className="pm-row-lead">Entrées</span>
-            <div className="pm-row-body">
-              <span className="pm-row-title">
-                Contribution totale des {activeRows.length} programmes activés
-              </span>
-              <span className="pm-row-detail">
-                {totals.players} inscriptions sur {totals.cap} places · marge moyenne {fmtPct(totals.margin)}
-              </span>
-            </div>
-            <div className="pm-row-right">
-              <span className="pm-row-meta">{fmtCAD(totals.contribution)}</span>
-              <span className="mda-pill" data-tone={totals.margin >= 0.5 ? "good" : "warn"}>
-                {totals.margin >= 0.5 ? "Cible ≥ 50 % atteinte" : "Sous 50 %"}
-              </span>
-            </div>
+        <h3 id="ta-paie">Ta paie, mois par mois en {YEAR}</h3>
+        {pay ? <>
+          <p>Le calcul de Ma paie, avec le budget de cette page. {pay.auto ? "" : `Tu veux ${fromCents(pay.want.net)} net ; l'académie peut te verser ${fromCents(pay.can.net)}.`}</p>
+          <div className="pm-table"><table>
+            <thead><tr><th scope="col">Mois</th><th scope="col" className="num">Ce que tu veux, net</th><th scope="col" className="num">Possible, net</th><th scope="col"><span className="sr-only">Barre</span></th><th scope="col">Payé par</th></tr></thead>
+            <tbody>{pay.months.map((m) => <tr key={m.month}><th scope="row">{monthName(m.month)}</th><td className="num">{pay.auto && !m.wantCents ? "—" : fromCents(m.wantCents)}</td><td className="num" data-tone={m.canCents >= m.wantCents - 100 && m.canCents > 0 ? "good" : m.wantCents ? "warn" : undefined}>{fromCents(m.canCents)}</td><td className="pm-month"><span className="pm-track" aria-hidden><i style={{ width: `${(m.canCents / payTop) * 100}%` }} /></span></td><td>{m.season ? seasonTitle(m.season) : "Aucune saison encore"}</td></tr>)}</tbody>
+            <tfoot><tr><th scope="row">Total net</th><td className="num">{fromCents(pay.want.net)}</td><td className="num">{fromCents(pay.can.net)}</td><td /><td /></tr></tfoot>
+          </table></div>
+          <div className="pm-two">
+            {pay.sheet ? <div className="pm-card pm-list"><h3>Tes impôts de {YEAR}, sur ce qui est possible</h3><Lines lines={[
+              { label: "Salaire avant impôts", amount: pay.sheet.grossCents / 100 }, ...(pay.sheet.dividendCents ? [{ label: "Dividendes", amount: pay.sheet.dividendCents / 100 }] : []),
+              { label: "Impôt fédéral", amount: -pay.sheet.federalCents / 100 }, { label: "Impôt du Québec", amount: -pay.sheet.quebecCents / 100 },
+              { label: "Cotisations", how: "RRQ, RQAP, assurance-emploi et santé", amount: -(pay.sheet.rrqCents + pay.sheet.rqapCents + pay.sheet.eiCents + pay.sheet.healthCents) / 100 }
+            ]} total={{ label: "Net, dans tes poches", amount: pay.sheet.netCents / 100 }} /></div> : null}
+            <div className="pm-card pm-list"><h3>Pourquoi ce n&apos;est pas le même chiffre qu&apos;en haut</h3><ul>
+              <li>« Disponible » est le total de l&apos;été, avant impôts. Ta paie est nette et se verse mois par mois, quand l&apos;argent est vraiment là.</li>
+              <li>De mai à octobre, l&apos;été te paie. En novembre et décembre, c&apos;est l&apos;hiver suivant.</li>
+              <li>Avec les achats de ton lancement complet, il te resterait {fromCents(pays!.full.can.net)} net en {YEAR} : il donne sa grosse trousse et sa boîte à chaque fille, même au camp, et compte les box de Noël. C&apos;est lui que Ma paie utilise.</li>
+              <li>{pay.bankCents === null ? "Le solde de décembre n'est pas connu." : `Une fois payé, il resterait ${fromCents(pay.bankCents)} en banque à la fin de décembre. Cet argent est déjà pris par les coûts de l'hiver.`}</li>
+            </ul><p><Link href="/admin/lancement/salaire">Changer ce que je veux dans Ma paie</Link></p></div>
           </div>
+        </> : <Note title="Ta paie ne se lit pas" tone="warn">Recharge la page, ou ouvre Ma paie.</Note>}
+      </section>
 
-          <div className="pm-row">
-            <span className="pm-row-lead">Fixes</span>
-            <div className="pm-row-body">
-              <span className="pm-row-title">Frais fixes et remboursements aux familles</span>
-              <span className="pm-row-detail">
-                {missingCharges.length ? `${missingCharges.length} lignes sans montant : ${missingCharges.join(", ")}` : "Toutes les lignes ont un montant"}
-              </span>
-            </div>
-            <div className="pm-row-right">
-              <span className="pm-row-meta">−{fmtCAD(fixedOverhead)}</span>
-            </div>
-          </div>
-
-          <div className="pm-row">
-            <span className="pm-row-lead">Dettes</span>
-            <div className="pm-row-body">
-              <span className="pm-row-title">Rattrapage saison passée (gyms, paies &amp; factures échues)</span>
-              <span className="pm-row-detail">
-                Inclut les engagements antérieurs à solder avant l&apos;automne
-              </span>
-            </div>
-            <div className="pm-row-right">
-              <span className="pm-row-meta">−{fmtCAD(pastCatchUp)}</span>
-            </div>
-          </div>
-
-          <div className="pm-row">
-            <span className="pm-row-lead">Option</span>
-            <div className="pm-row-body">
-              <span className="pm-row-title">Boîtes de Noël (100 × 100 $)</span>
-              <span className="pm-row-detail">
-                {totals.xmas > 0 ? "Activées dans le budget" : "Mises en pause pour protéger le cash-flow"}
-              </span>
-            </div>
-            <div className="pm-row-right">
-              <span className="pm-row-meta">{totals.xmas > 0 ? `−${fmtCAD(totals.xmas)}` : "0 $"}</span>
-              <span className="mda-pill" data-tone={totals.xmas > 0 ? "warn" : "good"}>
-                {totals.xmas > 0 ? "Actif" : "En pause"}
-              </span>
-            </div>
-          </div>
-
-          <div className="pm-row">
-            <span className="pm-row-lead">Résultat</span>
-            <div className="pm-row-body">
-              <span className="pm-row-title">Cash net disponible pour salaire JP &amp; réserve</span>
-              <span className="pm-row-detail">
-                Après tous les coûts directs, frais fixes et rattrapage, avant les charges de l&apos;employeur sur ton salaire
-              </span>
-            </div>
-            <div className="pm-row-right">
-              <span className="pm-row-meta">{fmtCAD(totals.availableForSalary)}</span>
-              <span
-                className="mda-pill"
-                data-tone={
-                  totals.availableForSalary >= 40000
-                    ? "good"
-                    : totals.availableForSalary > 0
-                      ? "warn"
-                      : "bad"
-                }
-              >
-                {totals.availableForSalary >= 40000
-                  ? "Solide"
-                  : totals.availableForSalary > 0
-                    ? "Positif"
-                    : "Déficitaire"}
-              </span>
-            </div>
-          </div>
-        </div>
-
+      <section id="s8">
+        <H n={8} />
         <ol className="pm-steps">
-          {[
-            {
-              title: "Verrouiller les terrains Core avant le 1er février 2027",
-              detail:
-                "Hubert-Maisonneuve (Rosemère, viser 42 $/h) + 1 bloc à St-Jérôme + samedi Élite. Ne rien signer pour LSL, Montréal, Roses et Camp avant les pré-ventes.",
-            },
-            {
-              title: "Garder les fiches synchronisées dans /admin/lancement",
-              detail:
-                "18 séances (1h15, Élite 1h25), ratios en blocs dos-à-dos (1:8 / 1:10), +16 % DAS, assurances, marketing et kit à 45–55 $ sans double comptage.",
-            },
-            {
-              title: "Commander la boîte simple Fuzhou Shuanglin (+6 801 $)",
-              detail:
-                "Réserver l'uniforme/kit complet aux nouvelles joueuses et proposer les items additionnels en option payante pour les anciennes.",
-            },
-            {
-              title: "Lancer la campagne 25 % + 25 % dès le 1er février",
-              detail:
-                "Viser 70 % de nouvelles joueuses hors Élite avec le mécanisme duo (nouvelle joueuse uniquement, max 1 rabais d'été par famille, crédits additionnels pour l'hiver).",
-            },
-            {
-              title: "Compléter les frais fixes sans montant",
-              detail:
-                "Écrire un montant pour chaque charge du lancement et payer les factures échues, pour un résultat exact.",
-            },
-          ].map((st, idx) => (
-            <li key={st.title} className="pm-step">
-              <span className="pm-step-num">{idx + 1}</span>
-              <div>
-                <div className="pm-step-title">{st.title}</div>
-                <p className="pm-step-detail">{st.detail}</p>
-              </div>
-            </li>
-          ))}
+          {([
+            ["Réserver les terrains de base avant le 1er février 2027", `Rosemère, Saint-Jérôme et le samedi de l'Élite. ${held} sur ${rows.length} réservé${s(held)} pour l'instant. Rien à signer ailleurs avant les préventes.`, "/admin/lancement/terrains", "Contrats de terrain"],
+            ["Garder tes fiches à jour", "Prix, places, éducateurs, trousse : cette page se recalcule toute seule.", "/admin/lancement/simulation", "Simulateur"],
+            ["Choisir la boîte de la saison", "Une boîte postale simple coûte moins cher que la boîte rigide. À trancher avant de commander.", "/admin/lancement/saison#livraison", "Boîte et livraison"],
+            ["Lancer le 25 % + 25 % dès le 1er février", "Pour les nouvelles joueuses, hors Élite, un seul rabais par famille.", "/admin/lancement/reservations", "Réservations"],
+            [blanks ? `Écrire les ${blanks} montants qui manquent dans tes frais fixes` : "Tes frais fixes sont tous remplis", blanks ? "Tant qu'ils manquent, le montant disponible pour ta paie est trop haut." : "Le résultat est complet de ce côté.", "/admin/lancement/saison#charges", "Charges"]
+          ] as const).map(([title, detail, href, label]) => <li key={title}><strong>{title}</strong><p>{detail} <Link href={href}>{label}</Link></p></li>)}
         </ol>
       </section>
     </div>

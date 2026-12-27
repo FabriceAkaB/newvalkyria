@@ -1,110 +1,44 @@
 import type { LaunchScenario } from "@/lib/launch-scenarios-repo";
 import { projectIsLive } from "@/lib/launch-calculator";
+import { kmBetween } from "@/lib/club-map-core";
 import { mergeKits } from "@/lib/project-simulator";
+import type { Hypothesis, SalaryPlan } from "@/lib/salary-18";
+import type { SalaryInput } from "@/lib/salary-season";
 
 export type FormatKey = "18x1.25" | "16x1.25";
 export type FillKey = "70" | "85" | "100";
 export type RefKey = "20" | "30" | "40" | "50";
 export type ScopeKey = "core" | "clinics" | "expansion" | "all";
 export type SectorKey = "terrebonne" | "laval" | "lsl" | "mirabel" | "montreal" | "rivesud";
-export type RadiusKey = "15" | "20" | "25";
+export type RadiusKey = "10" | "15" | "25";
 export type CaptureKey = "2" | "3.5" | "5";
-
-export interface CatchmentRing {
-  clubOrZone: string;
-  driveMin: 15 | 20 | 25;
-  girlsPool: number;
-  note: string;
-}
 
 export interface SectorModel {
   id: SectorKey;
   label: string;
   shortLabel: string;
+  /** Point où on ouvrirait, pour mesurer la distance jusqu'aux clubs. */
+  lat: number;
+  lng: number;
   fieldRateLabel: string;
-  rings: CatchmentRing[];
 }
-
 export const SECTOR_MODELS: Record<SectorKey, SectorModel> = {
-  terrebonne: {
-    id: "terrebonne",
-    label: "Terrebonne / Mascouche",
-    shortLabel: "Terrebonne",
-    fieldRateLabel: "42–50 $/h (écoles)",
-    rings: [
-      { clubOrZone: "AS Terrebonne (local)", driveMin: 15, girlsPool: 650, note: "Cœur du secteur" },
-      { clubOrZone: "AS Mascouche (local)", driveMin: 15, girlsPool: 450, note: "Très proche" },
-      { clubOrZone: "Bois-des-Filion / Lorraine", driveMin: 20, girlsPool: 280, note: "Pont A-640" },
-      { clubOrZone: "Lachenaie / Charlemagne", driveMin: 20, girlsPool: 320, note: "Est Terrebonne" },
-      { clubOrZone: "Repentigny / Laval-Est", driveMin: 25, girlsPool: 520, note: "Couronne élargie" },
-    ],
-  },
-  laval: {
-    id: "laval",
-    label: "Laval (Ste-Rose / Vimont)",
-    shortLabel: "Laval",
-    fieldRateLabel: "32 $/h nat. · 70 $/h <18h",
-    rings: [
-      { clubOrZone: "CS Étoiles de l'Est / Ste-Rose", driveMin: 15, girlsPool: 520, note: "Cœur Ste-Rose" },
-      { clubOrZone: "CS Fabrose / Vimont-Auteuil", driveMin: 15, girlsPool: 540, note: "Proximité immédiate" },
-      { clubOrZone: "CS Monteuil / Chomedey-Nord", driveMin: 20, girlsPool: 480, note: "Axe A-15 / A-440" },
-      { clubOrZone: "Rosemère / Ste-Thérèse (sud)", driveMin: 20, girlsPool: 310, note: "Débordement Rive-Nord" },
-      { clubOrZone: "CS Laval / St-François", driveMin: 25, girlsPool: 460, note: "Couronne élargie" },
-    ],
-  },
-  lsl: {
-    id: "lsl",
-    label: "Lac-Saint-Louis (West Island)",
-    shortLabel: "Lac-St-Louis",
-    fieldRateLabel: "50–65 $/h",
-    rings: [
-      { clubOrZone: "Lakeshore / Pointe-Claire", driveMin: 15, girlsPool: 780, note: "Fort bassin féminin" },
-      { clubOrZone: "Dollard / Pierrefonds", driveMin: 15, girlsPool: 680, note: "Très dense" },
-      { clubOrZone: "Kirkland / Beaconsfield", driveMin: 20, girlsPool: 520, note: "Axe A-40 / A-20" },
-      { clubOrZone: "Dorval / Lachine", driveMin: 20, girlsPool: 380, note: "Est West Island" },
-      { clubOrZone: "Île-Perrot / Vaudreuil", driveMin: 25, girlsPool: 540, note: "Pont Galipeault" },
-    ],
-  },
-  mirabel: {
-    id: "mirabel",
-    label: "Mirabel / Blainville-Nord",
-    shortLabel: "Mirabel",
-    fieldRateLabel: "42–50 $/h",
-    rings: [
-      { clubOrZone: "CS Mirabel (St-Janvier / St-Aug.)", driveMin: 15, girlsPool: 520, note: "Croissance familles" },
-      { clubOrZone: "AS Blainville (nord)", driveMin: 15, girlsPool: 460, note: "Proximité directe" },
-      { clubOrZone: "St-Jérôme (sud) / Bellefeuille", driveMin: 20, girlsPool: 390, note: "Axe A-15" },
-      { clubOrZone: "Ste-Anne-des-Plaines", driveMin: 20, girlsPool: 220, note: "Route 335" },
-      { clubOrZone: "St-Eustache / Deux-Montagnes", driveMin: 25, girlsPool: 440, note: "Axe A-640" },
-    ],
-  },
-  montreal: {
-    id: "montreal",
-    label: "Montréal (Ahuntsic / St-Laurent)",
-    shortLabel: "Montréal",
-    fieldRateLabel: "62 $/h petit synth.",
-    rings: [
-      { clubOrZone: "CS St-Laurent", driveMin: 15, girlsPool: 540, note: "Cœur du secteur" },
-      { clubOrZone: "CS Ahuntsic / Bordeaux", driveMin: 15, girlsPool: 510, note: "Proximité immédiate" },
-      { clubOrZone: "CS Mont-Royal / Outremont", driveMin: 20, girlsPool: 490, note: "Forte demande académies" },
-      { clubOrZone: "CS Villeray / Rosemont-Nord", driveMin: 20, girlsPool: 420, note: "Axe A-40" },
-      { clubOrZone: "Laval-des-Rapides / Chomedey-Sud", driveMin: 25, girlsPool: 440, note: "Pont Lachapelle" },
-    ],
-  },
-  rivesud: {
-    id: "rivesud",
-    label: "Rive-Sud (Brossard / Longueuil)",
-    shortLabel: "Rive-Sud",
-    fieldRateLabel: "50–65 $/h",
-    rings: [
-      { clubOrZone: "AS Brossard", driveMin: 15, girlsPool: 640, note: "Cœur Brossard" },
-      { clubOrZone: "CS Longueuil / St-Hubert", driveMin: 15, girlsPool: 720, note: "Grand bassin" },
-      { clubOrZone: "La Prairie / Candiac", driveMin: 20, girlsPool: 460, note: "Axe A-30 / Rte 132" },
-      { clubOrZone: "St-Lambert / Greenfield Park", driveMin: 20, girlsPool: 340, note: "Très accessible" },
-      { clubOrZone: "Boucherville / St-Bruno", driveMin: 25, girlsPool: 580, note: "2e succursale possible" },
-    ],
-  },
+  terrebonne: { id: "terrebonne", label: "Terrebonne / Mascouche", shortLabel: "Terrebonne", lat: 45.71, lng: -73.63, fieldRateLabel: "42 à 50 $/h (écoles)" },
+  laval: { id: "laval", label: "Laval (Sainte-Rose / Vimont)", shortLabel: "Laval", lat: 45.61, lng: -73.76, fieldRateLabel: "32 $/h naturel · 70 $/h avant 18 h" },
+  lsl: { id: "lsl", label: "Lac-Saint-Louis (Ouest-de-l'Île)", shortLabel: "Lac-St-Louis", lat: 45.46, lng: -73.82, fieldRateLabel: "50 à 65 $/h" },
+  mirabel: { id: "mirabel", label: "Mirabel / Blainville-Nord", shortLabel: "Mirabel", lat: 45.72, lng: -73.92, fieldRateLabel: "42 à 50 $/h" },
+  montreal: { id: "montreal", label: "Montréal (Ahuntsic / Saint-Laurent)", shortLabel: "Montréal", lat: 45.54, lng: -73.68, fieldRateLabel: "62 $/h petit synthétique" },
+  rivesud: { id: "rivesud", label: "Rive-Sud (Brossard / Longueuil)", shortLabel: "Rive-Sud", lat: 45.47, lng: -73.46, fieldRateLabel: "50 à 65 $/h" }
 };
+/** Un club du relevé de JP, placé dans sa ville. `girls` : le bas de sa fourchette, 8 à 14 ans. */
+export interface MarketClub {
+  name: string;
+  lat: number;
+  lng: number;
+  girls: number;
+  counted: boolean;
+  note: number | null;
+}
 
 export interface ProgramDef {
   id: string;
@@ -486,11 +420,11 @@ export function mergeLiveScenarios(scenarios: LaunchScenario[]): {
 export function fmtCAD(n: number): string {
   const sign = n < 0 ? "−" : "";
   const abs = Math.round(Math.abs(n));
-  return `${sign}${abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} $`;
+  return `${sign}${abs.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0")}\u00a0$`;
 }
 
 export function fmtPct(v: number): string {
-  return `${(v * 100).toFixed(1).replace(".", ",")} %`;
+  return `${(v * 100).toFixed(1).replace(".", ",")}\u00a0%`;
 }
 
 export function stripeFee(netPrice: number, payments = 1): number {
@@ -511,6 +445,8 @@ export interface ComputedRow {
   profit: number;
   margin: number;
   ratio: number;
+  /** Heures de terrain de la saison. */
+  hours: number;
   sessionsLabel: string;
 }
 
@@ -588,6 +524,7 @@ export function computeProgram(
     profit,
     margin,
     ratio,
+    hours: fieldH,
     sessionsLabel,
   };
 }
@@ -655,35 +592,57 @@ export function computeTotals(
   };
 }
 
-export function computeSector(sectorKey: SectorKey, radiusKey: RadiusKey, captureKey: CaptureKey) {
+/** Les clubs autour d'un lieu, d'après le relevé de JP : jamais un bassin inventé. Distance à vol d'oiseau. */
+export function computeSector(sectorKey: SectorKey, radiusKey: RadiusKey, captureKey: CaptureKey, clubs: MarketClub[]) {
   const model = SECTOR_MODELS[sectorKey];
-  const maxMin = Number(radiusKey);
+  const maxKm = Number(radiusKey);
   const capturePct = Number(captureKey) / 100;
-  const activeRings = model.rings
-    .filter((r) => r.driveMin <= maxMin)
-    .map((r) => ({
-      ...r,
-      recruits: Math.max(1, Math.round(r.girlsPool * capturePct)),
-    }));
-  const totalGirls = activeRings.reduce((s, r) => s + r.girlsPool, 0);
+  const rows = clubs
+    .map((c) => ({ ...c, km: Math.round(kmBetween(model, c)), recruits: Math.round(c.girls * capturePct) }))
+    .filter((c) => c.km <= maxKm && c.girls > 0)
+    .sort((a, b) => b.girls - a.girls);
+  const totalGirls = rows.reduce((n, r) => n + r.girls, 0);
   const expectedPlayers = Math.round(totalGirls * capturePct);
-  const avgPerClub = activeRings.length > 0 ? expectedPlayers / activeRings.length : 0;
-  const blocksSupported =
-    expectedPlayers >= 56
-      ? "2 succursales (64 pl)"
-      : expectedPlayers >= 28
-        ? "1 succursale complète (32 pl)"
-        : expectedPlayers >= 16
-          ? "1 bloc de départ (16 pl)"
-          : "Sous le seuil GO (16 pl)";
-  return {
-    model,
-    maxMin,
-    capturePct,
-    activeRings,
-    totalGirls,
-    expectedPlayers,
-    avgPerClub,
-    blocksSupported,
-  };
+  const noted = rows.filter((r) => r.note !== null);
+  const weight = noted.reduce((n, r) => n + r.girls, 0);
+  const verdict = expectedPlayers >= 64 ? "Assez pour 2 sites de 32" : expectedPlayers >= 32 ? "Assez pour 1 site complet (32)" : expectedPlayers >= 16 ? "1 bloc de départ (16)" : "Sous le seuil de 16";
+  return { model, maxKm, rows, totalGirls, expectedPlayers, avgPerClub: rows.length ? expectedPlayers / rows.length : 0, note: weight ? noted.reduce((n, r) => n + r.note! * r.girls, 0) / weight : null, verdict };
 }
+
+export interface DetailLine {
+  label: string;
+  how: string;
+  amount: number;
+}
+const nb = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+/** Chaque ligne du calcul d'un programme, dans l'ordre, jusqu'à son profit. La somme donne toujours le profit (testé). */
+export function programDetail(r: ComputedRow, withGrant = false): DetailLine[] {
+  const d = r.def;
+  const lines: DetailLine[] = [
+    { label: "Ventes au prix régulier", how: `${r.players} filles × ${fmtCAD(d.price)}`, amount: r.players * d.price },
+    { label: "Rabais de parrainage", how: d.uses25Plus25 ? "25 % pour l'amie et 25 % pour la famille" : `${fmtCAD(d.flatRefCost ?? 0)} par fille référée`, amount: -r.discounts },
+    { label: "Terrain", how: d.fieldContract !== undefined ? "Prix du contrat" : `${nb(r.hours)} h × ${nb(d.fieldRate)} $/h`, amount: -r.fieldCost },
+    { label: "Éducateurs, charges comprises", how: d.jpLed ? "Donné par toi" : `${nb(r.hours)} h × (${d.coachRates.map(nb).join(" + ")}) $/h × 1,16`, amount: -r.coachCost },
+    { label: "Trousse", how: `${r.players} filles × ${fmtCAD(d.kit)}`, amount: -r.kitCost },
+    { label: "Frais de carte", how: "2,9 % + 0,30 $ par paiement", amount: -r.stripeCost },
+    { label: "Marketing, assurance et matériel", how: "D'après la fiche du programme", amount: -(d.fixedOther + d.extraFixed) }
+  ];
+  if (d.id === "camp" && withGrant) lines.push({ label: "Subvention", how: "Confirmée par écrit", amount: CAMP_GRANT });
+  return lines.filter((l) => l.amount !== 0);
+}
+
+/** Les mêmes programmes et le même remplissage que l'écran, pour le moteur de Ma paie. Un programme pas activé compte pour zéro. */
+export function payHypothesis(programs: ProgramDef[], active: ComputedRow[], fill: number): Hypothesis {
+  const on = new Map(active.map((r) => [r.def.scenarioId, r.def.cap ? r.players / r.def.cap : 0]));
+  return { on: true, fill, programs: Object.fromEntries(programs.flatMap((p) => (p.scenarioId ? [[p.scenarioId, on.get(p.scenarioId) ?? 0]] : []))) };
+}
+
+/** Ta paie avec le budget de l'écran plutôt que les achats du lancement : l'été (et le suivant, qui lui ressemble) porte ces
+ *  montants, comme si JP les avait écrits dans Ma paie. Rien n'est enregistré. En dollars, avant les factures de la dernière saison. */
+export function pageSalary(input: SalaryInput, plan: SalaryPlan, b: { netRev: number; fieldCost: number; coachCost: number; otherCost: number }): { plan: SalaryPlan; hypothesis: Hypothesis } {
+  const c = (n: number) => Math.round(n * 100);
+  const numbers = { inCents: c(b.netRev), fieldCents: c(b.fieldCost), coachCents: c(b.coachCost), otherCents: c(b.otherCost) };
+  const mine = input.packs.filter((p) => SUMMERS.includes(p.season)).flatMap((p) => p.list.map((x) => [x.id, 0] as const));
+  return { plan: { ...plan, seasons: { ...plan.seasons, ...Object.fromEntries(SUMMERS.map((l) => [l, numbers])) } }, hypothesis: { on: true, fill: 0, programs: Object.fromEntries(mine) } };
+}
+const SUMMERS = ["Été 2027", "Été 2028"];

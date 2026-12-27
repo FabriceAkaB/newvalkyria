@@ -1,126 +1,73 @@
-import { PlanMaitreEte2027, type TerrainSyncRow } from "@/components/plan-maitre-ete-2027";
+import { PlanMaitreEte2027 } from "@/components/plan-maitre-ete-2027";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getClientValue } from "@/lib/client-value-repo";
-import { isHeld } from "@/lib/field-contracts";
+import { isHeld, STATUSES } from "@/lib/field-contracts";
 import { listScenarios, torontoToday } from "@/lib/launch-scenarios-repo";
-import { mergeLiveScenarios } from "@/lib/plan-maitre-ete-2027";
+import { playerRows } from "@/lib/market-players";
+import { getMarketPage } from "@/lib/market-repo";
+import { mergeLiveScenarios, type MarketClub } from "@/lib/plan-maitre-ete-2027";
+import { getSalaryInput } from "@/lib/salary-18-repo";
 import { chargeForSeason, isPercent } from "@/lib/season-launch";
 import { getLaunchView } from "@/lib/season-launch-repo";
 import { getSeasonYear } from "@/lib/season-year-repo";
 
 export const metadata = { title: "Plan maître Été 2027 — Admin New Valkyria", robots: "noindex" };
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
-const DEFAULT_TERRAIN_ROWS: TerrainSyncRow[] = [
-  {
-    program: "Pré-académie Rosemère (Hubert-Maisonneuve)",
-    rateLabel: "42–50 $/h (viser 42 $/h)",
-    budgetLabel: "2 250 $ (2 blocs × 18 × 1h15)",
-    strategy: "Verrouiller avant le 1er février 2027 (Core)",
-  },
-  {
-    program: "Pré-académie St-Jérôme",
-    rateLabel: "50 $/h budgété",
-    budgetLabel: "1 125 $ (1 bloc × 18 × 1h15)",
-    strategy: "Verrouiller 1 bloc avant le 1er février 2027",
-  },
-  {
-    program: "Académie Élite (samedi)",
-    rateLabel: "50 $/h budgété",
-    budgetLabel: "2 550 $ (2 blocs × 18 × 1h25)",
-    strategy: "Verrouiller avant le 1er février 2027 (Core)",
-  },
-  {
-    program: "Clinique du vendredi",
-    rateLabel: "48 $/h budgété",
-    budgetLabel: "480 $ (8 × 1h15)",
-    strategy: "Demander disponibilités, signer après pré-ventes",
-  },
-  {
-    program: "Clinique avec les Roses",
-    rateLabel: "25 $/h budgété (à valider)",
-    budgetLabel: "1 000 $ (40 h en 4 h/j)",
-    strategy: "Réserver sans dépôt, signer au seuil GO",
-  },
-  {
-    program: "Lac-Saint-Louis & Montréal",
-    rateLabel: "50 $/h budgété",
-    budgetLabel: "2 250 $ chacun (en 2 blocs)",
-    strategy: "Ne rien signer avant le bilan pré-ventes du 17 avr",
-  },
-  {
-    program: "Camp de jour Valkyria (6 sem × 3 h/j)",
-    rateLabel: "25 $/h budgété (à valider)",
-    budgetLabel: "2 250 $ (90 h en 1/2-j)",
-    strategy: "Valider tarif municipal/école avant signature",
-  },
-  {
-    program: "Repères Hiver (pour mémoire)",
-    rateLabel: "Voir tes contrats de terrain",
-    budgetLabel: "—",
-    strategy: "Les taux de cette saison sont dans Contrats de terrain",
-  },
-];
+const SEASON = "Été 2027";
+const PLACE: Record<string, string> = { "st-jerome": "jer", rosemere: "rosem", academie: "rosem", montreal: "montr", lsl: "louis", vendredi: "finition", roses: "roses", camp: "camp" };
+const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Une lecture qui échoue se dit à l'écran, elle ne devient jamais un zéro. */
+const read = <T,>(name: string, p: Promise<T>): Promise<T | null> => p.catch((e) => (console.error(`plan maître, ${name}`, e), null));
 
+/** L'accueil de « Lancer un projet » (JP, 27 déc. 2026) : tout l'été sur une page, sa paie comprise, chaque chiffre s'ouvre. */
 export default async function PlanMaitreEte2027Page() {
   await requireAdmin({ roles: ["admin"] });
-  const today = torontoToday();
-  const [scenarios, yearSeasons, launch, value] = await Promise.all([
-    listScenarios(500, today).catch((e) => (console.error("plan-maitre scenarios", e), [])),
-    getSeasonYear("Été 2027", true).catch((e) => (console.error("plan-maitre terrains", e), [])),
-    getLaunchView("Été 2027", false).catch((e) => (console.error("plan-maitre lancement", e), null)),
-    getClientValue().catch((e) => (console.error("plan-maitre valeur à vie", e), null))
+  const [scenarios, year, launch, value, salary, market] = await Promise.all([
+    read("fiches", listScenarios(500, torontoToday())),
+    read("terrains", getSeasonYear(SEASON, true)),
+    read("lancement", getLaunchView(SEASON, false)),
+    read("valeur à vie", getClientValue()),
+    read("ma paie", getSalaryInput()),
+    read("marché", getMarketPage())
   ]);
 
-  const { programs, extraScenarios, syncedCount } = mergeLiveScenarios(scenarios);
-
   // Les vrais montants viennent du lancement : jamais écrits dans le code.
-  const charges = launch?.data.charges ?? [];
-  const fixedOverhead = launch ? charges.filter((c) => !isPercent(c.every)).reduce((n, c) => n + (chargeForSeason(c, launch.data.months, { ventes: 0, coachs: 0, jp: 0 }) ?? 0), 0) / 100 : null;
-  // Remboursements aux familles : une part des ventes. Les charges des coachs sont déjà dans leur coût, celles de JP dépendent de sa paie.
-  const salesShare = charges.filter((c) => c.every === "ventes").reduce((n, c) => n + (c.cents ?? 0), 0) / 10_000;
-  const pastCatchUp = launch?.catchUp ? launch.money.catchUp.totalCents / 100 : null;
-  const lifetime = value?.avgChildCents && value.avgCents ? { child: value.avgChildCents / 100, family: value.avgCents / 100 } : null;
+  const months = launch?.data.months ?? 0;
+  const charges = launch
+    ? launch.data.charges.filter((c) => !isPercent(c.every) || c.every === "ventes").map((c) => ({ label: c.label, note: c.note, share: c.every === "ventes" ? (c.cents ?? 0) / 10_000 : null, amount: c.cents === null ? null : c.every === "ventes" ? 0 : (chargeForSeason(c, months, { ventes: 0, coachs: 0, jp: 0 }) ?? 0) / 100 }))
+    : null;
+  const skip = new Set(launch?.data.catchUp.skip ?? []);
+  const catchUp = launch?.catchUp ? { total: launch.money.catchUp.totalCents / 100, lines: launch.catchUp.lines.filter((l) => !skip.has(l.key)).map((l) => ({ label: l.label, detail: l.detail, due: l.due, incoming: l.kind === "entree", amount: l.cents === null ? null : l.cents / 100 })) } : null;
 
-  // Enrichit le tableau des terrains avec le statut réel des contrats si disponible
-  const summerYear = yearSeasons[0] ?? null;
-  const terrainRows: TerrainSyncRow[] = DEFAULT_TERRAIN_ROWS.map((row) => {
-    if (!summerYear || row.program.startsWith("Repères Hiver")) return row;
-    const keyWord = row.program.toLowerCase();
-    const matched = summerYear.needs.filter((n) => {
-      const p = n.place.toLowerCase();
-      return (
-        (keyWord.includes("rosemère") && p.includes("rosem")) ||
-        (keyWord.includes("jérôme") && p.includes("jér")) ||
-        (keyWord.includes("montréal") && p.includes("montr")) ||
-        (keyWord.includes("lac-saint-louis") && (p.includes("lac") || p.includes("lsl")))
-      );
-    });
-    if (!matched.length) return { ...row, statusLabel: "À planifier", statusTone: "neutral" };
-    const held = matched.filter((n) => summerYear.records[n.key] && isHeld(summerYear.records[n.key])).length;
-    if (held === matched.length) {
-      return { ...row, statusLabel: `Confirmé (${held}/${matched.length})`, statusTone: "good" };
-    }
-    return {
-      ...row,
-      statusLabel: held > 0 ? `En cours (${held}/${matched.length})` : `À réserver (${matched.length})`,
-      statusTone: "warn",
-    };
-  });
+  const summer = year?.find((y) => y.season === SEASON) ?? null;
+  const contracts = Object.fromEntries(
+    Object.entries(PLACE).map(([id, word]) => {
+      const mine = summer?.needs.filter((n) => plain(`${n.place} ${n.programs.map((p) => p.name).join(" ")}`).includes(word)) ?? [];
+      const held = mine.filter((n) => summer!.records[n.key] && isHeld(summer!.records[n.key])).length;
+      const first = mine[0] ? summer!.records[mine[0].key] : undefined;
+      return [id, { label: !mine.length ? "Pas dans tes contrats" : held === mine.length ? "Réservé" : first ? (STATUSES.find((s) => s.id === first.status)?.label ?? "À trouver") : "À trouver", held: mine.length > 0 && held === mine.length, venue: first?.venue ?? "" }];
+    })
+  );
+  const past = [...new Map((summer?.needs ?? []).flatMap((n) => n.past).map((p) => [p.id, p])).values()].map((p) => ({ id: p.id, name: [p.venue, p.space].filter(Boolean).join(", "), hours: p.hours, total: p.totalCents / 100 }));
+
+  const at = new Map((market?.map.cities ?? []).map((c) => [c.name, c]));
+  const clubs: MarketClub[] = market?.report ? playerRows(market.report, market.map.cities, market.care).flatMap((r) => { const c = r.at ? at.get(r.at) : undefined; return c ? [{ name: r.name, lat: c.lat, lng: c.lng, girls: r.range[0], counted: r.how === "compte", note: r.note }] : []; }) : [];
 
   return (
     <div className="admin-content">
       <div className="admin-section mda">
         <PlanMaitreEte2027
-          programs={programs}
-          extraScenarios={extraScenarios}
-          syncedCount={syncedCount}
-          fixedOverhead={fixedOverhead}
-          salesShare={salesShare}
-          pastCatchUp={pastCatchUp}
-          missingCharges={charges.filter((c) => c.cents === null).map((c) => c.label)}
-          lifetime={lifetime}
-          terrainRows={terrainRows}
+          {...mergeLiveScenarios(scenarios ?? [])}
+          scenariosRead={scenarios !== null}
+          charges={charges}
+          catchUp={catchUp}
+          lifetime={value?.avgChildCents && value.avgCents ? { child: value.avgChildCents / 100, family: value.avgCents / 100 } : null}
+          contracts={contracts}
+          past={past}
+          clubs={clubs}
+          salary={salary}
         />
       </div>
     </div>

@@ -433,6 +433,14 @@ export const ADMIN_NAV: AdminNavSection[] = [
     dotColor: "#c9a7ff",
     hubs: [
       {
+        // L'accueil de la section (JP, 27 déc. 2026) : tout l'été sur une page, sa paie comprise.
+        key: "plan-maitre",
+        label: "Plan maître",
+        icon: "home",
+        description: "Tout l'été 2027 sur une page : les programmes, les budgets, les terrains, ce qui reste et ta paie. Chaque chiffre s'ouvre.",
+        tabs: [{ href: "/admin/lancement/plan-maitre", label: "Plan maître", adminOnly: true }]
+      },
+      {
         // Le lancement regroupé par année (JP, 26 déc. 2026) : deux saisons, leur résumé et sa paie de janvier à décembre.
         key: "lancement-annee",
         label: "Année par année",
@@ -480,7 +488,6 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "flask",
         description: "Un nom, un prix, un nombre, les coûts : le responsable financier dit si la marge de 50 % y est, puis tu le lances ou tu le gardes en simulation.",
         tabs: [
-          { href: "/admin/lancement/plan-maitre", label: "Plan maître Été 2027", adminOnly: true },
           { href: "/admin/lancement/simulation", label: "Simulateur", adminOnly: true },
           { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
           { href: "/admin/lancement/calendrier", label: "Calendrier" }

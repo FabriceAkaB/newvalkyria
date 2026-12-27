@@ -6,7 +6,12 @@ import {
   computeSector,
   computeTotals,
   mergeLiveScenarios,
+  pageSalary,
+  payHypothesis,
+  programDetail,
 } from "@/lib/plan-maitre-ete-2027";
+import { EMPTY_PLAN } from "@/lib/salary-18";
+import { computeSalary, type SalaryInput } from "@/lib/salary-season";
 import { computeLaunch, EMPTY_INPUTS } from "@/lib/launch-calculator";
 import type { LaunchScenario } from "@/lib/launch-scenarios-repo";
 
@@ -80,11 +85,34 @@ describe("plan maître Été 2027", () => {
     expect(cost("camp").fieldCost).toBe(30 * 3 * 25);
   });
 
-  it("calcule le marché potentiel par rayon de déplacement (modèle succursales)", () => {
-    const c15 = computeSector("terrebonne", "15", "3.5");
-    const c20 = computeSector("terrebonne", "20", "3.5");
-    expect(c15.activeRings).toHaveLength(2);
-    expect(c20.activeRings).toHaveLength(4);
-    expect(c20.expectedPlayers).toBeGreaterThan(c15.expectedPlayers);
+  it("le marché ne compte que les clubs du relevé, dans le rayon choisi", () => {
+    const club = (name: string, lat: number, girls: number) => ({ name, lat, lng: -73.63, girls, counted: true, note: null });
+    const clubs = [club("Proche", 45.71, 200), club("Moyen", 45.83, 400), club("Loin", 46.3, 900)];
+    expect(computeSector("terrebonne", "10", "5", clubs).rows.map((r) => r.name)).toEqual(["Proche"]);
+    expect(computeSector("terrebonne", "15", "5", clubs)).toMatchObject({ totalGirls: 600, expectedPlayers: 30, note: null });
+    expect(computeSector("terrebonne", "25", "5", []).totalGirls).toBe(0);
+  });
+
+  it("le détail d'un programme arrive toujours à son profit", () => {
+    for (const p of BASELINE_PROGRAMS) for (const grant of [false, true]) {
+      const r = computeProgram(p, "18x1.25", 0.85, 0.3, grant);
+      expect(programDetail(r, grant).reduce((n, l) => n + l.amount, 0)).toBeCloseTo(r.profit, 6);
+    }
+  });
+
+  it("la paie suit les programmes activés : les autres comptent pour zéro", () => {
+    const programs = BASELINE_PROGRAMS.map((p) => ({ ...p, scenarioId: p.id }));
+    const rows = programs.filter((p) => p.group === "core").map((p) => computeProgram(p, "18x1.25", 1, 0.3, false));
+    const h = payHypothesis(programs, rows, 1);
+    expect([h.programs.rosemere, h.programs.camp]).toEqual([1, 0]);
+  });
+
+  it("la paie de l'été ne dépasse jamais ce que la page laisse, factures d'avant enlevées", () => {
+    const input: SalaryInput = { today: "2026-12-27", labels: ["Été 2027", "Hiver 2027-2028", "Été 2028"], packs: [], past: {}, dues: [{ month: "2027-01", cents: 1_000_000 }], bank: { cents: 0, on: null }, reserveCents: null, plan: EMPTY_PLAN };
+    const p = pageSalary(input, EMPTY_PLAN, { netRev: 100_000, fieldCost: 10_000, coachCost: 20_000, otherCost: 20_000 });
+    const summer = computeSalary(input, p.plan, p.hypothesis).result.blocks.find((b) => b.season.label === "Été 2027")!;
+    expect([summer.season.source, summer.availableCents]).toEqual(["ecrit", 4_000_000]);
+    expect(summer.payCents + summer.loadCents).toBeLessThanOrEqual(4_000_100);
+    expect(summer.payCents).toBeGreaterThan(3_000_000);
   });
 });
