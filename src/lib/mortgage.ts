@@ -30,15 +30,17 @@ export interface MortgageProfile {
   bankMonths: number | null;
   lender: string;
   countDividends: boolean;
+  /** Étapes du dossier de prêt que JP a cochées, avec la date. */
+  file: Record<string, string>;
 }
-/** Règles lues le 25 déc. 2026. Ce qui est marqué « hypothèse » n'est pas une règle : JP le change. */
+/** Règles lues le 25 déc. 2026, relues le 27. Ce qui est marqué « hypothèse » n'est pas une règle : JP le change. */
 export const MORTGAGE_SOURCES = [
   { label: "SCHL, Achat : ABD 39 %, ATD 44 %, mise de fonds, primes, taux de test", url: "https://www.cmhc-schl.gc.ca/en/professionals/project-funding-and-mortgage-financing/mortgage-loan-insurance/mortgage-loan-insurance-homeownership-programs/cmhc-purchase" },
   { label: "SCHL, Travailleurs autonomes et compagnies : 24 mois recommandés", url: "https://www.cmhc-schl.gc.ca/fr/professionnels/financement-de-projets-et-financement-hypothecaire/assurance-pret-hypothecaire/aph-po-et-petits-immeubles-locatifs/schl-travailleurs-autonomes" },
   { label: "BSIF : taux de test sans assurance prêt", url: "https://www.osfi-bsif.gc.ca/en/supervision/financial-institutions/banks/minimum-qualifying-rate-uninsured-mortgages" },
   { label: "Banque Nationale : moyenne de deux ans", url: "https://www.nbc.ca/fr/entreprises/conseils/article/pret-hypothecaire-travailleurs-autonomes.html" }
 ];
-export const DEFAULT_MORTGAGE: MortgageProfile = { rate: 0.0485, years: 25, downCents: null, taxRate: 0.01, heatingCents: 12_500, condoCents: 0, debtsCents: null, partnerCents: 0, firstHome: false, declared: {}, gds: 0.39, tds: 0.44, floorRate: 0.0525, addRate: 0.02, bankMonths: null, lender: "", countDividends: true };
+export const DEFAULT_MORTGAGE: MortgageProfile = { rate: 0.0485, years: 25, downCents: null, taxRate: 0.01, heatingCents: 12_500, condoCents: 0, debtsCents: null, partnerCents: 0, firstHome: false, declared: {}, gds: 0.39, tds: 0.44, floorRate: 0.0525, addRate: 0.02, bankMonths: null, lender: "", countDividends: true, file: {} };
 export const RATE_NOTE = "4,85 % : taux fixe 5 ans sans assurance vu en ligne le 16 décembre 2026. Mets celui de ta banque.";
 
 export function normalizeMortgage(raw: any): MortgageProfile {
@@ -65,7 +67,8 @@ export function normalizeMortgage(raw: any): MortgageProfile {
     addRate: num(r.addRate, 0, 0.1, D.addRate),
     bankMonths: typeof r.bankMonths === "number" && r.bankMonths >= 1 && r.bankMonths <= 60 ? Math.round(r.bankMonths) : null,
     lender: typeof r.lender === "string" ? r.lender.slice(0, 80) : "",
-    countDividends: first ? D.countDividends : r.countDividends === true
+    countDividends: first ? D.countDividends : r.countDividends === true,
+    file: Object.fromEntries(Object.entries(r.file && typeof r.file === "object" ? r.file : {}).filter(([k, v]) => k.length <= 30 && typeof v === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(v)).slice(0, 20) as [string, string][])
   };
 }
 

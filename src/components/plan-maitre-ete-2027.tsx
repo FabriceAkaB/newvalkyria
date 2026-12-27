@@ -3,20 +3,19 @@
 import "./plan-maitre-ete-2027.css";
 
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, ChevronRight, Info } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 
-import { coverYear, payOfYear } from "@/lib/pay-by-year";
-import { activeOf, type PayStore } from "@/lib/pay-store";
+import { HomePanel, PayPanel, useMasterPay } from "@/components/master-pay";
+import { Bars, Kpi, Lines, Note, OpenRow, Switch, Tabs } from "@/components/plan-maitre-parts";
+import type { PayStore } from "@/lib/pay-store";
 import {
-  CAMP_GRANT, CHRISTMAS_BOXES, computeProgram, computeSector, computeTotals, fmtCAD, fmtPct, keptPrice, payHypothesis, programDetail, pageSalary, taxesOf, SCOPE_ORDER, SECTOR_MODELS,
+  CAMP_GRANT, CHRISTMAS_BOXES, computeProgram, computeSector, computeTotals, fmtCAD, fmtPct, keptPrice, payHypothesis, programDetail, taxesOf, SCOPE_ORDER, SECTOR_MODELS,
   type CaptureKey, type DetailLine, type FillKey, type FormatKey, type MarketClub, type ProgramDef, type RadiusKey, type RefKey, type ScopeKey, type SectorKey, type TaxChoice
 } from "@/lib/plan-maitre-ete-2027";
 import { TAX_SOURCES, withTax } from "@/lib/sales-tax";
-import { computeSalary, type SalaryInput } from "@/lib/salary-season";
-import { seasonTitle } from "@/lib/season-title";
+import type { SalaryInput } from "@/lib/salary-season";
 
-const YEAR = 2027;
 const TARGET = 0.5;
 const SCOPES: { value: ScopeKey; label: string }[] = [{ value: "core", label: "De base" }, { value: "clinics", label: "+ Cliniques" }, { value: "expansion", label: "+ LSL et Montréal" }, { value: "all", label: "Complet + Camp" }];
 const STRATEGY: Record<string, string> = {
@@ -33,7 +32,7 @@ const LINKS = [
   ["/admin/lancement/simulation", "Simuler un programme"], ["/admin/lancement/saison", "Lancement complet"], ["/admin/lancement/horaire", "Horaire préliminaire"], ["/admin/lancement/terrains", "Contrats de terrain"],
   ["/admin/lancement/marche", "Marché potentiel"], ["/admin/lancement/annee", "Année par année"], ["/admin/lancement/salaire", "Ma paie"]
 ] as const;
-const NAV = ["Simulateur et synthèse", "Les programmes", "Tous les budgets par poste", "Mécanique 25 % + 25 %", "Où ouvrir et combien ça rapporte", "Terrains et réservations", "Bénéfice complet et ta paie", "Plan d'action"];
+const NAV = ["Simulateur et synthèse", "Les programmes", "Tous les budgets par poste", "Mécanique 25 % + 25 %", "Où ouvrir et combien ça rapporte", "Terrains et réservations", "Bénéfice complet et taxes", "Ta paie, reliée à tes simulations", "Ta maison et ton dossier de prêt", "Plan d'action"];
 
 const s = (n: number) => (n > 1 ? "s" : "");
 const monthName = (m: string, style: "long" | "short" = "long") => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("fr-CA", { month: style, timeZone: "UTC" });
@@ -49,7 +48,7 @@ export interface PlanMaitreProps {
   syncedCount: number;
   scenariosRead: boolean;
   /** Charges du lancement ; `share` : une part des ventes ; `amount` null = pas de montant écrit ; la liste null = pas lue. */
-  charges: (Money & { note: string; share: number | null })[] | null;
+  charges: (Money & { note: string; share: number | null; winter: number })[] | null;
   /** Ce que la dernière saison laisse à payer ; null = pas lu. */
   catchUp: { total: number; lines: (Money & { detail: string; due: string | null; incoming: boolean })[] } | null;
   /** Le réglage du lancement : taxes en plus du prix, ou comprises. */
@@ -64,60 +63,6 @@ export interface PlanMaitreProps {
 }
 
 const H = ({ n }: { n: number }) => <h2>{n}. {NAV[n - 1]}</h2>;
-function Tabs<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
-  return (
-    <div className="pm-card pm-tabs" role="group" aria-label={label}>
-      <span className="pm-tabs-label">{label}</span>
-      <div>{options.map((o) => <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}>{o.label}</button>)}</div>
-    </div>
-  );
-}
-function Switch({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
-  return <label className="pm-card pm-switch"><input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} /><i aria-hidden /><span>{children}</span></label>;
-}
-function Kpi({ value, label, sub, tone, href }: { value: string; label: string; sub: string; tone?: "good" | "warn" | "bad"; href: string }) {
-  return <a className="pm-kpi" href={href}><strong>{value}</strong><span>{label}</span><small data-tone={tone}>{sub}</small></a>;
-}
-function Note({ title, tone, children }: { title: string; tone?: "warn"; children: ReactNode }) {
-  const Icon = tone ? AlertTriangle : Info;
-  return <div className="pm-note" data-tone={tone}><Icon size={18} aria-hidden /><div><strong>{title}</strong><p>{children}</p></div></div>;
-}
-function Bars({ rows, show = fmtCAD }: { show?: (n: number) => string; rows: { id: string; label: string; value: number; meta: string }[] }) {
-  const max = Math.max(1, ...rows.map((r) => Math.abs(r.value)));
-  return (
-    <div className="pm-card pm-bars">
-      {rows.map((r) => (
-        <div key={r.id}>
-          <span>{r.label}</span>
-          <span className="pm-track" aria-hidden><i data-bad={r.value < 0 || undefined} style={{ width: `${(Math.abs(r.value) / max) * 100}%` }} /></span>
-          <span className="pm-bar-num"><b>{show(r.value)}</b><small>{r.meta}</small></span>
-        </div>
-      ))}
-    </div>
-  );
-}
-/** Un chiffre s'ouvre toujours sur ses lignes : le bouton est dans la première case, le détail juste dessous. */
-function OpenRow({ id, open, onToggle, name, sub, cells, span, children }: { id: string; open: boolean; onToggle: (id: string) => void; name: string; sub?: string; cells: ReactNode; span: number; children: ReactNode }) {
-  return (
-    <Fragment>
-      <tr>
-        <th scope="row"><button type="button" className="pm-open" aria-expanded={open} aria-controls={`pm-${id}`} onClick={() => onToggle(id)}><ChevronRight size={16} aria-hidden /><span>{name}{sub ? <small>{sub}</small> : null}</span></button></th>
-        {cells}
-      </tr>
-      {open ? <tr className="pm-detail" id={`pm-${id}`}><td colSpan={span}>{children}</td></tr> : null}
-    </Fragment>
-  );
-}
-function Lines({ lines, total }: { lines: { label: string; how?: string; amount: number | null }[]; total?: { label: string; amount: number } }) {
-  if (!lines.length) return <p className="pm-soft">Rien à montrer ici.</p>;
-  return (
-    <dl className="pm-lines">
-      {lines.map((l, i) => <div key={`${l.label}-${i}`}><dt>{l.label}{l.how ? <small>{l.how}</small> : null}</dt><dd>{l.amount === null ? "à remplir" : fmtCAD(l.amount)}</dd></div>)}
-      {total ? <div className="pm-lines-total"><dt>{total.label}</dt><dd>{fmtCAD(total.amount)}</dd></div> : null}
-    </dl>
-  );
-}
-
 /** L'accueil de « Lancer un projet » (JP, 27 déc. 2026) : ses programmes, ses budgets, ses terrains et sa paie, un seul calcul pour toute la page. */
 export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCount, scenariosRead, charges, catchUp, taxMode, oldTax, lifetime, contracts, past, clubs, salary }: PlanMaitreProps) {
   const [format, setFormat] = useState<FormatKey>("18x1.25");
@@ -152,19 +97,14 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
   const share = (n: number) => (t.netRev > 0 ? fmtPct(n / t.netRev) : "—");
   const good = t.margin >= TARGET;
 
-  // Ta paie suit le budget de cette page ; `full` : la même, avec les achats du lancement complet (sa trousse à lui pour chaque fille).
-  const { fieldCost, coachCost, totalCost, xmas, netRev } = t;
-  const payOf = () => {
-    if (!salary) return null;
-    const plan = coverYear(salary, activeOf(salary.store).plan, YEAR);
-    const h = payHypothesis(programs, rows, fill);
-    const mine = pageSalary(salary, plan, { netRev, fieldCost, coachCost, otherCost: totalCost - fieldCost - coachCost + fixed + tax.cardFee + xmas });
-    return { pay: payOfYear(computeSalary(salary, mine.plan, mine.hypothesis), mine.plan, YEAR), full: payOfYear(computeSalary(salary, plan, h), plan, YEAR) };
+  // Ta paie suit le budget de cette page, à n'importe quel remplissage.
+  const budgetAt = (f: number) => {
+    const l = programs.filter((p) => SCOPE_ORDER.indexOf(p.group) <= SCOPE_ORDER.indexOf(scope)).map((p) => computeProgram(p, format, f, Number(refKey) / 100, withGrant));
+    const x = computeTotals(l, pauseXmas, withGrant);
+    const costs = (charges ?? []).reduce((n, c) => n + (c.share ? c.share * x.netRev : (c.amount ?? 0)), 0) + taxesOf(l, campExempt).cardFee;
+    return { netRev: x.netRev, fieldCost: x.fieldCost, coachCost: x.coachCost, otherCost: x.totalCost - x.fieldCost - x.coachCost + costs + x.xmas, winterFixed: (charges ?? []).reduce((n, c) => n + c.winter, 0), winterShare: (charges ?? []).reduce((n, c) => n + (c.share ?? 0), 0) };
   };
-  const pays = payOf();
-  const pay = pays?.pay ?? null;
-  const first = pay?.months.find((m) => m.canCents > 0) ?? null;
-  const payTop = Math.max(1, ...(pay?.months.map((m) => Math.max(m.wantCents, m.canCents)) ?? []));
+  const pay = useMasterPay(salary, budgetAt, fill, payHypothesis(programs, rows, fill));
 
   const each = (f: (r: (typeof rows)[number]) => number, how: (r: (typeof rows)[number]) => string): DetailLine[] => rows.map((r) => ({ label: r.def.name, how: how(r), amount: f(r) })).filter((l) => l.amount);
   const posts: { id: string; label: string; meta: string; value: number; lines: { label: string; how?: string; amount: number | null }[]; note?: ReactNode }[] = [
@@ -220,7 +160,7 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
           <Tabs label="TPS et TVQ" value={mode} onChange={setMode} options={[{ value: "ajoutees", label: "En plus du prix" }, { value: "comprises", label: "Comprises dans le prix" }]} />
           <Tabs label="Programmes activés" value={scope} onChange={setScope} options={SCOPES.map((o) => ({ ...o, label: `${o.label} (${inScope(o.value).length})` }))} />
         </div>
-        <p className="pm-soft">Change le format, le remplissage, les parrainages ou les programmes : toute la page se recalcule, ta paie aussi. Rien n&apos;est enregistré.</p>
+        <p className="pm-soft">Change le format, le remplissage, les parrainages ou les programmes : toute la page se recalcule, ta paie et ta maison aussi. Rien n&apos;est enregistré ici.</p>
         <div className="pm-two">
           <Switch on={pauseXmas} onChange={setPauseXmas}>Mettre en pause les boîtes de Noël (économise {fmtCAD(CHRISTMAS_BOXES)})</Switch>
           <Switch on={withGrant} onChange={setWithGrant}>Subvention du camp de {fmtCAD(CAMP_GRANT)} confirmée par écrit</Switch>
@@ -234,10 +174,10 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
         </div>
         {pay ? (
           <div className="pm-kpis pm-pay">
-            <Kpi href="#ta-paie" value={fromCents(pay.can.net)} label={`Ta paie possible en ${YEAR}, net`} sub={`${fromCents(pay.can.brut)} avant impôts`} tone={pay.can.net > 0 ? "good" : "bad"} />
-            <Kpi href="#ta-paie" value={pay.auto ? "Le plus possible" : fromCents(pay.want.net)} label={`Ce que tu veux en ${YEAR}, net`} sub={pay.auto ? "Aucun montant écrit pour certains mois" : `${fromCents(pay.want.brut)} avant impôts`} />
-            <Kpi href="#ta-paie" value={pay.auto ? "—" : fromCents(pay.missingNet)} label="Il manque, net" sub={pay.auto ? "Écris un montant dans Ma paie" : pay.missingNet > 100 ? "Pour te payer tout ton plan" : "Ton plan passe au complet"} tone={pay.auto ? undefined : pay.missingNet > 100 ? "warn" : "good"} />
-            <Kpi href="#ta-paie" value={first ? monthName(first.month) : "Pas encore"} label="Première paie possible" sub={first ? `${fromCents(first.canCents)} net ce mois-là` : "L'argent ne suffit pas en 2027"} tone={first ? "good" : "bad"} />
+            <Kpi href="#s8" value={fromCents(pay.can.netCents)} label={`Dans tes poches en ${pay.year}`} sub={pay.want ? `Tu veux ${fromCents(pay.want.netCents)}` : "Le plus possible"} tone={pay.can.netCents > 0 ? "good" : "bad"} />
+            <Kpi href="#s8" value={fromCents(pay.can.costCents)} label="Sort du compte de l'académie" sub="Salaire avant impôts et charges d'employeur" />
+            <Kpi href="#s8" value={fromCents(pay.missingNet)} label="Il manque, net" sub={pay.missingNet > 100 ? (pay.needFill ? `Il faut remplir à ${Math.round(pay.needFill * 100)} %` : "Même plein, ça ne suffit pas") : "Ton plan passe"} tone={pay.missingNet > 100 ? "warn" : "good"} />
+            <Kpi href="#s9" value={pay.home ? fromCents(pay.home.priceCents) : "—"} label="Maison possible, à ta paie voulue" sub="Après une année complète, si la banque l'accepte" />
           </div>
         ) : null}
         <div className="pm-kpis pm-tax">
@@ -345,7 +285,7 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
 
       <section id="s7">
         <H n={7} />
-        <p>De ce que laissent les programmes jusqu&apos;à ce que tu peux te payer.</p>
+        <p>De ce que laissent les programmes jusqu&apos;à ce qui reste pour ta paie.</p>
         <div className="pm-table pm-steps-table"><table>
           <tbody>
             <OpenRow id="b1" open={is("b1")} onToggle={toggle} name="Reste des programmes" sub={`${t.players} inscriptions sur ${t.cap} places`} span={2} cells={<td className="num">{fmtCAD(t.contribution)}</td>}><Lines lines={rows.map((r) => ({ label: r.def.name, how: `Marge de ${fmtPct(r.margin)}`, amount: r.profit }))} total={{ label: "Total", amount: t.contribution }} /></OpenRow>
@@ -370,32 +310,20 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
           {oldTax ? <Note title={`Peut-être ${fmtCAD(oldTax.amount)} dus pour 2026`} tone="warn">Tes ventes ont dépassé 30 000 $ dans un seul trimestre, en {monthName(oldTax.from)} {oldTax.from.slice(0, 4)}. La règle compte les taxes dès la vente qui dépasse. C&apos;est une estimation, comme si elles étaient dans tes prix ; ton comptable confirme. Tu ne peux pas afficher de taxes aux familles avant d&apos;avoir tes numéros.</Note> : null}
         </div>
 
-        <h3 id="ta-paie">Ta paie, mois par mois en {YEAR}</h3>
-        {pay ? <>
-          <p>Le calcul de Ma paie, avec le budget de cette page. {pay.auto ? "" : `Tu veux ${fromCents(pay.want.net)} net ; l'académie peut te verser ${fromCents(pay.can.net)}.`}</p>
-          <div className="pm-table"><table>
-            <thead><tr><th scope="col">Mois</th><th scope="col" className="num">Ce que tu veux, net</th><th scope="col" className="num">Possible, net</th><th scope="col"><span className="sr-only">Barre</span></th><th scope="col">Payé par</th></tr></thead>
-            <tbody>{pay.months.map((m) => <tr key={m.month}><th scope="row">{monthName(m.month)}</th><td className="num">{pay.auto && !m.wantCents ? "—" : fromCents(m.wantCents)}</td><td className="num" data-tone={m.canCents >= m.wantCents - 100 && m.canCents > 0 ? "good" : m.wantCents ? "warn" : undefined}>{fromCents(m.canCents)}</td><td className="pm-month"><span className="pm-track" aria-hidden><i style={{ width: `${(m.canCents / payTop) * 100}%` }} /></span></td><td>{m.season ? seasonTitle(m.season) : "Aucune saison encore"}</td></tr>)}</tbody>
-            <tfoot><tr><th scope="row">Total net</th><td className="num">{fromCents(pay.want.net)}</td><td className="num">{fromCents(pay.can.net)}</td><td /><td /></tr></tfoot>
-          </table></div>
-          <div className="pm-two">
-            {pay.sheet ? <div className="pm-card pm-list"><h3>Tes impôts de {YEAR}, sur ce qui est possible</h3><Lines lines={[
-              { label: "Salaire avant impôts", amount: pay.sheet.grossCents / 100 }, ...(pay.sheet.dividendCents ? [{ label: "Dividendes", amount: pay.sheet.dividendCents / 100 }] : []),
-              { label: "Impôt fédéral", amount: -pay.sheet.federalCents / 100 }, { label: "Impôt du Québec", amount: -pay.sheet.quebecCents / 100 },
-              { label: "Cotisations", how: "RRQ, RQAP, assurance-emploi et santé", amount: -(pay.sheet.rrqCents + pay.sheet.rqapCents + pay.sheet.eiCents + pay.sheet.healthCents) / 100 }
-            ]} total={{ label: "Net, dans tes poches", amount: pay.sheet.netCents / 100 }} /></div> : null}
-            <div className="pm-card pm-list"><h3>Pourquoi ce n&apos;est pas le même chiffre qu&apos;en haut</h3><ul>
-              <li>« Disponible » est le total de l&apos;été, avant impôts. Ta paie est nette et se verse mois par mois, quand l&apos;argent est vraiment là.</li>
-              <li>De mai à octobre, l&apos;été te paie. En novembre et décembre, c&apos;est l&apos;hiver suivant.</li>
-              <li>Avec les achats de ton lancement complet, il te resterait {fromCents(pays!.full.can.net)} net en {YEAR} : il donne sa grosse trousse et sa boîte à chaque fille, même au camp, et compte les box de Noël. C&apos;est lui que Ma paie utilise.</li>
-              <li>{pay.bankCents === null ? "Le solde de décembre n'est pas connu." : `Une fois payé, il resterait ${fromCents(pay.bankCents)} en banque à la fin de décembre. Cet argent est déjà pris par les coûts de l'hiver.`}</li>
-            </ul><p><Link href="/admin/lancement/salaire">Changer ce que je veux dans Ma paie</Link></p></div>
-          </div>
-        </> : <Note title="Ta paie ne se lit pas" tone="warn">Recharge la page, ou ouvre Ma paie.</Note>}
       </section>
 
       <section id="s8">
         <H n={8} />
+        {pay ? <PayPanel pay={pay} /> : <Note title="Ta paie ne se lit pas" tone="warn">Recharge la page, ou ouvre Ma paie.</Note>}
+      </section>
+
+      <section id="s9">
+        <H n={9} />
+        {pay ? <HomePanel pay={pay} oldTax={Boolean(oldTax)} /> : <Note title="Ton profil ne se lit pas" tone="warn">Recharge la page.</Note>}
+      </section>
+
+      <section id="s10">
+        <H n={10} />
         <ol className="pm-steps">
           {([
             ["T'inscrire à la TPS et à la TVQ avant d'ouvrir les ventes", "Il te faut tes numéros avant de facturer les taxes en février. À régler avec Félix, avec ce que tu dois peut-être pour 2026.", "/admin/revenus/responsable", "Taxes"],

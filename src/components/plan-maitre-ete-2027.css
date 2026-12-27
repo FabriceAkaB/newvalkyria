@@ -67,7 +67,7 @@
 .pm-table table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .pm-table :is(th, td) { padding: 9px 12px; text-align: left; font-weight: 400; vertical-align: top; border-bottom: 1px solid var(--adm-line); border-right: 1px solid var(--adm-line); }
 .pm-table :is(th, td):last-child { border-right: 0; } .pm-table > table > :last-child > tr:last-child > * { border-bottom: 0; }
-.pm-table thead th { font-weight: 600; white-space: nowrap; } .pm-table tbody th { min-width: 170px; }
+.pm-table thead th { font-weight: 600; white-space: normal; vertical-align: bottom; min-width: 78px; } .pm-table tbody th { min-width: 170px; }
 .pm-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pm-table tfoot > tr > * { font-weight: 600; background: var(--adm-surface-2); }
 .pm-open { display: flex; gap: 8px; align-items: flex-start; min-height: 44px; width: 100%; margin: -9px 0; padding: 10px 0; border: 0; background: none; font: inherit; color: var(--adm-text); text-align: left; cursor: pointer; }
@@ -87,10 +87,23 @@
 .pm-steps li::before { content: counter(pm); position: absolute; left: 0; top: 0; width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--adm-accent); border-radius: 50%; font-size: 0.8125rem; font-weight: 600; color: var(--adm-accent); background: var(--adm-surface); }
 .pm-steps li:not(:last-child)::after { content: ""; position: absolute; left: 13px; top: 30px; bottom: 4px; border-left: 1px solid var(--adm-line); }
 
+.pm-link { min-height: 44px; padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--adm-accent); text-decoration: underline; cursor: pointer; }
+.pm-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.pm .sb-field { display: grid; gap: 4px; font-size: 0.95rem; } .pm .sb-field > span:first-child { color: var(--adm-text-2); font-size: 0.875rem; }
+.pm .sb-input { display: flex; align-items: center; gap: 8px; } .pm .sb-input input { width: 100%; min-height: 44px; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.pm-check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; } .pm-check input { width: 20px; height: 20px; accent-color: var(--adm-accent); }
+.pm-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; } .pm-keep button { min-height: 44px; } .pm-keep button:disabled { opacity: 0.6; cursor: default; }
+.pm-table tr[data-me] > * { background: var(--adm-accent-soft); } .pm-table th small { display: block; }
+.pm .pm-file { list-style: none; padding: 0; border: 1px solid var(--adm-line); border-radius: 12px; background: var(--adm-surface); }
+.pm-file li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px 16px; border-bottom: 1px solid var(--adm-line); } .pm-file li:last-child { border-bottom: 0; }
+.pm-file li > svg { margin-top: 2px; color: var(--adm-text-3); } .pm-file li[data-state="fait"] > svg { color: var(--adm-good); } .pm-file li[data-state="bloque"] > svg { color: var(--adm-bad); }
+.pm-file strong { font-weight: 600; } .pm-file p { color: var(--adm-text-2); max-width: 80ch; } .pm-file button { min-height: 44px; white-space: nowrap; }
+
 @media (max-width: 1000px) { .pm-two { grid-template-columns: minmax(0, 1fr); } .pm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
   .pm { gap: 34px; } .pm-card, .pm-pay, .pm-tax { padding: 14px; } .pm-nav { grid-template-columns: minmax(0, 1fr); } .pm-nav a { min-height: 44px; } .pm-kpi strong { font-size: 1.3rem; }
   .pm-bars > div { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; } .pm-bars .pm-track { grid-row: 2; grid-column: 1 / -1; }
   .pm-chart { padding-right: 14px; } .pm-target small { display: none; } .pm-col b { font-size: 0.72rem; letter-spacing: -0.03em; } .pm-names span { writing-mode: vertical-rl; hyphens: none; display: flex; align-items: center; min-height: 82px; }
 }
+@media (max-width: 640px) { .pm-file li { grid-template-columns: 20px minmax(0, 1fr); } .pm-file button { grid-column: 2; justify-self: start; } }
 @media (prefers-reduced-motion: reduce) { .pm * { transition: none !important; } }

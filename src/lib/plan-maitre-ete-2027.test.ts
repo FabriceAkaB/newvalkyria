@@ -124,7 +124,8 @@ describe("plan maître Été 2027", () => {
 
   it("la paie de l'été ne dépasse jamais ce que la page laisse, factures d'avant enlevées", () => {
     const input: SalaryInput = { today: "2026-12-27", labels: ["Été 2027", "Hiver 2027-2028", "Été 2028"], packs: [], past: {}, dues: [{ month: "2027-01", cents: 1_000_000 }], bank: { cents: 0, on: null }, reserveCents: null, plan: EMPTY_PLAN };
-    const p = pageSalary(input, EMPTY_PLAN, { netRev: 100_000, fieldCost: 10_000, coachCost: 20_000, otherCost: 20_000 });
+    const p = pageSalary(input, EMPTY_PLAN, { netRev: 100_000, fieldCost: 10_000, coachCost: 20_000, otherCost: 20_000, winterFixed: 0, winterShare: 0 }, 0.85);
+    expect(p.winterSimulated).toBe(false);
     const summer = computeSalary(input, p.plan, p.hypothesis).result.blocks.find((b) => b.season.label === "Été 2027")!;
     expect([summer.season.source, summer.availableCents]).toEqual(["ecrit", 4_000_000]);
     expect(summer.payCents + summer.loadCents).toBeLessThanOrEqual(4_000_100);

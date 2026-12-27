@@ -4,7 +4,7 @@ import { kmBetween } from "@/lib/club-map-core";
 import { beforeTax, taxOn, type TaxOf } from "@/lib/sales-tax";
 import { mergeKits } from "@/lib/project-simulator";
 import type { Hypothesis, SalaryPlan } from "@/lib/salary-18";
-import type { SalaryInput } from "@/lib/salary-season";
+import { buildSeasons, programsOf, type SalaryInput } from "@/lib/salary-season";
 
 export type FormatKey = "18x1.25" | "16x1.25";
 export type FillKey = "70" | "85" | "100";
@@ -648,12 +648,28 @@ export function payHypothesis(programs: ProgramDef[], active: ComputedRow[], fil
   return { on: true, fill, programs: Object.fromEntries(programs.flatMap((p) => (p.scenarioId ? [[p.scenarioId, on.get(p.scenarioId) ?? 0]] : []))) };
 }
 
-/** Ta paie avec le budget de l'écran plutôt que les achats du lancement : l'été (et le suivant, qui lui ressemble) porte ces
- *  montants, comme si JP les avait écrits dans Ma paie. Rien n'est enregistré. En dollars, avant les factures de la dernière saison. */
-export function pageSalary(input: SalaryInput, plan: SalaryPlan, b: { netRev: number; fieldCost: number; coachCost: number; otherCost: number }): { plan: SalaryPlan; hypothesis: Hypothesis } {
+/** Ce que la page compte pour un été, et les frais fixes connus d'un hiver, en dollars. */
+export interface PageBudget {
+  netRev: number;
+  fieldCost: number;
+  coachCost: number;
+  otherCost: number;
+  /** Frais de l'hiver qui ne sont pas dans ses fiches : montant fixe, et part des ventes. */
+  winterFixed: number;
+  winterShare: number;
+}
+/** Ta paie avec le budget de l'écran plutôt que les achats du lancement : l'été porte ces montants, et l'hiver ceux de ses simulations
+ *  au même remplissage, avec ses frais fixes. La même année se répète ensuite. Rien n'est enregistré ; les factures de la dernière saison
+ *  sont enlevées par le moteur. */
+export function pageSalary(input: SalaryInput, plan: SalaryPlan, b: PageBudget, fill: number): { plan: SalaryPlan; hypothesis: Hypothesis; winterSimulated: boolean } {
   const c = (n: number) => Math.round(n * 100);
-  const numbers = { inCents: c(b.netRev), fieldCents: c(b.fieldCost), coachCents: c(b.coachCost), otherCents: c(b.otherCost) };
-  const mine = input.packs.filter((p) => SUMMERS.includes(p.season)).flatMap((p) => p.list.map((x) => [x.id, 0] as const));
-  return { plan: { ...plan, seasons: { ...plan.seasons, ...Object.fromEntries(SUMMERS.map((l) => [l, numbers])) } }, hypothesis: { on: true, fill: 0, programs: Object.fromEntries(mine) } };
+  const summer = { inCents: c(b.netRev), fieldCents: c(b.fieldCost), coachCents: c(b.coachCost), otherCents: c(b.otherCost) };
+  const ids = (label: string) => input.packs.filter((p) => p.season === label).flatMap(programsOf).map((x) => x.id);
+  const sim = buildSeasons(input, { on: true, fill, programs: Object.fromEntries(ids(WINTERS[0]).map((id) => [id, fill])) }).find((s) => s.label === WINTERS[0] && s.source === "lancement");
+  const winter = sim ? { inCents: sim.inCents, fieldCents: sim.fieldCents, coachCents: sim.coachCents, otherCents: sim.otherCents + c(b.winterFixed) + Math.round(sim.inCents * b.winterShare) } : null;
+  const seasons = Object.fromEntries([...SUMMERS.map((l) => [l, summer] as const), ...(winter ? WINTERS.map((l) => [l, winter] as const) : [])]);
+  const off = input.packs.filter((p) => seasons[p.season]).flatMap((p) => p.list.map((x) => [x.id, 0] as const));
+  return { plan: { ...plan, seasons: { ...plan.seasons, ...seasons } }, hypothesis: { on: true, fill: 0, programs: Object.fromEntries(off) }, winterSimulated: winter !== null };
 }
 const SUMMERS = ["Été 2027", "Été 2028"];
+const WINTERS = ["Hiver 2027-2028", "Hiver 2028-2029"];
