@@ -11,8 +11,13 @@ export const EVENING = [{ start: "18:00", end: "19:25" }, { start: "19:25", end:
 export const SUNDAY = [{ start: "09:00", end: "10:25" }, { start: "10:25", end: "11:55" }];
 export const SAT = 5;
 export const SUN = 6;
-/** 10 filles de chaque côté du terrain, jamais plus. */
+/** 10 filles de chaque côté du terrain extérieur l'été, jamais plus. */
 export const MAX_GIRLS = 20;
+/** Plafond strict en gymnase l'hiver (JP, 27 déc. 2026) : 12 joueuses max par gymnase. */
+export const MAX_GIRLS_WINTER = 12;
+export const maxGirlsFor = (kind: SeasonRef["kind"]): number => (kind === "hiver" ? MAX_GIRLS_WINTER : MAX_GIRLS);
+/** Jours où deux pratiques en parallèle dans deux lieux différents sont prévues (0 = lundi). */
+export const PARALLEL_DAYS: readonly number[] = [0];
 /** Le temps de sortir d'un terrain et de se rendre à l'autre. */
 export const TRAVEL_MIN = 30;
 
@@ -73,10 +78,10 @@ export const zoneOf = (g: ClubGirl, ref: SeasonRef): string => [...PLACES_OF[ref
 const yearNear = (g: ClubGirl) => g.year ?? Math.max(...(g.groups.join(" ").match(/20\d{2}/g) ?? [older(g) ? "2014" : "2016"]).map(Number));
 /** Plus de 20 filles attendues : autant de groupes qu'il faut, les plus jeunes ensemble. Le Potentiel n'ouvre jamais un groupe de plus :
  *  chaque fille à ramener suit le groupe de son âge, le moins rempli d'abord. */
-function split(g: Group): Group[] {
+function split(g: Group, cap = MAX_GIRLS): Group[] {
   const young = (l: ClubGirl[]) => [...l].sort((a, b) => yearNear(b) - yearNear(a) || a.name.localeCompare(b.name, "fr"));
   const sure = young(g.girls.filter((x) => !isPotential(x)));
-  const n = Math.ceil(sure.length / MAX_GIRLS);
+  const n = Math.ceil(sure.length / cap);
   if (n < 2) return [g];
   const size = Math.ceil(sure.length / n);
   const parts = Array.from({ length: n }, (_, i) => {
@@ -113,7 +118,8 @@ export function buildGroups(all: ClubGirl[], ref: SeasonRef): Group[] {
     out.push({ key: `${p.name}-petites`, label: `${p.name}, 2016 et après`, elite: false, zone: p.name, girls: near.filter((g) => !older(g)) });
     out.push({ key: `${p.name}-grandes`, label: `${p.name}, 2014-2015`, elite: false, zone: p.name, girls: near.filter(older) });
   }
-  return out.flatMap((g) => (g.elite ? [g] : split(g)));
+  const cap = maxGirlsFor(ref.kind);
+  return out.flatMap((g) => (g.elite ? [g] : split(g, cap)));
 }
 
 export interface Slab {
@@ -201,7 +207,7 @@ export function viewSlab(slab: Slab, groups: Group[], weeks: Record<string, Team
     const km = kmTo(g, slab.place);
     if (km !== null) kms.push(km);
   }
-  return { slab, girls, potential: everyone.filter(isPotential), count: list.length, enrolled: list.filter((g) => !g.link).length, votes, km: kms.length ? Math.round(kms.reduce((a, b) => a + b, 0) / kms.length) : null, tooMany: list.length > MAX_GIRLS };
+  return { slab, girls, potential: everyone.filter(isPotential), count: list.length, enrolled: list.filter((g) => !g.link).length, votes, km: kms.length ? Math.round(kms.reduce((a, b) => a + b, 0) / kms.length) : null, tooMany: list.length > maxGirlsFor(ref.kind) };
 }
 
 /** Plus c'est petit, mieux c'est : un conflit pèse le plus, puis un non des parents, puis un soir serré. */
@@ -222,6 +228,7 @@ function evening(keys: string[], groups: Group[], day: number, place: string): S
 
 /** Jours où JP n'ouvre pas un lieu (0 = lundi) : le mercredi à Rosemère (26 déc. 2026). Jamais proposés. */
 export const CLOSED: Record<string, number[]> = { Rosemère: [2] };
+export const isClosedDay = (place: string, day: number): boolean => Boolean(CLOSED[place]?.includes(day));
 
 /** Trois plages de suite la fin de semaine, des plus jeunes aux plus grandes. */
 export const WEEKEND = { [SAT]: [{ start: "12:00", end: "13:25" }, { start: "13:25", end: "14:50" }, { start: "14:50", end: "16:15" }], [SUN]: [...SUNDAY, { start: "11:55", end: "13:20" }] } as Record<number, { start: string; end: string }[]>;
@@ -239,25 +246,31 @@ function proposeWinter(groups: Group[], weeks: Record<string, TeamWeek>, ref: Se
     ...pairs(at(second)).map((keys) => ({ keys, place: second }))
   ];
   const slabsOf = (n: (typeof nights)[number], day: number): Slab[] => n.keys.map((k, i) => ({ id: `${k || "nouvelles"}-${day}`, group: k, label: k ? groups.find((g) => g.key === k)?.label ?? k : "Nouvelles familles", day, ...EVENING[i], place: n.place }));
-  const week = (days: number[]): Slab[] => {
+  const week = (days: number[], allowMondayParallel: boolean): Slab[] => {
     let win: { slabs: Slab[]; cost: number } | null = null;
-    const walk = (i: number, used: number[], slabs: Slab[], sum: number) => {
+    const walk = (i: number, byDay: Record<number, string[]>, slabs: Slab[], sum: number) => {
       if (i === nights.length) {
         if (!win || sum < win.cost - 1e-9) win = { slabs, cost: sum };
         return;
       }
+      const place = nights[i].place;
       for (const day of days) {
-        if (used.includes(day)) continue;
+        if (isClosedDay(place, day)) continue;
+        const taken = byDay[day] ?? [];
+        const maxPlaces = allowMondayParallel && PARALLEL_DAYS.includes(day) ? 2 : 1;
+        if (taken.length >= maxPlaces || taken.includes(place)) continue;
         const add = slabsOf(nights[i], day);
-        walk(i + 1, [...used, day], [...slabs, ...add], sum + add.reduce((n, x) => n + cost(viewSlab(x, groups, weeks, ref)), 0));
+        const nextByDay = { ...byDay, [day]: [...taken, place] };
+        walk(i + 1, nextByDay, [...slabs, ...add], sum + add.reduce((n, x) => n + cost(viewSlab(x, groups, weeks, ref)), 0));
       }
     };
-    walk(0, [], [], 0);
+    walk(0, {}, [], 0);
     return (win as { slabs: Slab[] } | null)?.slabs ?? [];
   };
-  const evenings = week([0, 1, 2, 3, 4]);
+  const evenings = week([0, 1, 2, 3, 4], false);
+  const eveningsWithMonday = evenings.length ? evenings : week([0, 1, 2, 3, 4], true);
   // Plus de soirées que de jours de semaine : les dernières restent à placer à la main, l'écran nomme les groupes sans plage.
-  const base = evenings.length ? evenings : nights.slice(0, 5).flatMap((n, day) => slabsOf(n, day));
+  const base = eveningsWithMonday.length ? eveningsWithMonday : nights.slice(0, 5).flatMap((n, day) => slabsOf(n, day));
   const weekend = (day: number): Slab[] => WINTER_ELITE.map((e, i) => ({ id: `${e.key}-${day}`, group: e.key, label: e.label, day, ...WEEKEND[day][i], place: main, alterne: true }));
   const order = (l: Slab[]) => [...l].sort((a, b) => a.day - b.day || a.start.localeCompare(b.start));
   return [
@@ -360,20 +373,20 @@ export interface PlaceView {
 }
 /** Le maximum d'une plage : celui de ce soir-là à ce lieu (JP, 26 déc. 2026 : Saint-Jérôme le mardi, 24), sinon celui du lieu, sinon 20. */
 export const eveningKey = (s: Pick<Slab, "place" | "day">) => `${s.place}|${s.day}`;
-export const maxFor = (s: Pick<Slab, "place" | "day">, settings: Record<string, PlaceSetting>): number => settings[eveningKey(s)]?.max ?? settings[s.place]?.max ?? MAX_GIRLS;
+export const maxFor = (s: Pick<Slab, "place" | "day">, settings: Record<string, PlaceSetting>, kind: SeasonRef["kind"] = "ete"): number => settings[eveningKey(s)]?.max ?? settings[s.place]?.max ?? maxGirlsFor(kind);
 
 /** Places voulues et maximum de chaque lieu (JP, 26 déc. 2026). Sans chiffre de JP : les places des programmes du lancement donnés là, et 20
  *  filles en même temps (10 de chaque côté), toujours dits « à confirmer ». */
-export function placesOf(views: SlabView[], programs: { id: string; name: string; capacity: number }[], settings: Record<string, PlaceSetting>): PlaceView[] {
+export function placesOf(views: SlabView[], programs: { id: string; name: string; capacity: number }[], settings: Record<string, PlaceSetting>, kind: SeasonRef["kind"] = "ete"): PlaceView[] {
   return [...new Set(views.map((v) => v.slab.place))].map((place) => {
     const mine = views.filter((v) => v.slab.place === place);
     const s = settings[place] ?? { want: null, max: null };
     const girls = new Set(mine.flatMap((v) => Object.values(v.girls).flat().map((g) => g.playerId))).size;
     const ids = [...new Set(mine.flatMap((v) => programFor(v.slab, programs) ?? []))];
     const want = s.want ?? ids.reduce((n, id) => n + programs.find((p) => p.id === id)!.capacity, 0);
-    const max = s.max ?? MAX_GIRLS;
-    const room = mine.reduce((n, v) => n + (v.slab.alterne ? 0 : maxFor(v.slab, settings)), 0);
-    return { place, slabs: mine.length, girls, want, wantGuessed: s.want === null, max, maxGuessed: mine.some((v) => s.max === null && !settings[eveningKey(v.slab)]?.max), room, moreSlabs: max ? Math.max(0, Math.ceil((want - room) / max)) : 0, full: mine.filter((v) => v.count > maxFor(v.slab, settings)).map((v) => v.slab.id) };
+    const max = s.max ?? maxGirlsFor(kind);
+    const room = mine.reduce((n, v) => n + (v.slab.alterne ? 0 : maxFor(v.slab, settings, kind)), 0);
+    return { place, slabs: mine.length, girls, want, wantGuessed: s.want === null, max, maxGuessed: mine.some((v) => s.max === null && !settings[eveningKey(v.slab)]?.max), room, moreSlabs: max ? Math.max(0, Math.ceil((want - room) / max)) : 0, full: mine.filter((v) => v.count > maxFor(v.slab, settings, kind)).map((v) => v.slab.id) };
   });
 }
 
@@ -435,7 +448,8 @@ export function fieldNeeds(views: SlabView[], ref: SeasonRef): FieldNeed[] {
       const start = l.map((v) => v.slab.start).sort()[0];
       const end = l.map((v) => v.slab.end).sort().at(-1)!;
       // Le terrain se choisit pour les filles attendues et celles qu'on pourrait ramener, sans dépasser une plage pleine.
-      const at = (t: string) => l.filter((v) => v.slab.start <= t && t < v.slab.end).reduce((n, v) => n + Math.max(v.count, Math.min(MAX_GIRLS, v.count + v.potential.length)), 0);
+      const cap = maxGirlsFor(ref.kind);
+      const at = (t: string) => l.filter((v) => v.slab.start <= t && t < v.slab.end).reduce((n, v) => n + Math.max(v.count, Math.min(cap, v.count + v.potential.length)), 0);
       const peak = Math.max(...l.map((v) => at(v.slab.start)));
       return { key, place: l[0].slab.place, day: l[0].slab.day, start, end, hours: (minutesOf(end)! - minutesOf(start)!) / 60, peak, size: peak === 0 ? "À décider selon les inscriptions" : gym ? "Gymnase double" : peak <= MAX_GIRLS / 2 ? "Demi-terrain" : peak <= MAX_GIRLS ? "Grand synthétique" : "Grand synthétique et un demi de plus" };
     })

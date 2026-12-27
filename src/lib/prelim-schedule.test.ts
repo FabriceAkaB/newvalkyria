@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bestProposal } from "@/lib/prelim-schedule";
+import { bestProposal, isClosedDay, maxFor, MAX_GIRLS_WINTER } from "@/lib/prelim-schedule";
 import { DAYS, NO_CLUB, readWeeks, seasonRef, teamKey, type ClubGirl } from "@/lib/player-clubs";
 import { buildGroups, placesOf, programFill, cleanSlabs, fieldNeeds, girlState, isPotential, isSemi, keysOf, loneSlabs, maybeSemi, programFor, propose, readSchedules, splitDays, SUN, totalsOf, viewSlab, voteFor, zoneOf, type Slab } from "@/lib/prelim-schedule";
 
@@ -176,5 +176,17 @@ describe("horaire préliminaire", () => {
     expect(readSchedules({ versions: [{ id: "v", name: "", slabs: [] }], chosen: "autre" })).toMatchObject({ chosen: null, versions: [{ name: "Mon horaire" }] });
     const programs = [{ id: "1", name: "Académie" }, { id: "2", name: "Pré-académie ( rosemère ) 2 emplacement" }, { id: "3", name: "Pré-académie ( st jerome ) 1 emplacement" }];
     expect([programFor(slab({ group: "elite-petites" }), programs), programFor(slab(), programs), programFor(slab({ place: "Saint-Jérôme" }), programs), programFor(slab({ place: "Laval" }), programs)]).toEqual(["1", "2", "3", null]);
+  });
+  it("plafond gymnase hiver : 12 joueuses max par gymnase et Rosemère fermé le mercredi", () => {
+    const HIVER = seasonRef("Hiver 2027-2028");
+    const many = Array.from({ length: 15 }, (_, i) => girl(`h${i}`, { year: 2016, city: "Sainte-Thérèse" }));
+    const groups = buildGroups(many, HIVER);
+    const st = groups.filter((g) => g.zone === "Sainte-Thérèse" && g.girls.length > 0);
+    expect(st.length).toBeGreaterThanOrEqual(2);
+    expect(st.every((g) => g.girls.length <= MAX_GIRLS_WINTER)).toBe(true);
+    expect(maxFor(slab({ place: "Sainte-Thérèse" }), {}, "hiver")).toBe(12);
+    expect(maxFor(slab({ place: "Rosemère" }), {}, "ete")).toBe(20);
+    expect(isClosedDay("Rosemère", 2)).toBe(true);
+    expect(isClosedDay("Rosemère", 0)).toBe(false);
   });
 });

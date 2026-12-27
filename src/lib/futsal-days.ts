@@ -27,7 +27,8 @@ export function weekendDays(season: string, day: 5 | 6): WeekendDay[] {
   }
   return out;
 }
-export const GROUP_GOAL = 20;
-/** 5 contre 5 : 5 sur le terrain et autant sur le banc, donc deux équipes par groupe de 20. */
-export const FUTSAL_TEAM = 10;
+/** Plafond gymnase l'hiver (JP, 27 déc. 2026) : 12 joueuses max par gymnase pour un entraînement productif. */
+export const GROUP_GOAL = 12;
+/** 5 contre 5 en gymnase (5 sur le terrain + 1 remplaçante) : 2 équipes de 6 par groupe complet de 12. */
+export const FUTSAL_TEAM = 6;
 export const futsalTeams = (girls: number) => Math.max(1, Math.round(girls / FUTSAL_TEAM));

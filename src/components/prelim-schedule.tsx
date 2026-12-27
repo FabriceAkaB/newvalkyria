@@ -16,7 +16,7 @@ import { newId } from "@/lib/new-id";
 import { DAYS, EMPTY_WEEK, groupByClub, LAURENTIDES, isKnown, LINK_LABEL, NO_CLUB, seasonRef, teamKey, categoryOf, TIER_LABEL, USE_LABEL, yearSeasons, type ClubGirl, type TeamWeek, type Tier } from "@/lib/player-clubs";
 import { FUTSAL_TEAM, futsalTeams, GROUP_GOAL, HOLIDAYS, weekendDays } from "@/lib/futsal-days";
 import { freeSlab, playTotals, shiftNight } from "@/lib/prelim-play";
-import { bestProposal, buildGroups, eveningKey, maxFor, type PlaceSetting, EVENING, placesOf, programFill, fieldNeeds, isPotential, isSemi, keysOf, loneSlabs, maybeSemi, MAX_GIRLS, PLACES_OF, programFor, propose, girlState, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
+import { bestProposal, buildGroups, eveningKey, isClosedDay, maxFor, maxGirlsFor, PARALLEL_DAYS, type PlaceSetting, EVENING, placesOf, programFill, fieldNeeds, isPotential, isSemi, keysOf, loneSlabs, maybeSemi, PLACES_OF, programFor, propose, girlState, splitDays, SUN, SUNDAY, tierOf, totalsOf, viewSlab, type GirlState, type SeasonSchedules, type Slab, type SlabView } from "@/lib/prelim-schedule";
 import type { PrelimBoard } from "@/lib/prelim-schedule-repo";
 
 const STATES: { key: GirlState; label: string; color: string }[] = [
@@ -80,9 +80,12 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
   const split = splitDays(slabs);
   const lone = loneSlabs(slabs);
   const settings: Record<string, PlaceSetting> = { ...schedules.places, ...Object.fromEntries(Object.entries(tried).map(([k, max]) => [k, { want: null, max }])) };
-  const places = placesOf(views, board.programs, settings);
+  const places = placesOf(views, board.programs, settings, ref.kind);
   const fill = programFill(views, board.programs);
-  const maxOf = (x: Slab) => maxFor(x, settings);
+  const maxOf = (x: Slab) => maxFor(x, settings, ref.kind);
+  const closedSlabs = slabs.filter((x) => isClosedDay(x.place, x.day));
+  const plannedParallel = split.filter((d) => PARALLEL_DAYS.includes(d));
+  const unplannedSplit = split.filter((d) => !PARALLEL_DAYS.includes(d));
   const kept = order(base.slabs).map((x) => viewSlab(x, groups, weeks, ref));
   const { clubs } = useMemo(() => groupByClub(girls, ref), [girls, ref]);
   const teams = useMemo(() => clubs.filter((c) => c.club !== NO_CLUB).flatMap((c) => c.teams.map((t) => ({ ...t, club: c.club }))).sort((a, b) => b.girls.length - a.girls.length), [clubs]);
@@ -126,7 +129,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
   }
   const free = (id: string) => {
     const gone = views.find((v) => v.slab.id === id)!;
-    const r = freeSlab(id, views, settings);
+    const r = freeSlab(id, views, settings, ref.kind);
     setEdited(r.slabs);
     if (open === id) setOpen(null);
     const at = (x: Slab) => `${DAYS[x.day].toLowerCase()} ${timeLabel(x.start)}`;
@@ -183,14 +186,22 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
     <div className="ps-week" key={week ?? 0}>
       {DAYS.map((d, i) => {
         const mine = views.filter((v) => v.slab.day === i);
+        const dayPlaces = [...new Set(mine.map((v) => v.slab.place))];
+        const isParallel = dayPlaces.length > 1;
         return (
           <div key={d} className="ps-day" data-empty={mine.length ? undefined : ""}>
-            <h3>{week === null ? d : `${d}, sem. ${week}`}</h3>
-            {mine.map((v) => (
-              <button key={v.slab.id} type="button" className="ps-slab" data-elite={v.slab.group.startsWith("elite") ? "" : undefined} aria-expanded={open === v.slab.id} onClick={() => setOpen(open === v.slab.id ? null : v.slab.id)}>
+            <div className="ps-day-head">
+              <h3>{week === null ? d : `${d}, sem. ${week}`}</h3>
+              {isParallel ? <span className="mda-pill" data-tone={PARALLEL_DAYS.includes(i) ? "good" : "warn"}>{dayPlaces.length} lieux</span> : null}
+            </div>
+            {mine.map((v) => {
+              const closedHere = isClosedDay(v.slab.place, v.slab.day);
+              return (
+              <button key={v.slab.id} type="button" className="ps-slab" data-elite={v.slab.group.startsWith("elite") ? "" : undefined} data-closed={closedHere ? "" : undefined} aria-expanded={open === v.slab.id} onClick={() => setOpen(open === v.slab.id ? null : v.slab.id)}>
                 <b>{span(v.slab.start, v.slab.end)}</b>
                 <span><strong>{v.slab.label}</strong></span>
                 <span>{v.slab.place}</span>
+                {closedHere ? <span style={{ color: "var(--adm-bad)", fontWeight: 600 }}>Lieu fermé ce jour-là</span> : null}
                 {v.slab.alterne ? <span><strong>{week === null ? "Une semaine sur deux : pratique, puis match de futsal" : week % 2 ? "Pratique de plus" : "Match de futsal"}</strong></span> : null}
                 {v.count ? <span><strong>{v.count}</strong> attendue{s(v.count)}</span> : null}
                 {v.potential.length ? <span className="ps-return"><strong>+ {v.potential.length}</strong> à ramener</span> : null}
@@ -198,7 +209,8 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
                 <span className="ps-soft">{v.slab.alterne ? "Les mêmes filles que leur plage de semaine" : (() => { const left = maxOf(v.slab) - v.count - v.potential.length; return left > 0 ? `${left} place${s(left)} à remplir sur ${maxOf(v.slab)}` : left === 0 ? `Plein : ${maxOf(v.slab)} places` : `${-left} de trop si toutes reviennent`; })()}</span>
                 {v.girls.conflit.length ? <span style={{ color: "var(--adm-bad)" }}>{v.girls.conflit.length} en conflit</span> : null}
               </button>
-            ))}
+              );
+            })}
           </div>
         );
       })}
@@ -287,7 +299,10 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
           {STATES.filter((x) => total[x.key]).map((x) => <span key={x.key}><i className="ps-dot" style={{ background: x.color }} />{x.label} : {total[x.key]}</span>)}
         </div>
         <div>{month ? [1, 2, 3, 4].map((w) => weekGrid(w)) : weekGrid(null)}</div>
-        {split.length ? <p style={{ color: "var(--adm-warn)" }}>{split.map((d) => DAYS[d]).join(", ")} : deux lieux en même temps, il faut deux équipes de coachs.</p> : null}
+        <div className="ps-rules"><span><strong>Repères {ref.kind === "hiver" ? "hiver" : "été"} :</strong> plafond {maxGirlsFor(ref.kind)} joueuses max par {ref.kind === "hiver" ? "gymnase" : "plage"}</span><span>· Rosemère fermé le mercredi</span><span>· Lundi : 2 lieux en parallèle possibles</span></div>
+        {closedSlabs.length ? <p role="alert" style={{ color: "var(--adm-bad)", fontWeight: 600 }}>Lieu fermé : {closedSlabs.map((x) => `${x.label} (${x.place}, ${DAYS[x.day].toLowerCase()})`).join(", ")}. À déplacer sur un autre jour ou un autre lieu.</p> : null}
+        {plannedParallel.length ? <p className="ps-soft">{plannedParallel.map((d) => DAYS[d]).join(", ")} : deux lieux en parallèle (prévu — deux équipes d&apos;éducateurs).</p> : null}
+        {unplannedSplit.length ? <p style={{ color: "var(--adm-warn)" }}>{unplannedSplit.map((d) => DAYS[d]).join(", ")} : deux lieux en même temps, il faut deux équipes de coachs.</p> : null}
         {lone.length ? <p style={{ color: "var(--adm-warn)" }}>{lone.map((x) => `${DAYS[x.day]} à ${x.place}`).join(", ")} : un seul bloc ce soir-là, donc un terrain et des coachs pour une plage. <a href="#jouer">Libérer la plage</a></p> : null}
         {forgotten.length ? <p style={{ color: "var(--adm-bad)" }}>Sans plage : {forgotten.map((g) => `${g.label} (${g.girls.length} filles)`).join(", ")}.</p> : null}
         {slabs.some((x) => x.day === SUN && x.start >= "17:00") ? <p style={{ color: "var(--adm-warn)" }}>Dimanche soir : possible, mais pas recommandé.</p> : null}
@@ -305,7 +320,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
               </label>
               <label>Nom de la plage<input className="admin-input" value={sel.slab.label} maxLength={80} onChange={(e) => patch(sel.slab.id, { label: e.target.value })} /></label>
               <label>Jour
-                <select className="admin-input" value={sel.slab.day} onChange={(e) => patch(sel.slab.id, { day: Number(e.target.value) })}>{DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</select>
+                <select className="admin-input" value={sel.slab.day} onChange={(e) => patch(sel.slab.id, { day: Number(e.target.value) })}>{DAYS.map((d, i) => <option key={d} value={i}>{d}{isClosedDay(sel.slab.place, i) ? ` (fermé à ${sel.slab.place})` : ""}</option>)}</select>
               </label>
               <label>Bloc
                 <select className="admin-input" value={[...EVENING, ...SUNDAY].some((b) => b.start === sel.slab.start && b.end === sel.slab.end) ? `${sel.slab.start}|${sel.slab.end}` : ""} onChange={(e) => { const [start, end] = e.target.value.split("|"); if (end) patch(sel.slab.id, { start, end }); }}>
@@ -344,9 +359,9 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
       </section>
 
       <PrelimPlay
-        views={views} places={settings} before={playTotals(kept, board.programs, schedules.places, ref)} after={playTotals(views, board.programs, settings, ref)}
+        views={views} places={settings} seasonKind={ref.kind} before={playTotals(kept, board.programs, schedules.places, ref)} after={playTotals(views, board.programs, settings, ref)}
         forgotten={forgotten.reduce((n, g) => n + g.girls.filter((x) => !isPotential(x)).length, 0)} dirty={Boolean(edited) || Object.keys(tried).length > 0} busy={busy} note={playNote}
-        onMax={(key, max) => setTried((t) => { const next = { ...t, [key]: max }; if (maxFor({ place: key.slice(0, key.lastIndexOf("|")), day: Number(key.slice(key.lastIndexOf("|") + 1)) }, schedules.places) === max) delete next[key]; return next; })}
+        onMax={(key, max) => setTried((t) => { const next = { ...t, [key]: max }; if (maxFor({ place: key.slice(0, key.lastIndexOf("|")), day: Number(key.slice(key.lastIndexOf("|") + 1)) }, schedules.places, ref.kind) === max) delete next[key]; return next; })}
         onStart={(key, start) => { const next = shiftNight(slabs, key, start); if (next !== slabs) setEdited(next); }}
         onFree={free} onReset={() => { setEdited(null); setTried({}); setPlayNote(""); setOpen(null); }} onKeep={keepPlay}
       />
@@ -461,7 +476,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
                   </label>
                 ))}
               </div>
-              {x.wantGuessed || x.maxGuessed ? <p className="ps-soft">À confirmer : {[x.wantGuessed ? "les places viennent de tes programmes du lancement" : "", x.maxGuessed ? "le maximum est notre règle de 10 par côté, pas celle du terrain" : ""].filter(Boolean).join(" ; ")}.</p> : null}
+              {x.wantGuessed || x.maxGuessed ? <p className="ps-soft">À confirmer : {[x.wantGuessed ? "les places viennent de tes programmes du lancement" : "", x.maxGuessed ? (ref.kind === "hiver" ? "le maximum est notre plafond de 12 joueuses par gymnase" : "le maximum est notre règle de 10 par côté (20), pas celle du terrain") : ""].filter(Boolean).join(" ; ")}.</p> : null}
               {x.moreSlabs ? <p style={{ color: "var(--adm-warn)" }}>Il manque {x.moreSlabs} plage{s(x.moreSlabs)} pour offrir {x.want} places.</p> : null}
               {x.full.length ? <p style={{ color: "var(--adm-bad)" }}>Trop de filles : {x.full.map((id) => views.find((v) => v.slab.id === id)!).map((v) => `${DAYS[v.slab.day].toLowerCase()} ${span(v.slab.start, v.slab.end)} (${v.count})`).join(", ")}.</p> : null}
             </div>

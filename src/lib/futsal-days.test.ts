@@ -14,5 +14,5 @@ describe("les journées de futsal de l'élite", () => {
     }
     expect(weekendDays("Hiver 2027-2028", 5)).toHaveLength(24);
   });
-  it("une équipe par 10 filles, au moins une", () => expect([futsalTeams(20), futsalTeams(14), futsalTeams(4)]).toEqual([2, 1, 1]));
+  it("plafond gymnase à 12 filles : 2 équipes de 6 en 5 contre 5, au moins une", () => expect([futsalTeams(12), futsalTeams(8), futsalTeams(4)]).toEqual([2, 1, 1]));
 });

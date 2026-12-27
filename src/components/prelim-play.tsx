@@ -4,7 +4,7 @@ import { Minus, Plus } from "lucide-react";
 
 import { dollars } from "@/lib/launch-calculator";
 import { timeLabel } from "@/lib/launch-schedule";
-import { DAYS } from "@/lib/player-clubs";
+import { DAYS, type SeasonRef } from "@/lib/player-clubs";
 import type { PlayTotals } from "@/lib/prelim-play";
 import { eveningKey, maxFor, type PlaceSetting, type SlabView } from "@/lib/prelim-schedule";
 
@@ -12,8 +12,8 @@ const s = (n: number) => (n > 1 ? "s" : "");
 const gap = (n: number, text: (n: number) => string = String) => (n ? `${n > 0 ? "+" : "−"}${text(Math.abs(n))}` : "pareil");
 
 /** Jouer avec les places : le maximum de chaque soir, une plage libérée, et ce que ça change (JP, 26 déc. 2026). */
-export function PrelimPlay({ views, places, before, after, forgotten, dirty, busy, note, onMax, onStart, onFree, onReset, onKeep }: {
-  views: SlabView[]; places: Record<string, PlaceSetting>; before: PlayTotals; after: PlayTotals; forgotten: number; dirty: boolean; busy: boolean; note: string;
+export function PrelimPlay({ views, places, seasonKind = "ete", before, after, forgotten, dirty, busy, note, onMax, onStart, onFree, onReset, onKeep }: {
+  views: SlabView[]; places: Record<string, PlaceSetting>; seasonKind?: SeasonRef["kind"]; before: PlayTotals; after: PlayTotals; forgotten: number; dirty: boolean; busy: boolean; note: string;
   onMax: (key: string, max: number) => void; onStart: (key: string, start: string) => void; onFree: (id: string) => void; onReset: () => void; onKeep: () => void;
 }) {
   const nights = [...new Set(views.map((v) => eveningKey(v.slab)))].map((key) => views.filter((v) => eveningKey(v.slab) === key));
@@ -42,7 +42,7 @@ export function PrelimPlay({ views, places, before, after, forgotten, dirty, bus
       <div className="ps-nights">
         {nights.map((l) => {
           const key = eveningKey(l[0].slab);
-          const max = maxFor(l[0].slab, places);
+          const max = maxFor(l[0].slab, places, seasonKind);
           const first = l.map((v) => v.slab.start).sort()[0];
           return (
             <div key={key}>

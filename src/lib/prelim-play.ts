@@ -18,7 +18,7 @@ const ageOf = (key: string) => key.match(/petites|grandes/)?.[0] ?? "";
 
 /** Libère une plage : ses filles vont dans une autre plage du même lieu, le même âge d'abord, là où il reste assez de place.
  *  L'élite ne se mêle jamais aux autres groupes. `to` = null : aucune plage ne peut les prendre, elles restent sans plage. */
-export function freeSlab(id: string, views: SlabView[], places: Record<string, PlaceSetting>): { slabs: Slab[]; to: Slab | null; moved: number } {
+export function freeSlab(id: string, views: SlabView[], places: Record<string, PlaceSetting>, kind: SeasonRef["kind"] = "ete"): { slabs: Slab[]; to: Slab | null; moved: number } {
   const gone = views.find((v) => v.slab.id === id);
   const rest = views.filter((v) => v.slab.id !== id);
   if (!gone) return { slabs: rest.map((v) => v.slab), to: null, moved: 0 };
@@ -26,7 +26,7 @@ export function freeSlab(id: string, views: SlabView[], places: Record<string, P
   if (!groups.length || gone.slab.alterne) return { slabs: rest.map((v) => v.slab), to: null, moved: 0 };
   const fit = rest
     .filter((v) => v.slab.place === gone.slab.place && v.slab.group && !v.slab.alterne && isElite(v.slab) === isElite(gone.slab))
-    .map((v) => ({ v, left: maxFor(v.slab, places) - v.count - gone.count, same: ageOf(v.slab.group) === ageOf(gone.slab.group) }))
+    .map((v) => ({ v, left: maxFor(v.slab, places, kind) - v.count - gone.count, same: ageOf(v.slab.group) === ageOf(gone.slab.group) }))
     .filter((x) => x.left >= 0)
     .sort((a, b) => Number(b.same) - Number(a.same) || b.left - a.left)[0];
   if (!fit) return { slabs: rest.map((v) => v.slab), to: null, moved: gone.count };
@@ -77,7 +77,7 @@ export interface PlayTotals {
 }
 export function playTotals(views: SlabView[], programs: PlayProgram[], places: Record<string, PlaceSetting>, ref: SeasonRef): PlayTotals {
   // La plage en alternance reçoit des filles déjà placées ailleurs : elle coûte des heures, elle n'ajoute ni places ni ventes.
-  const rows = views.map((v) => ({ v, max: v.slab.alterne ? 0 : maxFor(v.slab, places), program: programs.find((p) => p.id === programFor(v.slab, programs)) ?? null }));
+  const rows = views.map((v) => ({ v, max: v.slab.alterne ? 0 : maxFor(v.slab, places, ref.kind), program: programs.find((p) => p.id === programFor(v.slab, programs)) ?? null }));
   const sum = (f: (r: (typeof rows)[number]) => number, l = rows) => l.reduce((n, r) => n + f(r), 0);
   const open = (r: (typeof rows)[number]) => Math.max(0, r.max - r.v.count - r.v.potential.length);
   const priced = rows.filter((r) => r.program?.money?.priceCents);

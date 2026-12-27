@@ -480,6 +480,7 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "flask",
         description: "Un nom, un prix, un nombre, les coûts : le responsable financier dit si la marge de 50 % y est, puis tu le lances ou tu le gardes en simulation.",
         tabs: [
+          { href: "/admin/lancement/plan-maitre", label: "Plan maître Été 2027", adminOnly: true },
           { href: "/admin/lancement/simulation", label: "Simulateur", adminOnly: true },
           { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
           { href: "/admin/lancement/calendrier", label: "Calendrier" }
