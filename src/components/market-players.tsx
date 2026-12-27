@@ -14,6 +14,8 @@ import { draftMarkets, ourPace, PAIRS, playRate, playerMarkets, playerRows, SIGN
 
 const nb = (n: number) => n.toLocaleString("fr-CA");
 const span = ([a, b]: Range) => (a === b ? nb(a) : `entre ${nb(a)} et ${nb(b)}`);
+/** Le nombre seul : « 95 », ou « 105 à 110 ». */
+const between = ([a, b]: Range) => (a === b ? nb(a) : `${nb(a)} à ${nb(b)}`);
 const one = (n: number) => n.toLocaleString("fr-CA", { maximumFractionDigits: 1 });
 
 const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -24,7 +26,7 @@ const HOW: Record<How, string> = {
   population: "estimé d'après les filles de sa ville"
 };
 
-function OpenReport({ id }: { id: string }) {
+function OpenReport({ id, label }: { id: string; label: string }) {
   const [error, setError] = useState("");
   const open = async () => {
     setError("");
@@ -40,19 +42,20 @@ function OpenReport({ id }: { id: string }) {
       setError("Le document ne s'ouvre pas. Réessaie.");
     }
   };
-  return <><button type="button" className="mm-chip" onClick={open}><FileText size={16} aria-hidden /> Ouvrir le relevé (PDF)</button>{error ? <span role="alert">{error}</span> : null}</>;
+  return <><button type="button" className="mm-chip" onClick={open}><FileText size={16} aria-hidden /> {label} (PDF)</button>{error ? <span role="alert">{error}</span> : null}</>;
 }
 
 function Sources({ report }: { report: PlayerReport }) {
   return (
     <div className="mda-muted" style={{ display: "grid", gap: 8 }}>
-      {report.documentId ? <p><OpenReport id={report.documentId} /></p> : null}
+      {report.documents.length ? <div className="mm-row">{report.documents.map((d) => <OpenReport key={d.id} {...d} />)}</div> : null}
       <p><strong>Compté</strong> : {report.title}, relevé du {day(report.readOn)}. Les filles des équipes féminines de l&apos;été 2026, avancées d&apos;une catégorie. Celles des groupes mixtes ou sans équipe de match n&apos;y sont pas : le vrai nombre est plus haut.</p>
-      <p><strong>Estimé</strong> : un âge manquant suit la proportion des clubs qui comptent tous leurs âges. Un club sans compte suit ses inscriptions publiées, ou les filles de sa ville. Ce n&apos;est jamais un vrai compte.</p>
+      <p><strong>Estimé</strong> : un âge manquant suit la proportion des clubs qui comptent tous leurs âges, sans les cas extrêmes. Un club sans compte, ou au compte visiblement incomplet, suit ses inscriptions publiées, ou les filles de sa ville. Ce n&apos;est jamais un vrai compte.</p>
       <p>Inscriptions publiées, rapports lus le 26 décembre 2026 : {(Object.keys(SOURCES) as SourceId[]).map((k, n) => <span key={k}>{n ? ", " : ""}<a href={SOURCES[k].url} target="_blank" rel="noreferrer">{SOURCES[k].label}</a></span>)}.</p>
     </div>
   );
 }
+const ZONE: Record<string, string> = { Montréal: "Montréal, centre et est", Bourassa: "Montréal-Nord, Saint-Léonard et Anjou", "Lac-Saint-Louis": "Ouest de Montréal (Lac-Saint-Louis)" };
 /** Deux clubs dans la même ville : un petit décalage, pour voir les deux bulles. */
 function apart(list: Bubble[]): Bubble[] {
   const seen = new Map<string, number>();
@@ -69,8 +72,13 @@ export function PlayersBoard({ report, cities, care: first }: { report: PlayerRe
   const [care, setCare] = useState(first);
   const [picked, setPicked] = useState<string | null>(null);
   const [only, setOnly] = useState(false);
+  const [zone, setZone] = useState<string | null>(null);
   const rows = useMemo(() => playerRows(report, cities, care), [report, cities, care]);
-  const list = useMemo(() => (only ? rows.filter((r) => r.counted !== null).sort((a, b) => b.counted! - a.counted!) : rows), [rows, only]);
+  const areas = useMemo(() => playerMarkets(rows, cities).sort((a, b) => b.range[1] - a.range[1]), [rows, cities]);
+  const list = useMemo(() => {
+    const here = zone ? rows.filter((r) => r.region === zone) : rows;
+    return only ? here.filter((r) => r.counted !== null).sort((a, b) => b.counted! - a.counted!) : here;
+  }, [rows, only, zone]);
   const counted = rows.reduce((n, r) => n + (r.counted ?? 0), 0);
   const all = rows.reduce<Range>((t, r) => [t[0] + r.range[0], t[1] + r.range[1]], [0, 0]);
   const clubs = rows.filter((r) => r.counted !== null).length;
@@ -98,24 +106,40 @@ export function PlayersBoard({ report, cities, care: first }: { report: PlayerRe
         ))}
       </div>
       <p className="mda-muted">Comptées seulement, sans estimation. Une fille qui joue dans deux catégories peut y être deux fois. Beaucoup de clubs n&apos;affichent pas les U8 et U9.</p>
+      <div className="mda-card">
+        <h2 className="mda-h2">Territoire par territoire</h2>
+        <p className="mda-sub">Touche un territoire pour voir seulement ses clubs. « Jouent » : la part des filles de 8 à 14 ans qui y vivent et qui jouent dans un club. Un tiret : cet âge n&apos;est pas affiché par les clubs.</p>
+        <ul className="mm-zones">
+          {areas.map((m) => (
+            <li key={m.region}>
+              <button type="button" aria-pressed={zone === m.region} onClick={() => { setZone(zone === m.region ? null : m.region); setPicked(null); }}>
+                <span className="mm-zone-top"><strong>{ZONE[m.region] ?? m.region}</strong><b>{between(m.range.map((n) => Math.round(n / 10) * 10) as Range)}<small>{m.counted === m.range[0] && m.range[0] === m.range[1] ? "comptées" : `estimé, ${nb(m.counted)} comptées`}</small></b></span>
+                {m.counted ? <span className="mm-zone-ages">{PAIRS.map((p, i) => <span key={p.id}>{p.born}<b>{m.pairs[i] ? nb(m.pairs[i]) : "—"}</b></span>)}</span> : null}
+                <span className="mda-muted">{m.clubs.filter((c) => c.counted !== null).length} club{m.clubs.filter((c) => c.counted !== null).length > 1 ? "s" : ""} sur {m.clubs.length} compté{m.clubs.filter((c) => c.counted !== null).length > 1 ? "s" : ""}{m.girls ? `, jouent : ${one((m.range[0] / m.girls) * 100)} à ${one((m.range[1] / m.girls) * 100)} %` : ""}, {m.enrolled ? `${m.enrolled} chez nous` : "personne chez nous"}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
       <div className="mm-row" role="group" aria-label="Ce qu'on montre">
         <button type="button" className="mm-chip" aria-pressed={!only} onClick={() => setOnly(false)}>Compté et estimé</button>
         <button type="button" className="mm-chip" aria-pressed={only} onClick={() => setOnly(true)}>Compté seulement</button>
+        {zone ? <button type="button" className="mm-chip" aria-pressed onClick={() => setZone(null)}>{ZONE[zone] ?? zone}, voir tout</button> : null}
       </div>
       <p className="mm-legend">{(Object.keys(LEVELS) as Level[]).map((l) => <span key={l}><i style={{ background: LEVELS[l].color }} /> {LEVELS[l].label}</span>)}</p>
       <BubbleMap bubbles={bubbles} picked={picked} onPick={setPicked} label="Carte des clubs et de leurs joueuses" />
       <div className="mda-card">
-        <h2 className="mda-h2">Club par club</h2>
+        <h2 className="mda-h2">Club par club{zone ? ` : ${ZONE[zone] ?? zone}` : ""}</h2>
         <p className="mda-sub">Touche un club pour voir ses années de naissance.</p>
         <ol className="mm-list">
           {list.map((r) => (
             <li key={r.name}>
               <button type="button" aria-pressed={picked === r.name} onClick={() => setPicked(picked === r.name ? null : r.name)}>
                 <i style={{ background: LEVELS[levelOf(r.note)].color, width: 11, height: 11, borderRadius: "50%", flex: "none" }} aria-hidden />
-                <span>{r.name}<small>{r.region}, {r.counted === null ? HOW[r.how] : `${nb(r.counted)} comptées${r.raw ? ", doublons pas vérifiés" : ""}`}{r.note === null ? ", encadrement à noter" : `, encadrement ${r.note} sur 10`}</small></span>
-                <b>{only ? nb(r.counted!) : r.how === "compte" ? nb(r.range[0]) : <>{nb(r.range[0])} à {nb(r.range[1])}<small>estimé</small></>}</b>
+                <span>{r.name}<small>{r.region}, {r.counted === null ? HOW[r.how] : `${nb(r.counted)} comptées${r.raw ? ", à confirmer" : ""}`}{r.note === null ? ", encadrement à noter" : `, encadrement ${r.note} sur 10`}</small></span>
+                <b>{only ? nb(r.counted!) : r.how === "compte" ? nb(r.range[0]) : <>{between(r.range)}<small>estimé</small></>}</b>
               </button>
-              {picked === r.name ? <p className="mm-ages" role="status">{r.counted === null ? "Aucun compte pour ce club." : detail(r).map((p) => `${p.born} : ${p.n || "pas affiché"}`).join(" · ")}{only ? "" : ` (${HOW[r.how]})`}</p> : null}
+              {picked === r.name ? <p className="mm-ages" role="status">{r.counted === null ? "Aucun compte pour ce club." : detail(r).map((p) => `${p.born} : ${p.n || "pas affiché"}`).concat(r.across).join(" · ")}{only ? "" : ` (${HOW[r.how]})`}</p> : null}
             </li>
           ))}
         </ol>
@@ -193,7 +217,7 @@ export function PlayerMarkets({ report, cities, care }: { report: PlayerReport; 
         <ul className="mm-check">
           {areas.map((m) => (
             <li key={m.region}>
-              <strong>{m.region}</strong> <span className="mda-pill" data-tone={LEVEL[m.level].tone}>{LEVEL[m.level].label}</span>
+              <strong>{ZONE[m.region] ?? m.region}</strong> <span className="mda-pill" data-tone={LEVEL[m.level].tone}>{LEVEL[m.level].label}</span>
               <span>{nb(m.counted)} comptées, {span(m.range)} avec l&apos;estimation, donc {m.expected[0] === m.expected[1] ? `environ ${m.expected[0]}` : `${m.expected[0]} à ${m.expected[1]}`} inscrites au rythme d&apos;ici. {LEVEL[m.level].text}</span>
             </li>
           ))}
@@ -202,7 +226,7 @@ export function PlayerMarkets({ report, cities, care }: { report: PlayerReport; 
       </div>
       <div className="mda-card" id="ebauche">
         <h2 className="mda-h2">Estimation : les régions pas encore comptées</h2>
-        <p className="mda-sub">Une estimation, à ne pas prendre comme un compte. Dans les Laurentides, à Laval et dans Lanaudière Sud, il y a {one(rate[0] * 100)} à {one(rate[1] * 100)} joueuses pour 100 filles de 8 à 14 ans. On applique cette part aux filles qui vivent ici.</p>
+        <p className="mda-sub">Une estimation, à ne pas prendre comme un compte. Dans les Laurentides, à Laval, dans Lanaudière Sud et dans l&apos;ouest de Montréal, il y a {one(rate[0] * 100)} à {one(rate[1] * 100)} joueuses pour 100 filles de 8 à 14 ans. On applique cette part aux filles qui vivent ici.</p>
         <ul className="mm-check">
           {drafts.map((d) => (
             <li key={d.region}>

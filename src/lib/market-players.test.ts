@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { readCare } from "@/lib/club-care";
 import { cityMarket } from "@/lib/market-map";
-import { ageShape, countedOf, DRAFT_ZONES, draftMarkets, ourPace, pairsOf, PLAYER_CLUBS, playerMarkets, playerRows, publishedShare, readReport, SOURCES, toCheck, triangulate, UNKNOWN_REGIONS, WEIGHTS } from "@/lib/market-players";
+import { acrossOf, ageShape, countedOf, DRAFT_ZONES, draftMarkets, middle, ourPace, pairsOf, PLAYER_CLUBS, playerMarkets, playerRows, publishedShare, readReport, REGION_OF, SOURCES, toCheck, triangulate, UNKNOWN_REGIONS, WEIGHTS } from "@/lib/market-players";
 
 // Des nombres inventés pour l'essai : le vrai relevé vit en base, jamais dans le dépôt public.
 const club = (name: string, region: string, at: string, total: number | null, by: Record<string, number>, more = {}) => ({ name, region, at, care: [name], official: null, total, by, ...more });
@@ -44,9 +44,9 @@ describe("les filles qui jouent déjà", () => {
     const rows = playerRows(report, cities, []);
     const get = (n: string) => rows.find((r) => r.name === n)!;
     expect(get("Complet")).toMatchObject({ how: "compte", range: [170, 170] });
-    expect(ageShape(report).small).toEqual([0.4, 0.5]);
-    // 100 filles de U10 à U13 et 20 en U14 : il manque 40 à 50 petites.
-    expect(get("Sans petites")).toMatchObject({ how: "ages", counted: 120, range: [160, 170] });
+    expect(ageShape(report).small.map((x) => Math.round(x * 1000))).toEqual([425, 475]);
+    // 100 filles de U10 à U13 et 20 en U14 : il manque 42 à 48 petites.
+    expect(get("Sans petites")).toMatchObject({ how: "ages", counted: 120, range: [165, 170] });
     expect(get("Brut").how).toBe("ages");
     for (const r of rows) if (r.counted !== null) expect(r.range[0], r.name).toBeGreaterThanOrEqual(r.counted);
   });
@@ -62,6 +62,36 @@ describe("les filles qui jouent déjà", () => {
     // Laval et Mirabel sont déjà dans le relevé : pas une deuxième fois.
     expect(rows.filter((r) => r.region === "Laval")).toHaveLength(2);
     expect(rows.filter((r) => r.name === "Mirabel")).toHaveLength(1);
+  });
+  it("garde la moitié du milieu : un club hors norme ne tire pas l'estimation", () => {
+    expect(middle([])).toEqual([0, 0]);
+    expect(middle([3])).toEqual([3, 3]);
+    expect(middle([1, 2, 3, 4, 100])).toEqual([2, 4]);
+  });
+  it("un groupe à cheval sur deux paires reste entier, et un groupe avec des U7 ne gonfle pas le compte", () => {
+    const c = readReport({ ...RAW, clubs: [club("Ouest", "Lac-Saint-Louis", "Dorval", 100, { "U5-U6": 20, "U7-U8": 10, "U9-U10": 15, U11: 30, U13: 25 })] })!.clubs[0];
+    expect(countedOf(c)).toBe(70);
+    expect(pairsOf(c)).toEqual([0, 30, 25, 0]);
+    expect(acrossOf(c)).toEqual(["U9-U10 : 15"]);
+  });
+  it("un club sans rien suit son propre secteur, et sous 100 joueuses il n'est jamais une priorité", () => {
+    const north = [club("Saint-Léonard", "Bourassa", "Saint-Léonard", 40, { U11: 20, U13: 20 }), club("Montréal-Nord", "Bourassa", "Montréal-Nord", 40, { U11: 20, U13: 20 }), club("Anjou", "Bourassa", "Anjou", null, {})];
+    const care = readCare([{ club: "Montréal-Nord", note: 0, cities: ["Montréal-Nord"] }]);
+    const rows = playerRows(readReport({ ...RAW, clubs: [...RAW.clubs, ...north] })!, cities, care);
+    const get = (n: string) => rows.find((x) => x.name === n)!;
+    expect(get("Anjou").how).toBe("population");
+    expect(get("Anjou").range[1]).toBeLessThan(get("Saint-Léonard").range[1] * 1.5);
+    expect(triangulate(rows, cities, care).find((x) => x.name === "Montréal-Nord")!.call).toBe("plus-tard");
+  });
+  it("un compte visiblement partiel suit ses inscriptions publiées", () => {
+    const r2 = readReport({ ...RAW, clubs: [...RAW.clubs, club("Sud-Ouest", "Montréal", "Le Sud-Ouest", 2, { "U10-U12": 2 }, { official: "Sud-Ouest de Montréal" })] })!;
+    const row = playerRows(r2, cities, []).find((x) => x.name === "Sud-Ouest")!;
+    expect(row).toMatchObject({ how: "membres", counted: 2 });
+    expect(row.range[0]).toBeGreaterThan(4);
+  });
+  it("chaque ville tombe dans un seul territoire", () => {
+    for (const c of cities) expect(Object.values(REGION_OF).filter((f) => f(c)).length, c.name).toBeLessThanOrEqual(1);
+    for (const c of cities.filter((x) => x.region === "mtl")) expect(Object.values(REGION_OF).some((f) => f(c)), c.name).toBe(true);
   });
   it("attend ailleurs le même rythme que chez nous, et reste prudent", () => {
     const rows = playerRows(report, cities, readCare([{ club: "FC Laval", note: 3 }, { club: "AS Laval", note: 7 }]));
