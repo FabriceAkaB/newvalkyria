@@ -70,7 +70,7 @@ export function FinanceFileBoard({ f }: { f: FinanceFile }) {
             </li>
           </ul>
         </div>
-        {f.taxFrom ? <p className="ff-note">Taxes : ventes encaissées depuis {monthName(f.taxFrom)}, si tes prix comprenaient déjà la TPS et la TVQ et si tes programmes sont taxables. Seul ton comptable peut le dire.</p> : null}
+        {f.taxFrom ? <p className="ff-note">Taxes : ventes encaissées depuis {monthName(f.taxFrom)}, si tes prix comprenaient déjà la TPS et la TVQ et si tes programmes sont taxables. L&apos;entraînement de soccer vendu par une compagnie est taxable ; ton comptable confirme le montant.</p> : null}
       </section>
 
       <FinanceFix f={f} />

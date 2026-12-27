@@ -207,6 +207,7 @@ Le webhook gère aussi `checkout.session.expired` (libère les réservations) et
 
 ## Règles métier
 
+- **Taxes : ne jamais se raconter d'histoires** (JP, 27 déc. 2026 : « rajoute-le dans les règles pour pas qu'on soit délusionnel ») : la TPS et la TVQ (14,975 %) **ne sont jamais l'argent de l'académie**. Tout calcul (programme, simulation, saison, paie de JP, valeur, prévision) se fait **avant taxes**, montre à part les taxes à percevoir et le prix que la famille paie, et compte les frais de carte sur les taxes (`sales-tax.ts`, pur). Règle lue chez l'ARC le 27 déc. 2026 : entraînement de soccer vendu par une compagnie à but lucratif = taxable, même pour des enfants ; l'exemption des programmes récréatifs est pour les organismes sans but lucratif et les villes ; un camp de jour peut être exempté si son but principal est la garde : **compté taxable tant que le comptable n'a pas confirmé**. Seuil de 30 000 $ dépassé dans un seul trimestre = taxes dès la vente qui dépasse (`hiddenTax`) ; ce qui est peut-être dû pour le passé se montre à part dans les écrans de JP, jamais écrit ici. Ne jamais facturer de taxes à une famille avant l'inscription (numéros reçus) ; tâche `compta:tps-tvq`.
 - **Avant toute relance ou offre** à une famille « non inscrite » : vérifier la joueuse par **NOM** (accents, majuscules,
   espaces ignorés ; prénoms composés) **et** par **courriel parent** dans toutes les inscriptions payées : `registrations`,
   `session_program_registrations`, `sport_etudes_registrations`, `special_offers` payées. L'autre parent a pu l'inscrire

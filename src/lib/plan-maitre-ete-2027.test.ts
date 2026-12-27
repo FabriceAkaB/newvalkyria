@@ -5,10 +5,12 @@ import {
   computeProgram,
   computeSector,
   computeTotals,
+  keptPrice,
   mergeLiveScenarios,
   pageSalary,
   payHypothesis,
   programDetail,
+  taxesOf,
 } from "@/lib/plan-maitre-ete-2027";
 import { EMPTY_PLAN } from "@/lib/salary-18";
 import { computeSalary, type SalaryInput } from "@/lib/salary-season";
@@ -98,6 +100,19 @@ describe("plan maître Été 2027", () => {
       const r = computeProgram(p, "18x1.25", 0.85, 0.3, grant);
       expect(programDetail(r, grant).reduce((n, l) => n + l.amount, 0)).toBeCloseTo(r.profit, 6);
     }
+  });
+
+  it("les taxes ne sont jamais dans les ventes : en plus, on perçoit ; comprises, le prix gardé baisse", () => {
+    const sum = (mode: "ajoutees" | "comprises", exempt: boolean) => {
+      const rows = BASELINE_PROGRAMS.map((p) => computeProgram(keptPrice(p, mode, exempt), "18x1.25", 1, 0, false));
+      return { sales: rows.reduce((n, r) => n + r.netRev, 0), tax: taxesOf(rows, exempt).total };
+    };
+    const plus = sum("ajoutees", false);
+    const within = sum("comprises", false);
+    expect(plus.tax).toBeCloseTo(plus.sales * 0.14975, 4);
+    expect(within.sales + within.tax).toBeCloseTo(plus.sales, 4);
+    expect(sum("ajoutees", true)).toMatchObject({ sales: plus.sales });
+    expect(sum("ajoutees", true).tax).toBeLessThan(plus.tax);
   });
 
   it("la paie suit les programmes activés : les autres comptent pour zéro", () => {

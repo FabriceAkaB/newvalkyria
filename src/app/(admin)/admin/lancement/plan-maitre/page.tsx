@@ -1,6 +1,11 @@
 import { PlanMaitreEte2027 } from "@/components/plan-maitre-ete-2027";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getClientValue } from "@/lib/client-value-repo";
+import { hiddenTax } from "@/lib/finance-file";
+import { taxThreshold } from "@/lib/finance-officer";
+import { SALES_TAX_RATE } from "@/lib/launch-calculator";
+import { computeRevenueSummary } from "@/lib/revenue-calc";
+import { getRevenueSettings } from "@/lib/revenue-repo";
 import { isHeld, STATUSES } from "@/lib/field-contracts";
 import { listScenarios, torontoToday } from "@/lib/launch-scenarios-repo";
 import { playerRows } from "@/lib/market-players";
@@ -24,13 +29,15 @@ const read = <T,>(name: string, p: Promise<T>): Promise<T | null> => p.catch((e)
 /** L'accueil de « Lancer un projet » (JP, 27 déc. 2026) : tout l'été sur une page, sa paie comprise, chaque chiffre s'ouvre. */
 export default async function PlanMaitreEte2027Page() {
   await requireAdmin({ roles: ["admin"] });
-  const [scenarios, year, launch, value, salary, market] = await Promise.all([
+  const [scenarios, year, launch, value, salary, market, revenue, settings] = await Promise.all([
     read("fiches", listScenarios(500, torontoToday())),
     read("terrains", getSeasonYear(SEASON, true)),
     read("lancement", getLaunchView(SEASON, false)),
     read("valeur à vie", getClientValue()),
     read("ma paie", getSalaryInput()),
-    read("marché", getMarketPage())
+    read("marché", getMarketPage()),
+    read("revenus", computeRevenueSummary()),
+    read("taxes", getRevenueSettings())
   ]);
 
   // Les vrais montants viennent du lancement : jamais écrits dans le code.
@@ -40,6 +47,10 @@ export default async function PlanMaitreEte2027Page() {
     : null;
   const skip = new Set(launch?.data.catchUp.skip ?? []);
   const catchUp = launch?.catchUp ? { total: launch.money.catchUp.totalCents / 100, lines: launch.catchUp.lines.filter((l) => !skip.has(l.key)).map((l) => ({ label: l.label, detail: l.detail, due: l.due, incoming: l.kind === "entree", amount: l.cents === null ? null : l.cents / 100 })) } : null;
+
+  // Les taxes de 2026, peut-être dues : même calcul que le Dossier financier.
+  const today = torontoToday();
+  const past$ = revenue && settings ? hiddenTax(revenue.months, taxThreshold(revenue.months, today).firstOver, Number(settings.revenue_tax_rate) > 0, today, SALES_TAX_RATE) : null;
 
   const summer = year?.find((y) => y.season === SEASON) ?? null;
   const contracts = Object.fromEntries(
@@ -64,6 +75,8 @@ export default async function PlanMaitreEte2027Page() {
           charges={charges}
           catchUp={catchUp}
           lifetime={value?.avgChildCents && value.avgCents ? { child: value.avgChildCents / 100, family: value.avgCents / 100 } : null}
+          taxMode={launch?.data.taxes ?? "ajoutees"}
+          oldTax={past$ ? { amount: past$.cents / 100, from: past$.from } : null}
           contracts={contracts}
           past={past}
           clubs={clubs}

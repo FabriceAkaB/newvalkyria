@@ -27,9 +27,11 @@ describe("dossier financier", () => {
     expect(position({ ...p, bank: null }).totalCents).toBeNull();
     expect(position(p).lines.filter((l) => l.estimate)).toHaveLength(2);
   });
-  it("taxes cachées : seulement après le trimestre du seuil, et jamais une fois inscrit", () => {
+  it("taxes cachées : dès la vente qui dépasse 30 000 $ dans un trimestre, sinon un mois après le trimestre ; jamais une fois inscrit", () => {
     const months = [{ month: "2026-08", revenueCents: 4_000_000 }, { month: "2026-10", revenueCents: 1_149_750 }];
-    expect(hiddenTax(months, "2026-T3", false, "2026-12-25", 0.14975)).toEqual({ cents: 149_750, from: "2026-10" });
+    expect(hiddenTax(months, "2026-T3", false, "2026-12-25", 0.14975)).toEqual({ cents: Math.round((2_149_750 * 0.14975) / 1.14975), from: "2026-08" });
+    const slow = [{ month: "2026-04", revenueCents: 2_500_000 }, { month: "2026-08", revenueCents: 2_500_000 }, { month: "2026-10", revenueCents: 900_000 }, { month: "2026-11", revenueCents: 1_149_750 }];
+    expect(hiddenTax(slow, "2026-T3", false, "2026-12-25", 0.14975)).toEqual({ cents: 149_750, from: "2026-11" });
     expect([hiddenTax(months, "2026-T3", true, "2026-12-25", 0.14975), hiddenTax(months, null, false, "2026-12-25", 0.14975)]).toEqual([null, null]);
   });
   it("nomme les dépenses qui n'existent nulle part ; compare les mois finis seulement", () => {

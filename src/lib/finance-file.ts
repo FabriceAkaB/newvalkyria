@@ -1,3 +1,4 @@
+import { SMALL_SUPPLIER_CENTS } from "@/lib/finance-officer";
 import { addMonths } from "@/lib/launch-cash";
 import { dollars } from "@/lib/launch-calculator";
 
@@ -51,12 +52,19 @@ export function position(p: PositionInput): { lines: PositionLine[]; totalCents:
   return { lines, totalCents: p.bank ? p.bank.cents + lines.reduce((s, l) => s + l.cents, 0) : null };
 }
 
-/** Taxes comprises dans des ventes déjà encaissées, depuis le mois qui suit le trimestre où le seuil a été dépassé. */
+/** Taxes comprises dans des ventes déjà encaissées. Règle officielle (lue le 27 déc. 2026) : 30 000 $ dépassés dans un seul trimestre =
+ *  dès la vente qui dépasse, donc on compte ce trimestre au-delà de 30 000 $ ; dépassés sur quatre trimestres = un mois après le trimestre. */
 export function hiddenTax(months: { month: string; revenueCents: number }[], firstOver: string | null, registered: boolean, today: string, rate: number): { cents: number; from: string } | null {
   const m = firstOver?.match(/^(\d{4})-T([1-4])$/);
   if (!m || registered) return null;
-  const from = addMonths(`${m[1]}-${String(Number(m[2]) * 3).padStart(2, "0")}`, 1);
-  const sales = months.filter((x) => x.month >= from && x.month <= today.slice(0, 7)).reduce((s, x) => s + x.revenueCents, 0);
+  const last = `${m[1]}-${String(Number(m[2]) * 3).padStart(2, "0")}`;
+  const past = months.filter((x) => x.month <= today.slice(0, 7)).sort((a, b) => a.month.localeCompare(b.month));
+  const sum = (l: typeof past) => l.reduce((s, x) => s + x.revenueCents, 0);
+  const quarter = past.filter((x) => x.month >= addMonths(last, -2) && x.month <= last);
+  const alone = sum(quarter) > SMALL_SUPPLIER_CENTS;
+  const crossed = quarter.find((_, i) => sum(quarter.slice(0, i + 1)) > SMALL_SUPPLIER_CENTS);
+  const from = alone && crossed ? crossed.month : addMonths(last, 2);
+  const sales = alone ? sum(quarter) - SMALL_SUPPLIER_CENTS + sum(past.filter((x) => x.month > last)) : sum(past.filter((x) => x.month >= from));
   return { cents: Math.round((sales * rate) / (1 + rate)), from };
 }
 

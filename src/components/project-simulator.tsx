@@ -14,6 +14,7 @@ import type { LaunchScenario } from "@/lib/launch-scenarios-repo";
 import { NO_SEATS, ADVANCED, demandOptions, guessDemand, seatsFor, type SeatSource } from "@/lib/program-demand";
 import { DAY_SHORT, hoursLabelOf } from "@/lib/launch-schedule";
 import { doubleKit, EMPTY_ITEM, FILL_ROWS, formOf, hiddenCosts, inputsOf, mergeKits, officerVerdict, perGirl, switchFormat, type SimForm, type SimFormat, type SimItem } from "@/lib/project-simulator";
+import { taxOn, withTax } from "@/lib/sales-tax";
 import type { WeekFields } from "@/lib/season-week";
 
 export interface SimRow {
@@ -337,7 +338,8 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone,
             </table>
           ) : null}
           {v.ok !== null && v.missing.length ? <p className="ps-hint">Pas encore compté : {joinWords(v.missing)}. La vraie marge sera plus basse.</p> : null}
-          {v.ok !== null ? <p className="ps-hint">Frais de carte compris. Avant taxes, ton salaire et les charges de la saison.</p> : null}
+          {v.ok !== null ? <p className="ps-hint">Frais de carte compris. Avant ton salaire et les charges de la saison.</p> : null}
+          {v.ok !== null && inputs.priceCents ? <p className="ps-sum">Avec la TPS et la TVQ, la famille paie <b>{withTax(inputs.priceCents / 100).toLocaleString("fr-CA", { style: "currency", currency: "CAD" })}</b>. À 70 % des places, tu perçois <b>{dollars(Math.round(taxOn(r.scenarios.find((x) => x.key === FILL_ROWS[0])!.revenueCents).total))}</b> de taxes : elles vont au gouvernement, jamais dans ce qui reste.{camp ? " Un camp peut être exempté si son but est de garder les enfants : ton comptable confirme." : ""}</p> : null}
 
           {demand && f.name.trim() ? (
             <div className="ps-seats">

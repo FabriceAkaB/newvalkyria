@@ -1,6 +1,7 @@
 import type { LaunchScenario } from "@/lib/launch-scenarios-repo";
 import { projectIsLive } from "@/lib/launch-calculator";
 import { kmBetween } from "@/lib/club-map-core";
+import { beforeTax, taxOn, type TaxOf } from "@/lib/sales-tax";
 import { mergeKits } from "@/lib/project-simulator";
 import type { Hypothesis, SalaryPlan } from "@/lib/salary-18";
 import type { SalaryInput } from "@/lib/salary-season";
@@ -30,6 +31,16 @@ export const SECTOR_MODELS: Record<SectorKey, SectorModel> = {
   montreal: { id: "montreal", label: "Montréal (Ahuntsic / Saint-Laurent)", shortLabel: "Montréal", lat: 45.54, lng: -73.68, fieldRateLabel: "62 $/h petit synthétique" },
   rivesud: { id: "rivesud", label: "Rive-Sud (Brossard / Longueuil)", shortLabel: "Rive-Sud", lat: 45.47, lng: -73.46, fieldRateLabel: "50 à 65 $/h" }
 };
+/** « en-plus » : la famille paie les taxes par-dessus le prix ; « comprises » : elles sortent du prix affiché, donc de l'académie. */
+export type TaxChoice = "ajoutees" | "comprises";
+/** Le programme avec son vrai prix, celui que l'académie garde : toute la page compte avant taxes. */
+export const keptPrice = (p: ProgramDef, mode: TaxChoice, campExempt: boolean): ProgramDef =>
+  mode === "comprises" && !(p.id === "camp" && campExempt) ? { ...p, price: beforeTax(p.price), flatRefCost: p.flatRefCost === undefined ? undefined : beforeTax(p.flatRefCost) } : p;
+/** Les taxes à percevoir pour le gouvernement, programme par programme. */
+export function taxesOf(rows: ComputedRow[], campExempt: boolean): TaxOf & { lines: { row: ComputedRow; tax: number }[] } {
+  const lines = rows.map((row) => ({ row, tax: row.def.id === "camp" && campExempt ? 0 : taxOn(row.netRev).total }));
+  return { ...taxOn(rows.filter((r) => !(r.def.id === "camp" && campExempt)).reduce((n, r) => n + r.netRev, 0)), lines };
+}
 /** Un club du relevé de JP, placé dans sa ville. `girls` : le bas de sa fourchette, 8 à 14 ans. */
 export interface MarketClub {
   name: string;

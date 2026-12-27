@@ -586,6 +586,7 @@ export const AGENT_HARD_RULES: string[] = [
   "Jamais les garçons dans le contenu.",
   "Jamais un chiffre, un lien ou une citation inventés : « — » quand on ne sait pas.",
   "Avant tout message à une famille « non inscrite » : vérifier la fille par son nom ET le courriel du parent contre les inscriptions payées.",
+  "La TPS et la TVQ (14,975 %) ne sont jamais de l'argent de l'académie : tout prix, vente, profit ou paie se dit avant taxes, et les taxes à percevoir se montrent à part. L'entraînement vendu par une compagnie est taxable, même pour des enfants ; un camp seulement peut être exempté, si le comptable le confirme.",
   "Tout ce qui reste à faire pour JP devient une tâche (team_tasks), jamais une phrase perdue dans un résumé.",
   "Ne jamais afficher une clé ni un mot de passe ; ne jamais se connecter à un compte à la place de JP."
 ];

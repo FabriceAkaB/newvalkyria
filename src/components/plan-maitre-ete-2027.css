@@ -14,6 +14,7 @@
 
 .pm-card { border: 1px solid var(--adm-line); border-radius: 16px; padding: 18px 20px; background: var(--adm-surface); min-width: 0; }
 .pm-two { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.pm-two > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 .pm-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; }
 .pm-nav p { font-size: 0.875rem; color: var(--adm-text-2); }
@@ -40,6 +41,7 @@
 .pm-kpi { display: grid; gap: 3px; align-content: start; color: var(--adm-text); text-decoration: none; }
 .pm-kpi strong { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .pm-kpi:hover span { color: var(--adm-accent); text-decoration: underline; }
+.pm-tax { border: 1px solid var(--adm-warn); background: color-mix(in srgb, var(--adm-warn) 8%, var(--adm-surface)); border-radius: 16px; padding: 18px 20px; }
 .pm-pay { border: 1px solid var(--adm-accent); background: var(--adm-accent-soft); border-radius: 16px; padding: 18px 20px; }
 
 .pm-bars { display: grid; gap: 14px; align-content: start; }
@@ -87,7 +89,7 @@
 
 @media (max-width: 1000px) { .pm-two { grid-template-columns: minmax(0, 1fr); } .pm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
-  .pm { gap: 34px; } .pm-card, .pm-pay { padding: 14px; } .pm-nav { grid-template-columns: minmax(0, 1fr); } .pm-nav a { min-height: 44px; } .pm-kpi strong { font-size: 1.3rem; }
+  .pm { gap: 34px; } .pm-card, .pm-pay, .pm-tax { padding: 14px; } .pm-nav { grid-template-columns: minmax(0, 1fr); } .pm-nav a { min-height: 44px; } .pm-kpi strong { font-size: 1.3rem; }
   .pm-bars > div { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; } .pm-bars .pm-track { grid-row: 2; grid-column: 1 / -1; }
   .pm-chart { padding-right: 14px; } .pm-target small { display: none; } .pm-col b { font-size: 0.72rem; letter-spacing: -0.03em; } .pm-names span { writing-mode: vertical-rl; hyphens: none; display: flex; align-items: center; min-height: 82px; }
 }
