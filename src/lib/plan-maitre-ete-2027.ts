@@ -186,11 +186,11 @@ export const BASELINE_PROGRAMS: ProgramDef[] = [
     fixedOther: 200,
     extraFixed: 0,
     fixedSessions: 8,
-    fixedDurH: FRIDAY_MAX_H,
+    fixedDurH: 1.25,
     uses25Plus25: false,
     flatRefShare: 0.3,
     flatRefCost: 50,
-    formatNote: "Vendredi 18 h 00–19 h 30 · 5v5 extérieur Rosemère · 8 × 1 h 30 au plus · 229 $ prix membre",
+    formatNote: "Vendredi 18 h 00–19 h 30 · 5v5 extérieur Rosemère · 8 × 1 h 15 budgétées, 1 h 30 au plus · 229 $ prix membre",
     lancementNote: "Le petit 5v5 du parc de Rosemère : 1 h 30 au maximum",
   },
   {
@@ -721,6 +721,8 @@ export interface PageBudget {
   /** Frais de l'hiver qui ne sont pas dans ses fiches : montant fixe, et part des ventes. */
   winterFixed: number;
   winterShare: number;
+  /** L'hiver New Valkyria du Plan maître, au même remplissage. */
+  winter?: { netRev: number; fieldCost: number; coachCost: number; otherCost: number };
 }
 /** Ta paie avec le budget de l'écran plutôt que les achats du lancement : l'été porte ces montants, et l'hiver ceux de ses simulations
  *  au même remplissage, avec ses frais fixes. La même année se répète ensuite. Rien n'est enregistré ; les factures de la dernière saison
@@ -729,8 +731,8 @@ export function pageSalary(input: SalaryInput, plan: SalaryPlan, b: PageBudget, 
   const c = (n: number) => Math.round(n * 100);
   const summer = { inCents: c(b.netRev), fieldCents: c(b.fieldCost), coachCents: c(b.coachCost), otherCents: c(b.otherCost) };
   const ids = (label: string) => input.packs.filter((p) => p.season === label).flatMap(programsOf).map((x) => x.id);
-  const sim = buildSeasons(input, { on: true, fill, programs: Object.fromEntries(ids(WINTERS[0]).map((id) => [id, fill])) }).find((s) => s.label === WINTERS[0] && s.source === "lancement");
-  const winter = sim ? { inCents: sim.inCents, fieldCents: sim.fieldCents, coachCents: sim.coachCents, otherCents: sim.otherCents + c(b.winterFixed) + Math.round(sim.inCents * b.winterShare) } : null;
+  const sim = b.winter ? null : buildSeasons(input, { on: true, fill, programs: Object.fromEntries(ids(WINTERS[0]).map((id) => [id, fill])) }).find((s) => s.label === WINTERS[0] && s.source === "lancement");
+  const winter = b.winter ? { inCents: c(b.winter.netRev), fieldCents: c(b.winter.fieldCost), coachCents: c(b.winter.coachCost), otherCents: c(b.winter.otherCost + b.winterFixed + b.winter.netRev * b.winterShare) } : sim ? { inCents: sim.inCents, fieldCents: sim.fieldCents, coachCents: sim.coachCents, otherCents: sim.otherCents + c(b.winterFixed) + Math.round(sim.inCents * b.winterShare) } : null;
   const seasons = Object.fromEntries([...SUMMERS.map((l) => [l, summer] as const), ...(winter ? WINTERS.map((l) => [l, winter] as const) : [])]);
   const off = input.packs.filter((p) => seasons[p.season]).flatMap((p) => p.list.map((x) => [x.id, 0] as const));
   return { plan: { ...plan, seasons: { ...plan.seasons, ...seasons } }, hypothesis: { on: true, fill: 0, programs: Object.fromEntries(off) }, winterSimulated: winter !== null };

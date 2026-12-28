@@ -35,3 +35,7 @@
 .ap { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .ap th .pm-track { margin-top: 6px; }
 @media (max-width: 1000px) { .pa-week { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); } }
+.pm summary { cursor: pointer; min-height: 32px; font-weight: 600; }
+.pa-pick { display: grid; gap: 8px; margin: 12px 0; }
+.pa-pick > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.pa-pick button { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; text-align: left; }

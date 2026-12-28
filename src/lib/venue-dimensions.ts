@@ -20,6 +20,7 @@ export const FIELD_SIZES: Record<string, FieldSize> = {
   rosemere5: { id: "rosemere5", name: "Rosemère · 5v5 extérieur", kind: "exterieur5", venue: "autre", label: "5v5 extérieur", lengthM: 35, widthM: 22 },
   gym: { id: "gym", name: "Gymnase", kind: "gym", venue: "gym-double", label: "Gymnase · futsal 5v5", lengthM: 28, widthM: 15 },
   local108: { id: "local108", name: "Club des Recrues · Local 108", kind: "local", venue: "autre", label: "Petit local", lengthM: 18, widthM: 10 },
+  garcons7: { id: "garcons7", name: "Terrain inconnu · site à confirmer", kind: "interieur7", venue: "synthetique", label: "7v7 intérieur synthétique", lengthM: 58, widthM: 35 },
   inconnu: { id: "inconnu", name: "Terrain inconnu", kind: "inconnu", venue: "autre", label: "Terrain inconnu", lengthM: 0, widthM: 0 }
 };
 

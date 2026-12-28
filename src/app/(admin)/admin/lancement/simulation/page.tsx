@@ -1,4 +1,6 @@
-import { LaunchYearLink } from "@/components/launch-year-link";
+import { getAgeCounts } from "@/lib/age-pyramid-repo";
+import { planCharges } from "@/lib/plan-maitre-charges";
+import { mergeLiveScenarios } from "@/lib/plan-maitre-ete-2027";
 import { ProjectSimulator, type SimRow } from "@/components/project-simulator";
 import { requireAdmin } from "@/lib/admin-auth";
 import { monthlyCents, SEASON_CHOICES, projectIsLive } from "@/lib/launch-calculator";
@@ -7,11 +9,12 @@ import { demandOptions, guessDemand } from "@/lib/program-demand";
 import { getSeatSource } from "@/lib/program-demand-repo";
 import { getDemandOverview } from "@/lib/return-intents-repo";
 import { BASE_KEY, provenOf } from "@/lib/project-credibility";
-import { getDemandChoices, getPastCities } from "@/lib/season-launch-repo";
+import { getDemandChoices, getLaunchView, getPastCities } from "@/lib/season-launch-repo";
 import { DEFAULT_LAUNCH_SEASON } from "@/lib/season-launch";
 
 export const metadata = { title: "Simulation de projet — Admin", robots: "noindex" };
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 /** Le simulateur (JP, 24 déc. 2026) : nom, prix, nombre, coûts, la règle des 50 %, puis « lancement » ou « simulation ». */
 export default async function SimulationPage({ searchParams }: { searchParams: Promise<{ scenario?: string; saison?: string }> }) {
@@ -19,7 +22,7 @@ export default async function SimulationPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const today = torontoToday();
   const missing = (what: string) => (e: unknown) => (console.error(what, e), null);
-  const [all, demand, chosen, past] = await Promise.all([listScenarios(500, today), getDemandOverview().then(getSeatSource).catch(missing("demande des programmes")), getDemandChoices().catch(missing("sondages reliés")), getPastCities().catch(missing("villes déjà louées"))]);
+  const [all, demand, chosen, past, launch, ages] = await Promise.all([listScenarios(500, today), getDemandOverview().then(getSeatSource).catch(missing("demande des programmes")), getDemandChoices().catch(missing("sondages reliés")), getPastCities().catch(missing("villes déjà louées")), getLaunchView("Été 2027", false).catch(missing("lancement")), getAgeCounts().catch(missing("années de naissance"))]);
   const choices = chosen ?? {};
   const options = demand ? demandOptions(demand) : [];
   const scenario = all.find((s) => s.id === sp.scenario) ?? null;
@@ -30,8 +33,9 @@ export default async function SimulationPage({ searchParams }: { searchParams: P
   return (
     <div className="admin-content">
       <div className="admin-section mda">
-        <LaunchYearLink text="Le Plan maître applique le plan approuvé de l'Été 2027. Tes fiches de garçons, de solo ou de privés y sont rangées dans Activités Perso JP." />
-        <ProjectSimulator today={today} scenario={scenario} season={season} seasons={[...new Set([...SEASON_CHOICES, season, ...rows.map((r) => r.season).filter(Boolean)])]} rows={rows} demand={demand} choices={choices} gone={Boolean(sp.scenario && !scenario)} />
+        <p style={{ margin: "0 0 12px" }}><a className="admin-btn-ghost" href="#simulation-plan">Simuler l&apos;Été 2027 et l&apos;Hiver 2027-2028 au complet</a></p>
+        <ProjectSimulator today={today} scenario={scenario} season={season} seasons={[...new Set([...SEASON_CHOICES, season, ...rows.map((r) => r.season).filter(Boolean)])]} rows={rows} demand={demand} choices={choices} gone={Boolean(sp.scenario && !scenario)}
+          plan={{ programs: mergeLiveScenarios(all).programs, ...planCharges(launch), taxMode: launch?.data.taxes ?? "ajoutees", ages, winterFirst: !/été/i.test(sp.saison ?? "") }} />
       </div>
     </div>
   );

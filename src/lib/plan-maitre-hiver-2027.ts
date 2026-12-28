@@ -96,8 +96,8 @@ export function nvPay(available: number, keepReserve = true) {
   return { available, reserve, gross, net: gross * NET_SHARE };
 }
 
-export function winterPlan(o: WinterOptions & { fixed?: number; fixedShare?: number; keepReserve?: boolean }) {
-  const rows = winterRows(o);
+export function winterPlan(o: WinterOptions & { fixed?: number; fixedShare?: number; keepReserve?: boolean; off?: string[] }) {
+  const rows = winterRows(o).filter((r) => !o.off?.includes(r.id));
   const nv = rows.filter((r) => r.side === "nv");
   const perso = rows.filter((r) => r.side === "perso");
   const nvT = sideTotals(nv);
@@ -108,19 +108,23 @@ export function winterPlan(o: WinterOptions & { fixed?: number; fixedShare?: num
 
 /** Toutes les lignes de budget de l'hiver, séparées par volet. La somme des locations égale celle des programmes (testé). */
 export function winterBudget(rows: WinterRow[]) {
-  const get = (id: string) => rows.find((r) => r.id === id)!;
+  const has = (id: string) => rows.some((r) => r.id === id);
+  const get = (id: string) => rows.find((r) => r.id === id) ?? { enrolled: 0, venue: 0 };
   const f2 = get("pre-f2").enrolled > 0;
+  const pre = rows.filter((r) => r.id === "pre-f1" || r.id === "pre-f2").reduce((n, r) => n + r.venue, 0) - (f2 ? 17 * 1.5 * 202 : 0);
+  const k = pre / (5775 + 840);
+  const el = has("elite") ? 1 : 0;
   const nv: [string, number, string][] = [
-    ["Voltige Sainte-Thérèse · gymnase · 35 $/h", 2310 + 3465, "Élite en semaine 2 310 $ · Pré-académie 3 plages 3 465 $"],
-    ["Chambéry Blainville · gymnase · 35 $/h", 2310 + 840, "Pré-académie 2 plages 2 310 $ · ligue interne 6 × 4 h 840 $"],
+    ["Voltige Sainte-Thérèse · gymnase · 35 $/h", 2310 * el + 3465 * k, "Élite en semaine 2 310 $ · Pré-académie 3 plages 3 465 $"],
+    ["Chambéry Blainville · gymnase · 35 $/h", (2310 + 840) * k, "Pré-académie 2 plages 2 310 $ · ligue interne 6 × 4 h 840 $"],
     ["Falaises Prévost · jeudi · gratuit", 0, "2 blocs de 12"],
-    ["Terrebonne Terrain 4 · synthétique · 215 $/h", 16 * 1.5 * 215 + (16 + 5 * 2.5) * 215, "Pratique Élite 5 160 $ + matchs 6 127,50 $"],
+    ["Terrebonne Terrain 4 · synthétique · 215 $/h", 16 * 1.5 * 215 * el + get("terrebonne").venue, "Pratique Élite 5 160 $ + matchs 6 127,50 $"],
     ["CMR Rosemère Terrain 2 · synthétique · 202 $/h", f2 ? 17 * 1.5 * 202 : 0, "Formule 2 · 17 samedis × 1 h 30 · après 55 à 60 préventes"],
     ["Camp de mars · 3 gymnases · 35 $/h", get("camp-mars").venue, "3 × 15 h"]
   ];
   const perso: [string, number, string][] = [
-    ["Voltige · garçons le mardi · 35 $/h", 3 * 22 * 35, "3 h × 22 mardis"],
-    ["Chambéry · amicaux garçons · 35 $/h", 2 * 11 * 35, "11 samedis × 2 h, 1 seule équipe reçoit"],
+    ["Voltige · garçons le mardi · 35 $/h", has("garcons") ? 3 * 22 * 35 : 0, "3 h × 22 mardis"],
+    ["Chambéry · amicaux garçons · 35 $/h", has("garcons") ? 2 * 11 * 35 : 0, "11 samedis × 2 h, 1 seule équipe reçoit"],
     ["Club des Recrues Local 108 · 75 $/h", get("prives").venue + get("semi-prive").venue + get("cliniques").venue, "Privés selon les heures vendues · semi-privé 3 300 $ · cliniques 900 $"]
   ];
   const tail = (side: Side): [string, number, string][] => {

@@ -11,10 +11,19 @@ import { Bars, Kpi, Lines, Note, OpenRow, Switch, Tabs } from "@/components/plan
 import type { AgeCounts } from "@/lib/age-pyramid";
 import { clashes, clock, DAYS, NET_MARK, peakCoaches, summerPerso, summerWeek, travels, TRAVEL_MIN, winterWeek, YEAR_GOAL, yearTable, type Slot, type YearInput } from "@/lib/plan-maitre-annee";
 import { fmtCAD, fmtPct, type FillKey } from "@/lib/plan-maitre-ete-2027";
-import { MAX_COACHES, NET_SHARE, sideTotals, winterBudget, winterFields, winterPlan, type ShareKey, type Side, type WinterRow } from "@/lib/plan-maitre-hiver-2027";
+import { MAX_COACHES, NET_SHARE, sideTotals, winterBudget, winterFields, winterPlan, winterRows, type ShareKey, type Side, type WinterRow } from "@/lib/plan-maitre-hiver-2027";
+import { WINTER_CLUBS, WINTER_FEARS, WINTER_OFFERS, WINTER_RETENTION, WINTER_RULES, WINTER_STEPS } from "@/lib/plan-maitre-contenu";
 import { TRIP_FRAME } from "@/lib/trip-plan";
 
 export const Badge = ({ side }: { side: Side }) => <span className="pa-badge" data-side={side}>{side === "nv" ? "NV" : "Perso"}</span>;
+export function Grid({ cols, rows }: { cols: string[]; rows: string[][] }) {
+  return (
+    <div className="pm-table"><table>
+      <thead><tr>{cols.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
+      <tbody>{rows.map((r) => <tr key={r[0]}><th scope="row">{r[0]}</th>{r.slice(1).map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
+    </table></div>
+  );
+}
 const tone = (m: number) => (m >= 0.5 ? "good" : m >= 0.4 ? "warn" : "bad");
 const FILL_OPTIONS: { value: FillKey; label: string }[] = [{ value: "70", label: "70 %" }, { value: "85", label: "Objectif 85 %" }, { value: "100", label: "Complet 100 %" }];
 
@@ -41,7 +50,7 @@ function Rows({ rows, label }: { rows: WinterRow[]; label: string }) {
   );
 }
 
-export interface YearState { keepReserve: boolean; setKeepReserve: (v: boolean) => void; summerOn: boolean; setSummerOn: (v: boolean) => void; share: ShareKey; setShare: (v: ShareKey) => void; oppFee: string; setOppFee: (v: string) => void }
+export interface YearState { keepReserve: boolean; setKeepReserve: (v: boolean) => void; summerOn: boolean; setSummerOn: (v: boolean) => void; share: ShareKey; setShare: (v: ShareKey) => void; oppFee: string; setOppFee: (v: string) => void; off: string[]; setOff: (v: string[]) => void }
 
 export function YearPay({ input, state, chargesRead }: { input: YearInput; state: YearState; chargesRead: boolean }) {
   const cols = yearTable(input);
@@ -55,7 +64,7 @@ export function YearPay({ input, state, chargesRead }: { input: YearInput; state
       {!chargesRead ? <Note title="Frais fixes pas lus" tone="warn">Ces montants sont trop hauts tant que tes charges ne sont pas lues.</Note> : null}
       <div className="pm-two">
         <Switch on={state.keepReserve} onChange={state.setKeepReserve}>Garder la réserve de 20 % dans New Valkyria</Switch>
-        <Switch on={state.summerOn} onChange={state.setSummerOn}>Ajouter l&apos;option Activités Perso Été (hypothèse)</Switch>
+        <Switch on={state.summerOn} onChange={state.setSummerOn}>Compter les Garçons Été dans tes activités perso</Switch>
       </div>
       <div className="pa-cols">
         {cols.map((c) => (
@@ -75,19 +84,22 @@ export function YearPay({ input, state, chargesRead }: { input: YearInput; state
           {line("Hiver 2027-2028, versé par New Valkyria", (c) => c.winter.pay.gross, "nv")}
           {line("Total New Valkyria, brut", (c) => c.nv, "nv")}
           {line("Total New Valkyria, net estimé", (c) => c.nvNet, "nv")}
-          {line("Été 2027", (c) => c.summerPerso, "perso")}
+          {line("Été 2027 · Garçons Été", (c) => c.summerPerso, "perso")}
           {line("Hiver 2027-2028", (c) => c.winter.persoGross, "perso")}
           {line("Total Activités Perso JP, brut", (c) => c.perso, "perso")}
           {line("Total Activités Perso JP, net estimé", (c) => c.persoNet, "perso")}
         </tbody>
         <tfoot>
           {line("Total annuel brut", (c) => c.gross)}
-          {line("Total annuel net estimé", (c) => c.net)}
+          {line("Total annuel net estimé (72 %)", (c) => c.net)}
+          {line("Net prudent (60 %)", (c) => c.cautious)}
           {line(`Manque pour ${fmtCAD(YEAR_GOAL)} brut`, (c) => c.goalGap)}
+          {line(`Manque pour ${fmtCAD(YEAR_GOAL)} net`, (c) => c.goalNetGap)}
           {line(`Manque pour le repère de ${fmtCAD(NET_MARK)} net`, (c) => c.netGap)}
         </tfoot>
       </table></div>
       <p className="pm-soft">{state.keepReserve ? `La réserve de 20 % reste dans New Valkyria (${fmtCAD(cols[1].reserve)} à 85 %). Sans réserve, le total brut serait de ${fmtCAD(cols[1].beforeReserve)} à 85 %. ` : "La réserve de 20 % n'est pas enlevée. "}Net estimé à {Math.round(NET_SHARE * 100)} % du brut, à valider avec ton comptable. L&apos;Hiver 2026-2027 en cours et le Printemps 2027 ne sont pas comptés ici.</p>
+      {cols[2].goalGap > 0 ? <Note title="Lecture franche" tone="warn">Sur une année complète, le brut est de {fmtCAD(cols[0].gross)} à 70 %, {fmtCAD(cols[1].gross)} à 85 % et {fmtCAD(cols[2].gross)} à 100 %. Même à 100 %, il manque {fmtCAD(cols[2].goalGap)} pour {fmtCAD(YEAR_GOAL)} brut par an. Remplir à 100 % plutôt qu&apos;à 85 % ajoute {fmtCAD(cols[2].gross - cols[1].gross)}.</Note> : null}
     </section>
   );
 }
@@ -97,7 +109,7 @@ export function SplitView({ input, fill }: { input: YearInput; fill: number }) {
   const nvRev = c.summer.revenue + c.winter.nvT.revenue;
   const nvCost = c.summer.cost + c.winter.nvT.cost;
   const nvProfit = c.summer.profit + c.winter.nvT.profit;
-  const p = sideTotals([...c.winter.perso, ...(input.withSummerPerso ? summerPerso(c.fill) : [])]);
+  const p = sideTotals([...c.winter.perso, ...c.summerRows]);
   const card = (side: Side, title: string, rev: number, cost: number, profit: number, lines: { label: string; amount: number }[], total: number) => (
     <div className="pm-card pa-side" data-side={side}>
       <h3><Badge side={side} /> {title}</h3>
@@ -112,7 +124,7 @@ export function SplitView({ input, fill }: { input: YearInput; fill: number }) {
       <div className="pm-two">
         {card("nv", "New Valkyria (académie féminine)", nvRev, nvCost, nvProfit, [
           { label: "Frais fixes, rattrapage et frais de carte sur les taxes", amount: -(nvProfit - c.summerPay.available - c.winter.pay.available) },
-          { label: "Réserve de 20 %", amount: -c.reserve }
+          { label: input.keepReserve ? "Réserve de 20 %" : `Réserve de 20 % pas enlevée (${fmtCAD(Math.max(0, c.nv * 0.2))})`, amount: -c.reserve }
         ], c.nv)}
         {card("perso", "Activités Perso JP (hors New Valkyria)", p.revenue, p.cost, p.profit, [{ label: "Frais fixes New Valkyria", amount: 0 }], c.perso)}
       </div>
@@ -122,26 +134,28 @@ export function SplitView({ input, fill }: { input: YearInput; fill: number }) {
 }
 
 export function PersoSection({ input, state, fill, extras }: { input: YearInput; state: YearState; fill: number; extras: { id: string; name: string; price: number; capacity: number }[] }) {
-  const winter = winterPlan({ fill }).perso;
-  const summer = summerPerso(fill);
+  const winter = winterPlan({ fill, off: input.off }).perso;
+  const summer = summerPerso(fill, { rate: input.summerRate, taxMode: input.summerTax });
   const st = sideTotals(summer);
-  const t = sideTotals(input.withSummerPerso ? [...winter, ...summer] : winter);
+  const t = sideTotals((input.withSummerPerso ?? true) ? [...winter, ...summer] : winter);
   return (
     <section id="perso" className="pa-perso">
       <h2><Badge side="perso" /> Activités Perso JP (hors New Valkyria)</h2>
-      <p>Ce que tes activités à toi te rapportent : garçons, privés, semi-privés et cliniques solo. Aucun frais fixe de New Valkyria ici, et rien de ceci n&apos;entre dans la marge de l&apos;académie.</p>
+      <p>Ce que tes activités à toi te rapportent : Garçons Été, puis l&apos;hiver garçons, privés, semi-privés et cliniques solo. Aucun frais fixe de New Valkyria ici, et rien de ceci n&apos;entre dans la marge de l&apos;académie.</p>
       <div className="pm-kpis">
         <Kpi href="#perso" value={fmtCAD(t.revenue)} label="Revenus perso" sub={`À ${Math.round(fill * 100)} %`} />
         <Kpi href="#perso" value={fmtCAD(t.cost)} label="Coûts perso" sub={`Location ${fmtCAD(t.venue)} · coachs ${fmtCAD(t.coach)}`} />
         <Kpi href="#perso" value={fmtCAD(t.profit)} label="Ta paie perso brute" sub={`Marge ${fmtPct(t.margin)}`} tone={tone(t.margin)} />
         <Kpi href="#perso" value={fmtCAD(Math.max(0, t.profit) * NET_SHARE)} label="Ta paie perso nette estimée" sub="Environ 72 % du brut" />
       </div>
+      <h3>Été 2027 · Garçons Été</h3>
+      <Switch on={state.summerOn} onChange={state.setSummerOn}>Compter les Garçons Été dans ta paie ({fmtCAD(st.profit)} brut à {Math.round(fill * 100)} %)</Switch>
+      {state.summerOn ? <>
+        <Rows rows={summer} label="Activité perso d'été" />
+        <p className="pm-soft">4 équipes de 12 : 2015, 2016, 2017 et 2018. Jeudi soir, 2 blocs de 24 dos à dos. 3 coachs par bloc (35 / 25 / 25 $/h, plancher 25 $/h + 16 % de charges). Le terrain suit le sélecteur de tarif d&apos;été (110 $/h par défaut) et le site reste à confirmer. Aucun privé ni semi-privé l&apos;été.</p>
+      </> : <p>Garçons Été retirés de la simulation.</p>}
       <h3>Hiver 2027-2028</h3>
-      <Rows rows={winter} label="Activité perso" />
-      <h3>Option Activités Perso Été</h3>
-      <Switch on={state.summerOn} onChange={state.setSummerOn}>Compter l&apos;option d&apos;été dans ta paie ({fmtCAD(st.profit)} brut à {Math.round(fill * 100)} %)</Switch>
-      <p className="pm-soft">Hypothèse : le même volume de privés, semi-privé et cliniques solo que l&apos;hiver. Le prix, le lieu et les heures restent à décider. Aucun programme de garçons n&apos;est prévu l&apos;été.</p>
-      {state.summerOn ? <Rows rows={summer} label="Option d'été" /> : null}
+      {winter.length ? <Rows rows={winter} label="Activité perso" /> : <p>Aucune activité perso d&apos;hiver activée.</p>}
       {extras.length ? <p className="pm-soft">Dans ton simulateur, pas comptés ici : {extras.map((x, i) => <span key={x.id}>{i ? ", " : ""}<Link href={`/admin/lancement/simulation?scenario=${encodeURIComponent(x.id)}`}>{x.name}</Link> ({fmtCAD(x.price)}, {x.capacity} places)</span>)}.</p> : null}
     </section>
   );
@@ -194,7 +208,10 @@ export function TripSummary() {
 
 export function WinterView({ input, state, fillKey, setFillKey, ages, chargesRead }: { input: YearInput; state: YearState; fillKey: FillKey; setFillKey: (v: FillKey) => void; ages: AgeCounts | null; chargesRead: boolean }) {
   const fill = Number(fillKey) / 100;
-  const w = winterPlan({ fill, share: state.share, oppFee: Number(state.oppFee), fixed: input.winterFixed, fixedShare: input.winterShare, keepReserve: state.keepReserve });
+  const at = (x: number) => winterPlan({ fill: x, share: state.share, oppFee: Number(state.oppFee), fixed: input.winterFixed, fixedShare: input.winterShare, keepReserve: state.keepReserve, off: state.off });
+  const w = at(fill);
+  const all = winterRows({ fill });
+  const matches = w.nv.find((r) => r.id === "terrebonne");
   const b = winterBudget([...w.nv, ...w.perso]);
   const peak = peakCoaches(winterWeek("B"));
   return (
@@ -204,22 +221,49 @@ export function WinterView({ input, state, fillKey, setFillKey, ages, chargesRea
         <div className="pm-two">
           <Tabs label="Places remplies" value={fillKey} onChange={setFillKey} options={FILL_OPTIONS} />
           <Tabs label="Partage des formules" value={state.share} onChange={state.setShare} options={[{ value: "capacity", label: "Formule 2 selon sa capacité" }, { value: "split", label: "Moitié-moitié" }]} />
-          <Tabs label="Prix d'un match visiteur" value={state.oppFee} onChange={state.setOppFee} options={["200", "250", "300"].map((v) => ({ value: v, label: `${v} $` }))} />
+          <Tabs label="Prix d'un match visiteur" value={state.oppFee} onChange={state.setOppFee} options={["150", "200", "250", "300"].map((v) => ({ value: v, label: `${v} $` }))} />
           <Switch on={state.keepReserve} onChange={state.setKeepReserve}>Garder la réserve de 20 %</Switch>
         </div>
+        <details className="pm-card">
+          <summary>Programmes activés dans la simulation ({all.length - state.off.length} sur {all.length})</summary>
+          <div className="pm-fields">{all.map((r) => <label key={r.id} className="pm-check"><input type="checkbox" checked={!state.off.includes(r.id)} onChange={(e) => state.setOff(e.target.checked ? state.off.filter((x) => x !== r.id) : [...state.off, r.id])} /><span><Badge side={r.side} /> {r.name}</span></label>)}</div>
+        </details>
         {!chargesRead ? <Note title="Frais fixes pas lus" tone="warn">Le résultat est trop haut. Recharge la page.</Note> : null}
         <div className="pm-kpis">
           <Kpi href="#h2" value={fmtCAD(w.nvT.revenue)} label="Revenus, avant taxes" sub="Programmes filles seulement" />
           <Kpi href="#h2" value={fmtPct(w.nvT.margin)} label="Marge New Valkyria" sub={w.nvT.margin >= 0.5 ? "Ta cible de 50 % est atteinte" : "Sous ta cible de 50 %"} tone={tone(w.nvT.margin)} />
-          <Kpi href="#h3" value={fmtCAD(w.pay.reserve)} label="Réserve de 20 %" sub={`Sur ${fmtCAD(w.pay.available)} après frais fixes`} />
+          <Kpi href="#h3" value={fmtCAD(Math.max(0, w.pay.available * 0.2))} label="Réserve de 20 %" sub={`${state.keepReserve ? "Enlevée de" : "Pas enlevée de"} ${fmtCAD(w.pay.available)} après frais fixes`} />
           <Kpi href="#h3" value={fmtCAD(w.pay.gross)} label="Ta paie versée par New Valkyria" sub={`Environ ${fmtCAD(w.pay.net)} net`} tone={w.pay.gross > 0 ? "good" : "bad"} />
         </div>
         <Bars rows={[...w.nv].sort((a, c) => c.profit - a.profit).map((r) => ({ id: r.id, label: r.name, value: r.profit, meta: `${fmtPct(r.margin)} · ${r.enrolled}/${r.cap}` }))} />
+        <div className="pm-table"><table>
+          <thead><tr><th scope="col">Les 3 scénarios</th><th scope="col" className="num">Revenus NV</th><th scope="col" className="num">Marge NV</th><th scope="col" className="num">Frais fixes</th><th scope="col" className="num">Paie NV brute</th><th scope="col" className="num">Paie perso brute</th><th scope="col" className="num">Net estimé</th></tr></thead>
+          <tbody>{[0.7, 0.85, 1].map((x) => { const s = at(x); return <tr key={x}><th scope="row">{Math.round(x * 100)} %</th><td className="num">{fmtCAD(s.nvT.revenue)}</td><td className="num" data-tone={tone(s.nvT.margin)}>{fmtPct(s.nvT.margin)}</td><td className="num">{fmtCAD(s.fixed)}</td><td className="num">{fmtCAD(s.pay.gross)}</td><td className="num">{fmtCAD(s.persoGross)}</td><td className="num">{fmtCAD(s.pay.net + s.persoNet)}</td></tr>; })}</tbody>
+        </table></div>
       </section>
       <section id="h2">
         <h2>Programmes filles</h2>
-        <Rows rows={w.nv} label="Programme" />
+        {w.nv.length ? <Rows rows={w.nv} label="Programme" /> : <p>Aucun programme activé.</p>}
         <p className="pm-soft">12 filles maximum par gymnase. Formule 1 à 660 $, sous le plafond de 675 $. La ligue interne 5v5 futsal du samedi de jour est incluse dans les deux formules.</p>
+      </section>
+      <section id="h-recoit">
+        <h2>Quand la famille achète, elle reçoit quoi ?</h2>
+        <div className="pm-two">{WINTER_OFFERS.map((o) => <div key={o.title} className="pm-card pm-list"><h3>{o.title}</h3><ul>{o.items.map((x) => <li key={x}>{x}</li>)}</ul></div>)}</div>
+      </section>
+      <section id="h-matchs">
+        <h2>Matchs Élite et ligue interne 5v5 futsal</h2>
+        <div className="pm-two">
+          <div className="pm-card pm-list"><h3>Élite · Terrebonne, dimanche 16 h 30–19 h 00</h3><ul>
+            <li>1 h 30 de pratique ensemble, puis 1 h de match en convocation 10 et 10.</li>
+            <li>5 dates « Équipes de loin » : 1 h de match, 30 min de pause, 1 h de match.</li>
+            {matches ? <li>Familles {fmtCAD(matches.revenue - matches.visitors)} · équipes visiteuses {fmtCAD(matches.visitors)} · reste {fmtCAD(matches.profit)} ({fmtPct(matches.margin)}).</li> : null}
+          </ul></div>
+          <div className="pm-card pm-list"><h3>Ligue interne 5v5 futsal · Chambéry, samedi 12 h–16 h</h3><ul>
+            <li>6 sorties × 2 matchs = 12 matchs, pour ne pas déplacer les parents pour un seul match.</li>
+            <li>Incluse dans les deux formules de Pré-académie : elle n&apos;est plus vendue à part.</li>
+            <li>Coûts répartis dans les formules : gymnase 840 $, encadrement 696 $, arbitres et autres 800 $.</li>
+          </ul></div>
+        </div>
       </section>
       <section id="h3">
         <h2>Toutes les lignes du budget</h2>
@@ -236,7 +280,7 @@ export function WinterView({ input, state, fillKey, setFillKey, ages, chargesRea
       </section>
       <section id="h4" className="pa-perso">
         <h2><Badge side="perso" /> Activités Perso JP · Hiver</h2>
-        <Rows rows={w.perso} label="Activité perso d'hiver" />
+        {w.perso.length ? <Rows rows={w.perso} label="Activité perso d'hiver" /> : <p>Aucune activité perso activée.</p>}
         <p>Ta paie perso : {fmtCAD(w.persoGross)} brut, environ {fmtCAD(w.persoNet)} net.</p>
       </section>
       <section id="h5">
@@ -247,6 +291,7 @@ export function WinterView({ input, state, fillKey, setFillKey, ages, chargesRea
           <tbody>{MAX_COACHES.map((c) => <tr key={c.program}><th scope="row"><Badge side={c.side} /> {c.program}</th><td>{c.surface}</td><td>{c.players}</td><td>{c.coaches}</td><td className="num">{c.max}</td></tr>)}</tbody>
         </table></div>
         <p className="pm-soft">Tous lieux confondus, la semaine B demande au plus {peak.count} coachs en même temps ({DAYS[peak.day].toLowerCase()} {clock(peak.at)}).</p>
+        <div className="pm-card pm-list"><h3>Règles d&apos;horaire et d&apos;encadrement</h3><ul>{WINTER_RULES.map((x) => <li key={x}>{x}</li>)}</ul></div>
       </section>
       <CommonWeek summerOn={state.summerOn} initial="A" />
       <section id="h6">
@@ -258,6 +303,24 @@ export function WinterView({ input, state, fillKey, setFillKey, ages, chargesRea
         <h2>Effectifs et pyramide d&apos;âges</h2>
         <AgePyramid now={ages} fill={fill} summary />
       </section>
+      <section id="h8">
+        <h2>Craintes des familles et réponses du plan</h2>
+        <Grid cols={["Crainte", "Ce que disent les familles", "Réponse", "Ce qu'on a corrigé"]} rows={WINTER_FEARS} />
+      </section>
+      <section id="h9">
+        <h2>Calendrier des clubs</h2>
+        <Grid cols={["Groupe", "Jour retenu", "Pourquoi", "À vérifier"]} rows={WINTER_CLUBS} />
+        <p><Link href="/admin/lancement/horaire?saison=Hiver%202027-2028&vue=clubs">Ouvrir la grille des clubs</Link></p>
+      </section>
+      <section id="h10">
+        <h2>Rétention de l&apos;hiver vers l&apos;été</h2>
+        <div className="pm-two">{WINTER_RETENTION.map(([t, d]) => <div key={t} className="pm-card pm-list"><h3>{t}</h3><p>{d}</p></div>)}</div>
+      </section>
+      <section id="h11">
+        <h2>Plan d&apos;action de l&apos;hiver</h2>
+        <ol className="pm-steps">{WINTER_STEPS.map(([t, d]) => <li key={t}><strong>{t}</strong><p>{d}</p></li>)}</ol>
+      </section>
+      <TripSummary />
     </>
   );
 }

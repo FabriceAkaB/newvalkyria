@@ -1,4 +1,6 @@
-import { NET_SHARE, nvPay, sideTotals, winterPlan, winterRows, type ShareKey, type Side, type WinterRow } from "@/lib/plan-maitre-hiver-2027";
+import { BASELINE_PROGRAMS, COACH_FLOOR, computeProgram, indoorRate, keptPrice, SUMMER_RATE_ROSEMERE, type IndoorRateKey, type ProgramDef, type TaxChoice } from "@/lib/plan-maitre-ete-2027";
+import { NET_SHARE, nvPay, sideTotals, winterPlan, type ShareKey, type Side, type WinterRow } from "@/lib/plan-maitre-hiver-2027";
+import { fieldUse, perBlock, type FieldGroup } from "@/lib/venue-dimensions";
 
 /** L'année de JP sur ses deux saisons (JP, 27 déc. 2026) : New Valkyria et ses activités perso, chacune avec son argent,
  *  mais un seul calendrier. Pur, testé. */
@@ -7,9 +9,54 @@ export const YEAR_GOAL = 250_000;
 export const NET_MARK = 230_000;
 export const FILLS = [0.7, 0.85, 1] as const;
 
-/** Option perso de l'été : le même volume que l'hiver pour les privés, le semi-privé et les cliniques solo. Hypothèse. */
-export function summerPerso(fill: number): WinterRow[] {
-  return winterRows({ fill }).filter((r) => r.id === "prives" || r.id === "semi-prive" || r.id === "cliniques").map((r) => ({ ...r, format: "Hypothèse d'été · mercredi 18 h–21 h · lieu à confirmer" }));
+/** Activités Perso JP de l'Été 2027 (JP, 27 déc. 2026) : 4 équipes de garçons le jeudi soir. Aucun privé ni semi-privé l'été. */
+export const SUMMER_BOYS_PRICE = 650;
+export const SUMMER_BOYS_TEAMS = ["2015", "2016", "2017", "2018"] as const;
+export interface SummerPersoOptions { rate?: IndoorRateKey; taxMode?: TaxChoice }
+
+export function summerBoys(o: SummerPersoOptions = {}): ProgramDef {
+  const base = BASELINE_PROGRAMS.find((p) => p.id === "rosemere")!;
+  const def: ProgramDef = {
+    ...base,
+    id: "garcons-ete",
+    name: "Garçons Été · 4 équipes (2015, 2016, 2017, 2018)",
+    shortName: "Garçons Été",
+    price: SUMMER_BOYS_PRICE,
+    cap: SUMMER_BOYS_TEAMS.length * 12,
+    blocks: 2,
+    coachRates: [35, 25, 25].map((r) => Math.max(COACH_FLOOR, r)),
+    fieldRate: indoorRate("rosemere", o.rate ?? "publie") ?? SUMMER_RATE_ROSEMERE,
+    uses25Plus25: false,
+    formatNote: "Jeudi 18 h 00–19 h 15 : 2017 + 2018 · 19 h 15–20 h 30 : 2015 + 2016 · 4 × 12 = 48 places · 2 blocs de 24 · 3 coachs par bloc (1:8)",
+    lancementNote: "Activité Perso JP, hors New Valkyria"
+  };
+  return keptPrice(def, o.taxMode ?? "ajoutees", false);
+}
+
+export function summerPerso(fill: number, o: SummerPersoOptions = {}): WinterRow[] {
+  const def = summerBoys(o);
+  const r = computeProgram(def, "18x1.25", fill, 0, false);
+  const other = r.totalCost - r.fieldCost - r.coachCost - r.stripeCost;
+  return [{
+    id: def.id, side: "perso", name: def.name,
+    price: `${SUMMER_BOYS_PRICE} $ + taxes (≤ 675 $)`,
+    format: `${def.formatNote} · ${r.sessionsLabel} · 7v7 intérieur synthétique à ${def.fieldRate} $/h, site à confirmer`,
+    cap: def.cap, enrolled: r.players, revenue: r.netRev, visitors: 0,
+    venue: r.fieldCost, coach: r.coachCost, other, stripe: r.stripeCost,
+    cost: r.totalCost, profit: r.profit, margin: r.margin
+  }];
+}
+
+/** Le terrain des Garçons Été : un 7v7 intérieur estimé, site encore à confirmer. */
+export function summerPersoFields(fill: number): FieldGroup[] {
+  const [r] = summerPerso(fill);
+  const here = perBlock(r.enrolled, 2);
+  return [{
+    id: r.id,
+    title: "Perso · Garçons Été",
+    caption: `${r.enrolled} inscrits sur ${r.cap} · ${here} sur le terrain en même temps`,
+    fields: [fieldUse("garcons7", here, 3, "Jeudi · un bloc de 2 équipes à la fois · dimensions estimées d'un 7v7 intérieur")]
+  }];
 }
 
 export interface YearInput {
@@ -20,27 +67,35 @@ export interface YearInput {
   share?: ShareKey;
   oppFee?: number;
   keepReserve?: boolean;
+  /** Garçons Été, comptés par défaut. */
   withSummerPerso?: boolean;
+  summerRate?: IndoorRateKey;
+  summerTax?: TaxChoice;
+  /** Programmes d'hiver retirés de la simulation. */
+  off?: string[];
 }
 
 export function yearAt(fill: number, y: YearInput) {
   const keep = y.keepReserve ?? true;
   const s = y.summerAt(fill);
   const sp = nvPay(s.available, keep);
-  const w = winterPlan({ fill, share: y.share, oppFee: y.oppFee, fixed: y.winterFixed, fixedShare: y.winterShare, keepReserve: keep });
-  const summerP = y.withSummerPerso ? Math.max(0, sideTotals(summerPerso(fill)).profit) : 0;
+  const w = winterPlan({ fill, share: y.share, oppFee: y.oppFee, fixed: y.winterFixed, fixedShare: y.winterShare, keepReserve: keep, off: y.off });
+  const summerRows = (y.withSummerPerso ?? true) ? summerPerso(fill, { rate: y.summerRate, taxMode: y.summerTax }) : [];
+  const summerP = Math.max(0, sideTotals(summerRows).profit);
   const nv = sp.gross + w.pay.gross;
   const perso = summerP + w.persoGross;
   const gross = nv + perso;
   const net = gross * NET_SHARE;
   return {
-    fill, summer: s, summerPay: sp, winter: w, summerPerso: summerP,
+    fill, summer: s, summerPay: sp, winter: w, summerPerso: summerP, summerRows,
     nv, perso, gross, net, nvNet: nv * NET_SHARE, persoNet: perso * NET_SHARE,
     reserve: sp.reserve + w.pay.reserve,
     beforeReserve: sp.available + w.pay.available + perso,
     goalShare: gross / YEAR_GOAL,
     goalGap: Math.max(0, YEAR_GOAL - gross),
-    netGap: Math.max(0, NET_MARK - net)
+    netGap: Math.max(0, NET_MARK - net),
+    cautious: gross * 0.6,
+    goalNetGap: Math.max(0, YEAR_GOAL - net)
   };
 }
 export const yearTable = (y: YearInput) => FILLS.map((f) => yearAt(f, y));
@@ -78,7 +133,10 @@ export function summerWeek(withPerso: boolean): Slot[] {
     slot(5, m(17), m(18, 25), "nv", "Élite · bloc 1", "Élite Rosemère", 2, true),
     slot(5, m(18, 30), m(19, 55), "nv", "Élite · bloc 2", "Élite Rosemère", 2, true)
   ];
-  if (withPerso) list.push(slot(2, m(18), m(21), "perso", "Privés, semi-privé et cliniques solo (option)", "Terrain inconnu", 1, true, true));
+  if (withPerso) list.push(
+    slot(3, m(18), m(19, 15), "perso", "Garçons Été · 2017 + 2018", "7v7 intérieur à confirmer", 3, true),
+    slot(3, m(19, 15), m(20, 30), "perso", "Garçons Été · 2015 + 2016", "7v7 intérieur à confirmer", 3, true)
+  );
   return list;
 }
 

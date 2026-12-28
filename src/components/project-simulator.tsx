@@ -1,5 +1,6 @@
 "use client";
 
+import { PlanMaitreSimulation, type PlanSimProps } from "@/components/plan-maitre-simulation";
 import { ArrowLeft, Check, CircleAlert, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -65,7 +66,7 @@ function Num({ label, value, onChange, unit, money, whole }: { label: string; va
   );
 }
 
-export function ProjectSimulator({ today, scenario, season, seasons, rows, gone, demand, choices }: { demand: SeatSource | null; choices: Record<string, string>; today: string; scenario: LaunchScenario | null; season: string; seasons: string[]; rows: SimRow[]; gone: boolean }) {
+export function ProjectSimulator({ today, scenario, season, seasons, rows, gone, demand, choices, plan = null }: { plan?: PlanSimProps | null; demand: SeatSource | null; choices: Record<string, string>; today: string; scenario: LaunchScenario | null; season: string; seasons: string[]; rows: SimRow[]; gone: boolean }) {
   const router = useRouter();
   const [saved, setSaved] = useState(scenario);
   const base = useMemo(() => saved?.inputs ?? normalizeInputs({ ...EMPTY_INPUTS, season }), [saved, season]);
@@ -374,6 +375,7 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone,
       </div>
 
       <SeasonWeekBoard season={f.season} programs={week} current={saved?.id ?? null} />
+      {plan ? <PlanMaitreSimulation {...plan} onPick={saved ? null : (t) => { jump(t.form); window.scrollTo({ top: 0, behavior: "smooth" }); }} /> : null}
 
       <List title="Dans le lancement" rows={ranked.filter((x) => x.launched)} current={saved?.id} empty="Aucun programme dans un lancement." />
       <List title={`Mes simulations, ${f.season || "sans saison"}`} rows={ranked.filter((x) => !x.launched && x.season === f.season)} current={saved?.id} empty="Aucune simulation gardée pour cette saison." />

@@ -9,12 +9,13 @@ import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { AgePyramid } from "@/components/age-pyramid";
 import { FieldDensityGrid } from "@/components/field-density-card";
 import { HomePanel, PayPanel, useMasterPay } from "@/components/master-pay";
-import { Badge, CommonWeek, PersoSection, SplitView, TripSummary, WinterView, YearPay, type YearState } from "@/components/plan-maitre-annee";
+import { SUMMER_FEARS, SUMMER_REQUIREMENTS } from "@/lib/plan-maitre-contenu";
+import { Grid, Badge, CommonWeek, PersoSection, SplitView, TripSummary, WinterView, YearPay, type YearState } from "@/components/plan-maitre-annee";
 import { Bars, Kpi, Lines, Note, OpenRow, Switch, Tabs } from "@/components/plan-maitre-parts";
 import type { AgeCounts } from "@/lib/age-pyramid";
 import type { PayStore } from "@/lib/pay-store";
-import type { YearInput } from "@/lib/plan-maitre-annee";
-import { nvPay, type ShareKey } from "@/lib/plan-maitre-hiver-2027";
+import { summerPersoFields, type YearInput } from "@/lib/plan-maitre-annee";
+import { nvPay, winterPlan, type ShareKey } from "@/lib/plan-maitre-hiver-2027";
 import { summerFields } from "@/lib/venue-dimensions";
 import {
   applyApprovedSummer, CONDITIONAL_EXPANSION, INDOOR_RATES, sheetGaps, type IndoorRateKey,
@@ -80,8 +81,9 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
   const view = firstView;
   const [rateKey, setRateKey] = useState<IndoorRateKey>("publie");
   const [source, setSource] = useState<"approuve" | "fiches">("approuve");
-  const [keepReserve, setKeepReserve] = useState(true);
-  const [summerOn, setSummerOn] = useState(false);
+  const [keepReserve, setKeepReserve] = useState(false);
+  const [off, setOff] = useState<string[]>([]);
+  const [summerOn, setSummerOn] = useState(true);
   const [share2, setShare2] = useState<ShareKey>("capacity");
   const [oppFee, setOppFee] = useState("250");
   const [format, setFormat] = useState<FormatKey>("18x1.25");
@@ -122,10 +124,11 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
     const l = programs.filter((p) => SCOPE_ORDER.indexOf(p.group) <= SCOPE_ORDER.indexOf(scope)).map((p) => computeProgram(p, format, f, Number(refKey) / 100, withGrant));
     const x = computeTotals(l, pauseXmas, withGrant);
     const costs = (charges ?? []).reduce((n, c) => n + (c.share ? c.share * x.netRev : (c.amount ?? 0)), 0) + taxesOf(l, campExempt).cardFee;
-    return { netRev: x.netRev, fieldCost: x.fieldCost, coachCost: x.coachCost, otherCost: x.totalCost - x.fieldCost - x.coachCost + costs + x.xmas, winterFixed: (charges ?? []).reduce((n, c) => n + c.winter, 0), winterShare: (charges ?? []).reduce((n, c) => n + (c.share ?? 0), 0) };
+    const w = winterPlan({ fill: f, share: share2, oppFee: Number(oppFee), off }).nvT;
+    return { winter: { netRev: w.revenue, fieldCost: w.venue, coachCost: w.coach, otherCost: w.other + w.stripe }, netRev: x.netRev, fieldCost: x.fieldCost, coachCost: x.coachCost, otherCost: x.totalCost - x.fieldCost - x.coachCost + costs + x.xmas, winterFixed: (charges ?? []).reduce((n, c) => n + c.winter, 0), winterShare: (charges ?? []).reduce((n, c) => n + (c.share ?? 0), 0) };
   };
   const pay = useMasterPay(salary, budgetAt, fill, payHypothesis(programs, rows, fill));
-  const yearState: YearState = { keepReserve, setKeepReserve, summerOn, setSummerOn, share: share2, setShare: setShare2, oppFee, setOppFee };
+  const yearState: YearState = { keepReserve, setKeepReserve, summerOn, setSummerOn, share: share2, setShare: setShare2, oppFee, setOppFee, off, setOff };
   const yearInput: YearInput = {
     summerAt: (f) => {
       const l = inScope(scope).map((p) => computeProgram(p, format, f, Number(refKey) / 100, withGrant));
@@ -136,7 +139,7 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
     },
     winterFixed: (charges ?? []).reduce((n, c) => n + c.winter, 0),
     winterShare: (charges ?? []).reduce((n, c) => n + (c.share ?? 0), 0),
-    share: share2, oppFee: Number(oppFee), keepReserve, withSummerPerso: summerOn
+    share: share2, oppFee: Number(oppFee), keepReserve, withSummerPerso: summerOn, summerRate: rateKey, summerTax: mode, off
   };
   const nv = nvPay(t.availableForSalary, keepReserve);
   const persoExtras = extraScenarios.filter((x) => PERSO_NAME.test(x.name));
@@ -238,7 +241,7 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
             { label: "Coûts directs", amount: -t.totalCost },
             { label: `Reste des programmes · marge ${fmtPct(t.margin)} (cible 50 % ou plus)`, amount: t.contribution },
             { label: "Frais fixes et rattrapage", amount: -t.seasonCharges },
-            { label: "Réserve de 20 %", amount: -nv.reserve }
+            { label: "Réserve de 20 %", how: keepReserve ? "Gardée dans New Valkyria" : `Pas enlevée ici : ${fmtCAD(Math.max(0, t.availableForSalary * 0.2))}`, amount: -nv.reserve }
           ]} total={{ label: "Ta paie versée par New Valkyria, brut", amount: nv.gross }} />
           <small>Environ {fmtCAD(nv.net)} net. Marque perso et commandites : 0 $.</small>
         </div>
@@ -417,7 +420,7 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
       <section id="s11">
         <H n={11} />
         <Tabs label="Places remplies" value={fillKey} onChange={setFillKey} options={[{ value: "70", label: "70 %" }, { value: "85", label: "Objectif 85 %" }, { value: "100", label: "Complet 100 %" }]} />
-        <FieldDensityGrid groups={summerFields(rows)} />
+        <FieldDensityGrid groups={[...summerFields(rows), ...(summerOn ? summerPersoFields(fill) : [])]} />
       </section>
 
       <section id="s12">
@@ -425,6 +428,11 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
         <AgePyramid now={ages} fill={fill} summary />
       </section>
 
+      <section id="exigences">
+        <h2>Exigences des familles · Été 2027</h2>
+        <Grid cols={["Exigence", "Réponse du plan", "État"]} rows={SUMMER_REQUIREMENTS} />
+        <Grid cols={["Crainte", "Réponse Été 2027", "Limite honnête"]} rows={SUMMER_FEARS} />
+      </section>
       <CommonWeek summerOn={summerOn} />
       <PersoSection input={yearInput} state={yearState} fill={fill} extras={persoExtras} />
       <YearPay input={yearInput} state={yearState} chargesRead={charges !== null} />

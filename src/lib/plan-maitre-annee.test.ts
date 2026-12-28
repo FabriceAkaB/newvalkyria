@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { ageCounts, pyramid } from "@/lib/age-pyramid";
-import { clashes, clock, peakCoaches, summerPerso, summerWeek, winterWeek, yearTable } from "@/lib/plan-maitre-annee";
+import { computeLaunch, EMPTY_INPUTS } from "@/lib/launch-calculator";
+import { planTemplates } from "@/lib/plan-maitre-modeles";
+import { inputsOf } from "@/lib/project-simulator";
+import { clashes, clock, peakCoaches, summerBoys, summerPerso, summerPersoFields, summerWeek, winterWeek, yearTable } from "@/lib/plan-maitre-annee";
 import { MAX_COACHES, sideTotals, winterBudget, winterFields, winterPlan, winterRows } from "@/lib/plan-maitre-hiver-2027";
 import { areaOf, FIELD_SIZES, perPlayer, summerFields } from "@/lib/venue-dimensions";
 
@@ -26,6 +29,27 @@ describe("plan maître Hiver 2027-2028", () => {
       for (const side of ["nv", "perso"] as const) expect(b[side].reduce((n, l) => n + l.amount, 0)).toBeCloseTo(sideTotals(rows.filter((r) => r.side === side)).cost, 6);
     }
   });
+  it("retirer un programme garde le budget juste", () => {
+    const w = winterPlan({ fill: 0.85, off: ["elite", "pre-f2", "garcons"] });
+    const rows = [...w.nv, ...w.perso];
+    const b = winterBudget(rows);
+    expect(b.nv.reduce((n, l) => n + l.amount, 0)).toBeCloseTo(w.nvT.cost, 6);
+    expect(b.perso.reduce((n, l) => n + l.amount, 0)).toBeCloseTo(w.persoT.cost, 6);
+  });
+  it("chaque programme des deux saisons remplit le simulateur", () => {
+    const all = planTemplates();
+    expect(all.filter((t) => t.season === "Hiver 2027-2028")).toHaveLength(9);
+    expect(all.filter((t) => t.side === "perso")).toHaveLength(5);
+    for (const t of all) {
+      const i = inputsOf(t.form, EMPTY_INPUTS, true);
+      expect(i.capacity, t.id).toBeGreaterThan(0);
+      expect(i.priceCents, t.id).toBeGreaterThan(0);
+      expect(i.sessions, t.id).toBeGreaterThan(0);
+      expect(computeLaunch(i, "2026-12-27")).toBeTruthy();
+    }
+    const elite = inputsOf(all.find((t) => t.id === "elite")!.form, EMPTY_INPUTS, true);
+    expect([elite.priceCents, elite.capacity, elite.sessions]).toEqual([105_000, 40, 38]);
+  });
   it("fixe un maximum de coachs sur place", () => {
     expect(MAX_COACHES.find((c) => c.program === "Élite")?.max).toBe(3);
     expect(peakCoaches(winterWeek("A")).count).toBe(3);
@@ -40,10 +64,22 @@ describe("année de JP", () => {
     for (const c of t) {
       expect(c.gross).toBeCloseTo(c.nv + c.perso);
       expect(c.net).toBeCloseTo(c.gross * 0.72);
-      expect(c.summerPerso).toBe(0);
+      expect(c.summerPerso).toBeGreaterThan(0);
+      expect(c.perso).toBeCloseTo(c.summerPerso + c.winter.persoGross);
     }
     expect(t[2].gross).toBeGreaterThan(t[0].gross);
-    expect(sideTotals(summerPerso(0.85)).profit).toBeCloseTo(9_675, -1);
+    expect(yearTable({ ...input, withSummerPerso: false })[1].summerPerso).toBe(0);
+  });
+  it("l'été perso, ce sont les 4 équipes de garçons du jeudi", () => {
+    const rows = summerPerso(1);
+    expect(rows.map((r) => r.id)).toEqual(["garcons-ete"]);
+    expect([rows[0].side, rows[0].cap, rows[0].revenue, rows[0].venue]).toEqual(["perso", 48, 48 * 650, 45 * 110]);
+    expect(summerBoys({ rate: "85" }).fieldRate).toBe(85);
+    expect(summerBoys().coachRates.every((r) => r >= 25)).toBe(true);
+    expect(sideTotals(summerPerso(0.85)).margin).toBeGreaterThan(0.5);
+    const thu = summerWeek(true).filter((s) => s.side === "perso");
+    expect(thu.map((s) => [s.day, clock(s.start), clock(s.end), s.coaches])).toEqual([[3, "18 h 00", "19 h 15", 3], [3, "19 h 15", "20 h 30", 3]]);
+    expect(perPlayer(summerPersoFields(1)[0].fields[0])).toBeCloseTo(2030 / 24);
   });
   it("le calendrier commun n'a aucun conflit", () => {
     for (const w of [summerWeek(true), winterWeek("A"), winterWeek("B")]) expect(clashes(w)).toEqual([]);

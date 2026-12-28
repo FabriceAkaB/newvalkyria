@@ -61,7 +61,7 @@ describe("plan maître Été 2027", () => {
     expect(get("st-jerome")).toMatchObject({ cap: 48, blocks: 2, fieldRate: 138.8 });
     expect(computeProgram(get("rosemere"), "18x1.25", 0.85, 0.3, false).ratio).toBe(8);
     expect(computeProgram(get("academie"), "18x1.25", 0.85, 0.3, false).ratio).toBe(10);
-    expect(get("vendredi")).toMatchObject({ fieldRate: 50, fixedDurH: 1.5 });
+    expect(get("vendredi")).toMatchObject({ fieldRate: 50, fixedDurH: 1.25 });
     expect(get("st-jerome", applyApprovedSummer(programs, "85")).fieldRate).toBe(85);
     for (const p of ok) {
       expect(p.price).toBeLessThanOrEqual(675);
