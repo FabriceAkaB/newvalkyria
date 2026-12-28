@@ -205,7 +205,7 @@ function Product({ p, order, cost, people, set, remove, choose }: { choose: (opt
   );
 }
 
-export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl = null, quizFacts = null, files = null, voyage = null, bonus = null, attentions = null, satisfaction = null, sponsors = null }: { sponsors?: SponsorCareView | null; satisfaction?: Satisfaction | null; attentions?: AttentionsView | null; files?: React.ReactNode; voyage?: React.ReactNode; bonus?: React.ReactNode; christmasBoxUrl?: string | null; quizFacts?: QuizFacts | null; view: LaunchView; blocker: string | null; boxConcepts?: BoxConceptView[] }) {
+export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl = null, quizFacts = null, files = null, voyage = null, pyramid = null, bonus = null, attentions = null, satisfaction = null, sponsors = null }: { pyramid?: React.ReactNode; sponsors?: SponsorCareView | null; satisfaction?: Satisfaction | null; attentions?: AttentionsView | null; files?: React.ReactNode; voyage?: React.ReactNode; bonus?: React.ReactNode; christmasBoxUrl?: string | null; quizFacts?: QuizFacts | null; view: LaunchView; blocker: string | null; boxConcepts?: BoxConceptView[] }) {
   const router = useRouter();
   const [d, setD] = useState<LaunchData>(view.data);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -384,6 +384,7 @@ export function SeasonLaunch({ view, blocker, boxConcepts = [], christmasBoxUrl 
         </div>
         {part === "voix" ? <ClientVoices clients={view.clients} onChange={() => router.refresh()} /> : null}
         {part === "statut" ? <ClientStatus status={view.clients.status} busy={busy} onNote={(project, g, bucket) => act({ action: "girl", project, girl: { key: g.key, name: `${g.first} ${g.last}`.trim(), familyKey: g.familyKey }, bucket })} /> : null}
+        {part === "groupes" && pyramid ? <><h3 className="sl-h3">Pyramide d&apos;âges et relève 2018–2019</h3>{pyramid}</> : null}
         {part === "groupes" && view.clients.status[0] ? <GroupBoard girls={view.clients.status[0].girls} plan={d.groups} onChange={(groups) => up({ groups })} Num={Num} /> : null}
         {part === "carte" ? <ClientFamilies families={view.clients.families} /> : null}
       </>

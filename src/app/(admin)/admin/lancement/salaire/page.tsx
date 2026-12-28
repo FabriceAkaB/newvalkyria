@@ -1,3 +1,4 @@
+import { LaunchYearLink } from "@/components/launch-year-link";
 import { PayBoard } from "@/components/pay-board";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getSalaryInput } from "@/lib/salary-18-repo";
@@ -13,6 +14,7 @@ export default async function SalaryPage() {
   return (
     <div className="admin-content">
       <div className="admin-section mda">
+        <LaunchYearLink text="Ta paie sur les deux saisons, à 70 %, 85 % et 100 %, avec New Valkyria et tes activités perso séparées." />
         <PayBoard input={input} />
       </div>
     </div>

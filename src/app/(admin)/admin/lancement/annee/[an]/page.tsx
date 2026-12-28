@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 
+import { LaunchYearLink } from "@/components/launch-year-link";
 import { PayOfYear } from "@/components/pay-of-year";
 import { YearBudget } from "@/components/program-budget";
 import { SeasonYear } from "@/components/season-year";
@@ -26,6 +27,7 @@ export default async function LaunchYearPage({ params }: { params: Promise<{ an:
     <div className="admin-content">
       <div className="admin-section mda">
         <SeasonYear seasons={seasons} year={year} nav={<YearNav year={year} years={years} active="annee" />}>
+          <LaunchYearLink />
           <YearBudget parts={parts} />
           <PayOfYear input={input} year={year} />
         </SeasonYear>

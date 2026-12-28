@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { AgePyramid } from "@/components/age-pyramid";
 import { BonusPlanBody } from "@/components/bonus-plan-body";
+import { LaunchYearLink } from "@/components/launch-year-link";
+import { getAgeCounts } from "@/lib/age-pyramid-repo";
 import { LaunchTrip } from "@/components/launch-trip";
 import { LaunchFiles } from "@/components/launch-files";
 import { SeasonLaunch } from "@/components/season-launch";
@@ -37,10 +40,11 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
   // Christine voit la même saison par le rapport, qui ne lui envoie ni salaire, ni paie, ni banque, ni résultat (JP, 26 déc. 2026).
   if (role !== "admin") redirect(`/admin/lancement/saison/rapport${saison ? `?saison=${encodeURIComponent(saison)}` : ""}`);
   const missing = (what: string) => (e: unknown) => (console.error(what, e), null);
+  const agesRead = getAgeCounts().catch(missing("années de naissance"));
   const [trip, plan, board] = [getTrip().catch(missing("voyage")), getBonusPlan().catch(missing("plan de bonus")), getBonusBoard().catch(missing("bonus"))];
   const [view, boxConcepts, christmasBoxUrl, quizFacts] = await Promise.all([getLaunchView(saison, true, true), getBoxConcepts(), getChristmasBoxUrl(), getQuizFacts().catch((e) => (console.error("paris de la saison", e), null))]);
   const [files, funding] = await Promise.all([getLaunchFiles(view.season), getFunding().catch(missing("financement"))]);
-  const [travel, bonus, coaches] = await Promise.all([trip, plan, board]);
+  const [travel, bonus, coaches, ages] = await Promise.all([trip, plan, board, agesRead]);
   const [attentions, satisfaction, sponsors, books, method] = await Promise.all([getAttentionsView().catch(missing("petites attentions")), getSatisfaction().catch(missing("satisfaction")), getSponsorCare().catch(missing("commanditaires")), listBooks().catch(missing("livres de lancement")), getMethod().catch(missing("méthode"))]);
   const opening = books && method ? books.filter((b) => b.state === "prepare").map((b) => ({ id: b.id, name: b.name, gate: gateOf(b, method) })) : null;
   const cost = travel ? computeTrip(travel.plan) : null;
@@ -78,6 +82,14 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
           </span>
           <span style={{ color: "var(--adm-accent)", whiteSpace: "nowrap" }}>Ouvrir</span>
         </Link>
+        <LaunchYearLink />
+        <details id="pyramide" className="mda-card" style={{ margin: 0 }} open>
+          <summary style={card}>
+            <strong>Effectifs et pyramide d&apos;âges · relève 2018–2019</strong>
+            <span>Objectif 40–50 filles</span>
+          </summary>
+          <div className="pm"><AgePyramid now={ages} /></div>
+        </details>
         <SeasonLaunch key={view.season} view={view} blocker={switchBlocker(view)} boxConcepts={boxConcepts} christmasBoxUrl={christmasBoxUrl} quizFacts={quizFacts}
           files={
             <details id="fichiers" className="mda-card" style={{ margin: 0 }}>
@@ -88,6 +100,7 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
               <LaunchFiles season={view.season} files={files} />
             </details>
           }
+          pyramid={<div className="pm"><AgePyramid now={ages} summary /></div>}
           voyage={travel && cost ? <LaunchTrip title={travel.plan.title} cost={cost} funding={funding} startsOn={view.data.startsOn} endsOn={view.data.endsOn} /> : null}
           attentions={attentions}
           satisfaction={satisfaction}

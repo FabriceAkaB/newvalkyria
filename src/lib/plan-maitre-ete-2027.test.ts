@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  applyApprovedSummer,
+  sheetGaps,
   BASELINE_PROGRAMS,
   computeProgram,
   computeSector,
@@ -46,6 +48,26 @@ describe("plan maître Été 2027", () => {
     // L'Académie Élite garde son format 1h25
     const elite = rows.find((r) => r.def.id === "academie")!;
     expect(elite.sessionsLabel).toBe("18 × 1h25");
+  });
+
+  it("le plan approuvé passe devant une fiche pas à jour, et le sélecteur de tarif gagne", () => {
+    const { programs } = mergeLiveScenarios([
+      fakeScenario("Pré-académie Rosemère", { priceCents: 80000, capacity: 32, sessions: 18, hoursPerSession: 2, fieldMode: "hourly", fieldHourlyCents: 20000 }),
+      fakeScenario("Pré-académie St-Jérôme", { priceCents: 67500, capacity: 24, sessions: 18, hoursPerSession: 1.25, fieldMode: "hourly", fieldHourlyCents: 20000 })
+    ]);
+    const ok = applyApprovedSummer(programs);
+    const get = (id: string, l = ok) => l.find((p) => p.id === id)!;
+    expect(get("rosemere")).toMatchObject({ cap: 48, blocks: 2, fieldRate: 110, price: 675, scenarioId: "sc-Pré-académie Rosemère" });
+    expect(get("st-jerome")).toMatchObject({ cap: 48, blocks: 2, fieldRate: 138.8 });
+    expect(computeProgram(get("rosemere"), "18x1.25", 0.85, 0.3, false).ratio).toBe(8);
+    expect(computeProgram(get("academie"), "18x1.25", 0.85, 0.3, false).ratio).toBe(10);
+    expect(get("vendredi")).toMatchObject({ fieldRate: 50, fixedDurH: 1.5 });
+    expect(get("st-jerome", applyApprovedSummer(programs, "85")).fieldRate).toBe(85);
+    for (const p of ok) {
+      expect(p.price).toBeLessThanOrEqual(675);
+      expect(Math.min(...p.coachRates)).toBeGreaterThanOrEqual(25);
+    }
+    expect(sheetGaps(programs).map((g) => g.id)).toEqual(["st-jerome", "rosemere"]);
   });
 
   it("synchronise les fiches réelles sans double comptage de trousse et respecte jpLed", () => {

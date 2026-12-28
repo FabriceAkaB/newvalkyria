@@ -51,6 +51,36 @@ export interface TripPlan {
   toConfirm: { id: string; label: string; done: boolean }[];
   documentPath: string | null;
   documentName: string;
+  /** Matchs amicaux joués avant le tournoi final. */
+  friendlies: number;
+  /** Le comité de parents est formé. */
+  committeeReady: boolean;
+}
+
+/** Le cadre du voyage en France 2028 (JP, 27 déc. 2026) : Élite 2015 et 2016 seulement. */
+export const TRIP_FRAME = {
+  years: ["2015", "2016"],
+  min: 30,
+  max: 40,
+  committee: "février 2027",
+  rules: [
+    ["Pour qui", "Seulement les joueuses Élite 2015 et 2016. De 30 à 40 filles : 30 au minimum pour partir, 40 idéalement."],
+    ["Optionnel", "Chaque famille choisit d'y participer ou non. Le voyage est hors des frais de saison et a sa propre cagnotte."],
+    ["Sur place", "Des matchs amicaux, puis un tournoi final. Départ pendant la relâche de mars 2028."],
+    ["Comité de parents", "Formé dès février 2027 pour mener les levées de fonds pendant l'Été 2027 et l'Hiver 2027-2028."],
+    ["Financement", "Des tournois organisés par New Valkyria et des levées de fonds régulières. Tout va dans la cagnotte du voyage."],
+    ["Engagement d'un an", "Une joueuse inscrite au projet qui reste une année complète part en France. Si elle quitte avant un an, sa part levée reste dans la cagnotte et est partagée également entre les filles qui partent. Règlement signé par la famille dès le début."]
+  ] as const
+};
+
+/** Garde seulement les Élite 2015 et 2016. Sans aucun de ces groupes, on part de 20 + 20. */
+export function eliteTrip(p: TripPlan): TripPlan {
+  const groups = TRIP_FRAME.years.map((y) => {
+    const g = p.groups.find((x) => x.label.includes(y));
+    return { label: `Élite ${y}`, girls: g ? g.girls : 0 };
+  });
+  const any = p.groups.some((g) => TRIP_FRAME.years.some((y) => g.label.includes(y)));
+  return { ...p, groups: any ? groups : groups.map((g) => ({ ...g, girls: 20 })) };
 }
 
 const int = (x: unknown, max = 100_000_000) => {
@@ -90,7 +120,9 @@ export function normalizeTrip(raw: unknown): TripPlan {
     months: Math.max(1, int(r.months, 24)),
     toConfirm: list(r.toConfirm, 20).map((c, i) => ({ id: text(c.id, 40) || `c${i}`, label: text(c.label, 240), done: c.done === true })),
     documentPath: text(r.documentPath, 200) || null,
-    documentName: text(r.documentName, 160)
+    documentName: text(r.documentName, 160),
+    friendlies: r.friendlies === undefined ? 2 : int(r.friendlies, 10),
+    committeeReady: r.committeeReady === true
   };
 }
 

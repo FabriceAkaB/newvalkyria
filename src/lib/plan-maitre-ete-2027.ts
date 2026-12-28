@@ -94,6 +94,22 @@ export const STRIPE_FIXED = 0.3;
 export const CHRISTMAS_BOXES = 10000;
 export const CAMP_GRANT = 20000;
 
+/** Tarifs d'été publiés, taxes comprises : CMR Rosemère 110 $/h ; Saint-Jérôme 120,72 $/h + taxes au tarif d'organisme reconnu. Jamais le tarif d'hiver. */
+export const SUMMER_RATE_ROSEMERE = 110;
+export const SUMMER_RATE_ST_JEROME = 138.8;
+export type IndoorRateKey = "publie" | "100" | "85" | "50";
+export const INDOOR_RATES: { value: IndoorRateKey; label: string }[] = [
+  { value: "publie", label: "Tarifs été publiés (110 $ / 138,80 $)" },
+  { value: "100", label: "100 $/h · ton repère" },
+  { value: "85", label: "85 $/h · négocié" },
+  { value: "50", label: "50 $/h · extérieur" }
+];
+/** Règles de l'Été 2027 approuvé par JP (27 déc. 2026). */
+export const COACH_FLOOR = 25;
+export const PRICE_CAP = 675;
+export const FRIDAY_MAX_H = 1.5;
+export const CONDITIONAL_EXPANSION = ["lsl", "montreal"];
+
 export const BASELINE_PROGRAMS: ProgramDef[] = [
   {
     id: "st-jerome",
@@ -102,17 +118,17 @@ export const BASELINE_PROGRAMS: ProgramDef[] = [
     group: "core",
     kind: "season",
     price: 675,
-    cap: 24,
-    blocks: 1,
-    coachesLabel: "3 coachs (35 / 25 / 25 $/h) · 1:8",
+    cap: 48,
+    blocks: 2,
+    coachesLabel: "3 coachs/bloc (35 / 25 / 25 $/h) · 1:8",
     coachRates: [35, 25, 25],
-    fieldRate: 50,
+    fieldRate: SUMMER_RATE_ST_JEROME,
     kit: 45,
     fixedOther: 500,
     extraFixed: 0,
     uses25Plus25: true,
-    formatNote: "1 bloc × 24 pl (2e bloc dès 20 inscrites + liste d'attente)",
-    lancementNote: "24 pl (au lieu de 22), kit 45 $, mktg/assur 500 $",
+    formatNote: "Intérieur Complexe Claude-Beaulieu (~58 × 35 m) · 2 blocs dos-à-dos × 24 pl = 48 pl",
+    lancementNote: "48 pl en 2 blocs de 24 · tarif d'été publié, organisme reconnu",
   },
   {
     id: "rosemere",
@@ -121,17 +137,17 @@ export const BASELINE_PROGRAMS: ProgramDef[] = [
     group: "core",
     kind: "season",
     price: 675,
-    cap: 32,
+    cap: 48,
     blocks: 2,
-    coachesLabel: "2 coachs/bloc (35 / 25 $/h) · 1:8",
-    coachRates: [35, 25],
-    fieldRate: 50,
+    coachesLabel: "3 coachs/bloc (35 / 25 / 25 $/h) · 1:8",
+    coachRates: [35, 25, 25],
+    fieldRate: SUMMER_RATE_ROSEMERE,
     kit: 45,
     fixedOther: 500,
     extraFixed: 0,
     uses25Plus25: true,
-    formatNote: "2 blocs dos-à-dos × 16 pl = 32 pl",
-    lancementNote: "Ouvrir 16 pl, débloquer le 2e bloc dès 14 inscrites",
+    formatNote: "Intérieur CMR Terrain 2 (~58 × 35 m) · 2 blocs dos-à-dos × 24 pl = 48 pl",
+    lancementNote: "48 pl en 2 blocs de 24 · tarif d'été publié du CMR",
   },
   {
     id: "academie",
@@ -151,7 +167,7 @@ export const BASELINE_PROGRAMS: ProgramDef[] = [
     sessionDurH: 85 / 60,
     uses25Plus25: true,
     eliteCapRef: 0.2,
-    formatNote: "2 blocs dos-à-dos × 20 pl = 40 pl · séances 1h25",
+    formatNote: "Samedi · bloc 1 17 h 00–18 h 25 · bloc 2 18 h 30–19 h 55 · 2 × 20 pl",
     lancementNote: "Hors promo 25 %+25 % massive (plafonné à 20 %)",
   },
   {
@@ -165,17 +181,17 @@ export const BASELINE_PROGRAMS: ProgramDef[] = [
     blocks: 1,
     coachesLabel: "3 coachs (35 / 25 / 25 $/h) · 1:8",
     coachRates: [35, 25, 25],
-    fieldRate: 48,
+    fieldRate: 50,
     kit: 0,
     fixedOther: 200,
     extraFixed: 0,
     fixedSessions: 8,
-    fixedDurH: 1.25,
+    fixedDurH: FRIDAY_MAX_H,
     uses25Plus25: false,
     flatRefShare: 0.3,
     flatRefCost: 50,
-    formatNote: "8 × 1h15 (10 h) · 229 $ prix membre (upsell)",
-    lancementNote: "Corrigé de 8×2h @ 249 $ (32,5 % réel) à 8×1h15 @ 279 $",
+    formatNote: "Vendredi 18 h 00–19 h 30 · 5v5 extérieur Rosemère · 8 × 1 h 30 au plus · 229 $ prix membre",
+    lancementNote: "Le petit 5v5 du parc de Rosemère : 1 h 30 au maximum",
   },
   {
     id: "roses",
@@ -218,7 +234,7 @@ export const BASELINE_PROGRAMS: ProgramDef[] = [
     extraFixed: 0,
     uses25Plus25: true,
     formatNote: "2 blocs × 16 pl = 32 pl · Terrain signé après pré-ventes (17 avr)",
-    lancementNote: "Zéro risque fixe · Seuil GO à 16 inscrites",
+    lancementNote: "Test d'expansion conditionnel · préventes et pub d'abord · aucun terrain signé sans demande · seuil GO à 16 inscrites",
   },
   {
     id: "montreal",
@@ -237,7 +253,7 @@ export const BASELINE_PROGRAMS: ProgramDef[] = [
     extraFixed: 0,
     uses25Plus25: true,
     formatNote: "2 blocs × 16 pl = 32 pl · Terrain signé après pré-ventes (17 avr)",
-    lancementNote: "Zéro risque fixe · Seuil GO à 16 inscrites",
+    lancementNote: "Test d'expansion conditionnel · préventes et pub d'abord · aucun terrain signé sans demande · seuil GO à 16 inscrites",
   },
   {
     id: "camp",
@@ -426,6 +442,54 @@ export function mergeLiveScenarios(scenarios: LaunchScenario[]): {
   }));
 
   return { programs, extraScenarios, syncedCount };
+}
+
+export function indoorRate(id: string, key: IndoorRateKey): number | null {
+  if (id !== "rosemere" && id !== "st-jerome") return null;
+  if (key !== "publie") return Number(key);
+  return id === "rosemere" ? SUMMER_RATE_ROSEMERE : SUMMER_RATE_ST_JEROME;
+}
+
+/** Le plan approuvé par JP l'emporte sur une fiche pas encore à jour : prix, places, blocs, éducateurs, durée et tarif du terrain.
+ *  La trousse, le marketing et les paiements restent ceux de la fiche. Rien n'est écrit en base. */
+export function applyApprovedSummer(programs: ProgramDef[], rate: IndoorRateKey = "publie"): ProgramDef[] {
+  return programs.map((p) => {
+    const base = BASELINE_PROGRAMS.find((b) => b.id === p.id);
+    if (!base) return p;
+    return {
+      ...p,
+      price: base.price,
+      cap: base.cap,
+      blocks: base.blocks,
+      coachRates: base.coachRates.map((r) => Math.max(COACH_FLOOR, r)),
+      coachesLabel: base.coachesLabel,
+      jpLed: false,
+      fieldRate: indoorRate(p.id, rate) ?? base.fieldRate,
+      fieldContract: undefined,
+      sessionDurH: base.sessionDurH,
+      fixedSessions: base.fixedSessions,
+      fixedDurH: base.fixedDurH,
+      campWeeks: base.campWeeks,
+      campDaysPerWeek: base.campDaysPerWeek,
+      campSoccerH: base.campSoccerH
+    };
+  });
+}
+
+/** Ce qu'une fiche dit autrement que le plan approuvé, pour que JP sache quoi corriger. */
+export function sheetGaps(programs: ProgramDef[]): { id: string; scenarioId: string; name: string; gaps: string[] }[] {
+  return programs.flatMap((p) => {
+    const base = BASELINE_PROGRAMS.find((b) => b.id === p.id);
+    if (!base || !p.scenarioId) return [];
+    const gaps: string[] = [];
+    if (p.cap !== base.cap) gaps.push(`${p.cap} places au lieu de ${base.cap}`);
+    if (p.price !== base.price) gaps.push(`prix de ${Math.round(p.price)} $ au lieu de ${base.price} $`);
+    if (p.fieldContract !== undefined) gaps.push("terrain au contrat");
+    else if (p.fieldRate !== base.fieldRate) gaps.push(`terrain à ${String(p.fieldRate).replace(".", ",")} $/h`);
+    const coaches = p.jpLed ? 0 : p.coachRates.length;
+    if (coaches !== base.coachRates.length) gaps.push(`${coaches} éducateur(s) au lieu de ${base.coachRates.length}`);
+    return gaps.length ? [{ id: p.id, scenarioId: p.scenarioId, name: base.shortName, gaps }] : [];
+  });
 }
 
 export function fmtCAD(n: number): string {

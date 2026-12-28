@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Plus } from "lucide-react";
 
+import { LaunchYearLink } from "@/components/launch-year-link";
 import { Pill } from "@/components/mandalart/ui";
 import { requireAdmin } from "@/lib/admin-auth";
 import { FUNDING_PER, VERDICT_LABEL, VERDICT_TONE, dollars, gapsSentence, marginLabel, shortDate } from "@/lib/launch-calculator";
@@ -30,6 +31,7 @@ export default async function LaunchHomePage() {
     <div className="admin-content">
       <div className="admin-section mda lh">
         <style>{CSS}</style>
+        <LaunchYearLink />
         <header className="lh-head">
           <div>
             <h1 className="mda-h1" style={{ margin: 0 }}>

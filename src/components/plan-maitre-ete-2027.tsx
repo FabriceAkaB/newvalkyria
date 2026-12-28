@@ -6,10 +6,18 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 
+import { AgePyramid } from "@/components/age-pyramid";
+import { FieldDensityGrid } from "@/components/field-density-card";
 import { HomePanel, PayPanel, useMasterPay } from "@/components/master-pay";
+import { Badge, CommonWeek, PersoSection, SplitView, TripSummary, WinterView, YearPay, type YearState } from "@/components/plan-maitre-annee";
 import { Bars, Kpi, Lines, Note, OpenRow, Switch, Tabs } from "@/components/plan-maitre-parts";
+import type { AgeCounts } from "@/lib/age-pyramid";
 import type { PayStore } from "@/lib/pay-store";
+import type { YearInput } from "@/lib/plan-maitre-annee";
+import { nvPay, type ShareKey } from "@/lib/plan-maitre-hiver-2027";
+import { summerFields } from "@/lib/venue-dimensions";
 import {
+  applyApprovedSummer, CONDITIONAL_EXPANSION, INDOOR_RATES, sheetGaps, type IndoorRateKey,
   CAMP_GRANT, CHRISTMAS_BOXES, computeProgram, computeSector, computeTotals, fmtCAD, fmtPct, keptPrice, payHypothesis, programDetail, taxesOf, SCOPE_ORDER, SECTOR_MODELS,
   type CaptureKey, type DetailLine, type FillKey, type FormatKey, type MarketClub, type ProgramDef, type RadiusKey, type RefKey, type ScopeKey, type SectorKey, type TaxChoice
 } from "@/lib/plan-maitre-ete-2027";
@@ -19,20 +27,22 @@ import type { SalaryInput } from "@/lib/salary-season";
 const TARGET = 0.5;
 const SCOPES: { value: ScopeKey; label: string }[] = [{ value: "core", label: "De base" }, { value: "clinics", label: "+ Cliniques" }, { value: "expansion", label: "+ LSL et Montréal" }, { value: "all", label: "Complet + Camp" }];
 const STRATEGY: Record<string, string> = {
-  "st-jerome": "Réserver 1 bloc avant le 1er février, garder une option sur le 2e",
-  rosemere: "À réserver avant le 1er février",
-  academie: "À réserver avant le 1er février",
-  vendredi: "Demander les disponibilités, signer après les préventes",
+  "st-jerome": "2 blocs au Complexe Claude-Beaulieu avant le 1er février · confirmer le statut d'organisme reconnu",
+  rosemere: "2 blocs au CMR Terrain 2 avant le 1er février · confirmer le tarif d'été 2027",
+  academie: "Samedi 17 h 00–18 h 25 et 18 h 30–19 h 55 · à réserver avant le 1er février",
+  vendredi: "Vendredi 18 h 00–19 h 30, 1 h 30 au plus au 5v5 extérieur de Rosemère",
   roses: "Réserver sans dépôt, signer quand le seuil est atteint",
-  lsl: "Ne rien signer avant le bilan des préventes du 17 avril",
-  montreal: "Ne rien signer avant le bilan des préventes du 17 avril",
+  lsl: "Test d'expansion conditionnel : préventes et pub d'abord, aucun terrain signé sans demande",
+  montreal: "Test d'expansion conditionnel : préventes et pub d'abord, aucun terrain signé sans demande",
   camp: "Valider le tarif de la ville ou de l'école avant de signer"
 };
 const LINKS = [
   ["/admin/lancement/simulation", "Simuler un programme"], ["/admin/lancement/saison", "Lancement complet"], ["/admin/lancement/horaire", "Horaire préliminaire"], ["/admin/lancement/terrains", "Contrats de terrain"],
   ["/admin/lancement/marche", "Marché potentiel"], ["/admin/lancement/annee", "Année par année"], ["/admin/lancement/salaire", "Ma paie"]
 ] as const;
-const NAV = ["Simulateur et synthèse", "Les programmes", "Tous les budgets par poste", "Mécanique 25 % + 25 %", "Où ouvrir et combien ça rapporte", "Terrains et réservations", "Bénéfice complet et taxes", "Ta paie, reliée à tes simulations", "Ta maison et ton dossier de prêt", "Plan d'action"];
+const NAV = ["Simulateur et synthèse", "Les programmes", "Tous les budgets par poste", "Mécanique 25 % + 25 %", "Où ouvrir et combien ça rapporte", "Terrains et réservations", "Bénéfice complet et taxes", "Ta paie, reliée à tes simulations", "Ta maison et ton dossier de prêt", "Plan d'action", "Terrains, dimensions et occupation", "Effectifs et pyramide d'âges"];
+const PERSO_NAME = /gar[cç]on|solo|priv[ée]|boys/i;
+export type PlanView = "annee" | "ete" | "hiver";
 
 const s = (n: number) => (n > 1 ? "s" : "");
 const monthName = (m: string, style: "long" | "short" = "long") => new Date(`${m}-15T12:00:00Z`).toLocaleDateString("fr-CA", { month: style, timeZone: "UTC" });
@@ -60,11 +70,20 @@ export interface PlanMaitreProps {
   past: { id: string; name: string; hours: number; total: number }[];
   clubs: MarketClub[];
   salary: (SalaryInput & { store: PayStore }) | null;
+  ages?: AgeCounts | null;
+  firstView?: PlanView;
 }
 
 const H = ({ n }: { n: number }) => <h2>{n}. {NAV[n - 1]}</h2>;
 /** L'accueil de « Lancer un projet » (JP, 27 déc. 2026) : ses programmes, ses budgets, ses terrains et sa paie, un seul calcul pour toute la page. */
-export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCount, scenariosRead, charges, catchUp, taxMode, oldTax, lifetime, contracts, past, clubs, salary }: PlanMaitreProps) {
+export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCount, scenariosRead, charges, catchUp, taxMode, oldTax, lifetime, contracts, past, clubs, salary, ages = null, firstView = "annee" }: PlanMaitreProps) {
+  const view = firstView;
+  const [rateKey, setRateKey] = useState<IndoorRateKey>("publie");
+  const [source, setSource] = useState<"approuve" | "fiches">("approuve");
+  const [keepReserve, setKeepReserve] = useState(true);
+  const [summerOn, setSummerOn] = useState(false);
+  const [share2, setShare2] = useState<ShareKey>("capacity");
+  const [oppFee, setOppFee] = useState("250");
   const [format, setFormat] = useState<FormatKey>("18x1.25");
   const [fillKey, setFillKey] = useState<FillKey>("85");
   const [refKey, setRefKey] = useState<RefKey>("30");
@@ -73,7 +92,8 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
   const [pauseXmas, setPauseXmas] = useState(true);
   const [mode, setMode] = useState<TaxChoice>(taxMode);
   const [campExempt, setCampExempt] = useState(false);
-  const programs = useMemo(() => sheets.map((p) => keptPrice(p, mode, campExempt)), [sheets, mode, campExempt]);
+  const gaps = useMemo(() => sheetGaps(sheets), [sheets]);
+  const programs = useMemo(() => (source === "approuve" ? applyApprovedSummer(sheets, rateKey) : sheets).map((p) => keptPrice(p, mode, campExempt)), [sheets, mode, campExempt, source, rateKey]);
   const [sectorKey, setSectorKey] = useState<SectorKey>("laval");
   const [radiusKey, setRadiusKey] = useState<RadiusKey>("15");
   const [captureKey, setCaptureKey] = useState<CaptureKey>("3.5");
@@ -105,13 +125,30 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
     return { netRev: x.netRev, fieldCost: x.fieldCost, coachCost: x.coachCost, otherCost: x.totalCost - x.fieldCost - x.coachCost + costs + x.xmas, winterFixed: (charges ?? []).reduce((n, c) => n + c.winter, 0), winterShare: (charges ?? []).reduce((n, c) => n + (c.share ?? 0), 0) };
   };
   const pay = useMasterPay(salary, budgetAt, fill, payHypothesis(programs, rows, fill));
+  const yearState: YearState = { keepReserve, setKeepReserve, summerOn, setSummerOn, share: share2, setShare: setShare2, oppFee, setOppFee };
+  const yearInput: YearInput = {
+    summerAt: (f) => {
+      const l = inScope(scope).map((p) => computeProgram(p, format, f, Number(refKey) / 100, withGrant));
+      const s0 = l.reduce((n, r) => n + r.netRev, 0);
+      const fx = (charges ?? []).reduce((n, c) => n + (c.share ? c.share * s0 : (c.amount ?? 0)), 0) + taxesOf(l, campExempt).cardFee;
+      const x = computeTotals(l, pauseXmas, withGrant, fx, owed);
+      return { revenue: x.netRev, cost: x.totalCost, profit: x.contribution, available: x.availableForSalary };
+    },
+    winterFixed: (charges ?? []).reduce((n, c) => n + c.winter, 0),
+    winterShare: (charges ?? []).reduce((n, c) => n + (c.share ?? 0), 0),
+    share: share2, oppFee: Number(oppFee), keepReserve, withSummerPerso: summerOn
+  };
+  const nv = nvPay(t.availableForSalary, keepReserve);
+  const persoExtras = extraScenarios.filter((x) => PERSO_NAME.test(x.name));
+  const nvExtras = extraScenarios.filter((x) => !PERSO_NAME.test(x.name));
+  const rateText = (n: number) => `${n.toLocaleString("fr-CA")} $/h`;
 
   const each = (f: (r: (typeof rows)[number]) => number, how: (r: (typeof rows)[number]) => string): DetailLine[] => rows.map((r) => ({ label: r.def.name, how: how(r), amount: f(r) })).filter((l) => l.amount);
   const posts: { id: string; label: string; meta: string; value: number; lines: { label: string; how?: string; amount: number | null }[]; note?: ReactNode }[] = [
     { id: "coachs", label: "Éducateurs, charges comprises", meta: "16 % de charges et vacances", value: t.coachCost, lines: each((r) => r.coachCost, (r) => `${r.hours.toLocaleString("fr-CA")} h · ${r.def.coachesLabel}`) },
     { id: "rattrapage", label: "Rattrapage de la dernière saison", meta: "Factures et paies à finir", value: owed, lines: (catchUp?.lines ?? []).map((l) => ({ label: l.label, how: [l.incoming ? "Argent à recevoir" : "", l.detail, l.due ? `pour le ${dayName(l.due)}` : ""].filter(Boolean).join(" · "), amount: l.amount === null ? null : l.incoming ? -Math.abs(l.amount) : l.amount })) },
     { id: "fixes", label: "Frais fixes et remboursements", meta: blanks ? `${blanks} ligne${s(blanks)} sans montant` : "Toutes les lignes sont remplies", value: fixed, lines: chargeLines, note: <Link href="/admin/lancement/saison#charges">Remplir les montants</Link> },
-    { id: "terrains", label: "Terrains d'été", meta: "Heures × prix de chaque fiche", value: t.fieldCost, lines: each((r) => r.fieldCost, (r) => `${r.hours.toLocaleString("fr-CA")} h × ${r.def.fieldRate} $/h`) },
+    { id: "terrains", label: "Terrains d'été", meta: "Heures × tarif d'été", value: t.fieldCost, lines: each((r) => r.fieldCost, (r) => `${r.hours.toLocaleString("fr-CA")} h × ${rateText(r.def.fieldRate)}`) },
     { id: "kits", label: "Trousses et chandails", meta: "Prix de chaque fiche", value: t.kitCost, lines: each((r) => r.kitCost, (r) => `${r.players} filles × ${fmtCAD(r.def.kit)}`) },
     { id: "marketing", label: "Marketing, assurance et matériel", meta: "Prix de chaque fiche", value: t.mktAndOther, lines: each((r) => r.def.fixedOther + r.def.extraFixed, () => "D'après la fiche") },
     { id: "stripe", label: "Frais de carte", meta: "2,9 % + 0,30 $", value: t.stripeCost, lines: each((r) => r.stripeCost, (r) => `${r.players} paiements`) },
@@ -141,11 +178,30 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
   return (
     <div className="pm">
       <header>
-        <h1>Plan maître Été 2027</h1>
-        <p>Tes {programs.length} programmes d&apos;été sur une page : ce qui rentre, ce qui sort, et ce que tu peux te payer. {syncedCount} viennent directement de tes fiches. Touche un chiffre ou une ligne pour voir son détail.</p>
+        <h1>{view === "annee" ? "Plan maître 2027" : view === "ete" ? "Plan maître Été 2027" : "Plan maître Hiver 2027-2028"}</h1>
+        <p>{view === "annee" ? "Ton année sur deux saisons : New Valkyria et tes activités perso, chacune avec son argent, et un seul calendrier." : view === "ete" ? `Tes ${programs.length} programmes d'été sur une page : ce qui rentre, ce qui sort, et ce que tu peux te payer. ${syncedCount} sont reliés à tes fiches. Touche un chiffre ou une ligne pour voir son détail.` : "L'hiver des filles et tes activités perso, séparés, avec toutes les lignes du budget."}</p>
       </header>
       {unread ? <Note title="Il manque des chiffres" tone="warn">On n&apos;a pas pu lire : {unread}. Les résultats plus bas sont donc trop hauts ou incomplets. Recharge la page.</Note> : null}
 
+      {view === "annee" ? <>
+        <YearPay input={yearInput} state={yearState} chargesRead={charges !== null} />
+        <div className="pm-two">
+          <Tabs label="Places remplies" value={fillKey} onChange={setFillKey} options={[{ value: "70", label: "70 %" }, { value: "85", label: "Objectif 85 %" }, { value: "100", label: "Complet 100 %" }]} />
+          <Tabs label="Tarif du terrain intérieur d'été" value={rateKey} onChange={(v) => { setRateKey(v); setSource("approuve"); }} options={INDOOR_RATES} />
+        </div>
+        <SplitView input={yearInput} fill={fill} />
+        <PersoSection input={yearInput} state={yearState} fill={fill} extras={persoExtras} />
+        <CommonWeek summerOn={summerOn} />
+        <section id="effectifs"><h2>Effectifs et pyramide d&apos;âges</h2><AgePyramid now={ages} fill={fill} summary /></section>
+        <TripSummary />
+      </> : null}
+
+      {view === "hiver" ? <>
+        <WinterView input={yearInput} state={yearState} fillKey={fillKey} setFillKey={setFillKey} ages={ages} chargesRead={charges !== null} />
+        <YearPay input={yearInput} state={yearState} chargesRead={charges !== null} />
+      </> : null}
+
+      {view === "ete" ? <>
       <nav className="pm-card pm-nav" aria-label="Navigation rapide">
         <div><p>Navigation rapide</p><ol>{NAV.map((l, i) => <li key={l}><a href={`#s${i + 1}`}>{i + 1}. {l}</a></li>)}</ol></div>
         <div><p>Aller plus loin</p><ul>{LINKS.map(([href, l]) => <li key={href}><Link href={href}>{l}<ArrowRight size={14} aria-hidden /></Link></li>)}</ul></div>
@@ -158,8 +214,11 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
           <Tabs label="Places remplies" value={fillKey} onChange={setFillKey} options={[{ value: "70", label: "70 %" }, { value: "85", label: "Objectif 85 %" }, { value: "100", label: "Complet 100 %" }]} />
           <Tabs label="Nouvelles filles référées" value={refKey} onChange={setRefKey} options={(["20", "30", "40", "50"] as const).map((v) => ({ value: v, label: `${v} %` }))} />
           <Tabs label="TPS et TVQ" value={mode} onChange={setMode} options={[{ value: "ajoutees", label: "En plus du prix" }, { value: "comprises", label: "Comprises dans le prix" }]} />
+          <Tabs label="Tarif du terrain intérieur d'été" value={rateKey} onChange={(v) => { setRateKey(v); setSource("approuve"); }} options={INDOOR_RATES} />
+          <Tabs label="Chiffres utilisés" value={source} onChange={setSource} options={[{ value: "approuve", label: "Plan approuvé" }, { value: "fiches", label: "Mes fiches telles quelles" }]} />
           <Tabs label="Programmes activés" value={scope} onChange={setScope} options={SCOPES.map((o) => ({ ...o, label: `${o.label} (${inScope(o.value).length})` }))} />
         </div>
+        {gaps.length ? <Note title={source === "approuve" ? "Le plan approuvé passe devant tes fiches" : "Tu regardes tes fiches telles quelles"} tone="warn">{gaps.map((g, i) => <Fragment key={g.id}>{i ? " · " : ""}<Link href={`/admin/lancement/simulation?scenario=${encodeURIComponent(g.scenarioId)}`}>{g.name}</Link> : {g.gaps.join(", ")}</Fragment>)}. {source === "approuve" ? "Prix, places, blocs, éducateurs, durée et tarif suivent le plan approuvé. Trousse et marketing viennent de tes fiches." : "Le sélecteur de tarif ne s'applique pas dans ce mode."}</Note> : null}
         <p className="pm-soft">Change le format, le remplissage, les parrainages ou les programmes : toute la page se recalcule, ta paie et ta maison aussi. Rien n&apos;est enregistré ici.</p>
         <div className="pm-two">
           <Switch on={pauseXmas} onChange={setPauseXmas}>Mettre en pause les boîtes de Noël (économise {fmtCAD(CHRISTMAS_BOXES)})</Switch>
@@ -171,6 +230,17 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
           <Kpi href="#s2" value={fmtCAD(t.contribution)} label="Reste des programmes" sub={`Après ${fmtCAD(t.totalCost)} de coûts directs`} tone={t.contribution > 0 ? "good" : "bad"} />
           <Kpi href="#s2" value={fmtPct(t.margin)} label="Marge des programmes" sub={good ? "Ta cible de 50 % est atteinte" : "Sous ta cible de 50 %"} tone={toneOf(t.margin)} />
           <Kpi href="#s7" value={fmtCAD(t.availableForSalary)} label="Disponible pour ta paie, brut" sub={`Après ${fmtCAD(t.seasonCharges)} de frais et de rattrapage`} tone={t.availableForSalary > 0 ? "good" : "bad"} />
+        </div>
+        <div className="pm-card pa-side" data-side="nv">
+          <h3><Badge side="nv" /> New Valkyria · Été 2027</h3>
+          <Lines lines={[
+            { label: "Revenus", amount: t.netRev },
+            { label: "Coûts directs", amount: -t.totalCost },
+            { label: `Reste des programmes · marge ${fmtPct(t.margin)} (cible 50 % ou plus)`, amount: t.contribution },
+            { label: "Frais fixes et rattrapage", amount: -t.seasonCharges },
+            { label: "Réserve de 20 %", amount: -nv.reserve }
+          ]} total={{ label: "Ta paie versée par New Valkyria, brut", amount: nv.gross }} />
+          <small>Environ {fmtCAD(nv.net)} net. Marque perso et commandites : 0 $.</small>
         </div>
         {pay ? (
           <div className="pm-kpis pm-pay">
@@ -207,17 +277,25 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
           <thead><tr><th scope="col">Programme</th><th scope="col">Format</th><th scope="col">Éducateurs</th><th scope="col" className="num">Prix / trousse</th><th scope="col" className="num">Avec taxes</th><th scope="col" className="num">Places</th><th scope="col" className="num">Ventes</th><th scope="col" className="num">Coûts</th><th scope="col" className="num">Reste</th><th scope="col" className="num">Marge</th></tr></thead>
           <tbody>
             {rows.map((r) => (
-              <OpenRow key={r.def.id} id={r.def.id} open={is(r.def.id)} onToggle={toggle} name={r.def.name.replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")")} span={10}
+              <OpenRow key={r.def.id} id={r.def.id} open={is(r.def.id)} onToggle={toggle} name={r.def.name.replace(/\s+/g, " ").replace(/\( /g, "(").replace(/ \)/g, ")")} sub={CONDITIONAL_EXPANSION.includes(r.def.id) ? "Test d'expansion conditionnel" : r.def.formatNote} span={10}
                 cells={<><td>{r.sessionsLabel}{r.def.kind === "season" ? ` · ${r.def.blocks} bloc${s(r.def.blocks)}` : ""}</td><td>{r.def.coachesLabel}</td><td className="num">{fmtCAD(r.def.price)} / {fmtCAD(r.def.kit)}</td><td className="num">{r.def.id === "camp" && campExempt ? "exempté" : cents(withTax(r.def.price))}</td><td className="num">{r.players} / {r.def.cap}</td><td className="num">{fmtCAD(r.netRev)}</td><td className="num">{fmtCAD(r.totalCost)}</td><td className="num"><b>{fmtCAD(r.profit)}</b></td><td className="num" data-tone={toneOf(r.margin)}>{fmtPct(r.margin)}</td></>}>
                 <Lines lines={programDetail(r, withGrant)} total={{ label: "Reste", amount: r.profit }} />
+                <p className="pm-soft">{r.def.formatNote}. {r.def.lancementNote}.</p>
                 {r.def.scenarioId ? <p><Link href={`/admin/lancement/simulation?scenario=${encodeURIComponent(r.def.scenarioId)}`}>Changer ce programme dans le simulateur</Link></p> : <p className="pm-soft">Aucune fiche : ce sont des chiffres de départ.</p>}
               </OpenRow>
             ))}
           </tbody>
           <tfoot><tr><th scope="row">Total</th><td /><td /><td /><td /><td className="num">{t.players} / {t.cap}</td><td className="num">{fmtCAD(t.netRev)}</td><td className="num">{fmtCAD(t.totalCost)}</td><td className="num">{fmtCAD(t.contribution)}</td><td className="num" data-tone={toneOf(t.margin)}>{fmtPct(t.margin)}</td></tr></tfoot>
         </table></div>
-        {extraScenarios.length ? <p className="pm-soft">Pas comptés ici, mais dans ton simulateur : {extraScenarios.map((x, i) => <Fragment key={x.id}>{i ? ", " : ""}<Link href={`/admin/lancement/simulation?scenario=${encodeURIComponent(x.id)}`}>{x.name}</Link> ({fmtCAD(x.price)}, {x.capacity} places)</Fragment>)}.</p> : null}
-        <Note title="Les 3 corrections les plus rentables">1) Pré-académies et Élite en 2 blocs de suite : les mêmes éducateurs font deux groupes. 2) Roses en stage de 4 h par jour et camp en demi-journée de 3 h, avec la garde vendue en option. 3) Clinique du vendredi à 8 × 1 h 15 pour 279 $, au lieu de 8 × 2 h pour 249 $.</Note>
+        {nvExtras.length ? <p className="pm-soft">Pas comptés ici, mais dans ton simulateur : {nvExtras.map((x, i) => <Fragment key={x.id}>{i ? ", " : ""}<Link href={`/admin/lancement/simulation?scenario=${encodeURIComponent(x.id)}`}>{x.name}</Link> ({fmtCAD(x.price)}, {x.capacity} places)</Fragment>)}.</p> : null}
+        <Note title="Les 3 corrections les plus rentables">1) Pré-académies et Élite en 2 blocs de suite : les mêmes éducateurs font deux groupes. 2) Roses en stage de 4 h par jour et camp en demi-journée de 3 h, avec la garde vendue en option. 3) Clinique du vendredi de 18 h 00 à 19 h 30, 1 h 30 au plus, pour 279 $.</Note>
+        <div className="pm-card pm-list"><h3>Les règles du plan approuvé</h3><ul>
+          <li>Rosemère et Saint-Jérôme : 48 places chacune, en 2 blocs de 24, 3 coachs par bloc (1 pour 8).</li>
+          <li>Élite le samedi : bloc 1 de 17 h 00 à 18 h 25, bloc 2 de 18 h 30 à 19 h 55, 1 coach pour 10.</li>
+          <li>Clinique de finition le vendredi de 18 h 00 à 19 h 30 au 5v5 extérieur de Rosemère, 50 $/h, 1 h 30 au maximum.</li>
+          <li>Éducateurs à 25 $/h au minimum, plus 16 % de charges. Prix hors Élite à 675 $ au plus avant taxes. Rabais de référence 25 % + 25 %.</li>
+          <li>Lac-Saint-Louis et Montréal sont des tests d&apos;expansion conditionnels : préventes et pub d&apos;abord, aucun terrain signé sans demande.</li>
+        </ul></div>
       </section>
 
       <section id="s3">
@@ -277,7 +355,7 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
         <H n={6} />
         <div className="pm-table"><table>
           <thead><tr><th scope="col">Programme</th><th scope="col" className="num">Prix à l&apos;heure</th><th scope="col" className="num">Budget de l&apos;été</th><th scope="col">Où on en est</th><th scope="col">Quoi faire</th></tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.def.id}><th scope="row">{r.def.shortName}</th><td className="num">{r.def.fieldContract !== undefined ? "Au contrat" : `${r.def.fieldRate} $/h`}</td><td className="num">{fmtCAD(r.fieldCost)} ({r.hours.toLocaleString("fr-CA")} h)</td><td data-tone={contracts[r.def.id]?.held ? "good" : "warn"}>{contracts[r.def.id]?.label ?? "Pas lu"}{contracts[r.def.id]?.venue ? ` : ${contracts[r.def.id].venue}` : ""}</td><td>{STRATEGY[r.def.id]}</td></tr>)}</tbody>
+          <tbody>{rows.map((r) => <tr key={r.def.id}><th scope="row">{r.def.shortName}</th><td className="num">{r.def.fieldContract !== undefined ? "Au contrat" : rateText(r.def.fieldRate)}</td><td className="num">{fmtCAD(r.fieldCost)} ({r.hours.toLocaleString("fr-CA")} h)</td><td data-tone={contracts[r.def.id]?.held ? "good" : "warn"}>{contracts[r.def.id]?.label ?? "Pas lu"}{contracts[r.def.id]?.venue ? ` : ${contracts[r.def.id].venue}` : ""}</td><td>{STRATEGY[r.def.id]}</td></tr>)}</tbody>
           {past.length ? <tbody><OpenRow id="past" open={is("past")} onToggle={toggle} name="Tes contrats de la dernière saison" sub={`${past.length} contrat${s(past.length)} pour comparer`} span={5} cells={<td colSpan={4} />}><Lines lines={past.map((p) => ({ label: p.name, how: p.hours ? `${p.hours.toLocaleString("fr-CA")} h, donc ${fmtCAD(p.total / p.hours)} de l'heure` : "", amount: p.total }))} /></OpenRow></tbody> : null}
         </table></div>
         <p className="pm-soft">{held} programme{s(held)} sur {rows.length} {held > 1 ? "ont" : "a"} son terrain réservé. <Link href="/admin/lancement/terrains">Gérer les contrats</Link></p>
@@ -335,6 +413,22 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
           ] as const).map(([title, detail, href, label]) => <li key={title}><strong>{title}</strong><p>{detail} <Link href={href}>{label}</Link></p></li>)}
         </ol>
       </section>
+
+      <section id="s11">
+        <H n={11} />
+        <Tabs label="Places remplies" value={fillKey} onChange={setFillKey} options={[{ value: "70", label: "70 %" }, { value: "85", label: "Objectif 85 %" }, { value: "100", label: "Complet 100 %" }]} />
+        <FieldDensityGrid groups={summerFields(rows)} />
+      </section>
+
+      <section id="s12">
+        <H n={12} />
+        <AgePyramid now={ages} fill={fill} summary />
+      </section>
+
+      <CommonWeek summerOn={summerOn} />
+      <PersoSection input={yearInput} state={yearState} fill={fill} extras={persoExtras} />
+      <YearPay input={yearInput} state={yearState} chargesRead={charges !== null} />
+      </> : null}
     </div>
   );
 }

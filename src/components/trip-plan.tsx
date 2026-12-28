@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { dollars } from "@/lib/launch-calculator";
-import { computeTrip, tournamentNet, type TripPlan, type TripTournament } from "@/lib/trip-plan";
+import { computeTrip, tournamentNet, TRIP_FRAME, type TripPlan, type TripTournament } from "@/lib/trip-plan";
 
 const day = (iso: string | null) => (iso ? new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-CA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "date à choisir");
 
@@ -61,12 +61,32 @@ export function TripPlanView({ plan, documentUrl, raisedCents, leftCents }: { pl
     <div className="tp">
       <style>{CSS}</style>
       <header>
-        <p className="mda-eyebrow">Projet en développement · hors du résultat de la saison</p>
+        <p className="mda-eyebrow">Élite 2015–2016 seulement · optionnel · hors des frais de saison</p>
         <h1 className="mda-h1">{p.title}</h1>
         <p className="mda-lead">
-          Du {day(p.from)} au {day(p.to)}. {p.groups.map((g) => `${g.girls} filles de ${g.label}`).join(" et ")}.
+          Du {day(p.from)} au {day(p.to)}. {p.groups.map((g) => `${g.girls} filles ${g.label}`).join(" et ")}.
         </p>
       </header>
+
+      <section className="mda-card">
+        <h2 className="mda-h2">Le cadre du voyage</h2>
+        <p style={{ margin: 0, color: c.girls < TRIP_FRAME.min || c.girls > TRIP_FRAME.max ? "var(--adm-warn)" : undefined }}>
+          {c.girls} filles prévues. {c.girls < TRIP_FRAME.min ? `Il en manque ${TRIP_FRAME.min - c.girls} pour atteindre le minimum de ${TRIP_FRAME.min}.` : c.girls > TRIP_FRAME.max ? `C'est plus que le maximum de ${TRIP_FRAME.max}.` : `Dans la cible de ${TRIP_FRAME.min} à ${TRIP_FRAME.max} filles.`}
+        </p>
+        <ul className="tp-frame">
+          {TRIP_FRAME.rules.map(([k, v]) => <li key={k}><strong>{k}</strong><span>{v}</span></li>)}
+        </ul>
+        <ol className="tp-steps">
+          <li><strong>Matchs amicaux</strong><small>{p.friendlies} match{p.friendlies > 1 ? "s" : ""} pour prendre le rythme</small></li>
+          <li><strong>Tournoi final</strong><small>Le point culminant du voyage</small></li>
+        </ol>
+        <div className="tp-grid">
+          <N label="Nombre de matchs amicaux" value={p.friendlies} onChange={(n) => up({ friendlies: Math.min(10, Math.round(n)) })} />
+        </div>
+        <ul className="tp-checks">
+          <li><label><input type="checkbox" checked={p.committeeReady} onChange={(e) => up({ committeeReady: e.target.checked })} /><span>Comité de parents formé (dès {TRIP_FRAME.committee})</span></label></li>
+        </ul>
+      </section>
 
       <section className="mda-card">
         <h2 className="mda-h2">Ce qu&apos;un parent paierait</h2>
@@ -115,7 +135,7 @@ export function TripPlanView({ plan, documentUrl, raisedCents, leftCents }: { pl
           <summary>Changer les chiffres</summary>
           <div className="tp-grid">
             {p.groups.map((g, i) => (
-              <N key={g.label} label={`Filles de ${g.label}`} value={g.girls} onChange={(n) => up({ groups: p.groups.map((x, j) => (j === i ? { ...x, girls: Math.round(n) } : x)) })} />
+              <N key={g.label} label={`Filles ${g.label}`} value={g.girls} onChange={(n) => up({ groups: p.groups.map((x, j) => (j === i ? { ...x, girls: Math.round(n) } : x)) })} />
             ))}
             <N label="Accompagnateurs" value={p.adults} onChange={(n) => up({ adults: Math.round(n) })} />
             <N label="Prix par joueuse" suffix="€" scale={100} value={p.playerEurCents} onChange={(n) => up({ playerEurCents: Math.round(n) })} />
@@ -131,7 +151,7 @@ export function TripPlanView({ plan, documentUrl, raisedCents, leftCents }: { pl
       </section>
 
       <section className="mda-card">
-        <h2 className="mda-h2">Les tournois qui paient le voyage</h2>
+        <h2 className="mda-h2">Tournois New Valkyria et levées de fonds</h2>
         <p style={{ margin: 0 }}>
           Ensemble, ils laisseraient {dollars(c.tournamentsCents)}. Chaque 1 000 $ ramassé baisse le prix de {c.girls ? dollars(Math.round(100_000 / c.girls)) : "—"} par famille. Ces montants sont des estimations à valider.
         </p>
@@ -222,5 +242,10 @@ const CSS = `
 .admin-shell .tp-checks label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; cursor: pointer; }
 .admin-shell .tp-checks input { width: 20px; height: 20px; flex-shrink: 0; }
 .admin-shell .tp-doc { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.admin-shell .tp-frame, .admin-shell .tp-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.admin-shell .tp-frame li { display: grid; gap: 2px; padding-top: 10px; border-top: 1px solid var(--adm-line); }
+.admin-shell .tp-steps { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); counter-reset: tp; }
+.admin-shell .tp-steps li { counter-increment: tp; padding: 12px; border-radius: 10px; background: var(--adm-accent-soft); }
+.admin-shell .tp-steps li::before { content: counter(tp) ". "; font-weight: 700; color: var(--adm-accent); }
 .admin-shell .tp-save { display: flex; gap: 12px; align-items: center; }
 `;

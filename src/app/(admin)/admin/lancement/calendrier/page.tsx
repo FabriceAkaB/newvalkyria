@@ -1,3 +1,4 @@
+import { LaunchYearLink } from "@/components/launch-year-link";
 import { ProjectYearCalendar, type CalendarProject } from "@/components/launch-year-calendar";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getAcademyBusy, listScenarios, torontoToday, type LaunchScenario } from "@/lib/launch-scenarios-repo";
@@ -54,6 +55,7 @@ export default async function ProjectCalendarPage() {
   return (
     <div className="admin-content">
       <div className="admin-section mda">
+        {role === "admin" ? <LaunchYearLink text="La semaine type commune à New Valkyria et à tes activités perso est dans le Plan maître." /> : null}
         <ProjectYearCalendar today={today} from={from} to={to} projects={projects} academy={academy} loadError={loadError} academyError={academyError} canOpen={role === "admin"} />
       </div>
     </div>

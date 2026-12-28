@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computeTrip, normalizeTrip, tournamentNet } from "@/lib/trip-plan";
+import { computeTrip, eliteTrip, normalizeTrip, tournamentNet } from "@/lib/trip-plan";
 
 const plan = normalizeTrip({
   groups: [{ label: "2016", girls: 5 }, { label: "2015", girls: 5 }],
@@ -31,5 +31,12 @@ describe("prix du voyage pour un parent", () => {
   it("jamais un prix sous zéro, et ce qui manque est nommé", () => {
     expect(computeTrip({ ...plan, fundsCents: 99_000_000 }).parentCents).toBe(0);
     expect(computeTrip(normalizeTrip(null)).missing).toContain("prix par joueuse");
+  });
+  it("ne garde que les Élite 2015 et 2016", () => {
+    const t = eliteTrip(normalizeTrip({ groups: [{ label: "2016", girls: 16 }, { label: "2015", girls: 16 }, { label: "2017", girls: 8 }] }));
+    expect(t.groups).toEqual([{ label: "Élite 2015", girls: 16 }, { label: "Élite 2016", girls: 16 }]);
+    expect(computeTrip(eliteTrip(normalizeTrip(null))).girls).toBe(40);
+    expect(normalizeTrip(t)).toEqual(t);
+    expect(t.friendlies).toBe(2);
   });
 });

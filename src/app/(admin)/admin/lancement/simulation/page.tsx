@@ -1,3 +1,4 @@
+import { LaunchYearLink } from "@/components/launch-year-link";
 import { ProjectSimulator, type SimRow } from "@/components/project-simulator";
 import { requireAdmin } from "@/lib/admin-auth";
 import { monthlyCents, SEASON_CHOICES, projectIsLive } from "@/lib/launch-calculator";
@@ -29,6 +30,7 @@ export default async function SimulationPage({ searchParams }: { searchParams: P
   return (
     <div className="admin-content">
       <div className="admin-section mda">
+        <LaunchYearLink text="Le Plan maître applique le plan approuvé de l'Été 2027. Tes fiches de garçons, de solo ou de privés y sont rangées dans Activités Perso JP." />
         <ProjectSimulator today={today} scenario={scenario} season={season} seasons={[...new Set([...SEASON_CHOICES, season, ...rows.map((r) => r.season).filter(Boolean)])]} rows={rows} demand={demand} choices={choices} gone={Boolean(sp.scenario && !scenario)} />
       </div>
     </div>

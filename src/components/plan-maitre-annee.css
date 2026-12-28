@@ -1,0 +1,37 @@
+/* Plan maître de l'année : deux volets, un calendrier, les terrains. Jetons de l'admin seulement. */
+.pa-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; line-height: 1.5; vertical-align: middle; letter-spacing: 0; }
+.pa-badge[data-side="nv"] { background: var(--adm-accent-soft); color: var(--adm-accent); }
+.pa-badge[data-side="perso"] { background: var(--adm-info-soft); color: var(--adm-info); }
+.pa-cols { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.pa-col { display: grid; gap: 6px; align-content: start; }
+.pa-col strong { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pa-side { display: grid; gap: 10px; align-content: start; border-top: 4px solid var(--adm-accent); }
+.pa-side[data-side="perso"] { border-top-color: var(--adm-info); }
+.pa-perso { padding-left: 16px; border-left: 4px solid var(--adm-info); }
+.pa-week { display: grid; gap: 8px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.pa-day { display: grid; gap: 6px; align-content: start; min-width: 0; padding: 8px; border-radius: 12px; background: var(--adm-surface-2); }
+.pa-slot { display: grid; gap: 2px; padding: 8px; border-radius: 8px; font-size: 0.85rem; line-height: 1.3; border: 1px solid var(--adm-accent); background: var(--adm-accent-soft); overflow-wrap: anywhere; }
+.pa-slot[data-side="perso"] { border-color: var(--adm-info); background: var(--adm-info-soft); }
+.pa-slot[data-tentative] { border-style: dashed; }
+.pa-slot .pa-badge { background: var(--adm-surface); }
+.pa-slot strong { font-weight: 600; }
+.pm .pa-slot small { font-size: 0.75rem; }
+.fd-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.fd-card { display: grid; gap: 14px; align-content: start; }
+.pm .fd-card header { gap: 2px; }
+.fd-field { display: grid; gap: 8px; }
+.fd-stage { display: flex; justify-content: center; align-items: center; min-height: 70px; }
+.fd-svg { display: block; max-width: 100%; height: auto; }
+.fd-ground { fill: var(--adm-good-soft); stroke: var(--adm-good); stroke-width: 1.5; }
+.fd-svg[data-kind="gym"] .fd-ground { fill: var(--adm-warn-soft); stroke: var(--adm-warn); }
+.fd-svg[data-kind="local"] .fd-ground { fill: var(--adm-info-soft); stroke: var(--adm-info); }
+.fd-occ { fill: color-mix(in srgb, var(--adm-accent) 18%, transparent); }
+.fd-line { stroke: var(--adm-text-3); stroke-width: 1; }
+.fd-player { fill: var(--adm-accent); }
+.fd-coach { fill: var(--adm-text); }
+.fd-unknown { width: 100%; padding: 18px; text-align: center; border: 2px dashed var(--adm-text-3); border-radius: 8px; color: var(--adm-text-2); }
+.fd-unknown small { display: block; }
+.fd-text { display: grid; gap: 3px; font-size: 0.95rem; }
+.ap { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.ap th .pm-track { margin-top: 6px; }
+@media (max-width: 1000px) { .pa-week { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); } }

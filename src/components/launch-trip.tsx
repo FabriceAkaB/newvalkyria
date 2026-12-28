@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { ideaPotential, ideaRaised, isActivity, TRIP_PROJECT, type FundIdea, type FundProject } from "@/lib/fundraising";
 import { dollars } from "@/lib/launch-calculator";
-import type { TripCost } from "@/lib/trip-plan";
+import { TRIP_FRAME, type TripCost } from "@/lib/trip-plan";
 
 /** Chapitre « Voyage et financement » du lancement : ce que le voyage coûte, et chaque activité pour le payer, avec celles
  *  qui démarrent pendant la saison. L'argent des familles n'entre jamais dans le résultat de la saison. */
@@ -32,6 +32,9 @@ export function LaunchTrip({ title, cost, funding, startsOn, endsOn }: { title: 
       <p style={{ margin: 0 }}>
         <strong>{title}</strong> : {cost.girls} filles, {dollars(cost.parentCents)} par parent.{" "}
         {funding ? `${dollars(funding.trip.raisedCents)} ramassés sur ${dollars(funding.trip.goalCents)} visés par les activités retenues.` : "Le financement ne se lit pas pour l'instant."}
+      </p>
+      <p style={{ margin: 0 }}>
+        Élite 2015–2016 seulement, de {TRIP_FRAME.min} à {TRIP_FRAME.max} filles, optionnel et hors des frais de saison. Matchs amicaux puis tournoi final. Comité de parents dès {TRIP_FRAME.committee}, tournois New Valkyria et levées de fonds. Engagement d&apos;un an : si une joueuse quitte avant, sa part levée reste dans la cagnotte.
       </p>
       <h3 className="sl-h3">Activités retenues : {kept.length}{inSeason ? `, dont ${inSeason} pendant la saison` : ""}</h3>
       {kept.length ? <ul className="sl-levers">{kept.map(row)}</ul> : <p className="mda-muted" style={{ margin: 0 }}>Aucune pour l&apos;instant : choisis-en une dans la liste.</p>}

@@ -437,8 +437,12 @@ export const ADMIN_NAV: AdminNavSection[] = [
         key: "plan-maitre",
         label: "Plan maître",
         icon: "home",
-        description: "Tout l'été 2027 sur une page : les programmes, les budgets, les terrains, ce qui reste et ta paie. Chaque chiffre s'ouvre.",
-        tabs: [{ href: "/admin/lancement/plan-maitre", label: "Plan maître", adminOnly: true }]
+        description: "Ton année 2027 : New Valkyria et tes activités perso séparées, un calendrier commun, l'été, l'hiver et ta paie.",
+        tabs: [
+          { href: "/admin/lancement/plan-maitre", label: "Année 2027", adminOnly: true },
+          { href: "/admin/lancement/plan-maitre/ete", label: "Été 2027", adminOnly: true },
+          { href: "/admin/lancement/plan-maitre/hiver", label: "Hiver 2027-2028", adminOnly: true }
+        ]
       },
       {
         // Le lancement regroupé par année (JP, 26 déc. 2026) : deux saisons, leur résumé et sa paie de janvier à décembre.
