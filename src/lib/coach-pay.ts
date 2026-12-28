@@ -19,6 +19,11 @@ export interface PayLine {
   earnedAt?: string | null;
   /** La paie où elle entre (`payDateForLine` : un rapport fini en retard passe à la paie suivante). */
   payDate?: string;
+  /** Déjà versée : la paie notée par JP. */
+  paidIn?: string | null;
+  /** L'assignation et la part de la séance : le terrain (et l'ajout de JP) et l'heure de rapport se versent à part. */
+  assignmentId?: string;
+  part?: "terrain" | "ajout" | "rapport";
 }
 
 export interface Deduction {

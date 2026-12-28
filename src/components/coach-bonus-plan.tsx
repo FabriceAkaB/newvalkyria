@@ -1,4 +1,5 @@
-import type { BonusPlan, PlanLine } from "@/lib/coach-bonus-plan";
+import { bothRules, type BonusPlan, type PlanLine } from "@/lib/coach-bonus-plan";
+import { REPORT_CLOSED_DAYS, REPORT_DAYS } from "@/lib/evening-check";
 
 /** Les règles du bonus en mots simples : les mêmes pour JP et pour le coach. */
 
@@ -8,8 +9,20 @@ const small: React.CSSProperties = { display: "block", color: "var(--adm-text-3)
 const ul: React.CSSProperties = { listStyle: "none", margin: 0, padding: 0 };
 
 export function BonusPlanRules({ plan }: { plan: BonusPlan }) {
+  const both = bothRules(plan, REPORT_DAYS, REPORT_CLOSED_DAYS);
   return (
     <div style={{ display: "grid", gap: 18, gridTemplateColumns: "minmax(0, 1fr)" }}>
+      {both.length ? (
+        <div>
+          <h3 style={{ margin: "0 0 6px", fontSize: "0.95rem" }}>Les deux conditions, obligatoires toutes les deux</h3>
+          <ol style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6 }}>
+            {both.slice(0, 2).map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ol>
+          <small style={{ ...small, marginTop: 6 }}>{both[2]} Tes heures de terrain sont toujours payées.</small>
+        </div>
+      ) : null}
       <div>
         <h3 style={{ margin: "0 0 6px", fontSize: "0.95rem" }}>Aider les filles</h3>
         <ul style={ul}>
@@ -57,7 +70,12 @@ export function CoachPlanCard({ plan, me }: { plan: BonusPlan; me: PlanLine | nu
     <section aria-labelledby="bonus-plan" style={{ marginTop: 32 }}>
       <p className="coach-eyebrow">Bonus · {plan.season}</p>
       <h2 className="coach-title" id="bonus-plan">Ce que tu peux gagner</h2>
-      {me ? <p className="coach-sub">Jusqu&apos;ici : {money(me.totalCents)}{me.next ? `. Encore ${me.toNext} fois pour le palier de ${me.next.helps}` : ""}.</p> : null}
+      {me?.lost ? (
+        <p className="coach-sub" style={{ color: "var(--adm-warn)" }}>{me.late} rapports en retard cette saison, {plan.reports?.maxLate} permis : pas de bonus.</p>
+      ) : me && plan.reports && me.late !== null ? (
+        <p className="coach-sub">Rapports en retard cette saison : {me.late} sur {plan.reports.maxLate} permis.</p>
+      ) : null}
+      {me && !me.lost ? <p className="coach-sub">Jusqu&apos;ici : {money(me.totalCents)}{me.next ? `. Encore ${me.toNext} fois pour le palier de ${me.next.helps}` : ""}.</p> : null}
       <div className="coach-card" style={{ marginTop: 12 }}>
         <BonusPlanRules plan={plan} />
       </div>

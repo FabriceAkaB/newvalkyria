@@ -1,5 +1,7 @@
 import { computeAssignment } from "@/lib/coach-payroll";
 import { getActivityReports } from "@/lib/coach-portal-repo";
+import { isReportHourPaid, ledgerIndex } from "@/lib/pay-ledger";
+import { getLedger } from "@/lib/pay-ledger-store";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 import { activityEndMs, dailyReportHours, hasReportHour, payHold, REPORT_HOUR, REPORT_RULE_START, reportHour, reportMissing, type PayHold } from "@/lib/coach-report";
 import { getAllAssignments, getAllCoachTypeRates, getCoaches, type AssignmentStatus, type CoachActivity, type CoachStatus } from "@/lib/coaches-repo";
@@ -54,9 +56,30 @@ export interface PayrollRow {
   coachHasEmail: boolean;
   /** Heures approuvées par JP (qui, quand), sinon null. */
   approvedBy: string | null;
-  /** Rapport fini (courriel de confirmation) ou heures approuvées : quand. Sert à la paie où le rapport entre. */
+  /** Rapport fini (courriel de confirmation), heure accordée ou heures approuvées par JP : quand. Sert à la paie où le rapport entre. */
   reportDoneAt: string | null;
+  /** Le rapport a été fini ce jour-là (jamais une approbation de JP) ; null = pas fini, ou date pas gardée. */
+  reportConfirmedAt?: string | null;
+  /** Rapport accepté par JP même incomplet (heures approuvées ou heure de rapport accordée) : jamais compté en retard. */
+  reportExcused?: boolean;
+  /** Rôle de l'éducateur : seuls les coachs ont une heure de rapport. */
+  role?: string | null;
+  /** Pratique annulée dans MonClubSportif. */
+  practiceCancelled?: boolean;
+  /** Versé pour cette séance, terrain et heure de rapport séparément (registre des versements, `pay-ledger.ts`). */
+  paidCents?: number;
+  /** L'heure de rapport est-elle versée ? Elle peut l'être une paie plus tard que le terrain. */
+  reportHourPaid?: boolean;
+  /** Paies où le terrain et l'heure de rapport ont été versés, d'après le registre : une ligne payée n'en bouge plus. */
+  paidIn?: { field: string | null; extra: string | null; report: string | null };
 }
+
+/** Ce qui est versé et ce qui reste à verser pour une séance. */
+type PaidRow = Pick<PayrollRow, "paid" | "payCents" | "paidCents" | "extraCents" | "extraPaid">;
+export const paidCentsOf = (r: PaidRow) => r.paidCents ?? (r.paid ? r.payCents - (r.extraPaid === false ? (r.extraCents ?? 0) : 0) : 0);
+export const owedCentsOf = (r: PaidRow) => r.payCents - paidCentsOf(r);
+/** En attente et encore dû : une séance versée au complet n'attend plus rien. */
+export const pendingCentsOf = (r: Pick<PayrollRow, "paid" | "heldPayCents" | "reportHourPaid">) => (r.paid && r.reportHourPaid !== false ? 0 : (r.heldPayCents ?? 0));
 
 export interface PayrollFilters {
   month?: string;
@@ -74,7 +97,7 @@ export function filterPayrollRows(rows: PayrollRow[], filters: PayrollFilters): 
     if (filters.activityType && r.activityType !== filters.activityType) return false;
     if (filters.coachId && r.coachId !== filters.coachId) return false;
     if (filters.paid === "paid" && !r.paid) return false;
-    if (filters.paid === "unpaid" && r.paid) return false;
+    if (filters.paid === "unpaid" && r.paid && owedCentsOf(r) <= 0) return false;
     if (filters.weekStartISO && r.activityDate < filters.weekStartISO) return false;
     return true;
   });
@@ -94,9 +117,6 @@ export interface CoachPayrollTotal {
   /** Activités où l'éducateur était assigné mais absent (absent dans MonClubSportif) : 0 $. */
   absences: number;
 }
-
-/** Ce qui est vraiment versé d'une séance : tout, moins un montant ajouté encore à verser. */
-export const paidCentsOf = (r: Pick<PayrollRow, "paid" | "payCents" | "extraCents" | "extraPaid">) => (r.paid ? r.payCents - (r.extraPaid === false ? (r.extraCents ?? 0) : 0) : 0);
 
 export function groupPayrollByCoach(rows: PayrollRow[]): CoachPayrollTotal[] {
   const map = new Map<string, { name: string; hours: number; payCents: number; paidCents: number; heldHours: number; heldPayCents: number; absences: number }>();
@@ -122,7 +142,8 @@ export function groupPayrollByCoach(rows: PayrollRow[]): CoachPayrollTotal[] {
  *  d'après MonClubSportif (pratiques à venir) n'entrent dans la paie qu'une fois l'activité faite. */
 export async function getPayrollRows(): Promise<PayrollRow[]> {
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
-  const [coaches, all, typeRates] = await Promise.all([getCoaches(), getAllAssignments(), getAllCoachTypeRates()]);
+  const [coaches, all, typeRates, ledger] = await Promise.all([getCoaches(), getAllAssignments(), getAllCoachTypeRates(), getLedger()]);
+  const versed = ledgerIndex(ledger);
   const assignments = all.filter((a) => String(a.activity.activity_date).slice(0, 10) <= today);
   const typeRateMap = new Map(typeRates.map((r) => [`${r.coach_id}:${r.activity_type}`, r.hourly_rate_cents]));
   const activities = new Map(assignments.map((a) => [a.activity_id, a.activity]));
@@ -162,6 +183,11 @@ export async function getPayrollRows(): Promise<PayrollRow[]> {
     const rh = daily.get(a.id) ?? { due: false, earned: false };
     const rhCents = Math.round(REPORT_HOUR * computed.rateCents);
     const rhCounts = rh.earned && !hold;
+    // Payée par le registre sans son montant ajouté : il a été ajouté après le versement, il reste donc à verser.
+    const extraPaid = versed.extra.has(a.id) || (a.paid && (versed.field.has(a.id) ? a.extra_pay_paid === true : a.extra_pay_paid !== false));
+    const reportHourPaid = isReportHourPaid(versed, a.id, a.paid);
+    const granted = Boolean(a.report_hour_granted_at) && a.status === "present";
+    const confirmedReport = (a as { report_confirmed_at?: string | null }).report_confirmed_at ?? null;
 
     return {
       assignmentId: a.id,
@@ -178,7 +204,7 @@ export async function getPayrollRows(): Promise<PayrollRow[]> {
       payCents: (hold ? 0 : computed.payCents) + (rhCounts ? rhCents : 0) + (a.extra_pay_cents ?? 0),
       extraCents: a.extra_pay_cents ?? 0,
       extraLabel: a.extra_pay_label ?? null,
-      extraPaid: a.paid && a.extra_pay_paid !== false,
+      extraPaid,
       fieldHours: computed.hours,
       fieldPayCents: computed.payCents,
       reportHourDue: rh.due,
@@ -201,7 +227,15 @@ export async function getPayrollRows(): Promise<PayrollRow[]> {
       reminderSentAt: a.reminder_sent_at ?? null,
       coachHasEmail: Boolean(a.coach.email),
       approvedBy: approved ? a.pay_approved_by ?? "JP" : null,
-      reportDoneAt: ((a as { report_confirmed_at?: string | null }).report_confirmed_at ?? null) || (approved ? a.pay_approved_at ?? null : null)
+      // JP, 24 déc. 2026 : l'heure de rapport va dans la paie de la période où elle a été approuvée.
+      reportDoneAt: granted ? (a.report_hour_granted_at ?? null) : confirmedReport || (approved ? (a.pay_approved_at ?? null) : null),
+      reportConfirmedAt: confirmedReport,
+      reportExcused: granted || approved,
+      role: a.coach.role,
+      practiceCancelled: Boolean((a.activity as { mcs_cancelled?: boolean | null }).mcs_cancelled),
+      reportHourPaid,
+      paidIn: { field: versed.field.get(a.id) ?? null, extra: versed.extra.get(a.id) ?? null, report: versed.report.get(a.id) ?? null },
+      paidCents: (a.paid && !hold ? computed.payCents : 0) + (extraPaid ? (a.extra_pay_cents ?? 0) : 0) + (reportHourPaid && rhCounts ? rhCents : 0)
     };
   });
 }
