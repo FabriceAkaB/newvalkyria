@@ -254,7 +254,7 @@ export function PrelimScheduleBoard({ board, firstView = "notre", canApply = tru
     <div className="ps">
       <header>
         <p className="mda-eyebrow">Lancement · {board.season}</p>
-        <h1 className="mda-h1">{view === "clubs" ? `Calendrier des clubs, ${summer ? "l'été" : "l'hiver"}` : "Horaire préliminaire"}</h1>
+        <h1 className="mda-h1">{view === "clubs" ? `Calendrier des clubs, ${summer ? "l'été" : "l'hiver"}` : "Propositions d'horaire"}</h1>
         <p className="mda-lead">
           {view === "clubs"
             ? `Quand nos filles sont prises par leur club, ${summer ? "l'été" : "l'hiver"}. Il sert à bâtir notre horaire. Connu pour ${knownGirls} de nos ${girls.length} filles, inscrites ou déjà passées chez nous.`

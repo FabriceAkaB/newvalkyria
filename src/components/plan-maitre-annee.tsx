@@ -9,7 +9,8 @@ import { AgePyramid } from "@/components/age-pyramid";
 import { FieldDensityGrid } from "@/components/field-density-card";
 import { Bars, Kpi, Lines, Note, OpenRow, Switch, Tabs } from "@/components/plan-maitre-parts";
 import type { AgeCounts } from "@/lib/age-pyramid";
-import { clashes, clock, DAYS, NET_MARK, peakCoaches, summerPerso, summerWeek, travels, TRAVEL_MIN, winterWeek, YEAR_GOAL, yearTable, type Slot, type YearInput } from "@/lib/plan-maitre-annee";
+import { calendarHref, offOf, prelimSummary, prelimWeek, type WeekKey } from "@/lib/calendrier-preliminaire";
+import { clock, DAYS, NET_MARK, peakCoaches, summerPerso, winterWeek, YEAR_GOAL, yearAt, yearTable, type Slot, type YearInput } from "@/lib/plan-maitre-annee";
 import { fmtCAD, fmtPct, type FillKey } from "@/lib/plan-maitre-ete-2027";
 import { MAX_COACHES, NET_SHARE, sideTotals, winterBudget, winterFields, winterPlan, winterRows, type ShareKey, type Side, type WinterRow } from "@/lib/plan-maitre-hiver-2027";
 import { WINTER_CLUBS, WINTER_FEARS, WINTER_OFFERS, WINTER_RETENTION, WINTER_RULES, WINTER_STEPS } from "@/lib/plan-maitre-contenu";
@@ -161,38 +162,72 @@ export function PersoSection({ input, state, fill, extras }: { input: YearInput;
   );
 }
 
-export function CommonWeek({ summerOn, initial = "ete" }: { summerOn: boolean; initial?: "ete" | "A" | "B" }) {
-  const [view, setView] = useState<"ete" | "A" | "B">(initial);
-  const slots: Slot[] = view === "ete" ? summerWeek(summerOn) : winterWeek(view);
-  const bad = clashes(slots);
-  const trips = travels(slots);
-  const peak = peakCoaches(slots);
+export function WeekGrid({ slots }: { slots: Slot[] }) {
   return (
-    <section id="calendrier-commun">
-      <h2>Calendrier commun</h2>
-      <p>Une seule semaine pour <Badge side="nv" /> New Valkyria et <Badge side="perso" /> tes activités perso. Les heures en pointillé restent à figer.</p>
-      <Tabs label="Semaine type" value={view} onChange={setView} options={[{ value: "ete", label: "Été 2027" }, { value: "A", label: "Hiver · semaine A" }, { value: "B", label: "Hiver · semaine B" }]} />
-      <div className="pa-week">
-        {DAYS.map((d, i) => {
-          const mine = slots.filter((s) => s.day === i).sort((a, b) => a.start - b.start);
-          return (
-            <div key={d} className="pa-day">
-              <h3>{d}</h3>
-              {mine.length ? mine.map((s) => (
-                <div key={s.id} className="pa-slot" data-side={s.side} data-tentative={s.tentative || undefined}>
-                  <span><Badge side={s.side} /> {clock(s.start)}–{clock(s.end)}</span>
-                  <strong>{s.title}</strong>
-                  <small>{s.place} · {s.coaches} coach{s.coaches > 1 ? "s" : ""}{s.jp ? " · toi" : ""}</small>
-                </div>
-              )) : <small>Libre</small>}
-            </div>
-          );
-        })}
+    <div className="pa-week">
+      {DAYS.map((d, i) => {
+        const mine = slots.filter((s) => s.day === i).sort((a, b) => a.start - b.start);
+        return (
+          <div key={d} className="pa-day">
+            <h3>{d}</h3>
+            {mine.length ? mine.map((s) => (
+              <div key={s.id} className="pa-slot" data-side={s.side} data-tentative={s.tentative || undefined}>
+                <span><Badge side={s.side} /> {clock(s.start)}–{clock(s.end)}</span>
+                <strong>{s.title}</strong>
+                <small>{s.place} · {s.coaches} coach{s.coaches > 1 ? "s" : ""}{s.jp ? " · toi" : ""}</small>
+              </div>
+            )) : <small>Libre</small>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Le calendrier vit dans sa propre section : ici, seulement son résultat et le lien qui garde tes réglages. */
+export function CalendarLink({ week = "ete", off = [], fill = "85" }: { week?: WeekKey; off?: string[]; fill?: FillKey }) {
+  const s = prelimSummary(prelimWeek(week, off));
+  return (
+    <div id="calendrier-commun" className="pm-card pa-link">
+      <div>
+        <h3>Calendrier préliminaire</h3>
+        <p className="pm-soft">{s.clashes.length} conflit{s.clashes.length > 1 ? "s" : ""} · {s.nv} plages NV et {s.perso} plages Perso · {s.places.length} terrains · au plus {s.onSite?.maxCoaches ?? 0} coachs sur un même terrain</p>
       </div>
-      {bad.length ? <Note title={`${bad.length} conflit(s) d'horaire`} tone="warn">{bad.map((c) => `${DAYS[c.a.day]} : ${c.a.title} et ${c.b.title} (${c.why})`).join(" · ")}</Note>
-        : <Note title="Aucun conflit d'horaire">Tu n&apos;es jamais à deux endroits en même temps, aucun terrain n&apos;est pris deux fois, et chaque déplacement a au moins {TRAVEL_MIN} minutes.</Note>}
-      {trips.length ? <p className="pm-soft">Tes déplacements : {trips.map((t) => `${DAYS[t.day]} ${t.from} → ${t.to} (${t.gap} min entre les deux)`).join(" · ")}.</p> : null}
-      <p className="pm-soft">Pointe de la semaine : {peak.count} coachs en même temps, {DAYS[peak.day].toLowerCase()} à {clock(peak.at)}.{view === "ete" ? " Lac-Saint-Louis et Montréal n'ont pas encore de jour : ils s'ouvrent seulement après les préventes." : ""}</p>
+      <Link className="admin-btn-primary" href={calendarHref(week, off, fill)}>Voir le calendrier</Link>
+    </div>
+  );
+}
+
+export type BudgetLine = { label: string; how?: string; amount: number | null };
+export interface SummerBudget { revenue: number; lines: BudgetLine[]; fixed: BudgetLine[]; available: number }
+
+/** Toutes les lignes de budget des deux saisons, chaque volet à part. */
+export function YearBudgets({ input, fill, summer, winterFixed }: { input: YearInput; fill: number; summer: SummerBudget; winterFixed: BudgetLine[] }) {
+  const c = yearAt(fill, input);
+  const w = c.winter;
+  const b = winterBudget([...w.nv, ...w.perso]);
+  const neg = (l: BudgetLine[]) => l.map((x) => ({ ...x, amount: x.amount === null ? null : -x.amount }));
+  const reserve = (p: { available: number; reserve: number }) => ({ label: input.keepReserve ? "Réserve de 20 %" : `Réserve de 20 % pas enlevée (${fmtCAD(Math.max(0, p.available * 0.2))})`, amount: p.reserve });
+  const card = (side: Side, title: string, revenue: number, lines: BudgetLine[], total: number, href: string) => (
+    <div className="pm-card pa-side" data-side={side}>
+      <h3><Badge side={side} /> {title}</h3>
+      <Lines lines={[{ label: "Revenus", amount: revenue }, ...neg(lines)]} total={{ label: "Ta paie brute", amount: total }} />
+      <p><Link href={href}>Voir le détail</Link></p>
+    </div>
+  );
+  const boys = c.summerRows[0];
+  const share = input.winterShare * w.nvT.revenue;
+  const fixedW = [...winterFixed, ...(share ? [{ label: "Frais en pourcentage des ventes", amount: share }] : [])];
+  return (
+    <section id="budgets">
+      <h2>Tous les budgets · Été et Hiver</h2>
+      <p>Chaque ligne, à {Math.round(fill * 100)} % des places. <Link href="/admin/lancement/saison#charges">Modifier les frais fixes</Link></p>
+      <div className="pm-two">
+        {card("nv", "New Valkyria · Été 2027", summer.revenue, [...summer.lines, ...summer.fixed, reserve(c.summerPay)], c.summerPay.gross, "/admin/lancement/plan-maitre/ete#s3")}
+        {card("nv", "New Valkyria · Hiver 2027-2028", w.nvT.revenue, [...b.nv, ...fixedW, reserve(w.pay)], w.pay.gross, "/admin/lancement/plan-maitre/hiver#h3")}
+        {boys ? card("perso", "Activités Perso JP · Été 2027", boys.revenue, [{ label: "Terrain 7v7 intérieur", how: "45 h au tarif d'été choisi", amount: boys.venue }, { label: "Coachs, salaires + 16 %", how: "3 par bloc", amount: boys.coach }, { label: "Trousses et autres", amount: boys.other }, { label: "Frais de carte", amount: boys.stripe }], c.summerPerso, "/admin/lancement/plan-maitre/ete#perso") : <div className="pm-card pa-side" data-side="perso"><h3><Badge side="perso" /> Activités Perso JP · Été 2027</h3><p>Garçons Été retirés.</p></div>}
+        {card("perso", "Activités Perso JP · Hiver 2027-2028", w.persoT.revenue, b.perso, w.persoGross, "/admin/lancement/plan-maitre/hiver#h3")}
+      </div>
     </section>
   );
 }
@@ -293,7 +328,7 @@ export function WinterView({ input, state, fillKey, setFillKey, ages, chargesRea
         <p className="pm-soft">Tous lieux confondus, la semaine B demande au plus {peak.count} coachs en même temps ({DAYS[peak.day].toLowerCase()} {clock(peak.at)}).</p>
         <div className="pm-card pm-list"><h3>Règles d&apos;horaire et d&apos;encadrement</h3><ul>{WINTER_RULES.map((x) => <li key={x}>{x}</li>)}</ul></div>
       </section>
-      <CommonWeek summerOn={state.summerOn} initial="A" />
+      <CalendarLink week="A" off={offOf({ summerOn: state.summerOn, off: state.off })} fill={fillKey} />
       <section id="h6">
         <h2>Terrains, dimensions et occupation</h2>
         <Tabs label="Places remplies" value={fillKey} onChange={setFillKey} options={FILL_OPTIONS} />

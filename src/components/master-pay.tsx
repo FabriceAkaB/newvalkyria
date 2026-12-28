@@ -156,7 +156,7 @@ export function PayPanel({ pay }: { pay: MasterPay }) {
           <li>Un mois peut dépasser ce que tu veux : avec moins de mois payés en {YEAR}, ton taux d&apos;impôt est plus bas.</li>
           <li>Ces montants sont avant les 15 % de TPS et TVQ : cet argent ne sert jamais à te payer.</li>
           <li>Avec les achats de ton lancement complet, tu recevrais {money(pay.lead)} net : il compte sa plus grosse trousse et les box de Noël. Une fois ton plan gardé, Ma paie montre ce chiffre-là.</li>
-          <li>{pay.winterSimulated ? "Novembre et décembre viennent de l'Hiver 2027-2028 du Plan maître (New Valkyria seulement), au même remplissage, avec tes frais fixes connus." : "Novembre et décembre viennent de la saison en cours : ta simulation d'hiver n'a pas assez de chiffres."} Les frais sans montant ne sont pas comptés.</li>
+          <li>{pay.winterSimulated ? "Novembre et décembre viennent de l'Hiver 2027-2028 du Lancement de saison (New Valkyria seulement), au même remplissage, avec tes frais fixes connus." : "Novembre et décembre viennent de la saison en cours : ta simulation d'hiver n'a pas assez de chiffres."} Les frais sans montant ne sont pas comptés.</li>
         </ul><p><Link href="/admin/lancement/salaire">Ouvrir Ma paie</Link></p></div>
       </div>
 

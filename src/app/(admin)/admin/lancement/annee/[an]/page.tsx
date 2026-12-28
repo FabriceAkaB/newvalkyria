@@ -1,9 +1,7 @@
 import { notFound } from "next/navigation";
 
-import { Suspense } from "react";
-
-import { LaunchPlanPay } from "@/components/launch-plan-pay";
 import { LaunchYearLink } from "@/components/launch-year-link";
+
 import { PayOfYear } from "@/components/pay-of-year";
 import { YearBudget } from "@/components/program-budget";
 import { SeasonYear } from "@/components/season-year";
@@ -30,10 +28,9 @@ export default async function LaunchYearPage({ params }: { params: Promise<{ an:
     <div className="admin-content">
       <div className="admin-section mda">
         <SeasonYear seasons={seasons} year={year} nav={<YearNav year={year} years={years} active="annee" />}>
-          <LaunchYearLink />
           <YearBudget parts={parts} />
           <PayOfYear input={input} year={year} />
-          {year === 2027 ? <Suspense fallback={<p className="mda-muted">Calcul de ta paie annuelle…</p>}><LaunchPlanPay /></Suspense> : null}
+          {year === 2027 ? <LaunchYearLink text="Le budget approuvé de 2027 et ta paie à 70, 85 et 100 % sont dans" /> : null}
         </SeasonYear>
       </div>
     </div>

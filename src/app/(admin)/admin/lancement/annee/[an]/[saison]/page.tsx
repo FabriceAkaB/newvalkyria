@@ -1,4 +1,3 @@
-import { PlanWeekEmbed } from "@/components/launch-plan-embed";
 import { LaunchYearLink } from "@/components/launch-year-link";
 import { notFound } from "next/navigation";
 
@@ -26,7 +25,7 @@ export default async function LaunchYearSeasonPage({ params }: { params: Promise
     <div className="admin-content">
       <div className="admin-section mda">
         <SeasonInYear key={y.season} y={y} contracts={year === years[0]} nav={<YearNav year={year} years={years} active={part} />} />
-        {year === 2027 ? <><LaunchYearLink /><PlanWeekEmbed winter={!y.season.startsWith("Été")} /></> : null}
+        {year === 2027 ? <LaunchYearLink text="Le budget approuvé de 2027 est dans" /> : null}
       </div>
     </div>
   );

@@ -35,6 +35,11 @@
 .ap { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .ap th .pm-track { margin-top: 6px; }
 @media (max-width: 1000px) { .pa-week { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); } }
+.admin-shell .ps .pm h2 { font-size: 1.5rem; }
+.admin-shell .ps .pm a.pm-kpi { color: var(--adm-text); }
+.admin-shell .ps .pm a.admin-btn-primary { color: var(--adm-on-accent); }
+.pa-link { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.pa-link > div { display: grid; gap: 4px; }
 .pm summary { cursor: pointer; min-height: 32px; font-weight: 600; }
 .pa-pick { display: grid; gap: 8px; margin: 12px 0; }
 .pa-pick > div { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -1,6 +1,3 @@
-import { Suspense } from "react";
-
-import { LaunchPlanPay } from "@/components/launch-plan-pay";
 import { LaunchYearLink } from "@/components/launch-year-link";
 import { PayBoard } from "@/components/pay-board";
 import { requireAdmin } from "@/lib/admin-auth";
@@ -17,9 +14,8 @@ export default async function SalaryPage() {
   return (
     <div className="admin-content">
       <div className="admin-section mda">
-        <LaunchYearLink text="Ta paie sur les deux saisons, à 70 %, 85 % et 100 %, avec New Valkyria et tes activités perso séparées." />
+        <LaunchYearLink text="Tes budgets et ta paie 2027 sur deux saisons sont dans" href="/admin/lancement/plan-maitre#paie-annuelle" />
         <PayBoard input={input} />
-        <Suspense fallback={<p className="mda-muted">Calcul de ta paie annuelle…</p>}><LaunchPlanPay /></Suspense>
       </div>
     </div>
   );

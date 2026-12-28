@@ -3,10 +3,7 @@ import { redirect } from "next/navigation";
 
 import { AgePyramid } from "@/components/age-pyramid";
 import { BonusPlanBody } from "@/components/bonus-plan-body";
-import { Suspense } from "react";
 
-import { PlanFieldsEmbed, PlanWeekEmbed } from "@/components/launch-plan-embed";
-import { LaunchPlanPay } from "@/components/launch-plan-pay";
 import { LaunchYearLink } from "@/components/launch-year-link";
 import { getAgeCounts } from "@/lib/age-pyramid-repo";
 import { LaunchTrip } from "@/components/launch-trip";
@@ -86,8 +83,8 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
           </span>
           <span style={{ color: "var(--adm-accent)", whiteSpace: "nowrap" }}>Ouvrir</span>
         </Link>
-        <LaunchYearLink />
-        <details id="pyramide" className="mda-card" style={{ margin: 0 }} open>
+        <LaunchYearLink text="Ici, tu prépares la saison à ouvrir. Les budgets approuvés de 2027 sont dans" />
+        <details id="pyramide" className="mda-card" style={{ margin: 0 }}>
           <summary style={card}>
             <strong>Effectifs et pyramide d&apos;âges · relève 2018–2019</strong>
             <span>Objectif 40–50 filles</span>
@@ -121,15 +118,6 @@ export default async function SeasonLaunchPage({ searchParams }: { searchParams:
             ) : null
           }
         />
-        <details id="plan-maitre" className="mda-card" style={{ margin: 0 }}>
-          <summary style={card}>
-            <strong>Plan maître 2027 · Été et Hiver 2027-2028</strong>
-            <span>Paie, activités perso, calendrier, terrains</span>
-          </summary>
-          <Suspense fallback={<p className="mda-muted">Calcul du Plan maître…</p>}><LaunchPlanPay /></Suspense>
-          <PlanWeekEmbed winter={view.season.startsWith("Hiver")} />
-          <PlanFieldsEmbed />
-        </details>
       </div>
     </div>
   );

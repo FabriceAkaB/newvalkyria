@@ -1,7 +1,7 @@
 import { PlanMaitreScreen } from "@/components/plan-maitre-screen";
 import { requireAdmin } from "@/lib/admin-auth";
 
-export const metadata = { title: "Plan maître Hiver 2027-2028 — Admin New Valkyria", robots: "noindex" };
+export const metadata = { title: "Hiver 2027-2028 — Lancement de saison", robots: "noindex" };
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 

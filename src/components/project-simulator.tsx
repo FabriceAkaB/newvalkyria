@@ -169,6 +169,10 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone,
   return (
     <div className="ps">
       <style>{CSS}</style>
+      {plan && !saved ? <>
+        <PlanMaitreSimulation {...plan} onPick={(t) => { jump(t.form); document.getElementById("simulation-programme")?.scrollIntoView({ behavior: "smooth" }); }} />
+        <h2 id="simulation-programme" className="mda-h2" style={{ margin: "44px 0 12px", scrollMarginTop: 80 }}>Simuler un seul programme</h2>
+      </> : null}
       <nav className="ps-top" aria-label="Retour">
         <a href={apercu(f.season || season)}>
           <ArrowLeft size={16} aria-hidden /> Aperçu {f.season || season}
@@ -375,7 +379,7 @@ export function ProjectSimulator({ today, scenario, season, seasons, rows, gone,
       </div>
 
       <SeasonWeekBoard season={f.season} programs={week} current={saved?.id ?? null} />
-      {plan ? <PlanMaitreSimulation {...plan} onPick={saved ? null : (t) => { jump(t.form); window.scrollTo({ top: 0, behavior: "smooth" }); }} /> : null}
+
 
       <List title="Dans le lancement" rows={ranked.filter((x) => x.launched)} current={saved?.id} empty="Aucun programme dans un lancement." />
       <List title={`Mes simulations, ${f.season || "sans saison"}`} rows={ranked.filter((x) => !x.launched && x.season === f.season)} current={saved?.id} empty="Aucune simulation gardée pour cette saison." />

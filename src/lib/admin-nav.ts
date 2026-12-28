@@ -426,52 +426,62 @@ export const ADMIN_NAV: AdminNavSection[] = [
     ]
   },
   {
-    // Lancer un projet (JP, 4 déc. 2026) : « nécessaire avant le lancement de n'importe quel projet ». Trois entrées de
-    // même rang (JP, 24 déc. 2026) : la prochaine saison, la simulation d'un projet, la méthode de lancement de lieu.
+    // Lancer un projet (JP, 4 déc. 2026). Refondu le 27 déc. 2026 : une seule section « Lancement de saison », puis le
+    // « Calendrier préliminaire » qui en est le résultat. Les anciennes adresses restent et s'ouvrent dans ces onglets.
     key: "lancement",
     label: "Lancer un projet",
     dotColor: "#c9a7ff",
     hubs: [
       {
-        // L'accueil de la section (JP, 27 déc. 2026) : tout l'été sur une page, sa paie comprise.
-        key: "plan-maitre",
-        label: "Plan maître",
+        key: "lancement",
+        label: "Lancement de saison",
         icon: "home",
-        description: "Ton année 2027 : New Valkyria et tes activités perso séparées, un calendrier commun, l'été, l'hiver et ta paie.",
+        description: "Tout pour préparer la saison : tes budgets, l'été, l'hiver, les simulations, les groupes, les terrains et le voyage.",
         tabs: [
-          { href: "/admin/lancement/plan-maitre", label: "Année 2027", adminOnly: true },
+          {
+            href: "/admin/lancement/plan-maitre",
+            label: "Vue d'ensemble & Budgets",
+            adminOnly: true,
+            views: [
+              { href: "/admin/lancement/plan-maitre", label: "Budgets 2027", adminOnly: true },
+              { href: "/admin/lancement/annee", label: "Année par année", adminOnly: true }
+            ]
+          },
           { href: "/admin/lancement/plan-maitre/ete", label: "Été 2027", adminOnly: true },
-          { href: "/admin/lancement/plan-maitre/hiver", label: "Hiver 2027-2028", adminOnly: true }
+          { href: "/admin/lancement/plan-maitre/hiver", label: "Hiver 2027-2028", adminOnly: true },
+          {
+            href: "/admin/lancement/simulation",
+            label: "Simulations",
+            adminOnly: true,
+            views: [
+              { href: "/admin/lancement/simulation", label: "Simulateur", adminOnly: true },
+              { href: "/admin/lancement", label: "Mes projets", adminOnly: true }
+            ]
+          },
+          {
+            href: "/admin/lancement/groupes-terrains",
+            label: "Groupes & Terrains",
+            views: [
+              { href: "/admin/lancement/groupes-terrains", label: "Âges et occupation", adminOnly: true },
+              { href: "/admin/lancement/saison", label: "Préparer la saison" },
+              { href: "/admin/lancement/terrains", label: "Contrats de terrain", adminOnly: true },
+              { href: "/admin/lancement/reservations", label: "Réservations" },
+              { href: "/admin/lancement/saisons", label: "Plans de saison", adminOnly: true },
+              { href: "/admin/lancement/interet", label: "Intérêt des familles" }
+            ]
+          },
+          { href: "/admin/lancement/voyage", label: "Voyage 2028", adminOnly: true }
         ]
       },
       {
-        // Le lancement regroupé par année (JP, 26 déc. 2026) : deux saisons, leur résumé et sa paie de janvier à décembre.
-        key: "lancement-annee",
-        label: "Année par année",
+        key: "calendrier-preliminaire",
+        label: "Calendrier préliminaire",
         icon: "calendar",
-        description: "Choisis une année, puis l'été ou l'automne : les budgets additionnés, les programmes, et ta paie du 1er janvier au 31 décembre.",
-        tabs: [{ href: "/admin/lancement/annee", label: "Année par année", adminOnly: true }]
-      },
-      {
-        key: "lancement",
-        label: "Lancement de saison",
-        icon: "calendar",
-        description: "La prochaine saison : les programmes, l'horaire, notre façon de faire et ce que les familles veulent.",
+        description: "La semaine type qui découle du Lancement de saison : New Valkyria et tes activités perso ensemble.",
         tabs: [
-          {
-            href: "/admin/lancement/saison",
-            label: "Prochaine saison",
-            views: [
-              { href: "/admin/lancement/saison", label: "Prochaine saison" },
-              { href: "/admin/lancement/reservations", label: "Réservations" },
-              { href: "/admin/lancement/saisons", label: "Plans de saison", adminOnly: true }
-            ]
-          },
-          { href: "/admin/lancement/horaire", label: "Horaire préliminaire" },
-          { href: "/admin/lancement/terrains", label: "Contrats de terrain", adminOnly: true },
-          { href: "/admin/lancement/guide", label: "Notre façon de faire" },
-          { href: "/admin/lancement/interet", label: "Intérêt des familles" },
-          { href: "/admin/lancement/voyage", label: "Voyage 2028", adminOnly: true }
+          { href: "/admin/lancement/calendrier-preliminaire", label: "Semaine type 2027", adminOnly: true },
+          { href: "/admin/lancement/horaire", label: "Propositions et clubs" },
+          { href: "/admin/lancement/calendrier", label: "Projets sur l'année" }
         ]
       },
       {
@@ -487,24 +497,14 @@ export const ADMIN_NAV: AdminNavSection[] = [
         ]
       },
       {
-        key: "simulation",
-        label: "Simulation de projet",
-        icon: "flask",
-        description: "Un nom, un prix, un nombre, les coûts : le responsable financier dit si la marge de 50 % y est, puis tu le lances ou tu le gardes en simulation.",
-        tabs: [
-          { href: "/admin/lancement/simulation", label: "Simulateur", adminOnly: true },
-          { href: "/admin/lancement", label: "Mes projets", adminOnly: true },
-          { href: "/admin/lancement/calendrier", label: "Calendrier" }
-        ]
-      },
-      {
         key: "methode-lieux",
         label: "Méthode de lancement de lieu",
         icon: "list",
         description: "Un livre par lieu qu'on ouvre (étapes, familles, rapports, coûts, ce qu'on a appris), et la méthode à refaire ailleurs.",
         tabs: [
           { href: "/admin/methode-lieux", label: "Livres de lancement" },
-          { href: "/admin/methode-lieux/methode", label: "La méthode" }
+          { href: "/admin/methode-lieux/methode", label: "La méthode" },
+          { href: "/admin/lancement/guide", label: "Notre façon de faire" }
         ]
       }
     ]

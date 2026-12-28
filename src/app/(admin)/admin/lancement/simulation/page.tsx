@@ -12,7 +12,7 @@ import { BASE_KEY, provenOf } from "@/lib/project-credibility";
 import { getDemandChoices, getLaunchView, getPastCities } from "@/lib/season-launch-repo";
 import { DEFAULT_LAUNCH_SEASON } from "@/lib/season-launch";
 
-export const metadata = { title: "Simulation de projet — Admin", robots: "noindex" };
+export const metadata = { title: "Simulations — Lancement de saison", robots: "noindex" };
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -33,7 +33,6 @@ export default async function SimulationPage({ searchParams }: { searchParams: P
   return (
     <div className="admin-content">
       <div className="admin-section mda">
-        <p style={{ margin: "0 0 12px" }}><a className="admin-btn-ghost" href="#simulation-plan">Simuler l&apos;Été 2027 et l&apos;Hiver 2027-2028 au complet</a></p>
         <ProjectSimulator today={today} scenario={scenario} season={season} seasons={[...new Set([...SEASON_CHOICES, season, ...rows.map((r) => r.season).filter(Boolean)])]} rows={rows} demand={demand} choices={choices} gone={Boolean(sp.scenario && !scenario)}
           plan={{ programs: mergeLiveScenarios(all).programs, ...planCharges(launch), taxMode: launch?.data.taxes ?? "ajoutees", ages, winterFirst: !/été/i.test(sp.saison ?? "") }} />
       </div>

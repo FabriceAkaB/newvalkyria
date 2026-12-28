@@ -1,5 +1,4 @@
 import { FieldContracts } from "@/components/field-contracts";
-import { PlanFieldsEmbed } from "@/components/launch-plan-embed";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getSeasonYear } from "@/lib/season-year-repo";
 
@@ -12,7 +11,7 @@ export default async function FieldContractsPage() {
   const seasons = await getSeasonYear();
   return (
     <div className="admin-content">
-      <div className="admin-section mda"><FieldContracts seasons={seasons} /><PlanFieldsEmbed /></div>
+      <div className="admin-section mda"><FieldContracts seasons={seasons} /></div>
     </div>
   );
 }

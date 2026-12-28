@@ -28,6 +28,15 @@ describe("menu de l'admin", () => {
     expect([a?.hub.key, a?.tab.label, a?.page.label]).toEqual(["matchs", "Clubs", "Carte"]);
     expect(findActive("/admin/saison/automne-hiver-2026/capacite", "admin")?.tab.label).toBe("Horaire et places");
   });
+  it("un seul Lancement de saison et un Calendrier préliminaire à part", () => {
+    const section = ADMIN_NAV.find((s) => s.key === "lancement")!;
+    expect(section.hubs.map((h) => h.label)).toEqual(["Lancement de saison", "Calendrier préliminaire", "Marché potentiel", "Méthode de lancement de lieu"]);
+    expect(section.hubs[0].tabs.map((t) => t.label)).toEqual(["Vue d'ensemble & Budgets", "Été 2027", "Hiver 2027-2028", "Simulations", "Groupes & Terrains", "Voyage 2028"]);
+    for (const p of ["", "/plan-maitre", "/plan-maitre/ete", "/plan-maitre/hiver", "/saison", "/simulation", "/terrains", "/voyage", "/annee/2027", "/projet"]) expect(findActive("/admin/lancement" + p, "admin")?.hub.key, p).toBe("lancement");
+    for (const p of ["calendrier-preliminaire", "horaire", "calendrier"]) expect(findActive("/admin/lancement/" + p, "admin")?.hub.key, p).toBe("calendrier-preliminaire");
+    expect(visibleTabs(section.hubs[0], "gerante")[0].href).toBe("/admin/lancement/saison");
+    expect(visibleTabs(section.hubs[1], "gerante")[0].href).toBe("/admin/lancement/horaire");
+  });
   it("la gérante ne voit aucune page réservée, même dans une vue", () => {
     for (const h of hubs) for (const { page } of hubPages(h, "gerante")) expect(page.adminOnly, page.href).toBeFalsy();
     const reseaux = visibleTabs(hubs.find((h) => h.key === "contenu-tableau")!, "gerante").at(-1)!;

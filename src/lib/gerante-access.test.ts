@@ -48,7 +48,7 @@ describe("les boutons de la gérante", () => {
   it("le lancement lui est ouvert, sauf ce qui montre l'argent (JP, 26 déc. 2026)", () => {
     const gate = (p: string) => read(`src/app/(admin)/admin/${p}/page.tsx`).match(/requireAdmin\(([^)]*)\)/)![1].includes("gerante");
     expect(["lancement/saison", "lancement/saison/rapport", "lancement/horaire", "lancement/reservations", "lancement/marche", "lancement/marche/a-chercher", "lancement/marche/toutes", "lancement/guide", "lancement/interet", "lancement/calendrier", "methode-lieux", "methode-lieux/[id]", "methode-lieux/methode"].filter((p) => !gate(p))).toEqual([]);
-    expect(["lancement", "lancement/plan-maitre", "lancement/plan-maitre/ete", "lancement/plan-maitre/hiver", "lancement/projet", "lancement/simulation", "lancement/annee", "lancement/annee/[an]", "lancement/annee/[an]/[saison]", "lancement/terrains", "lancement/saisons", "lancement/voyage", "lancement/salaire", "lancement/salaire/rapport"].filter(gate)).toEqual([]);
+    expect(["lancement", "lancement/plan-maitre", "lancement/groupes-terrains", "lancement/calendrier-preliminaire", "lancement/plan-maitre/ete", "lancement/plan-maitre/hiver", "lancement/projet", "lancement/simulation", "lancement/annee", "lancement/annee/[an]", "lancement/annee/[an]/[saison]", "lancement/terrains", "lancement/saisons", "lancement/voyage", "lancement/salaire", "lancement/salaire/rapport"].filter(gate)).toEqual([]);
     // Le rapport complet montre le salaire et la banque : elle ne l'a jamais, même en changeant l'adresse.
     expect(read("src/app/(admin)/admin/lancement/saison/rapport/page.tsx")).toContain("const forManager = isManager ||");
     expect(read("src/app/(admin)/admin/lancement/saison/page.tsx")).toMatch(/if \(role !== "admin"\) redirect/);

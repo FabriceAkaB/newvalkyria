@@ -10,7 +10,8 @@ import { AgePyramid } from "@/components/age-pyramid";
 import { FieldDensityGrid } from "@/components/field-density-card";
 import { HomePanel, PayPanel, useMasterPay } from "@/components/master-pay";
 import { SUMMER_FEARS, SUMMER_REQUIREMENTS } from "@/lib/plan-maitre-contenu";
-import { Grid, Badge, CommonWeek, PersoSection, SplitView, TripSummary, WinterView, YearPay, type YearState } from "@/components/plan-maitre-annee";
+import { Grid, Badge, CalendarLink, PersoSection, SplitView, WinterView, YearBudgets, YearPay, type YearState } from "@/components/plan-maitre-annee";
+import { offOf } from "@/lib/calendrier-preliminaire";
 import { Bars, Kpi, Lines, Note, OpenRow, Switch, Tabs } from "@/components/plan-maitre-parts";
 import type { AgeCounts } from "@/lib/age-pyramid";
 import type { PayStore } from "@/lib/pay-store";
@@ -38,8 +39,8 @@ const STRATEGY: Record<string, string> = {
   camp: "Valider le tarif de la ville ou de l'école avant de signer"
 };
 const LINKS = [
-  ["/admin/lancement/simulation", "Simuler un programme"], ["/admin/lancement/saison", "Lancement complet"], ["/admin/lancement/horaire", "Horaire préliminaire"], ["/admin/lancement/terrains", "Contrats de terrain"],
-  ["/admin/lancement/marche", "Marché potentiel"], ["/admin/lancement/annee", "Année par année"], ["/admin/lancement/salaire", "Ma paie"]
+  ["/admin/lancement/saison", "Préparer la saison"], ["/admin/lancement/terrains", "Contrats de terrain"],
+  ["/admin/lancement/marche", "Marché potentiel"], ["/admin/lancement/salaire", "Ma paie"]
 ] as const;
 const NAV = ["Simulateur et synthèse", "Les programmes", "Tous les budgets par poste", "Mécanique 25 % + 25 %", "Où ouvrir et combien ça rapporte", "Terrains et réservations", "Bénéfice complet et taxes", "Ta paie, reliée à tes simulations", "Ta maison et ton dossier de prêt", "Plan d'action", "Terrains, dimensions et occupation", "Effectifs et pyramide d'âges"];
 const PERSO_NAME = /gar[cç]on|solo|priv[ée]|boys/i;
@@ -181,22 +182,27 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
   return (
     <div className="pm">
       <header>
-        <h1>{view === "annee" ? "Plan maître 2027" : view === "ete" ? "Plan maître Été 2027" : "Plan maître Hiver 2027-2028"}</h1>
-        <p>{view === "annee" ? "Ton année sur deux saisons : New Valkyria et tes activités perso, chacune avec son argent, et un seul calendrier." : view === "ete" ? `Tes ${programs.length} programmes d'été sur une page : ce qui rentre, ce qui sort, et ce que tu peux te payer. ${syncedCount} sont reliés à tes fiches. Touche un chiffre ou une ligne pour voir son détail.` : "L'hiver des filles et tes activités perso, séparés, avec toutes les lignes du budget."}</p>
+        <h1>{view === "annee" ? "Vue d'ensemble et budgets 2027" : view === "ete" ? "Été 2027" : "Hiver 2027-2028"}</h1>
+        <p>{view === "annee" ? "Tes budgets de l'Été 2027 et de l'Hiver 2027-2028, New Valkyria et tes activités perso séparées, et ta paie de l'année." : view === "ete" ? `Tes ${programs.length} programmes d'été sur une page : ce qui rentre, ce qui sort, et ce que tu peux te payer. ${syncedCount} sont reliés à tes fiches. Touche un chiffre ou une ligne pour voir son détail.` : "L'hiver des filles et tes activités perso, séparés, avec toutes les lignes du budget."}</p>
       </header>
       {unread ? <Note title="Il manque des chiffres" tone="warn">On n&apos;a pas pu lire : {unread}. Les résultats plus bas sont donc trop hauts ou incomplets. Recharge la page.</Note> : null}
 
       {view === "annee" ? <>
-        <YearPay input={yearInput} state={yearState} chargesRead={charges !== null} />
-        <div className="pm-two">
+        <div className="pm-card pm-two">
           <Tabs label="Places remplies" value={fillKey} onChange={setFillKey} options={[{ value: "70", label: "70 %" }, { value: "85", label: "Objectif 85 %" }, { value: "100", label: "Complet 100 %" }]} />
           <Tabs label="Tarif du terrain intérieur d'été" value={rateKey} onChange={(v) => { setRateKey(v); setSource("approuve"); }} options={INDOOR_RATES} />
         </div>
         <SplitView input={yearInput} fill={fill} />
+        <YearBudgets input={yearInput} fill={fill}
+          summer={{ revenue: t.netRev, available: t.availableForSalary,
+            lines: [
+              ...rows.map((r) => ({ label: r.def.name, how: `${r.players} / ${r.def.cap} · terrain ${fmtCAD(r.fieldCost)} · coachs ${fmtCAD(r.coachCost)} · autres ${fmtCAD(r.totalCost - r.fieldCost - r.coachCost)}`, amount: r.totalCost })),
+            ],
+            fixed: [...chargeLines, { label: "Frais de carte sur les taxes", amount: tax.cardFee }, { label: "Rattrapage de la dernière saison", amount: owed }, ...(t.xmas ? [{ label: "Boîtes de Noël", amount: t.xmas }] : [])] }}
+          winterFixed={(charges ?? []).filter((c) => !c.share && c.winter > 0).map((c) => ({ label: c.label, how: "Frais fixe de l'hiver", amount: c.winter }))} />
+        <YearPay input={yearInput} state={yearState} chargesRead={charges !== null} />
         <PersoSection input={yearInput} state={yearState} fill={fill} extras={persoExtras} />
-        <CommonWeek summerOn={summerOn} />
-        <section id="effectifs"><h2>Effectifs et pyramide d&apos;âges</h2><AgePyramid now={ages} fill={fill} summary /></section>
-        <TripSummary />
+        <CalendarLink off={offOf({ scope, summerOn, off })} fill={fillKey} />
       </> : null}
 
       {view === "hiver" ? <>
@@ -433,8 +439,8 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
         <Grid cols={["Exigence", "Réponse du plan", "État"]} rows={SUMMER_REQUIREMENTS} />
         <Grid cols={["Crainte", "Réponse Été 2027", "Limite honnête"]} rows={SUMMER_FEARS} />
       </section>
-      <CommonWeek summerOn={summerOn} />
       <PersoSection input={yearInput} state={yearState} fill={fill} extras={persoExtras} />
+      <CalendarLink off={offOf({ scope, summerOn, off })} fill={fillKey} />
       <YearPay input={yearInput} state={yearState} chargesRead={charges !== null} />
       </> : null}
     </div>
