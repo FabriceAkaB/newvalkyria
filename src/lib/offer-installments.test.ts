@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { installmentsLabel, offerPlanSchedule, readOfferInstallments, splitSchedule } from "@/lib/offer-installments";
+import { heldPlaces, installmentsLabel, offerPlanSchedule, readOfferInstallments, splitSchedule } from "@/lib/offer-installments";
 import { parsePlanSchedule } from "@/lib/payment-plan";
 
 const plan = [
@@ -42,5 +42,11 @@ describe("versements d'une offre personnelle", () => {
 
   it("écrit le libellé du bouton", () => {
     expect(installmentsLabel(readOfferInstallments(plan, 32340, "2026-12-30")!, (c) => `${c / 100} $`)).toBe("3 versements de 107.8 $");
+  });
+
+  it("une place gardée compte pour les autres, jamais contre la fille elle-même", () => {
+    const o = [{ registrations: [{ registrationId: "a", timeSlotTemplateId: "lundi" }] }, { registrations: [{ registrationId: "a", timeSlotTemplateId: "lundi" }, { registrationId: "b", timeSlotTemplateId: "mercredi" }] }, { registrations: null }];
+    expect(Object.fromEntries(heldPlaces(o))).toEqual({ lundi: 1, mercredi: 1 });
+    expect(Object.fromEntries(heldPlaces(o, ["a"]))).toEqual({ mercredi: 1 });
   });
 });

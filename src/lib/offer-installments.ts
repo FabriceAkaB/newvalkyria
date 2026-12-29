@@ -48,3 +48,17 @@ export function installmentsLabel(items: OfferInstallment[], money: (cents: numb
   const same = items.every((i) => i.amountCents === items[0].amountCents);
   return same ? `${items.length} versements de ${money(items[0].amountCents)}` : `${items.length} versements`;
 }
+
+/** Places gardées dans chaque groupe : une par joueuse d'une offre « place gardée » pas encore payée ni expirée.
+ *  `except` = les inscriptions de l'offre qu'on regarde : sa propre place gardée ne la bloque jamais. */
+export function heldPlaces(offers: { registrations: { registrationId: string; timeSlotTemplateId: string }[] | null }[], except: string[] = []): Map<string, number> {
+  const seen = new Set(except);
+  const out = new Map<string, number>();
+  for (const o of offers)
+    for (const r of o.registrations ?? []) {
+      if (!r.timeSlotTemplateId || seen.has(r.registrationId)) continue;
+      seen.add(r.registrationId);
+      out.set(r.timeSlotTemplateId, (out.get(r.timeSlotTemplateId) ?? 0) + 1);
+    }
+  return out;
+}

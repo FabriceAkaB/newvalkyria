@@ -1117,7 +1117,9 @@ export async function countActiveRegistrations(
   if (filter.timeSlotTemplateId) query = query.eq("time_slot_template_id", filter.timeSlotTemplateId);
   const { count, error } = await query;
   if (error) throw new Error(error.message);
-  return count ?? 0;
+  // Une place gardée pour une famille qui a dit oui à son offre n'est plus à vendre dans ce groupe (JP, 29 déc. 2026).
+  const held = filter.timeSlotTemplateId ? ((await (await import("@/lib/special-offers")).getHeldPlaces()).get(filter.timeSlotTemplateId) ?? 0) : 0;
+  return (count ?? 0) + held;
 }
 
 /** Nombre d'inscriptions payées (hors essais) pour une saison — utilisé pour

@@ -1,4 +1,4 @@
-import { splitSchedule } from "@/lib/offer-installments";
+import { heldPlaces, splitSchedule } from "@/lib/offer-installments";
 import { activatePaymentPlan, createPaymentPlan } from "@/lib/season-admin-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
@@ -32,6 +32,8 @@ export interface SpecialOffer {
   bonus_quantity?: number | null;
   /** Calendrier de versements facultatif (offer-installments.ts) ; vide = paiement unique. */
   installments?: unknown;
+  /** Place gardée jusqu'à la date limite : la famille a dit oui, elle n'a pas encore payé. */
+  place_held?: boolean | null;
 }
 
 function db() {
@@ -77,7 +79,14 @@ export async function alreadyPaidPlayers(offer: Pick<SpecialOffer, "registration
   return offer.registrations.filter((r) => paid.has(r.registrationId)).map((r) => r.playerName);
 }
 
-/** Groupes de l'offre qui n'ont plus assez de places (inscriptions payées seulement),
+/** Places gardées par une offre pas encore payée ni expirée, groupe par groupe. */
+export async function getHeldPlaces(except: string[] = []): Promise<Map<string, number>> {
+  const { data, error } = await db().from("special_offers").select("registrations").eq("place_held", true).is("paid_at", null).gt("expires_at", new Date().toISOString()).limit(500);
+  if (error) throw new Error(error.message);
+  return heldPlaces((data ?? []) as any[], except);
+}
+
+/** Groupes de l'offre qui n'ont plus assez de places (inscriptions payées et places gardées),
  *  pour ne jamais vendre plus de places qu'un groupe en contient. */
 export async function fullGroupsForOffer(offer: Pick<SpecialOffer, "registrations">): Promise<string[]> {
   const needed = new Map<string, { count: number; label: string }>();
@@ -89,19 +98,20 @@ export async function fullGroupsForOffer(offer: Pick<SpecialOffer, "registration
   }
   if (needed.size === 0) return [];
   const ids = [...needed.keys()];
-  const [{ data: slots }, { data: taken }] = await Promise.all([
+  const [{ data: slots }, { data: taken }, held] = await Promise.all([
     db().from("time_slot_templates").select("id, max_places").in("id", ids),
     db()
       .from("registrations")
       .select("id, time_slot_template_id")
       .in("time_slot_template_id", ids)
       .eq("status", "paid")
-      .not("id", "in", `(${offer.registrations.map((r) => r.registrationId).join(",")})`)
+      .not("id", "in", `(${offer.registrations.map((r) => r.registrationId).join(",")})`),
+    getHeldPlaces(offer.registrations.map((r) => r.registrationId))
   ]);
   const full: string[] = [];
   for (const [slotId, need] of needed) {
     const max = (slots ?? []).find((x: any) => x.id === slotId)?.max_places ?? 0;
-    const used = (taken ?? []).filter((x: any) => x.time_slot_template_id === slotId).length;
+    const used = (taken ?? []).filter((x: any) => x.time_slot_template_id === slotId).length + (held.get(slotId) ?? 0);
     if (used + need.count > max) full.push(need.label);
   }
   return full;
