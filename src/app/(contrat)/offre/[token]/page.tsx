@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { SpecialOfferPay } from "@/components/special-offer-pay";
+import { installmentsLabel, readOfferInstallments } from "@/lib/offer-installments";
 import { alreadyPaidPlayers, fullGroupsForOffer, getOfferByToken, isOfferExpired } from "@/lib/special-offers";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,19 @@ export default async function SpecialOfferPage({ params, searchParams }: { param
 
   const expired = isOfferExpired(offer);
   const fullGroups = expired ? [] : await fullGroupsForOffer(offer);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+  const installments = readOfferInstallments(offer.installments, offer.amount_cents, today);
+  const dayFr = (iso: string) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    const month = new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString("fr-CA", { month: "long", timeZone: "UTC" });
+    return `le ${d === 1 ? "1er" : d} ${month} ${y}`;
+  };
+  const plan = installments
+    ? {
+        label: `Payer en ${installmentsLabel(installments, money)}`,
+        details: `Sans frais. ${installments.map((i) => `${money(i.amountCents)} ${i.dueDate ? dayFr(i.dueDate) : "aujourd'hui"}`).join(", ")}. Les versements suivants sont prélevés automatiquement sur la même carte.`
+      }
+    : undefined;
   const deadline = new Date(offer.expires_at).toLocaleString("fr-CA", { timeZone: "America/Toronto", weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" });
 
   return (
@@ -89,7 +103,7 @@ export default async function SpecialOfferPage({ params, searchParams }: { param
             <p style={{ margin: "0 0 1rem", color: "#6b4b00", background: "#fff6e5", border: "1px solid #f0c878", borderRadius: 10, padding: ".7rem .9rem" }}>
               ⏳ Offre valide jusqu&apos;au <strong>{deadline}</strong>.
             </p>
-            <SpecialOfferPay token={offer.token} label={`Confirmer et payer ${money(offer.amount_cents)}`} />
+            <SpecialOfferPay token={offer.token} label={plan ? `Payer ${money(offer.amount_cents)} maintenant` : `Confirmer et payer ${money(offer.amount_cents)}`} plan={plan} />
             <p style={{ color: "#6b6478", fontSize: ".85rem", textAlign: "center", marginTop: ".7rem" }}>Paiement sécurisé par Stripe · Garantie 100 % satisfait ou remboursé</p>
           </>
         )}

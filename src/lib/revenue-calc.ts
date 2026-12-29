@@ -23,6 +23,7 @@ import {
   type Season
 } from "@/lib/season-admin-repo";
 import { getOrders } from "@/lib/shop-repo";
+import { getPaidOfferAmounts } from "@/lib/special-offers";
 import { getSessionProgramPlansOverview, getSessionProgramRevenueRows } from "@/lib/session-programs-repo";
 import { getAllRegistrations as getAllSportEtudesRegistrations } from "@/lib/sport-etudes-repo";
 
@@ -302,16 +303,20 @@ async function computeRevenueData(): Promise<{
       });
     }
 
+    // Offre personnelle payée en une fois (JP, 29 déc. 2026) : on compte ce que la famille a payé, le jour où elle a payé,
+    // jamais le prix régulier du programme.
+    const paidByOffer = await getPaidOfferAmounts();
     const paidRegs = registrations.filter((r) => r.status === "paid");
     paidCountBySeasonKey.set(season.id, paidRegs.length);
     let unknown = 0;
     for (const r of paidRegs) {
       if (hasPlanRegistrationIds.has(r.id)) continue; // déjà compté ci-dessus via les versements
-      const listPrice = r.program_id ? priceByProgram.get(r.program_id) : undefined;
+      const offer = paidByOffer.get(r.id);
+      const listPrice = offer?.amountCents ?? (r.program_id ? priceByProgram.get(r.program_id) : undefined);
       if (listPrice !== undefined) {
         const programName = r.program_id ? (nameByProgram.get(r.program_id) ?? r.program_id) : "Programme";
         revenueEvents.push({
-          date: r.created_at.slice(0, 10),
+          date: offer?.date ?? r.created_at.slice(0, 10),
           amountCents: listPrice,
           seasonKey: season.id,
           description: `${season.label} — ${programName} — ${r.parent_name}`,

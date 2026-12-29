@@ -42,7 +42,8 @@ import { runMcsRobot } from "@/lib/mcs-robot-runner";
 import { openPositions } from "@/lib/referees-repo";
 import { closeOtherOffersForSlot, onPartnershipOptionPaid } from "@/lib/partnership-offers";
 import { markRentalPaid, releaseRentalBySession } from "@/lib/terrain-rentals-repo";
-import { getOfferByToken, markOfferPaid } from "@/lib/special-offers";
+import { createOfferPlans, fullGroupsForOffer, getOfferByToken, markOfferPaid } from "@/lib/special-offers";
+import { syncRefTask } from "@/lib/team-tasks-repo";
 import { savePlanCard } from "@/lib/plan-card";
 import { flagOrphanPayment, resolveOrphanPayment } from "@/lib/stripe-orphan-repo";
 import { absorbDuplicateRegistrations } from "@/lib/trial-duplicate-repo";
@@ -353,9 +354,14 @@ export async function POST(request: Request) {
       const token = session.metadata?.offerToken;
       const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : null;
       const offer = token ? await getOfferByToken(token) : null;
+      // Même offre payée deux fois (deux pages ouvertes) : rien ne se perd en silence, JP reçoit une tâche.
+      if (offer?.paid_at && offer.stripe_checkout_session_id !== session.id) {
+        await flagOrphanPayment(session, `l'offre « ${offer.title} » était déjà payée : à rembourser`).catch((err) => console.error("Double offer payment task failed", err));
+      }
       if (offer && !offer.paid_at) {
         const supabase = getSupabaseAdminClient() as any;
         let first: any = null;
+        const over = await fullGroupsForOffer(offer).catch(() => [] as string[]);
         for (const [i, item] of offer.registrations.entries()) {
           try {
             const { data: registration } = await supabase
@@ -392,6 +398,32 @@ export async function POST(request: Request) {
           }
         }
         await markOfferPaid(offer.token, session.id, paymentIntentId);
+        // Payée en versements : la carte est gardée, le 1er versement est payé, les suivants partent tout seuls à leur date.
+        const offerSchedule = parsePlanSchedule(session.metadata?.planSchedule);
+        if (offerSchedule && paymentIntentId) {
+          try {
+            const pi = await getStripeClient().paymentIntents.retrieve(paymentIntentId);
+            await createOfferPlans(offer, offerSchedule, {
+              paymentIntentId,
+              stripeCustomerId: typeof session.customer === "string" ? session.customer : undefined,
+              stripePaymentMethodId: typeof pi.payment_method === "string" ? pi.payment_method : undefined
+            });
+          } catch (error) {
+            console.error("Unable to create special offer payment plan", error);
+            await syncRefTask(`offre-versements:${offer.token}`, {
+              title: `Versements à vérifier : ${offer.parent_name ?? offer.title}`,
+              details: `Le 1er versement est payé, mais les suivants n'ont pas pu être programmés (${error instanceof Error ? error.message : "erreur"}). Session ${session.id}. À régler avant la prochaine date : ${offerSchedule[1].dueDate}.`,
+              due: new Date().toISOString().slice(0, 10)
+            }).catch(() => null);
+          }
+        }
+        if (over.length) {
+          await syncRefTask(`offre-groupe-plein:${offer.token}`, {
+            title: `Groupe dépassé : ${offer.registrations.map((r) => r.playerName).join(" et ")} a payé après la dernière place`,
+            details: `Groupe déjà complet au moment du paiement : ${over.join(", ")}. Ajouter une place, proposer un autre groupe ou rembourser. Session ${session.id}.`,
+            due: new Date().toISOString().slice(0, 10)
+          }).catch(() => null);
+        }
         // Bonus (ex. sac à dos offert) : commande gratuite payée, à remettre avec l'uniforme.
         if (offer.bonus_product_id && first) {
           try {
@@ -405,12 +437,12 @@ export async function POST(request: Request) {
                 shippingAddress: null,
                 shippingCity: null,
                 shippingPostalCode: null,
-                items: [{ productId: product.id, variantId: null, productName: `${product.name} (offert)`, variantLabel: null, unitPriceCents: 0, quantity: 1 }],
+                items: [{ productId: product.id, variantId: null, productName: `${product.name} (offert)`, variantLabel: null, unitPriceCents: 0, quantity: Math.max(1, offer.bonus_quantity ?? 1) }],
                 registrationId: first.id,
                 seasonKey: first.season_id ?? null
               });
               await supabase2.from("shop_orders").update({ status: "paid", notes: `Bonus de l'offre « ${offer.title} »`, updated_at: new Date().toISOString() }).eq("id", orderId);
-              await decrementProductInventory(product.id, 1);
+              await decrementProductInventory(product.id, Math.max(1, offer.bonus_quantity ?? 1));
             }
           } catch (error) {
             console.error("Unable to create special offer bonus order", error);

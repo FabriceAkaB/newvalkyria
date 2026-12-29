@@ -1,3 +1,5 @@
+import { splitSchedule } from "@/lib/offer-installments";
+import { activatePaymentPlan, createPaymentPlan } from "@/lib/season-admin-repo";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
 
 /** Offre spéciale personnelle (ex. 2 pour 1 pour deux sœurs), valide jusqu'à `expires_at`. */
@@ -21,10 +23,15 @@ export interface SpecialOffer {
   registrations: OfferRegistration[];
   expires_at: string;
   paid_at: string | null;
+  stripe_checkout_session_id?: string | null;
   /** Bonus affiché sur l'offre (ex. « Sac à dos New Valkyria offert »). */
   bonus: string | null;
   /** Produit remis gratuitement au paiement (commande à 0 $ à remettre). */
   bonus_product_id: string | null;
+  /** Combien d'articles offerts (deux sœurs = 2). */
+  bonus_quantity?: number | null;
+  /** Calendrier de versements facultatif (offer-installments.ts) ; vide = paiement unique. */
+  installments?: unknown;
 }
 
 function db() {
@@ -45,6 +52,19 @@ export async function markOfferPaid(token: string, sessionId: string, paymentInt
     .from("special_offers")
     .update({ paid_at: new Date().toISOString(), stripe_checkout_session_id: sessionId, stripe_payment_intent_id: paymentIntentId })
     .eq("token", token);
+}
+
+/** Ce que chaque inscription a vraiment payé par une offre personnelle (partagé entre les sœurs), et quel jour. */
+export async function getPaidOfferAmounts(): Promise<Map<string, { amountCents: number; date: string }>> {
+  const { data, error } = await db().from("special_offers").select("registrations, amount_cents, paid_at").not("paid_at", "is", null).limit(2000);
+  if (error) throw new Error(error.message);
+  const out = new Map<string, { amountCents: number; date: string }>();
+  for (const o of (data ?? []) as any[]) {
+    const regs = (o.registrations ?? []) as OfferRegistration[];
+    const date = new Date(o.paid_at).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
+    for (const r of regs) if (r.registrationId) out.set(r.registrationId, { amountCents: Math.round(o.amount_cents / regs.length), date });
+  }
+  return out;
 }
 
 /** Joueuses de l'offre déjà inscrites et payées (ex. la famille a payé l'autre version de l'offre, avec ou sans sac) :
@@ -85,4 +105,23 @@ export async function fullGroupsForOffer(offer: Pick<SpecialOffer, "registration
     if (used + need.count > max) full.push(need.label);
   }
   return full;
+}
+
+/** Offre payée en versements : un plan par joueuse (le 1er versement est ce paiement), pour que chaque inscription compte
+ *  son vrai montant. Les suivants sont prélevés par /api/cron/charge-installments. Une erreur remonte : l'appelant avise JP. */
+export async function createOfferPlans(
+  offer: Pick<SpecialOffer, "registrations">,
+  schedule: { amountCents: number; dueDate: string }[],
+  payment: { paymentIntentId: string; stripeCustomerId?: string; stripePaymentMethodId?: string }
+): Promise<void> {
+  const parts = splitSchedule(schedule, offer.registrations.length);
+  for (const [i, r] of offer.registrations.entries()) {
+    const planId = await createPaymentPlan({
+      registrationId: r.registrationId,
+      totalAmountCents: parts[i].reduce((t, x) => t + x.amountCents, 0),
+      installments: parts[i].map((x, k) => ({ sequenceNo: k + 1, amountCents: x.amountCents, dueDate: x.dueDate }))
+    });
+    if (!payment.stripeCustomerId || !payment.stripePaymentMethodId) throw new Error(`Carte absente pour le plan ${planId}`);
+    await activatePaymentPlan(planId, { stripeCustomerId: payment.stripeCustomerId, stripePaymentMethodId: payment.stripePaymentMethodId, firstInstallmentPaymentIntentId: payment.paymentIntentId });
+  }
 }
