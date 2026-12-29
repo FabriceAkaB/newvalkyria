@@ -66,7 +66,7 @@ export interface PlanMaitreProps {
   /** Le réglage du lancement : taxes en plus du prix, ou comprises. */
   taxMode: TaxChoice;
   /** Taxes de ventes déjà faites, peut-être dues au gouvernement ; null = rien ou pas lu. */
-  oldTax: { amount: number; from: string } | null;
+  oldTax: { amount: number; from: string; payIn?: string | null } | null;
   lifetime: { child: number; family: number } | null;
   contracts: Record<string, { label: string; held: boolean; venue: string }>;
   past: { id: string; name: string; hours: number; total: number }[];
@@ -263,7 +263,7 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
           <Kpi href="#taxes" value={fmtCAD(tax.total)} label="Taxes à percevoir" sub="Au gouvernement, jamais à toi" tone="warn" />
           <Kpi href="#taxes" value={fmtCAD(tax.gst)} label="TPS, 5 %" sub="Au fédéral" />
           <Kpi href="#taxes" value={fmtCAD(tax.qst)} label="TVQ, 9,975 %" sub="Au Québec" />
-          <Kpi href="#taxes" value={oldTax ? fmtCAD(oldTax.amount) : "—"} label="Peut-être dû pour 2026" sub={oldTax ? `Pas enlevé de ta paie : il resterait ${fmtCAD(t.availableForSalary - oldTax.amount)}` : "Rien à signaler, ou pas lu"} tone={oldTax ? "bad" : undefined} />
+          <Kpi href="#taxes" value={oldTax ? fmtCAD(oldTax.amount) : "—"} label="Peut-être dû pour 2026" sub={oldTax ? `${oldTax.payIn ? `À payer en ${oldTax.payIn}. ` : ""}Pas enlevé de ta paie : il resterait ${fmtCAD(t.availableForSalary - oldTax.amount)}` : "Rien à signaler, ou pas lu"} tone={oldTax ? "bad" : undefined} />
         </div>
         <div className="pm-two">
           <Bars rows={[...rows].sort((a, b) => b.profit - a.profit).map((r) => ({ id: r.def.id, label: r.def.shortName, value: r.profit, meta: `${fmtPct(r.margin)} · ${r.players}/${r.def.cap}` }))} />
@@ -394,7 +394,7 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
             <li>Camp de jour : peut être exempté si son but principal est de garder les enfants. Un camp surtout d&apos;entraînement est taxable. On le compte taxable tant que ton comptable n&apos;a pas confirmé.</li>
             <li>Tu récupères les taxes payées sur tes achats (terrains, trousses) une fois inscrit. Ce n&apos;est pas compté ici : tu remettras donc un peu moins.</li>
           </ul><p>{TAX_SOURCES.map((x, i) => <Fragment key={x.url}>{i ? " · " : "Sources : "}<a href={x.url} target="_blank" rel="noreferrer">{x.label}</a></Fragment>)}</p></div>
-          {oldTax ? <Note title={`Peut-être ${fmtCAD(oldTax.amount)} dus pour 2026`} tone="warn">Tes ventes ont dépassé 30 000 $ dans un seul trimestre, en {monthName(oldTax.from)} {oldTax.from.slice(0, 4)}. La règle compte les taxes dès la vente qui dépasse. C&apos;est une estimation, comme si elles étaient dans tes prix ; ton comptable confirme. Tu ne peux pas afficher de taxes aux familles avant d&apos;avoir tes numéros.</Note> : null}
+          {oldTax ? <Note title={`Peut-être ${fmtCAD(oldTax.amount)} dus pour 2026${oldTax.payIn ? `, à payer en ${oldTax.payIn}` : ""}`} tone="warn">Tes ventes ont dépassé 30 000 $ dans un seul trimestre, en {monthName(oldTax.from)} {oldTax.from.slice(0, 4)}. La règle compte les taxes dès la vente qui dépasse. C&apos;est une estimation, comme si elles étaient dans tes prix ; ton comptable confirme. Tu ne peux pas afficher de taxes aux familles avant d&apos;avoir tes numéros.</Note> : null}
         </div>
 
       </section>

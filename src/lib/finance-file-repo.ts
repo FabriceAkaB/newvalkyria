@@ -109,6 +109,7 @@ export async function getFinanceFile() {
       billsCents: officer.dashboard.billsDueCents,
       payrollCents: officer.dashboard.payrollDueCents,
       taxCents: tax?.cents ?? 0,
+      taxPayMonth: store.taxPayMonth ?? null,
       employerCents,
       debtsCents: items.filter((x) => x.side === "entreprise" && x.kind === "dette").reduce((s, x) => s + (x.balanceCents ?? 0), 0)
     }),

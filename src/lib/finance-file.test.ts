@@ -42,6 +42,11 @@ describe("dossier financier", () => {
     expect(missingCosts(["Virement à JP, salaire de janvier"])).not.toContain("L'argent que tu as pris pour toi");
     const rows = compareMonths([{ month: "2027-01", inCents: 5, outCents: 5 }], [{ month: "2026-12", inCents: 7, outCents: 1 }], "2027-01-10", 1, 1);
     expect(rows.map((r) => [r.month, r.done, r.real?.inCents ?? null, r.plan?.inCents ?? null])).toEqual([["2026-12", true, 7, null], ["2027-01", false, 0, 5], ["2027-02", false, null, null]]);
+    expect(normalizeStore({ taxPayMonth: "2027-04" }).taxPayMonth).toBe("2027-04");
+    expect(normalizeStore({ taxPayMonth: "2027-13" }).taxPayMonth).toBeUndefined();
+    const base = { bank: null, incomingCents: 0, billsCents: 0, payrollCents: 0, taxCents: 100, employerCents: 0, debtsCents: 0 };
+    expect(position({ ...base, taxPayMonth: "2027-04" }).lines.find((l) => l.label.startsWith("TPS"))?.estimate).toBe("à payer en avril 2027, montant à confirmer avec ton comptable");
+    expect(position(base).lines.find((l) => l.label.startsWith("TPS"))?.estimate).toBe("à confirmer avec ton comptable");
     expect(normalizeStore("{brisé")).toEqual({ manual: {}, baseline: null });
     expect(normalizeStore({ manual: { incorporation: "2027-01-02", pirate: "2027-01-02" }, baseline: { on: "2027-01-02", months: [{ month: "2027-01", inCents: 3, outCents: "x" }] } })).toEqual({ manual: { incorporation: "2027-01-02" }, baseline: { on: "2027-01-02", months: [{ month: "2027-01", inCents: 3, outCents: 0 }] } });
   });

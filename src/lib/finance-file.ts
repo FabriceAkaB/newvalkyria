@@ -30,6 +30,8 @@ export interface PositionInput {
   billsCents: number;
   payrollCents: number;
   taxCents: number;
+  /** Mois où JP prévoit payer la TPS et la TVQ (sa fin d'année fiscale), ex. « 2027-04 ». */
+  taxPayMonth?: string | null;
   employerCents: number;
   debtsCents: number;
 }
@@ -38,6 +40,9 @@ export interface PositionLine {
   cents: number;
   estimate?: string;
 }
+const MONTHS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+/** « 2027-04 » → « avril 2027 ». */
+export const monthLabel = (m: string): string => `${MONTHS_FR[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 /** Ce qui resterait si tout se réglait aujourd'hui ; null = le solde en banque n'est pas noté. */
 export function position(p: PositionInput): { lines: PositionLine[]; totalCents: number | null } {
   const lines: PositionLine[] = [
@@ -46,7 +51,7 @@ export function position(p: PositionInput): { lines: PositionLine[]; totalCents:
     { label: "Factures à payer", cents: -p.billsCents },
     { label: "Paie des coachs à verser", cents: -p.payrollCents },
     ...(p.debtsCents ? [{ label: "Dettes de l'entreprise", cents: -p.debtsCents }] : []),
-    ...(p.taxCents ? [{ label: "TPS et TVQ peut-être dues", cents: -p.taxCents, estimate: "à confirmer avec ton comptable" }] : []),
+    ...(p.taxCents ? [{ label: "TPS et TVQ peut-être dues", cents: -p.taxCents, estimate: `${p.taxPayMonth ? `à payer en ${monthLabel(p.taxPayMonth)}, montant ` : ""}à confirmer avec ton comptable` }] : []),
     ...(p.employerCents ? [{ label: "Charges sur la paie des coachs", cents: -p.employerCents, estimate: "à confirmer avec ton comptable" }] : [])
   ];
   return { lines, totalCents: p.bank ? p.bank.cents + lines.reduce((s, l) => s + l.cents, 0) : null };
@@ -231,6 +236,8 @@ export function compareMonths(plan: ForecastMonth[], real: ForecastMonth[], toda
 export interface FileStore {
   manual: Record<string, string>;
   baseline: Baseline | null;
+  /** Quand JP prévoit payer la TPS et la TVQ (JP, 29 déc. 2026 : à sa fin d'année fiscale). La date d'inscription, elle, n'en dépend pas. */
+  taxPayMonth?: string;
 }
 export function normalizeStore(raw: unknown): FileStore {
   let r: any = raw;
@@ -246,6 +253,7 @@ export function normalizeStore(raw: unknown): FileStore {
   const months = Array.isArray(r?.baseline?.months) ? r.baseline.months.filter((m: any) => /^\d{4}-\d{2}$/.test(m?.month)).slice(0, 40).map((m: any) => ({ month: m.month, inCents: n(m.inCents), outCents: n(m.outCents) })) : [];
   return {
     manual: Object.fromEntries(MANUAL.flatMap((k) => (date(r?.manual?.[k]) ? [[k, r.manual[k]]] : []))),
-    baseline: date(r?.baseline?.on) && months.length ? { on: r.baseline.on, months } : null
+    baseline: date(r?.baseline?.on) && months.length ? { on: r.baseline.on, months } : null,
+    ...(/^\d{4}-(0[1-9]|1[0-2])$/.test(String(r?.taxPayMonth ?? "")) ? { taxPayMonth: String(r.taxPayMonth) } : {})
   };
 }

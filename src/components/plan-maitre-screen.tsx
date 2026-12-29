@@ -1,7 +1,8 @@
 import { PlanMaitreEte2027, type PlanView } from "@/components/plan-maitre-ete-2027";
 import { getAgeCounts } from "@/lib/age-pyramid-repo";
 import { getClientValue } from "@/lib/client-value-repo";
-import { hiddenTax } from "@/lib/finance-file";
+import { hiddenTax, monthLabel } from "@/lib/finance-file";
+import { getFileStore } from "@/lib/finance-file-repo";
 import { taxThreshold } from "@/lib/finance-officer";
 import { SALES_TAX_RATE } from "@/lib/launch-calculator";
 import { computeRevenueSummary } from "@/lib/revenue-calc";
@@ -24,7 +25,7 @@ const read = <T,>(name: string, p: Promise<T>): Promise<T | null> => p.catch((e)
 
 /** L'accueil de « Lancer un projet » (JP, 27 déc. 2026) : tout l'été sur une page, sa paie comprise, chaque chiffre s'ouvre. */
 export async function PlanMaitreScreen({ view }: { view: PlanView }) {
-  const [scenarios, year, launch, value, salary, market, revenue, settings, ages] = await Promise.all([
+  const [scenarios, year, launch, value, salary, market, revenue, settings, ages, file] = await Promise.all([
     read("fiches", listScenarios(500, torontoToday())),
     read("terrains", getSeasonYear(SEASON, true)),
     read("lancement", getLaunchView(SEASON, false)),
@@ -33,7 +34,8 @@ export async function PlanMaitreScreen({ view }: { view: PlanView }) {
     read("marché", getMarketPage()),
     read("revenus", computeRevenueSummary()),
     read("taxes", getRevenueSettings()),
-    read("années de naissance", getAgeCounts())
+    read("années de naissance", getAgeCounts()),
+    read("mois des taxes", getFileStore())
   ]);
 
   const { charges, catchUp } = planCharges(launch);
@@ -66,7 +68,7 @@ export async function PlanMaitreScreen({ view }: { view: PlanView }) {
           catchUp={catchUp}
           lifetime={value?.avgChildCents && value.avgCents ? { child: value.avgChildCents / 100, family: value.avgCents / 100 } : null}
           taxMode={launch?.data.taxes ?? "ajoutees"}
-          oldTax={past$ ? { amount: past$.cents / 100, from: past$.from } : null}
+          oldTax={past$ ? { amount: past$.cents / 100, from: past$.from, payIn: file?.taxPayMonth ? monthLabel(file.taxPayMonth) : null } : null}
           contracts={contracts}
           past={past}
           clubs={clubs}
