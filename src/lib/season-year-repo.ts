@@ -116,3 +116,8 @@ export async function saveContract(season: string, key: string, raw: unknown): P
   if (error) throw new Error(error.message);
   return next;
 }
+
+/** Changer seulement l'état d'un terrain (feu vert de l'espace JP) : le contact, le prix et les notes restent. */
+export async function setContractStatus(season: string, key: string, status: ContractRecord["status"]): Promise<ContractRecord> {
+  return saveContract(season, key, { ...((await readAll())[season]?.[key] ?? {}), status });
+}

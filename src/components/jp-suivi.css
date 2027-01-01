@@ -1,0 +1,49 @@
+/* Suivi et feu vert de JP : gros boutons au pouce, une seule barre par carte. Couleurs par les jetons seulement. */
+.admin-shell .sv { display: grid; gap: 16px; max-width: 760px; }
+.admin-shell .sv-wide { max-width: 1000px; }
+.admin-shell .sv h2 { font-size: 1.1rem; font-weight: 600; margin: 0; color: var(--adm-text); }
+.admin-shell .sv p { margin: 0; line-height: 1.5; }
+.admin-shell .sv-muted { font-size: 0.85rem; color: var(--adm-text-3); }
+.admin-shell .sv-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.admin-shell .sv-between { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
+.admin-shell .sv-card { display: grid; gap: 12px; }
+.admin-shell .sv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.admin-shell .sv-prio { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 4px 12px; }
+.admin-shell .sv-rank { width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center; font-weight: 600; background: var(--adm-surface-3); color: var(--adm-text-2); }
+.admin-shell .sv-prio[data-first] .sv-rank { background: var(--adm-accent); color: var(--adm-on-accent); }
+.admin-shell .sv-prio[data-done] .sv-rank { background: var(--adm-good-soft); color: var(--adm-good); }
+.admin-shell .sv-title { font-size: 1.02rem; font-weight: 500; color: var(--adm-text); overflow-wrap: anywhere; }
+.admin-shell .sv-prio[data-done] .sv-title { color: var(--adm-text-3); text-decoration: line-through; }
+.admin-shell .sv-actions { display: flex; gap: 8px; flex-wrap: wrap; grid-column: 1 / -1; margin-top: 8px; }
+.admin-shell .sv-actions > button { min-height: 48px; flex: 1 1 120px; justify-content: center; }
+.admin-shell .sv-note { border-radius: var(--adm-radius); padding: 12px 16px; font-size: 0.9rem; background: var(--adm-warn-soft); color: var(--adm-warn); }
+.admin-shell .sv-note[data-tone="bad"] { background: var(--adm-bad-soft); color: var(--adm-bad); }
+.admin-shell .sv-note a { color: inherit; font-weight: 600; text-decoration: underline; }
+.admin-shell .sv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-shell .sv-chips button { min-height: 44px; padding: 0 14px; border-radius: var(--adm-radius-sm); border: 1px solid var(--adm-border); background: var(--adm-surface); color: var(--adm-text-2); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.admin-shell .sv-chips button[aria-pressed="true"] { background: var(--adm-accent-soft); border-color: var(--adm-accent); color: var(--adm-accent); font-weight: 600; }
+.admin-shell .sv-chips button:focus-visible, .admin-shell .sv-actions button:focus-visible { outline: 2px solid var(--adm-accent); outline-offset: 2px; }
+.admin-shell .sv-line { display: grid; gap: 8px; padding: 14px 0; border-top: 1px solid var(--adm-line); }
+.admin-shell .sv-line:first-child { border-top: 0; padding-top: 0; }
+.admin-shell .sv-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.admin-shell .sv-grid label, .admin-shell .sv-field { display: grid; gap: 4px; font-size: 0.82rem; color: var(--adm-text-2); align-content: end; }
+.admin-shell .sv .admin-input { min-height: 44px; width: 100%; box-sizing: border-box; }
+.admin-shell .sv-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.admin-shell .sv-day { display: grid; gap: 4px; align-content: start; font-size: 0.78rem; }
+.admin-shell .sv-day[data-today] > b { color: var(--adm-accent); }
+.admin-shell .sv-block { border-radius: 6px; padding: 4px 6px; background: var(--adm-surface-3); color: var(--adm-text-2); overflow-wrap: anywhere; }
+.admin-shell .sv-block[data-b="promouvoir"] { background: var(--adm-accent-soft); color: var(--adm-accent); }
+.admin-shell .sv-block[data-b="construire"] { background: var(--adm-warn-soft); color: var(--adm-warn); }
+.admin-shell .sv-block[data-b="coaching"] { background: var(--adm-good-soft); color: var(--adm-good); }
+.admin-shell .sv-scroll { overflow-x: auto; }
+.admin-shell .sv-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.admin-shell .sv-table th, .admin-shell .sv-table td { padding: 10px 8px; text-align: right; border-top: 1px solid var(--adm-line); white-space: nowrap; color: var(--adm-text); }
+.admin-shell .sv-table th { font-weight: 500; color: var(--adm-text-2); }
+.admin-shell .sv-table thead th { border-top: 0; }
+.admin-shell .sv-table th:first-child { text-align: left; white-space: normal; min-width: 130px; }
+@media (max-width: 700px) {
+  .admin-shell .sv-week { grid-template-columns: 1fr; }
+  .admin-shell .sv-day { grid-template-columns: 64px minmax(0, 1fr); }
+  .admin-shell .sv-day > b { grid-row: span 6; }
+  .admin-shell .sv .mda-card { padding: 16px; }
+}

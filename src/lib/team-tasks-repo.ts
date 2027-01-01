@@ -34,6 +34,8 @@ export interface TeamTask {
   done_note: string | null;
   evidence_url: string | null;
   created_at: string;
+  /** Chose du site à laquelle la tâche est reliée (« suivi:… » = Suivi & Challenges). */
+  ref?: string | null;
 }
 
 export interface Assignee {
@@ -42,7 +44,7 @@ export interface Assignee {
   role: string;
 }
 
-const COLS = "id, title, details, mandalart_code, assignee, assignee_email, created_by, due, status, token, sent_at, seen_at, reminded_at, done_at, done_note, evidence_url, created_at";
+const COLS = "id, title, details, mandalart_code, assignee, assignee_email, created_by, due, status, token, sent_at, seen_at, reminded_at, done_at, done_note, evidence_url, created_at, ref";
 const norm = (r: any): TeamTask => ({ ...r, due: r.due ? String(r.due).slice(0, 10) : null });
 
 /** Les personnes à qui JP peut confier une tâche : la direction (fiches de l'équipe) et les éducateurs actifs. */
@@ -278,6 +280,7 @@ export async function getJpDay(today = todayIso()): Promise<JpDay> {
     .map((t) => ({ key: t.code, title: t.title, due: t.due, bucket: bucketOf(t.due, today), source: "mandalart", code: t.code, star: t.priority === "star", status: t.status as TeamTaskStatus, taskId: null, objectiveName: t.objectiveName }));
   const perso: DayEntry[] = tasks
     .filter((t) => t.assignee === JP && isOpenTask(t.status) && !t.mandalart_code)
+    .filter((t) => !t.ref?.startsWith("suivi:") || !t.due || t.due <= limit) // son plan de suivi va jusqu'en avril : 14 jours d'avance suffisent ici
     .map((t) => ({ key: t.id, title: t.title, due: t.due, bucket: bucketOf(t.due, today), source: "perso", code: null, star: false, status: t.status, taskId: t.id, objectiveName: null }));
   const weekStart = new Date(`${today}T12:00:00Z`);
   weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));

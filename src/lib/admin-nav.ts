@@ -927,6 +927,31 @@ export const ADMIN_NAV: AdminNavSection[] = [
         ]
       },
       {
+        // Son plan d’année, jour par jour (JP, 1er janv. 2027 : « je ne dois pas trop réfléchir »).
+        key: "suivi-300k",
+        label: "Suivi et défis",
+        icon: "list",
+        description: "Tes 3 priorités du jour, le défi de la semaine, les 3 choses du mois, ton bloc coaching du vendredi et tes chiffres.",
+        tabs: [
+          { href: "/admin/moi/suivi", label: "Aujourd'hui", adminOnly: true },
+          { href: "/admin/moi/suivi/semaine", label: "Défi de la semaine", adminOnly: true },
+          { href: "/admin/moi/suivi/mois", label: "Les 3 du mois", adminOnly: true },
+          { href: "/admin/moi/suivi/coaching", label: "Bloc coaching", adminOnly: true },
+          { href: "/admin/moi/suivi/chiffres", label: "Mes chiffres", adminOnly: true }
+        ]
+      },
+      {
+        key: "feu-vert-2027",
+        label: "Feu vert été 2027",
+        icon: "gauge",
+        description: "Ce qui doit être prêt avant d'ouvrir les ventes le 1er février, puis les portes d'avril.",
+        tabs: [
+          { href: "/admin/moi/lancement", label: "Feu vert", adminOnly: true },
+          { href: "/admin/moi/lancement/terrains", label: "Terrains d'été", adminOnly: true },
+          { href: "/admin/moi/lancement/portes", label: "Portes et cibles", adminOnly: true }
+        ]
+      },
+      {
         // Le même système que l'académie, pour le compte personnel de JP (JP, 25 déc. 2026).
         key: "ma-marque",
         label: "Ma marque",

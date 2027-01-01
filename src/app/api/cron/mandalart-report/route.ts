@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { cronGate } from "@/lib/cron-gate";
+import { applyRollover } from "@/lib/jp-suivi-repo";
 import { applyReschedule } from "@/lib/mandalart-repo";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,8 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const gate = await cronGate(request, "mandalart-report", { adminRoles: ["admin"] });
   if (!gate.ok) return gate.response;
+  // Le suivi de JP d'abord : une erreur ici ne bloque pas le Mandalart, et se voit dans la réponse.
+  const suivi = await applyRollover().catch((e) => (console.error("report du suivi", e), null));
   const changes = await applyReschedule();
-  return NextResponse.json({ ok: true, moved: changes.length, late: changes.filter((c) => c.reason === "retard").length, changes });
+  return NextResponse.json({ ok: true, suivi, moved: changes.length, late: changes.filter((c) => c.reason === "retard").length, changes });
 }

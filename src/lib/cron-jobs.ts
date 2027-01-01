@@ -68,7 +68,7 @@ export const CRON_DOES: Record<keyof typeof CRON_JOBS, string[]> = {
     "Académies partenaires : une tâche à JP quand une part est à verser, ou quand une offre est sans réponse depuis 4 jours"
   ],
   "presences-educateurs": ["Rappel aux éducateurs d'entrer les présences de leurs pratiques"],
-  "mandalart-report": ["Reporte au lendemain les tâches Mandalart pas faites (sauf celles à date fixe)"],
+  "mandalart-report": ["Reporte au lendemain les tâches Mandalart pas faites (sauf celles à date fixe)", "Suivi & Challenges de JP : reporte ce qui n'est pas coché, décale la suite du même objectif, et ajoute le bloc coaching du vendredi s'il manque"],
   "mcs-sync": ["Relit tout le calendrier de la saison dans MonClubSportif (pratiques données, à venir, annulées)"],
   arbitres: ["Invite les arbitres aux matchs à venir qui n'en ont pas encore"],
   reseaux: [
