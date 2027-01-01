@@ -14,28 +14,30 @@ import { Tabs } from "@/components/plan-maitre-parts";
 import type { AgeCounts } from "@/lib/age-pyramid";
 import { offOf } from "@/lib/calendrier-preliminaire";
 import { summerPersoFields, type YearInput } from "@/lib/plan-maitre-annee";
+import type { PersoPlan } from "@/lib/perso-plan";
 import { applyApprovedSummer, computeProgram, computeTotals, fmtCAD, fmtPct, INDOOR_RATES, keptPrice, SCOPE_ORDER, taxesOf, type FillKey, type IndoorRateKey, type ProgramDef, type ScopeKey, type TaxChoice } from "@/lib/plan-maitre-ete-2027";
 import type { ShareKey } from "@/lib/plan-maitre-hiver-2027";
 import { planTemplates, type PlanTemplate } from "@/lib/plan-maitre-modeles";
 import { summerFields } from "@/lib/venue-dimensions";
 
-export interface PlanSimProps { programs: ProgramDef[]; charges: PlanMaitreProps["charges"]; catchUp: PlanMaitreProps["catchUp"]; taxMode: TaxChoice; ages: AgeCounts | null; winterFirst: boolean }
+export interface PlanSimProps { programs: ProgramDef[]; charges: PlanMaitreProps["charges"]; catchUp: PlanMaitreProps["catchUp"]; taxMode: TaxChoice; ages: AgeCounts | null; persoPlan: PersoPlan | null; firstView: "hiver" | "ete" | "annee" }
 
 /** La simulation complète de l'Été 2027 et de l'Hiver 2027-2028, dans le simulateur. */
-export function PlanMaitreSimulation({ programs: sheets, charges, catchUp, taxMode, ages, winterFirst, onPick = null }: PlanSimProps & { onPick?: ((t: PlanTemplate) => void) | null }) {
-  const [view, setView] = useState<"hiver" | "ete" | "annee">(winterFirst ? "hiver" : "ete");
+export function PlanMaitreSimulation({ programs: sheets, charges, catchUp, taxMode, ages, persoPlan, firstView, onPick = null }: PlanSimProps & { onPick?: ((t: PlanTemplate) => void) | null }) {
+  const [view, setView] = useState<"hiver" | "ete" | "annee">(firstView);
   const [fillKey, setFillKey] = useState<FillKey>("85");
   const [rate, setRate] = useState<IndoorRateKey>("publie");
   const [scope, setScope] = useState<ScopeKey>("all");
-  const [keepReserve, setKeepReserve] = useState(false);
+  const [keepReserve, setKeepReserve] = useState(true);
   const [summerOn, setSummerOn] = useState(true);
+  const [planOn, setPlanOn] = useState(true);
   const [share, setShare] = useState<ShareKey>("capacity");
   const [oppFee, setOppFee] = useState("250");
   const [off, setOff] = useState<string[]>([]);
   const fill = Number(fillKey) / 100;
   const programs = useMemo(() => applyApprovedSummer(sheets, rate).map((p) => keptPrice(p, taxMode, false)), [sheets, rate, taxMode]);
   const rowsAt = (x: number) => programs.filter((p) => SCOPE_ORDER.indexOf(p.group) <= SCOPE_ORDER.indexOf(scope)).map((p) => computeProgram(p, "18x1.25", x, 0.3, false));
-  const state: YearState = { keepReserve, setKeepReserve, summerOn, setSummerOn, share, setShare, oppFee, setOppFee, off, setOff };
+  const state: YearState = { keepReserve, setKeepReserve, summerOn, setSummerOn, planOn, setPlanOn, share, setShare, oppFee, setOppFee, off, setOff };
   const input: YearInput = {
     summerAt: (x) => {
       const l = rowsAt(x);
@@ -46,7 +48,7 @@ export function PlanMaitreSimulation({ programs: sheets, charges, catchUp, taxMo
     },
     winterFixed: (charges ?? []).reduce((n, c) => n + c.winter, 0),
     winterShare: (charges ?? []).reduce((n, c) => n + (c.share ?? 0), 0),
-    share, oppFee: Number(oppFee), keepReserve, withSummerPerso: summerOn, summerRate: rate, summerTax: taxMode, off
+    share, oppFee: Number(oppFee), keepReserve, withSummerPerso: summerOn, persoPlan, withPersoPlan: planOn, summerRate: rate, summerTax: taxMode, off
   };
   const rows = rowsAt(fill);
   const t = computeTotals(rows, true, false);
@@ -68,7 +70,7 @@ export function PlanMaitreSimulation({ programs: sheets, charges, catchUp, taxMo
         ))}
         <p className="pm-soft">Le formulaire se remplit avec les chiffres du plan. Rien n&apos;est enregistré avant que tu gardes la fiche. Les charges de 16 % des éducateurs sont dans « Autres coûts ».</p>
       </details> : <p className="pm-soft"><Link href="/admin/lancement/simulation">Ouvre une nouvelle simulation</Link> pour partir d&apos;un programme du lancement.</p>}
-      <Tabs label="Saison simulée" value={view} onChange={setView} options={[{ value: "hiver", label: "Hiver 2027-2028" }, { value: "ete", label: "Été 2027" }, { value: "annee", label: "Année complète" }]} />
+      <Tabs label="Saison simulée" value={view} onChange={setView} options={[{ value: "annee", label: "Année complète" }, { value: "ete", label: "Été 2027" }, { value: "hiver", label: "Hiver 2027-2028" }]} />
       {view === "hiver" ? <>
         <WinterView input={input} state={state} fillKey={fillKey} setFillKey={setFillKey} ages={ages} chargesRead={charges !== null} />
         <YearPay input={input} state={state} chargesRead={charges !== null} />
@@ -88,7 +90,7 @@ export function PlanMaitreSimulation({ programs: sheets, charges, catchUp, taxMo
           </table></div>
         </section>
         <PersoSection input={input} state={state} fill={fill} extras={[]} />
-        <CalendarLink off={offOf({ scope, summerOn, off })} fill={fillKey} />
+        <CalendarLink off={offOf({ scope, summerOn, planOn, off })} plan={persoPlan} fill={fillKey} />
         <section><h2>Terrains, dimensions et occupation</h2><FieldDensityGrid groups={[...summerFields(rows), ...(summerOn ? summerPersoFields(fill) : [])]} /></section>
         <section><h2>Effectifs et pyramide d&apos;âges</h2><AgePyramid now={ages} fill={fill} summary /></section>
         <YearPay input={input} state={state} chargesRead={charges !== null} />
@@ -98,7 +100,7 @@ export function PlanMaitreSimulation({ programs: sheets, charges, catchUp, taxMo
         <Tabs label="Places remplies" value={fillKey} onChange={setFillKey} options={fills} />
         <SplitView input={input} fill={fill} />
         <PersoSection input={input} state={state} fill={fill} extras={[]} />
-        <CalendarLink week="A" off={offOf({ scope, summerOn, off })} fill={fillKey} />
+        <CalendarLink off={offOf({ scope, summerOn, planOn, off })} plan={persoPlan} fill={fillKey} />
       </> : null}
     </div>
   );

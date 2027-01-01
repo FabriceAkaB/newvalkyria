@@ -6,6 +6,7 @@ import { addDays, mondayOf } from "@/lib/jp-core";
 import { getCalendarView } from "@/lib/jp-repo";
 import { blocksFromCalendar, blocksFromTypical, calendarGaps, cleanReview, collisions, GAUGES, isOpen, isReady, movedMeta, pickToday, rollover, slotIntoDay, weekKey, type Block, type CoachingReview, type LaunchItem, type PlanTask, type SuiviMeta, type SuiviPlan, type SuiviTask } from "@/lib/jp-suivi";
 import { cleanNumbers, latest, type WeekNumbers } from "@/lib/jp-suivi-kpis";
+import type { PersoPlan } from "@/lib/perso-plan";
 import { todayIso } from "@/lib/mandalart-repo";
 import { DEFAULT_LAUNCH_SEASON } from "@/lib/season-launch";
 import { getSupabaseAdminClient } from "@/lib/supabase-admin";
@@ -29,6 +30,11 @@ async function write(key: string, value: unknown): Promise<void> {
   if (error) throw new Error(error.message);
 }
 export const getPlan = () => read<SuiviPlan>(KEYS.plan);
+/** Le côté perso du plan 300K pour le lancement de saison ; null = pas rangé. Les montants écrits servent à comparer. */
+export async function getPersoPlan(): Promise<PersoPlan | null> {
+  const plan = await getPlan();
+  return plan?.perso ? { ...plan.perso, goal: plan.goalCents / 100, written: plan.money.map((m) => ({ fill: m.fill, nv: m.nv / 100, perso: m.perso / 100, winter: m.winter / 100 })) } : null;
+}
 async function changePlan<T>(fn: (p: SuiviPlan) => T): Promise<T> {
   const plan = await getPlan();
   if (!plan) throw new Error("Le plan n'est pas encore rangé dans le site.");

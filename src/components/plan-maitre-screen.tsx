@@ -12,6 +12,7 @@ import { listScenarios, torontoToday } from "@/lib/launch-scenarios-repo";
 import { playerRows } from "@/lib/market-players";
 import { getMarketPage } from "@/lib/market-repo";
 import { mergeLiveScenarios, type MarketClub } from "@/lib/plan-maitre-ete-2027";
+import { getPersoPlan } from "@/lib/jp-suivi-repo";
 import { getSalaryInput } from "@/lib/salary-18-repo";
 import { planCharges } from "@/lib/plan-maitre-charges";
 import { getLaunchView } from "@/lib/season-launch-repo";
@@ -25,7 +26,7 @@ const read = <T,>(name: string, p: Promise<T>): Promise<T | null> => p.catch((e)
 
 /** L'accueil de « Lancer un projet » (JP, 27 déc. 2026) : tout l'été sur une page, sa paie comprise, chaque chiffre s'ouvre. */
 export async function PlanMaitreScreen({ view }: { view: PlanView }) {
-  const [scenarios, year, launch, value, salary, market, revenue, settings, ages, file] = await Promise.all([
+  const [scenarios, year, launch, value, salary, market, revenue, settings, ages, file, persoPlan] = await Promise.all([
     read("fiches", listScenarios(500, torontoToday())),
     read("terrains", getSeasonYear(SEASON, true)),
     read("lancement", getLaunchView(SEASON, false)),
@@ -35,7 +36,8 @@ export async function PlanMaitreScreen({ view }: { view: PlanView }) {
     read("revenus", computeRevenueSummary()),
     read("taxes", getRevenueSettings()),
     read("années de naissance", getAgeCounts()),
-    read("mois des taxes", getFileStore())
+    read("mois des taxes", getFileStore()),
+    read("plan 300K", getPersoPlan())
   ]);
 
   const { charges, catchUp } = planCharges(launch);
@@ -74,6 +76,7 @@ export async function PlanMaitreScreen({ view }: { view: PlanView }) {
           clubs={clubs}
           salary={salary}
           ages={ages}
+          persoPlan={persoPlan}
           firstView={view}
         />
       </div>

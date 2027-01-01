@@ -1,4 +1,5 @@
 import { clashes, peakCoaches, summerWeek, travels, winterWeek, type Slot } from "@/lib/plan-maitre-annee";
+import { persoSlots, PLAN_ID, type PersoPlan } from "@/lib/perso-plan";
 import { BASELINE_PROGRAMS, SCOPE_ORDER, type FillKey, type ScopeKey } from "@/lib/plan-maitre-ete-2027";
 import type { Side } from "@/lib/plan-maitre-hiver-2027";
 
@@ -26,16 +27,16 @@ const PROGRAM_OF: [RegExp, string[]][] = [
 ];
 export const programsOf = (s: Slot): string[] => PROGRAM_OF.find(([re]) => re.test(s.title))?.[1] ?? [];
 
-export function prelimWeek(week: WeekKey, off: string[] = []): Slot[] {
+export function prelimWeek(week: WeekKey, off: string[] = [], plan: PersoPlan | null = null): Slot[] {
   const all = week === "ete" ? summerWeek(true) : winterWeek(week);
-  return all.filter((s) => { const p = programsOf(s); return !p.length || p.some((id) => !off.includes(id)); });
+  return [...all.filter((s) => { const p = programsOf(s); return !p.length || p.some((id) => !off.includes(id)); }), ...persoSlots(plan, week, off)];
 }
 
 /** Les programmes retirés par les réglages du Lancement de saison. */
-export function offOf(o: { scope?: ScopeKey; summerOn?: boolean; off?: string[] }): string[] {
+export function offOf(o: { scope?: ScopeKey; summerOn?: boolean; planOn?: boolean; off?: string[] }): string[] {
   const scope = SCOPE_ORDER.indexOf(o.scope ?? "all");
   const summer = BASELINE_PROGRAMS.filter((p) => SCOPE_ORDER.indexOf(p.group) > scope).map((p) => p.id);
-  return [...summer, ...(o.summerOn === false ? ["garcons-ete"] : []), ...(o.off ?? [])];
+  return [...summer, ...(o.planOn === false ? [PLAN_ID] : []), ...(o.summerOn === false && !o.planOn ? ["garcons-ete"] : []), ...(o.off ?? [])];
 }
 
 export function calendarHref(week: WeekKey, off: string[] = [], fill: FillKey = "85"): string {

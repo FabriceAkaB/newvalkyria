@@ -34,7 +34,7 @@
 .fd-text { display: grid; gap: 3px; font-size: 0.95rem; }
 .ap { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 .ap th .pm-track { margin-top: 6px; }
-@media (max-width: 1000px) { .pa-week { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); } }
+@media (max-width: 1300px) { .pa-week { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); } }
 .admin-shell .ps .pm h2 { font-size: 1.5rem; }
 .admin-shell .ps .pm a.pm-kpi { color: var(--adm-text); }
 .admin-shell .ps .pm a.admin-btn-primary { color: var(--adm-on-accent); }
@@ -44,3 +44,4 @@
 .pa-pick { display: grid; gap: 8px; margin: 12px 0; }
 .pa-pick > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .pa-pick button { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; text-align: left; }
+.pa-group { display: grid; gap: 12px; }

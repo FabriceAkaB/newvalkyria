@@ -37,6 +37,12 @@ describe("menu de l'admin", () => {
     expect(visibleTabs(section.hubs[0], "gerante")[0].href).toBe("/admin/lancement/saison");
     expect(visibleTabs(section.hubs[1], "gerante")[0].href).toBe("/admin/lancement/horaire");
   });
+  it("le plan 300K, les habitudes et le plan de JP sont dans l'espace Académie, pour lui seul", () => {
+    const section = ADMIN_NAV.find((s) => s.key === "plan-300k")!;
+    expect(section.space).toBeUndefined();
+    for (const p of ["suivi", "suivi/mois", "lancement", "lancement/portes", "habitudes", "plan"]) expect(section.hubs.map((h) => h.key), p).toContain(findActive("/admin/moi/" + p, "admin")?.hub.key);
+    for (const h of section.hubs) expect(visibleTabs(h, "gerante"), h.label).toEqual([]);
+  });
   it("la gérante ne voit aucune page réservée, même dans une vue", () => {
     for (const h of hubs) for (const { page } of hubPages(h, "gerante")) expect(page.adminOnly, page.href).toBeFalsy();
     const reseaux = visibleTabs(hubs.find((h) => h.key === "contenu-tableau")!, "gerante").at(-1)!;

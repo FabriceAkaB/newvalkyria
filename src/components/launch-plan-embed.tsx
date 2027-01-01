@@ -13,8 +13,9 @@ import { Kpi, Note, Tabs } from "@/components/plan-maitre-parts";
 import type { AgeCounts } from "@/lib/age-pyramid";
 import { prelimSummary, prelimWeek, type WeekKey } from "@/lib/calendrier-preliminaire";
 import { clock, DAYS, summerPersoFields, TRAVEL_MIN } from "@/lib/plan-maitre-annee";
+import { PLAN_ID, type PersoPlan } from "@/lib/perso-plan";
 import { BASELINE_PROGRAMS, computeProgram, type FillKey } from "@/lib/plan-maitre-ete-2027";
-import { MAX_COACHES, winterFields, winterRows } from "@/lib/plan-maitre-hiver-2027";
+import { MAX_COACHES, winterFields, winterRows, type Side } from "@/lib/plan-maitre-hiver-2027";
 import { summerFields, type FieldGroup } from "@/lib/venue-dimensions";
 
 const FILLS: { value: FillKey; label: string }[] = [{ value: "70", label: "70 %" }, { value: "85", label: "Objectif 85 %" }, { value: "100", label: "Complet 100 %" }];
@@ -48,11 +49,14 @@ export function GroupsFields({ ages }: { ages: AgeCounts | null }) {
 }
 
 /** Calendrier préliminaire : le résultat du Lancement de saison. */
-export function PrelimCalendar({ week: first, off, fill: firstFill }: { week: WeekKey; off: string[]; fill: FillKey }) {
+export function PrelimCalendar({ week: first, off, fill: firstFill, plan }: { plan: PersoPlan | null; week: WeekKey; off: string[]; fill: FillKey }) {
   const [week, setWeek] = useState<WeekKey>(first);
   const [fillKey, setFillKey] = useState<FillKey>(firstFill);
-  const slots = prelimWeek(week, off);
+  const [who, setWho] = useState<"tout" | Side>("tout");
+  const slots = prelimWeek(week, off, plan);
   const s = prelimSummary(slots);
+  const shown = who === "tout" ? slots : slots.filter((x) => x.side === who);
+  const gone = off.filter((x) => x !== PLAN_ID).length;
   const summer = week === "ete";
   const source = summer ? "/admin/lancement/plan-maitre/ete" : "/admin/lancement/plan-maitre/hiver";
   return (
@@ -62,8 +66,9 @@ export function PrelimCalendar({ week: first, off, fill: firstFill }: { week: We
         <p>Ce que donne ton Lancement de saison : <Badge side="nv" /> New Valkyria et <Badge side="perso" /> tes activités perso dans une seule semaine. Les heures en pointillé restent à figer.</p>
         <div><Link className="admin-btn-primary" href={source}>Ajuster dans Lancement de saison</Link></div>
       </header>
-      {off.length ? <Note title="Selon tes réglages">{off.length} programme{off.length > 1 ? "s" : ""} retiré{off.length > 1 ? "s" : ""} dans le Lancement de saison. <Link href={`/admin/lancement/calendrier-preliminaire?semaine=${week}`}>Voir le plan complet</Link></Note> : null}
-      <div className="pm-card"><Tabs label="Semaine type" value={week} onChange={setWeek} options={[{ value: "ete", label: "Été 2027" }, { value: "A", label: "Hiver 2027-2028 · semaine A" }, { value: "B", label: "Hiver 2027-2028 · semaine B" }]} /></div>
+      {!plan ? <Note title="Plan 300K pas lu" tone="warn">Tes plages JP Coach manquent ici. Recharge la page.</Note> : null}
+      {off.length ? <Note title="Selon tes réglages">{[gone ? `${gone} programme${gone > 1 ? "s" : ""} retiré${gone > 1 ? "s" : ""}` : "", off.includes(PLAN_ID) ? "plan JP Coach retiré" : ""].filter(Boolean).join(" et ")} dans le Lancement de saison. <Link href={`/admin/lancement/calendrier-preliminaire?semaine=${week}`}>Voir le plan complet</Link></Note> : null}
+      <div className="pm-two"><Tabs label="Semaine type" value={week} onChange={setWeek} options={[{ value: "ete", label: "Été 2027" }, { value: "A", label: "Hiver 2027-2028 · semaine A" }, { value: "B", label: "Hiver 2027-2028 · semaine B" }]} /><Tabs label="Montrer" value={who} onChange={setWho} options={[{ value: "tout", label: "Tout" }, { value: "nv", label: "New Valkyria" }, { value: "perso", label: "Perso JP" }]} /></div>
       <div className="pm-kpis">
         <Kpi href="#conflits" value={String(s.clashes.length)} label="Conflits d'horaire" sub={s.clashes.length ? "À corriger" : "0 conflit"} tone={s.clashes.length ? "bad" : "good"} />
         <Kpi href="#deplacements" value={String(s.trips.length)} label="Déplacements entre sites" sub={`${TRAVEL_MIN} min de route au minimum`} />
@@ -72,9 +77,16 @@ export function PrelimCalendar({ week: first, off, fill: firstFill }: { week: We
       </div>
       <section id="semaine">
         <h2>{summer ? "Été 2027" : `Hiver 2027-2028 · semaine ${week}`}</h2>
-        <WeekGrid slots={slots} />
+        <WeekGrid slots={shown} />
         {summer ? <p className="pm-soft">Lac-Saint-Louis et Montréal n&apos;ont pas encore de jour : ils s&apos;ouvrent seulement après les préventes.</p> : null}
       </section>
+      {plan?.dated.length ? <section id="dates">
+        <h2>Hors de la semaine type</h2>
+        <div className="pm-table"><table>
+          <thead><tr><th scope="col">Quand</th><th scope="col">Projet</th><th scope="col">À savoir</th></tr></thead>
+          <tbody>{plan.dated.filter((d) => (who === "tout" || d.side === who) && (d.side === "nv" || !off.includes(PLAN_ID))).map((d) => <tr key={d.when + d.title}><th scope="row">{d.when}</th><td><Badge side={d.side} /> {d.title}</td><td>{d.note}</td></tr>)}</tbody>
+        </table></div>
+      </section> : null}
       <div className="pm-two">
         <section id="conflits" className="pm-card">
           <h3>Conflits d&apos;horaire</h3>

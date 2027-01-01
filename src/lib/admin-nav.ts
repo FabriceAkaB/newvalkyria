@@ -48,7 +48,7 @@ export const SPACE_HINT: Record<AdminSpace, string> = {
   academie: "Familles, programmes, finances, équipe",
   coaching: "Le terrain : pratiques, exercices, joueuses",
   contenu: "Réseaux, tournages, entrevues, acquisition",
-  jp: "Ma journée, mon plan, mes habitudes"
+  jp: "Ma journée, ma marque, ma gym, mon calendrier"
 };
 
 export const SPACE_HOME: Record<AdminSpace, string> = { academie: "/admin/aujourdhui", coaching: "/admin/coaching", contenu: "/admin/contenu/machine", jp: "/admin/moi" };
@@ -65,6 +65,50 @@ export const TODAY_HUB: AdminHub = {
 };
 
 export const ADMIN_NAV: AdminNavSection[] = [
+  {
+    // Le plan 300K de JP dans l'espace Académie (JP, 1er janv. 2027 : « tout doit être dans l'espace de l'académie, même les habitudes
+    // et les plans »). JP seulement. Les montants sont dans Lancement de saison ; les adresses n'ont pas changé.
+    key: "plan-300k",
+    label: "Plan 300K",
+    dotColor: "#ff9f6e",
+    hubs: [
+      {
+        // Son plan d’année, jour par jour (JP, 1er janv. 2027 : « je ne dois pas trop réfléchir »).
+        key: "suivi-300k",
+        label: "Suivi et défis",
+        icon: "list",
+        description: "Tes 3 priorités du jour, le défi de la semaine, les 3 choses du mois, ton bloc coaching du vendredi et tes chiffres.",
+        tabs: [
+          { href: "/admin/moi/suivi", label: "Aujourd'hui", adminOnly: true },
+          { href: "/admin/moi/suivi/semaine", label: "Défi de la semaine", adminOnly: true },
+          { href: "/admin/moi/suivi/mois", label: "Les 3 du mois", adminOnly: true },
+          { href: "/admin/moi/suivi/coaching", label: "Bloc coaching", adminOnly: true },
+          { href: "/admin/moi/suivi/chiffres", label: "Mes chiffres", adminOnly: true }
+        ]
+      },
+      {
+        key: "feu-vert-2027",
+        label: "Feu vert été 2027",
+        icon: "gauge",
+        description: "Ce qui doit être prêt avant d'ouvrir les ventes le 1er février, puis les portes d'avril.",
+        tabs: [
+          { href: "/admin/moi/lancement", label: "Feu vert", adminOnly: true },
+          { href: "/admin/moi/lancement/terrains", label: "Terrains d'été", adminOnly: true },
+          { href: "/admin/moi/lancement/portes", label: "Portes et cibles", adminOnly: true }
+        ]
+      },
+      {
+        key: "mes-habitudes",
+        label: "Mes habitudes et mon plan",
+        icon: "chart",
+        description: "Ce que tu tiens chaque jour pour que le plan avance, et ton plan vers 2028 en mots simples.",
+        tabs: [
+          { href: "/admin/moi/habitudes", label: "Mes habitudes", adminOnly: true },
+          { href: "/admin/moi/plan", label: "Mon plan 2028", adminOnly: true }
+        ]
+      }
+    ]
+  },
   {
     key: "plan",
     label: "Plan 1,5 M$",
@@ -921,34 +965,8 @@ export const ADMIN_NAV: AdminNavSection[] = [
         tabs: [
           { href: "/admin/moi", label: "Ma journée", adminOnly: true },
           { href: "/admin/moi/mois", label: "Mon mois", adminOnly: true },
-          { href: "/admin/moi/plan", label: "Mon plan", adminOnly: true },
           { href: "/admin/moi/tournages", label: "Mes tournages", adminOnly: true },
           { href: "/admin/moi/confiees", label: "Tâches confiées", adminOnly: true }
-        ]
-      },
-      {
-        // Son plan d’année, jour par jour (JP, 1er janv. 2027 : « je ne dois pas trop réfléchir »).
-        key: "suivi-300k",
-        label: "Suivi et défis",
-        icon: "list",
-        description: "Tes 3 priorités du jour, le défi de la semaine, les 3 choses du mois, ton bloc coaching du vendredi et tes chiffres.",
-        tabs: [
-          { href: "/admin/moi/suivi", label: "Aujourd'hui", adminOnly: true },
-          { href: "/admin/moi/suivi/semaine", label: "Défi de la semaine", adminOnly: true },
-          { href: "/admin/moi/suivi/mois", label: "Les 3 du mois", adminOnly: true },
-          { href: "/admin/moi/suivi/coaching", label: "Bloc coaching", adminOnly: true },
-          { href: "/admin/moi/suivi/chiffres", label: "Mes chiffres", adminOnly: true }
-        ]
-      },
-      {
-        key: "feu-vert-2027",
-        label: "Feu vert été 2027",
-        icon: "gauge",
-        description: "Ce qui doit être prêt avant d'ouvrir les ventes le 1er février, puis les portes d'avril.",
-        tabs: [
-          { href: "/admin/moi/lancement", label: "Feu vert", adminOnly: true },
-          { href: "/admin/moi/lancement/terrains", label: "Terrains d'été", adminOnly: true },
-          { href: "/admin/moi/lancement/portes", label: "Portes et cibles", adminOnly: true }
         ]
       },
       {
@@ -979,13 +997,6 @@ export const ADMIN_NAV: AdminNavSection[] = [
         icon: "calendar",
         description: "Mon Google Agenda et mes pratiques à l'académie : où va mon temps, catégorie par catégorie.",
         tabs: [{ href: "/admin/moi/calendrier", label: "Mon calendrier", adminOnly: true }]
-      },
-      {
-        key: "mes-habitudes",
-        label: "Mes habitudes",
-        icon: "chart",
-        description: "Sommeil, coucher, entraînement, lecture, travail profond, contenu : ma semaine et mes séries.",
-        tabs: [{ href: "/admin/moi/habitudes", label: "Mes habitudes", adminOnly: true }]
       },
       {
         key: "ma-gym",

@@ -15,6 +15,7 @@ import { offOf } from "@/lib/calendrier-preliminaire";
 import { Bars, Kpi, Lines, Note, OpenRow, Switch, Tabs } from "@/components/plan-maitre-parts";
 import type { AgeCounts } from "@/lib/age-pyramid";
 import type { PayStore } from "@/lib/pay-store";
+import type { PersoPlan } from "@/lib/perso-plan";
 import { summerPersoFields, type YearInput } from "@/lib/plan-maitre-annee";
 import { nvPay, winterPlan, type ShareKey } from "@/lib/plan-maitre-hiver-2027";
 import { summerFields } from "@/lib/venue-dimensions";
@@ -74,17 +75,20 @@ export interface PlanMaitreProps {
   salary: (SalaryInput & { store: PayStore }) | null;
   ages?: AgeCounts | null;
   firstView?: PlanView;
+  /** Le côté perso du plan 300K ; null = pas lu. */
+  persoPlan?: PersoPlan | null;
 }
 
 const H = ({ n }: { n: number }) => <h2>{n}. {NAV[n - 1]}</h2>;
 /** L'accueil de « Lancer un projet » (JP, 27 déc. 2026) : ses programmes, ses budgets, ses terrains et sa paie, un seul calcul pour toute la page. */
-export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCount, scenariosRead, charges, catchUp, taxMode, oldTax, lifetime, contracts, past, clubs, salary, ages = null, firstView = "annee" }: PlanMaitreProps) {
+export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCount, scenariosRead, charges, catchUp, taxMode, oldTax, lifetime, contracts, past, clubs, salary, ages = null, firstView = "annee", persoPlan = null }: PlanMaitreProps) {
   const view = firstView;
   const [rateKey, setRateKey] = useState<IndoorRateKey>("publie");
   const [source, setSource] = useState<"approuve" | "fiches">("approuve");
-  const [keepReserve, setKeepReserve] = useState(false);
+  const [keepReserve, setKeepReserve] = useState(true);
   const [off, setOff] = useState<string[]>([]);
   const [summerOn, setSummerOn] = useState(true);
+  const [planOn, setPlanOn] = useState(true);
   const [share2, setShare2] = useState<ShareKey>("capacity");
   const [oppFee, setOppFee] = useState("250");
   const [format, setFormat] = useState<FormatKey>("18x1.25");
@@ -129,7 +133,7 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
     return { winter: { netRev: w.revenue, fieldCost: w.venue, coachCost: w.coach, otherCost: w.other + w.stripe }, netRev: x.netRev, fieldCost: x.fieldCost, coachCost: x.coachCost, otherCost: x.totalCost - x.fieldCost - x.coachCost + costs + x.xmas, winterFixed: (charges ?? []).reduce((n, c) => n + c.winter, 0), winterShare: (charges ?? []).reduce((n, c) => n + (c.share ?? 0), 0) };
   };
   const pay = useMasterPay(salary, budgetAt, fill, payHypothesis(programs, rows, fill));
-  const yearState: YearState = { keepReserve, setKeepReserve, summerOn, setSummerOn, share: share2, setShare: setShare2, oppFee, setOppFee, off, setOff };
+  const yearState: YearState = { keepReserve, setKeepReserve, summerOn, setSummerOn, planOn, setPlanOn, share: share2, setShare: setShare2, oppFee, setOppFee, off, setOff };
   const yearInput: YearInput = {
     summerAt: (f) => {
       const l = inScope(scope).map((p) => computeProgram(p, format, f, Number(refKey) / 100, withGrant));
@@ -140,7 +144,7 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
     },
     winterFixed: (charges ?? []).reduce((n, c) => n + c.winter, 0),
     winterShare: (charges ?? []).reduce((n, c) => n + (c.share ?? 0), 0),
-    share: share2, oppFee: Number(oppFee), keepReserve, withSummerPerso: summerOn, summerRate: rateKey, summerTax: mode, off
+    share: share2, oppFee: Number(oppFee), keepReserve, withSummerPerso: summerOn, persoPlan, withPersoPlan: planOn, summerRate: rateKey, summerTax: mode, off
   };
   const nv = nvPay(t.availableForSalary, keepReserve);
   const persoExtras = extraScenarios.filter((x) => PERSO_NAME.test(x.name));
@@ -202,7 +206,7 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
           winterFixed={(charges ?? []).filter((c) => !c.share && c.winter > 0).map((c) => ({ label: c.label, how: "Frais fixe de l'hiver", amount: c.winter }))} />
         <YearPay input={yearInput} state={yearState} chargesRead={charges !== null} />
         <PersoSection input={yearInput} state={yearState} fill={fill} extras={persoExtras} />
-        <CalendarLink off={offOf({ scope, summerOn, off })} fill={fillKey} />
+        <CalendarLink off={offOf({ scope, summerOn, planOn, off })} plan={persoPlan} fill={fillKey} />
       </> : null}
 
       {view === "hiver" ? <>
@@ -440,7 +444,7 @@ export function PlanMaitreEte2027({ programs: sheets, extraScenarios, syncedCoun
         <Grid cols={["Crainte", "Réponse Été 2027", "Limite honnête"]} rows={SUMMER_FEARS} />
       </section>
       <PersoSection input={yearInput} state={yearState} fill={fill} extras={persoExtras} />
-      <CalendarLink off={offOf({ scope, summerOn, off })} fill={fillKey} />
+      <CalendarLink off={offOf({ scope, summerOn, planOn, off })} plan={persoPlan} fill={fillKey} />
       <YearPay input={yearInput} state={yearState} chargesRead={charges !== null} />
       </> : null}
     </div>

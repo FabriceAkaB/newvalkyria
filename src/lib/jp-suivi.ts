@@ -1,4 +1,5 @@
 import { addDays, mondayOf, type CalEvent } from "@/lib/jp-core";
+import type { PersoPlan } from "@/lib/perso-plan";
 import { rescheduleTasks } from "@/lib/mandalart-reschedule";
 
 /** Suivi & Challenges, espace JP (1er janv. 2027, d'après son « Plan de suivi point par point ») : « je ne dois pas trop réfléchir ».
@@ -102,6 +103,8 @@ export interface SuiviPlan {
   goalCents: number;
   /** Alerte : au-dessus, un diagnostic coûte trop cher. */
   maxLeadCents: number;
+  /** Le détail du côté perso, compté dans la simulation de saison et le calendrier préliminaire. */
+  perso?: Omit<PersoPlan, "goal" | "written">;
 }
 
 // ───────────────────────── Semaines ─────────────────────────

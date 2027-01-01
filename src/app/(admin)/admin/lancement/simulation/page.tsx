@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { monthlyCents, SEASON_CHOICES, projectIsLive } from "@/lib/launch-calculator";
 import { listScenarios, torontoToday } from "@/lib/launch-scenarios-repo";
 import { demandOptions, guessDemand } from "@/lib/program-demand";
+import { getPersoPlan } from "@/lib/jp-suivi-repo";
 import { getSeatSource } from "@/lib/program-demand-repo";
 import { getDemandOverview } from "@/lib/return-intents-repo";
 import { BASE_KEY, provenOf } from "@/lib/project-credibility";
@@ -22,7 +23,7 @@ export default async function SimulationPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const today = torontoToday();
   const missing = (what: string) => (e: unknown) => (console.error(what, e), null);
-  const [all, demand, chosen, past, launch, ages] = await Promise.all([listScenarios(500, today), getDemandOverview().then(getSeatSource).catch(missing("demande des programmes")), getDemandChoices().catch(missing("sondages reliés")), getPastCities().catch(missing("villes déjà louées")), getLaunchView("Été 2027", false).catch(missing("lancement")), getAgeCounts().catch(missing("années de naissance"))]);
+  const [all, demand, chosen, past, launch, ages, persoPlan] = await Promise.all([listScenarios(500, today), getDemandOverview().then(getSeatSource).catch(missing("demande des programmes")), getDemandChoices().catch(missing("sondages reliés")), getPastCities().catch(missing("villes déjà louées")), getLaunchView("Été 2027", false).catch(missing("lancement")), getAgeCounts().catch(missing("années de naissance")), getPersoPlan().catch(missing("plan 300K"))]);
   const choices = chosen ?? {};
   const options = demand ? demandOptions(demand) : [];
   const scenario = all.find((s) => s.id === sp.scenario) ?? null;
@@ -34,7 +35,7 @@ export default async function SimulationPage({ searchParams }: { searchParams: P
     <div className="admin-content">
       <div className="admin-section mda">
         <ProjectSimulator today={today} scenario={scenario} season={season} seasons={[...new Set([...SEASON_CHOICES, season, ...rows.map((r) => r.season).filter(Boolean)])]} rows={rows} demand={demand} choices={choices} gone={Boolean(sp.scenario && !scenario)}
-          plan={{ programs: mergeLiveScenarios(all).programs, ...planCharges(launch), taxMode: launch?.data.taxes ?? "ajoutees", ages, winterFirst: !/été/i.test(sp.saison ?? "") }} />
+          plan={{ programs: mergeLiveScenarios(all).programs, ...planCharges(launch), taxMode: launch?.data.taxes ?? "ajoutees", ages, persoPlan, firstView: !sp.saison ? "annee" : /été/i.test(sp.saison) ? "ete" : "hiver" }} />
       </div>
     </div>
   );

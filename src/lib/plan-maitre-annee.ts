@@ -1,5 +1,6 @@
 import { BASELINE_PROGRAMS, COACH_FLOOR, computeProgram, indoorRate, keptPrice, SUMMER_RATE_ROSEMERE, type IndoorRateKey, type ProgramDef, type TaxChoice } from "@/lib/plan-maitre-ete-2027";
 import { NET_SHARE, nvPay, sideTotals, winterPlan, type ShareKey, type Side, type WinterRow } from "@/lib/plan-maitre-hiver-2027";
+import { persoAt, type PersoPlan } from "@/lib/perso-plan";
 import { fieldUse, perBlock, type FieldGroup } from "@/lib/venue-dimensions";
 
 /** L'année de JP sur ses deux saisons (JP, 27 déc. 2026) : New Valkyria et ses activités perso, chacune avec son argent,
@@ -71,6 +72,9 @@ export interface YearInput {
   withSummerPerso?: boolean;
   summerRate?: IndoorRateKey;
   summerTax?: TaxChoice;
+  /** Le plan 300K de JP Coach : il remplace alors les Garçons Été seuls, qui en font partie. */
+  persoPlan?: PersoPlan | null;
+  withPersoPlan?: boolean;
   /** Programmes d'hiver retirés de la simulation. */
   off?: string[];
 }
@@ -80,22 +84,24 @@ export function yearAt(fill: number, y: YearInput) {
   const s = y.summerAt(fill);
   const sp = nvPay(s.available, keep);
   const w = winterPlan({ fill, share: y.share, oppFee: y.oppFee, fixed: y.winterFixed, fixedShare: y.winterShare, keepReserve: keep, off: y.off });
-  const summerRows = (y.withSummerPerso ?? true) ? summerPerso(fill, { rate: y.summerRate, taxMode: y.summerTax }) : [];
+  const coach = y.persoPlan && (y.withPersoPlan ?? true) ? persoAt(y.persoPlan, fill) : null;
+  const goal = y.persoPlan?.goal ?? YEAR_GOAL;
+  const summerRows = !coach && (y.withSummerPerso ?? true) ? summerPerso(fill, { rate: y.summerRate, taxMode: y.summerTax }) : [];
   const summerP = Math.max(0, sideTotals(summerRows).profit);
   const nv = sp.gross + w.pay.gross;
-  const perso = summerP + w.persoGross;
+  const perso = (coach?.net ?? summerP) + w.persoGross;
   const gross = nv + perso;
   const net = gross * NET_SHARE;
   return {
-    fill, summer: s, summerPay: sp, winter: w, summerPerso: summerP, summerRows,
+    fill, summer: s, summerPay: sp, winter: w, summerPerso: summerP, summerRows, coach, goal,
     nv, perso, gross, net, nvNet: nv * NET_SHARE, persoNet: perso * NET_SHARE,
     reserve: sp.reserve + w.pay.reserve,
     beforeReserve: sp.available + w.pay.available + perso,
-    goalShare: gross / YEAR_GOAL,
-    goalGap: Math.max(0, YEAR_GOAL - gross),
+    goalShare: gross / goal,
+    goalGap: Math.max(0, goal - gross),
     netGap: Math.max(0, NET_MARK - net),
     cautious: gross * 0.6,
-    goalNetGap: Math.max(0, YEAR_GOAL - net)
+    goalNetGap: Math.max(0, goal - net)
   };
 }
 export const yearTable = (y: YearInput) => FILLS.map((f) => yearAt(f, y));
